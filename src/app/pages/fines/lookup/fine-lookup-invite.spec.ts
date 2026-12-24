@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
+import { ImpersonationService } from '../../../services/impersonation.service';
 import { SessionService } from '../../../services/session.service';
 import { lookProviders } from '../../../services/ui-next.testing';
 import { FineLookupInvite } from './fine-lookup-invite';
@@ -14,12 +16,13 @@ const OFF = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' });
 describe('o convite para ligar a busca automática (FineLookupInvite)', () => {
   const get = vi.fn();
 
-  function open({ role = 'OWNER', next = true, unsaved = false } = {}) {
+  function open({ role = 'OWNER', next = true, unsaved = false, support = false } = {}) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         ...lookProviders(next),
         { provide: FineLookupSettingsService, useValue: { get } },
+        { provide: ImpersonationService, useValue: { active: signal(support) } },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => role, getItem: () => null } },
       ],
     });
@@ -46,6 +49,7 @@ describe('o convite para ligar a busca automática (FineLookupInvite)', () => {
   it.each([
     ['o gerente', { role: 'MANAGER' }],
     ['o visual de hoje', { next: false }],
+    ['a sessão de suporte', { support: true }],
   ])('%s não vê nada e não gera pedido', (_who, over) => {
     get.mockReturnValue(of(OFF));
     const { el } = open(over);

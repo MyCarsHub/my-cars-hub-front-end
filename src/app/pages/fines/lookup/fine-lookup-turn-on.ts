@@ -9,14 +9,22 @@ import { isAnswerLost } from '../../../services/record-write';
 import { SameSession, injectSameSession } from '../../../services/still-here';
 import type { FineLookupFrequency, FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { monthlyTotalCents, unitPrice } from './fine-lookup-pricing-copy';
 import { MAX_DAY_OF_MONTH, schedulePayload, scheduleName } from './fine-lookup-schedule';
 
 /** Sem resposta neste tempo, a tela para de esperar e lê a situação. */
 export const TURN_ON_TIMEOUT_MS = 20_000;
 
 /**
- * Por que não deu. `refused`: o servidor recusou. `off`: a resposta se perdeu e a releitura disse
- * que segue desligada. `unknown`: nem a releitura respondeu, então nada se afirma sobre cobrança.
+ * Um pedido sem resposta ainda pode ser gravado depois de a releitura dizer "desligada". Só passado
+ * este tempo, desde o envio, a releitura vale como resposta.
+ */
+export const SETTLED_MS = 60_000;
+
+/**
+ * Por que não deu. `refused`: nada foi enviado, ou o servidor recusou. `unknown`: a resposta se
+ * perdeu e ainda não dá para saber; só cabe conferir. `off`: conferida depois do prazo, segue
+ * desligada, e dá para tentar de novo. Nenhuma frase afirma nada sobre cobrança.
  */
 export interface TurnOnTrouble {
   readonly kind: 'refused' | 'off' | 'unknown';
@@ -30,13 +38,16 @@ export interface TurnOnEvents {
   refreshed(settings: FineLookupSettings): void;
 }
 
-const OFF_TEXT = 'Não foi possível ligar. Nada foi cobrado. Tente de novo.';
-const UNKNOWN_TEXT = 'Não conseguimos confirmar se a busca ligou. Confira antes de tentar de novo.';
+const OFF_TEXT = 'A busca continua desligada. Tente ligar de novo.';
+const UNKNOWN_TEXT = 'Não conseguimos confirmar se a busca ligou. Espere um minuto e confira de novo.';
+const NOT_SENT_TEXT = 'Sem conexão com o servidor. O pedido não foi enviado. Tente de novo.';
+const PRICE_TEXT = 'O valor mudou depois que você abriu esta tela. Confira o novo valor antes de ligar.';
 
 /**
  * Ligar a busca automática, que é paga. Escolher e avançar não enviam nada; só `confirm()`, no passo
- * que mostra o preço, manda o pedido, uma vez por confirmação. Perdida a resposta, a situação é
- * lida de novo antes de dizer qualquer coisa. Precisa de um contexto de injeção.
+ * que mostra o preço, manda o pedido, uma vez por confirmação, e só depois de reler a situação: o
+ * limite que vai junto é o de agora, e o preço tem de ser o que a pessoa viu. Precisa de um
+ * contexto de injeção.
  */
 export class LookupTurnOn {
   private readonly service = inject(FineLookupSettingsService);
@@ -59,6 +70,7 @@ export class LookupTurnOn {
   readonly phase = signal<'idle' | 'busy' | 'done'>('idle');
   readonly trouble = signal<TurnOnTrouble | null>(null);
   readonly locked = computed(() => this.phase() !== 'idle');
+  private sentAt = 0;
 
   /** "Mensal, todo dia 28". */
   readonly plan = computed(() =>
@@ -114,16 +126,41 @@ export class LookupTurnOn {
     if (this.step() !== 'confirm' || this.locked() || this.trouble()?.kind === 'unknown') return;
     this.start();
     const same = this.since();
+    this.service
+      .get()
+      .pipe(timeout(TURN_ON_TIMEOUT_MS), takeUntilDestroyed(this.life))
+      .subscribe({
+        next: (now) => this.send(now, same),
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          if (same()) this.stop({ kind: 'refused', text: NOT_SENT_TEXT });
+        },
+      });
+  }
+
+  private send(now: FineLookupSettings, same: SameSession): void {
+    if (!same()) return;
+    const frequency = this.frequency();
+    if (now.effectiveFrequency !== 'NONE') {
+      this.read(now, same);
+      return;
+    }
+    if (!samePrice(this.settings(), now, frequency)) {
+      this.events.refreshed(now);
+      this.stop({ kind: 'refused', text: PRICE_TEXT });
+      return;
+    }
     const body = {
-      frequency: this.frequency(),
-      manualCapCents: this.settings().manualCapCents,
-      ...schedulePayload(this.frequency(), this.day(), this.weekday()),
+      frequency,
+      manualCapCents: now.manualCapCents,
+      ...schedulePayload(frequency, this.day(), this.weekday()),
     };
+    this.sentAt = Date.now();
     this.service
       .update(body, ownedErrors())
       .pipe(timeout(TURN_ON_TIMEOUT_MS), takeUntilDestroyed(this.life))
       .subscribe({
-        next: (saved) => this.read(saved, same),
+        next: (saved) => this.read(saved, same, { kind: 'off', text: OFF_TEXT }),
         error: (err: unknown) => this.failed(err, same),
       });
   }
@@ -157,7 +194,7 @@ export class LookupTurnOn {
     this.reread(same, { kind: 'refused', text });
   }
 
-  /** `refusal`: o servidor já disse não, e a releitura só atualiza a página atrás. */
+  /** `refusal`: o servidor já respondeu, e a releitura só atualiza a página atrás. */
   private reread(same: SameSession, refusal: TurnOnTrouble | null): void {
     this.service
       .get()
@@ -179,11 +216,20 @@ export class LookupTurnOn {
       return;
     }
     this.events.refreshed(now);
-    this.stop(refusal ?? { kind: 'off', text: OFF_TEXT });
+    const settled = Date.now() - this.sentAt >= SETTLED_MS;
+    this.stop(refusal ?? (settled ? { kind: 'off', text: OFF_TEXT } : { kind: 'unknown', text: UNKNOWN_TEXT }));
   }
 
   private stop(trouble: TurnOnTrouble): void {
     this.trouble.set(trouble);
     this.phase.set('idle');
   }
+}
+
+/** O que a confirmação mostrou ainda é o que o servidor cobra? */
+function samePrice(shown: FineLookupSettings, now: FineLookupSettings, frequency: FineLookupFrequency): boolean {
+  return (
+    unitPrice(shown, frequency) === unitPrice(now, frequency) &&
+    monthlyTotalCents(shown, frequency) === monthlyTotalCents(now, frequency)
+  );
 }

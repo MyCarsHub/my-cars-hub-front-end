@@ -14,6 +14,7 @@ import { BillingAccessService } from '../../services/billing-access.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
+import { ImpersonationService } from '../../services/impersonation.service';
 import { SessionService } from '../../services/session.service';
 import type { DashboardSummaryDto } from '../../types/dashboard.types';
 import type { CompanyAchievements } from '../../types/achievements.types';
@@ -139,6 +140,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
           provide: VEHICLE_LOOKUPS,
           useValue: { fipeCatalog: false, plateLookup: opts.plateLookup ?? false },
         },
+        { provide: ImpersonationService, useValue: { active: signal(false) } },
         {
           provide: SessionService,
           useValue: {

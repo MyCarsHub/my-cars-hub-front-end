@@ -21,6 +21,7 @@ const ON = lookupSettings({ dayOfMonth: 28, nextRunDate: '2026-12-28' });
 
 describe('a busca automática na página Multas (FineLookupBlock)', () => {
   let role: string;
+  let support: boolean;
   let get: () => Observable<FineLookupSettings>;
   const update = vi.fn();
   const toasts = { success: vi.fn(), error: vi.fn(), push: vi.fn() };
@@ -28,6 +29,7 @@ describe('a busca automática na página Multas (FineLookupBlock)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     role = 'OWNER';
+    support = false;
     get = () => of(OFF);
     update.mockImplementation(() => of(ON));
   });
@@ -39,7 +41,7 @@ describe('a busca automática na página Multas (FineLookupBlock)', () => {
       { provide: FineLookupSettingsService, useValue: { get: () => get(), update } },
       { provide: FineLookupService, useValue: { usage: () => of(lookupUsage()) } },
       { provide: SessionService, useValue: session },
-      { provide: ImpersonationService, useValue: { active: signal(false) } },
+      { provide: ImpersonationService, useValue: { active: signal(support) } },
       { provide: NotificationService, useValue: toasts },
       { provide: NotificationFeedService, useValue: { refreshUnreadCount: () => of({ count: 0 }), unread: signal(0) } },
     ]);
@@ -147,14 +149,54 @@ describe('a busca automática na página Multas (FineLookupBlock)', () => {
     const { all, press } = await open();
     await press('[data-lookup-turn-on-open]');
     await press('[data-lookup-next]');
-    get = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+    let reads = 0;
+    get = () => (reads++ ? throwError(() => new HttpErrorResponse({ status: 0 })) : of(OFF));
     await press('[data-lookup-confirm]');
     expect(all('[data-lookup-trouble]')[0].textContent).not.toMatch(/cobrad/i);
     expect(all('[data-lookup-confirm]')).toHaveLength(0);
     get = () => of(OFF);
     await press('[data-lookup-check]');
-    expect(all('[data-lookup-trouble]')[0].textContent).toContain('Nada foi cobrado');
+    expect(all('[data-lookup-trouble]')[0].textContent).not.toMatch(/cobrad/i);
+    expect(all('[data-lookup-confirm]')).toHaveLength(0);
     expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('fechar sem saber se ligou relê a situação: a página não fica com a de antes', async () => {
+    update.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 504 })));
+    const { el, all, press, settle } = await open();
+    await press('[data-lookup-turn-on-open]');
+    await press('[data-lookup-next]');
+    await press('[data-lookup-confirm]');
+    expect(all('[data-lookup-check]')).toHaveLength(1);
+    get = () => of(ON);
+    await press('[data-painted-close]');
+    await vi.waitFor(async () => {
+      await settle();
+      expect(el.querySelector('[data-lookup-line="on"]')).not.toBeNull();
+    }, 3000);
+  });
+
+  it('na sessão de suporte não há controle do dono, nem pelo endereço', async () => {
+    support = true;
+    const off = await open('/lista?buscar=ligar');
+    expect(off.el.querySelector('[data-lookup-line="manager"]')).not.toBeNull();
+    expect(off.all('[data-step], [data-lookup-turn-on-open]')).toHaveLength(0);
+    TestBed.resetTestingModule();
+    get = () => of(ON);
+    const on = await open();
+    expect(await on.menu()).toEqual(['Ver buscas do mês']);
+  });
+
+  it('desligar manda o limite de agora, não o de quando a página abriu', async () => {
+    get = () => of(ON);
+    update.mockImplementation(() => of(OFF));
+    const { menu, press, all, settle } = await open();
+    await menu();
+    await press('[data-lookup-off]');
+    get = () => of({ ...ON, manualCapCents: 12000 });
+    all('[role="alertdialog"] button, [role="dialog"] button').find((b) => b.textContent!.trim() === 'Desligar')!.click();
+    await settle();
+    expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ frequency: 'NONE', manualCapCents: 12000 }), expect.anything());
   });
 
   it('ligada: tudo o que se fazia continua no menu, e desligar pergunta antes', async () => {

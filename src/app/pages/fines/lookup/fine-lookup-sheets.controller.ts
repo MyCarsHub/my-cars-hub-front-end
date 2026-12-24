@@ -10,6 +10,7 @@ import { ImpersonationService } from '../../../services/impersonation.service';
 import { NotificationService } from '../../../services/notification.service';
 import { NotificationFeedService } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { missingRenavam } from '../../../types/fine-lookup-pending-fields';
@@ -55,8 +56,14 @@ export class FineLookupSheetsController {
   /** "Ver como" do admin: a busca é paga pela plataforma e não usa o limite da locadora. */
   readonly platformPaid = inject(ImpersonationService).active;
 
-  /** Só o dono grava (o backend devolve 403 aos outros); o gerente lê. */
-  readonly canEdit = signal(inject(SessionService).getCompanyRoleFromToken() === 'OWNER');
+  private readonly owner = inject(SessionService).getCompanyRoleFromToken() === 'OWNER';
+  private readonly newLook = inject(UiNext).on;
+
+  /**
+   * Só o dono grava (o backend devolve 403 aos outros); o gerente lê. A sessão de suporte se
+   * apresenta como dona, mas não é ela quem assume uma cobrança: no visual novo, só lê.
+   */
+  readonly canEdit = computed(() => this.owner && !(this.newLook() && this.platformPaid()));
 
   /** "Buscar agora": a mesma regra do botão do carro, com o extra disponível no billing. */
   readonly canLookupNow = computed(() => {

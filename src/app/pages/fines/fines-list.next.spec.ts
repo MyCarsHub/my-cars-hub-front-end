@@ -232,6 +232,15 @@ describe('Multas, new look', () => {
     expect(el.querySelector('app-data-list')!.textContent).toContain('Tentar');
   });
 
+  it('with the lookup off in the platform, an empty list is as before, button included', async () => {
+    const { el, settle } = await open('/lista', fines([]), FinesList, true, lookupSettings({ lookupEnabled: false }));
+    await settle();
+    const list = el.querySelector('app-data-list')!;
+    expect(list.textContent).toContain('Nenhuma multa cadastrada.');
+    expect(list.textContent).not.toContain('Pode existir');
+    expect(list.querySelector('a[href="/multas/novo"]')!.textContent!.trim()).toBe('Cadastrar multa');
+  });
+
   it('who may turn the automatic lookup on sees it first, and "Nova multa" gives the orange away', async () => {
     const off = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' });
     const { el, settle } = await open('/lista', fines(), FinesList, true, off);

@@ -121,7 +121,7 @@ import { FineLookupTurnOnSheet } from './fine-lookup-turn-on-sheet';
           [settings]="settings"
           (turnedOn)="onTurnedOn($event)"
           (refreshed)="c.onRefreshed($event)"
-          (closed)="onTurnOnClosed()"
+          (closed)="onTurnOnClosed($event.unsure)"
         />
       }
     }
@@ -132,7 +132,7 @@ import { FineLookupTurnOnSheet } from './fine-lookup-turn-on-sheet';
       confirmLabel="Desligar"
       variant="danger"
       [busy]="off.busy()"
-      (confirmed)="turnOff()"
+      (confirmed)="off.confirm()"
       (cancelled)="off.cancel()"
     />
   `,
@@ -182,19 +182,15 @@ export class FineLookupBlock {
     this.c.onTurnedOn(settings);
   }
 
-  protected onTurnOnClosed(): void {
+  protected onTurnOnClosed(unsure: boolean): void {
     this.c.closeSheet();
+    if (unsure) this.c.load();
     if (!this.justTurnedOn) return;
     this.justTurnedOn = false;
     // O botão que abriu a folha já não existe: o foco vai para a linha que tomou o lugar dele.
     afterNextRender(() => this.host.querySelector<HTMLElement>('#lookup-line-title')?.focus({ preventScroll: true }), {
       injector: this.injector,
     });
-  }
-
-  protected turnOff(): void {
-    const settings = this.c.settings();
-    if (settings) this.off.confirm(settings.manualCapCents);
   }
 
   private dropTurnOnQuery(): void {

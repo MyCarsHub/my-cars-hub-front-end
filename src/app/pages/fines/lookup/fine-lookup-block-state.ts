@@ -141,13 +141,17 @@ export function canTurnOn(settings: FineLookupSettings | null | undefined, owner
 const MAY_MISS = 'Multa em prazo de defesa e algumas de prefeitura podem não aparecer.';
 const MAY_EXIST = 'Pode existir multa que ainda não aparece aqui.';
 
-/** A lista sem nenhuma multa e sem filtro. Só afirma da busca o que foi lido. */
+/**
+ * A lista sem nenhuma multa e sem filtro. Só afirma da busca o que foi lido. `null`: o Buscador está
+ * desligado na plataforma, e a lista fica com a frase e o botão de sempre.
+ */
 export function lookupEmpty(
   block: LookupBlock,
   usage: FineLookupUsage | null,
-): Required<DataListNote> {
+): Required<DataListNote> | null {
+  if (block.kind === 'hidden') return null;
   if (block.kind === 'on') return { icon: 'alert', title: 'Nenhuma multa encontrada', text: searchedText(block.settings, usage) };
-  const known = block.kind !== 'loading' && block.kind !== 'failed' && block.kind !== 'hidden';
+  const known = block.kind !== 'loading' && block.kind !== 'failed';
   return {
     icon: 'alert',
     title: 'Nenhuma multa cadastrada',

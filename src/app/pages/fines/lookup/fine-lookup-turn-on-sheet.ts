@@ -165,7 +165,7 @@ const SHEET_LEAVES_MS = 500;
       </app-painted-sheet>
     }
     @if (scene(); as saved) {
-      <app-fine-lookup-on-scene [settings]="saved" (closed)="closed.emit()" />
+      <app-fine-lookup-on-scene [settings]="saved" (closed)="closed.emit({ unsure: false })" />
     }
   `,
   styles: `
@@ -179,7 +179,8 @@ export class FineLookupTurnOnSheet {
   /** Está ligada, e esta é a situação que o servidor devolveu. */
   readonly turnedOn = output<FineLookupSettings>();
   readonly refreshed = output<FineLookupSettings>();
-  readonly closed = output<void>();
+  /** `unsure`: fechou sem saber se ligou, e quem abriu relê a situação. */
+  readonly closed = output<{ readonly unsure: boolean }>();
 
   protected readonly nothingNow = brlFromCents(0);
   protected readonly flow = new LookupTurnOn(
@@ -254,7 +255,7 @@ export class FineLookupTurnOnSheet {
 
   protected onSheetClosed(): void {
     this.sheetGone.set(true);
-    if (!this.scene()) this.closed.emit();
+    if (!this.scene()) this.closed.emit({ unsure: this.flow.trouble()?.kind === 'unknown' });
   }
 
   private onAnswered(settings: FineLookupSettings): void {

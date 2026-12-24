@@ -9,7 +9,7 @@ import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
-import { TURN_ON_TIMEOUT_MS, LookupTurnOn } from './fine-lookup-turn-on';
+import { SETTLED_MS, TURN_ON_TIMEOUT_MS, LookupTurnOn } from './fine-lookup-turn-on';
 import { lookupSettings } from './fine-lookup.testing';
 
 const OFF = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE', manualCapCents: 7300 });
@@ -73,38 +73,57 @@ describe('ligar a busca automática (LookupTurnOn)', () => {
   });
 
   it.each([0, 500, 503])('resposta perdida (%s) e a releitura diz ligada: é sucesso', (status) => {
-    get.mockImplementation(() => of(ON));
     const f = flow();
     f.next();
     f.confirm();
+    get.mockImplementation(() => of(ON));
     put.error(lost(status));
     expect(f.trouble()).toBeNull();
     expect(answered).toHaveBeenCalledExactlyOnceWith(ON);
     expect(update).toHaveBeenCalledTimes(1);
   });
 
-  it('servidor mudo: desiste, relê, e só então diz que nada foi cobrado; a escolha fica', () => {
-    const read = new Subject<FineLookupSettings>();
-    get.mockImplementation(() => read);
+  it.each([0, 502, 504])('resposta perdida (%s) e a releitura diz desligada: o pedido ainda pode entrar, nada se afirma', (status) => {
+    const f = flow();
+    f.next();
+    f.confirm();
+    put.error(lost(status));
+    expect(f.trouble()?.kind).toBe('unknown');
+    expect(f.trouble()?.text).not.toMatch(/cobrad/);
+    f.confirm();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('servidor mudo: relê e não conclui; conferir cedo segue sem saber, e só depois do prazo libera tentar', () => {
     const f = flow();
     f.choose('BIWEEKLY');
     f.next();
     f.confirm();
+    const read = new Subject<FineLookupSettings>();
+    get.mockImplementation(() => read);
     vi.advanceTimersByTime(TURN_ON_TIMEOUT_MS + 1);
-    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(2);
     expect([f.trouble(), f.locked()]).toEqual([null, true]);
     read.next(OFF);
     read.complete();
-    expect(f.trouble()).toEqual({ kind: 'off', text: 'Não foi possível ligar. Nada foi cobrado. Tente de novo.' });
+    expect(f.trouble()?.kind).toBe('unknown');
+    get.mockImplementation(() => of(OFF));
+    f.checkAgain();
+    expect(f.trouble()?.kind).toBe('unknown');
+    vi.advanceTimersByTime(SETTLED_MS);
+    f.checkAgain();
+    expect(f.trouble()?.kind).toBe('off');
+    expect(f.trouble()?.text).not.toMatch(/cobrad/);
+    expect(update).toHaveBeenCalledTimes(1);
     expect([f.frequency(), f.step(), f.locked()]).toEqual(['BIWEEKLY', 'confirm', false]);
     expect(refreshed).toHaveBeenCalledWith(OFF);
   });
 
   it('nem a releitura respondeu: diz que não confirmou e oferece conferir, sem mandar de novo', () => {
-    get.mockImplementation(() => throwError(() => lost()));
     const f = flow();
     f.next();
     f.confirm();
+    get.mockImplementation(() => throwError(() => lost()));
     put.error(lost());
     expect(f.trouble()?.kind).toBe('unknown');
     expect(f.trouble()?.text).not.toMatch(/cobrad/);
@@ -127,6 +146,57 @@ describe('ligar a busca automática (LookupTurnOn)', () => {
     expect(f.trouble()).toEqual({ kind: 'refused', text: 'Há um pagamento em atraso.' });
     expect(refreshed).toHaveBeenCalledWith(OFF);
     expect(answered).not.toHaveBeenCalled();
+  });
+
+  it('o limite que vai é o de agora, não o de quando a página abriu', () => {
+    get.mockImplementation(() => of({ ...OFF, manualCapCents: 12000 }));
+    const f = flow();
+    f.next();
+    f.confirm();
+    expect(update.mock.calls[0][0]).toMatchObject({ frequency: 'MONTHLY', manualCapCents: 12000 });
+  });
+
+  it('sem conseguir ler antes, nada é enviado, e dá para tentar de novo', () => {
+    get.mockImplementation(() => throwError(() => lost()));
+    const f = flow();
+    f.next();
+    f.confirm();
+    expect(update).not.toHaveBeenCalled();
+    expect(f.trouble()?.kind).toBe('refused');
+    get.mockImplementation(() => of(OFF));
+    f.confirm();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('o preço mudou depois de a tela abrir: mostra o novo e pede outra confirmação', () => {
+    const dearer = { ...OFF, estimatedMonthlyCents: { ...OFF.estimatedMonthlyCents, MONTHLY: 9999 } } as FineLookupSettings;
+    get.mockImplementation(() => of(dearer));
+    const f = flow();
+    f.next();
+    f.confirm();
+    expect(update).not.toHaveBeenCalled();
+    expect(refreshed).toHaveBeenCalledWith(dearer);
+    expect(f.trouble()?.text).toMatch(/valor mudou/);
+  });
+
+  it('já ligada por outra pessoa: não grava por cima', () => {
+    get.mockImplementation(() => of(ON));
+    const f = flow();
+    f.next();
+    f.confirm();
+    expect(update).not.toHaveBeenCalled();
+    expect(answered).toHaveBeenCalledExactlyOnceWith(ON);
+  });
+
+  it('trocou de empresa durante a leitura de antes: não envia para a outra', () => {
+    const read = new Subject<FineLookupSettings>();
+    get.mockImplementation(() => read);
+    const f = flow();
+    f.next();
+    f.confirm();
+    company = 'c-2';
+    read.next(OFF);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('trocou de empresa no meio: a resposta da outra não age nesta', () => {

@@ -12,7 +12,8 @@ import type { FineLookupSettings } from '../../../types/fine-lookup-settings.typ
 import { TURN_ON_TIMEOUT_MS } from './fine-lookup-turn-on';
 
 /**
- * Desligar a busca automática, depois da pergunta. O limite do "Buscar agora" segue como estava.
+ * Desligar a busca automática, depois da pergunta. O limite do "Buscar agora" segue como está agora
+ * no servidor, relido antes de gravar.
  * Resposta perdida: a situação é lida de novo antes de dizer qualquer coisa. Precisa de um contexto
  * de injeção.
  */
@@ -36,10 +37,29 @@ export class LookupTurnOff {
     if (!this.busy()) this.asking.set(false);
   }
 
-  confirm(manualCapCents: number): void {
+  confirm(): void {
     if (!this.asking() || this.busy()) return;
     this.busy.set(true);
     const same = this.since();
+    this.service
+      .get()
+      .pipe(timeout(TURN_ON_TIMEOUT_MS), takeUntilDestroyed(this.life))
+      .subscribe({
+        next: (now) => {
+          if (!same()) return;
+          if (now.frequency === 'NONE') this.settle(now);
+          else this.send(now.manualCapCents, same);
+        },
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          if (!same()) return;
+          this.finish();
+          this.toasts.error('Não foi possível desligar a busca. Tente de novo.');
+        },
+      });
+  }
+
+  private send(manualCapCents: number, same: () => boolean): void {
     const body = { frequency: 'NONE', manualCapCents, dayOfMonth: null, weekday: null } as const;
     this.service
       .update(body, ownedErrors())
@@ -64,7 +84,7 @@ export class LookupTurnOff {
       .get()
       .pipe(timeout(TURN_ON_TIMEOUT_MS), takeUntilDestroyed(this.life))
       .subscribe({
-        next: (now) => same() && this.settle(now),
+        next: (now) => same() && this.settle(now, 'A busca ainda aparece ligada. Espere um minuto, recarregue a página e confira.'),
         error: (err: unknown) => {
           this.apiErrors.claim(err);
           if (!same()) return;
@@ -74,11 +94,11 @@ export class LookupTurnOff {
       });
   }
 
-  private settle(now: FineLookupSettings): void {
+  private settle(now: FineLookupSettings, stillOn = 'A busca continua ligada. Tente desligar de novo.'): void {
     this.read(now);
     this.finish();
     if (now.frequency === 'NONE') this.toasts.success('Busca automática desligada.');
-    else this.toasts.error('A busca continua ligada. Tente desligar de novo.');
+    else this.toasts.error(stillOn);
   }
 
   private finish(): void {

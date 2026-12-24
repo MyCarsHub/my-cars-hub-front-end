@@ -66,11 +66,15 @@ describe('a lista vazia diz o que se sabe', () => {
       title: 'Nenhuma multa encontrada',
       text: 'Última busca em 21/12, próxima em 28/12. Multa em prazo de defesa e algumas de prefeitura podem não aparecer.',
     });
-    expect(lookupEmpty(block, lookupUsage({ lastRun: null })).text).toBe('A primeira busca é em 28/12.');
+    expect(lookupEmpty(block, lookupUsage({ lastRun: null }))?.text).toBe('A primeira busca é em 28/12.');
     // Sem o uso do mês não se sabe se já houve busca.
-    expect(lookupEmpty(block, null).text).toBe(
+    expect(lookupEmpty(block, null)?.text).toBe(
       'Próxima busca em 28/12. Multa em prazo de defesa e algumas de prefeitura podem não aparecer.',
     );
+  });
+
+  it('sem o Buscador na plataforma a página não fala dele: volta a frase e o botão de sempre', () => {
+    expect(lookupEmpty(lookupBlock(lookupSettings({ ...OFF, lookupEnabled: false }), true), null)).toBeNull();
   });
 
   it('desligada avisa que pode haver multa; sem saber da busca, não afirma nada dela', () => {
@@ -80,7 +84,7 @@ describe('a lista vazia diz o que se sabe', () => {
       text: 'Nenhuma busca automática está ligada. Pode existir multa que ainda não aparece aqui.',
     });
     for (const unknown of [undefined, null]) {
-      expect(lookupEmpty(lookupBlock(unknown, true), null).text).toBe('Pode existir multa que ainda não aparece aqui.');
+      expect(lookupEmpty(lookupBlock(unknown, true), null)?.text).toBe('Pode existir multa que ainda não aparece aqui.');
     }
   });
 });
