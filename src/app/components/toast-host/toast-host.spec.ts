@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { afterEach, describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ToastHost } from './toast-host';
 import { NotificationService } from '../../services/notification.service';
@@ -121,6 +121,19 @@ describe('ToastHost', () => {
       const before = calls.length;
       sheetOpens();
       expect(calls.length).toBeGreaterThan(before);
+    });
+
+    it.each([
+      { name: 'visual novo: sobe e sai para baixo', next: true, reduced: false, move: 'next' },
+      { name: 'visual novo com movimento reduzido: parado', next: true, reduced: true, move: 'still' },
+      { name: 'visual de hoje: como sempre', next: false, reduced: false, move: null },
+    ])('$name', ({ next, reduced, move }) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+      document.documentElement.classList.toggle('ui-next', next);
+      notifications.push('info', 'Salvo', 0);
+      fixture.detectChanges();
+      expect(fixture.componentInstance['toasts']()[0].move).toBe(move);
+      vi.unstubAllGlobals();
     });
 
     it('sem aviso na tela, folha nenhuma mexe nele', () => {
