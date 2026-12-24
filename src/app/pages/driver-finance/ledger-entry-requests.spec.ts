@@ -204,14 +204,14 @@ describe.each(LOOKS)('o que o lançamento envia, $look', ({ next }) => {
   if (!next) return;
 
   it('o motorista escolhe o dia: ontem, ou outro dia no calendário', () => {
-    const success = vi.spyOn(TestBed.inject(NotificationService), 'success');
+    const toasts = TestBed.inject(NotificationService).notifications;
     fixture.componentInstance.sheet().openCreate('INCOME');
     fixture.detectChanges();
     type(AMOUNT, '210,00');
     press('[data-testid="day-yesterday"]');
     press('[data-action="save"]');
     expect(source.created[0].date).toBe('2026-10-09');
-    expect(success).toHaveBeenCalledWith('Ganho de R$ 210,00 lançado em 09/10.');
+    expect(toasts().map((t) => t.message)).toEqual(['Ganho de R$ 210,00 lançado em 09/10.']);
   });
 
   it('editar mostra o dia do lançamento e deixa corrigir', () => {
