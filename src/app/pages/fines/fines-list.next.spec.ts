@@ -5,7 +5,15 @@ import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DockStore } from '../../components/core/dock/dock.store';
-import { dialogButtons, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
+import {
+  confirmDialog,
+  dialogButtons,
+  expectAnswerAfterLeaving,
+  expectListRecipe,
+  expectOwnedErrors,
+  expectTabsWithoutCounts,
+  openListPage,
+} from '../../components/lists/list-page.testing';
 import { DriverService } from '../../services/driver.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import { FinesService } from '../../services/fines.service';
@@ -45,7 +53,7 @@ function fines(rows: unknown[] = FINES) {
 @Component({ imports: [FinesList], template: '<app-fines-list vehicleIdPrefilter="v1" />' })
 class OneCar {}
 
-async function open(url = '/lista', service = fines(), page: typeof FinesList | typeof OneCar = FinesList) {
+async function open(url = '/lista', service = fines(), page: typeof FinesList | typeof OneCar = FinesList, newLook = true) {
   const notify = { push: vi.fn(), success: vi.fn(), error: vi.fn() };
   const opened = await openListPage(page, url, [
     { provide: FinesService, useValue: service },
@@ -53,7 +61,7 @@ async function open(url = '/lista', service = fines(), page: typeof FinesList | 
     { provide: VehiclesService, useValue: { list: () => of({ content: CARS }), getOne: () => of({ id: 'v1', ownerId: null }), getGerenciaSummary: () => of({ fines: { openCount: 2, openAmountCents: 26032 } }) } },
     { provide: DriverService, useValue: { list: () => of({ content: [{ id: 'd1', name: 'CARLOS MENEZES' }] }) } },
     { provide: NotificationService, useValue: notify },
-  ]);
+  ], newLook);
   return { ...opened, service, notify };
 }
 
@@ -158,6 +166,50 @@ describe('Multas, new look', () => {
     await settle();
     expect(el.textContent).toContain('A multa pode ter sido excluída.');
     expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  const removing = async () => {
+    const opened = await open();
+    await opened.pick(0, 'Excluir');
+    await confirmDialog(opened, 'Excluir');
+    return { opened, notify: opened.notify, answer: opened.service.remove.mock.results[0].value as Subject<unknown> };
+  };
+
+  it('an answer that comes after leaving is told with the name of the fine, or does nothing', () =>
+    expectAnswerAfterLeaving(removing, /^Multa Avanço de sinal, de .*pode ter sido excluída/));
+
+  it('after a delete the list and its numbers are read again', async () => {
+    const { opened, answer } = await removing();
+    const { service } = opened;
+    service.list.mockClear();
+    service.summary.mockClear();
+    service.query.mockClear();
+    answer.next(undefined);
+    answer.complete();
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(service.summary).toHaveBeenCalledTimes(1);
+    expect(service.query).toHaveBeenCalled();
+  });
+
+  it.each(['gravidade=MEDIA', 'veiculo=v1', 'de=2026-01-01'])('%s: the tabs show no count', async (filter) => {
+    expectTabsWithoutCounts((await open(`/lista?${filter}`)).el);
+  });
+
+  it('a number that fails has its own dash, never a notice', async () => {
+    const { service } = await open();
+    expectOwnedErrors(service.query);
+  });
+
+  it("today's look never asks for the numbers of the new one, not even after a delete", async () => {
+    const { harness, service } = await open('/lista', fines(), FinesList, false);
+    const page = harness.routeDebugElement!.componentInstance as unknown as { askDelete(f: unknown): void; confirmDelete(): void };
+    page.askDelete(FINES[0]);
+    page.confirmDelete();
+    const answer = service.remove.mock.results[0].value as Subject<void>;
+    answer.next();
+    answer.complete();
+    expect(service.list).toHaveBeenCalledTimes(2);
+    expect(service.query).not.toHaveBeenCalled();
   });
 
   it('empty, no match and error are three different things', async () => {

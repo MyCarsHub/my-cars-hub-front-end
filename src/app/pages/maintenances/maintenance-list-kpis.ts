@@ -1,4 +1,4 @@
-import { Observable, map, of, shareReplay } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 
 import { type ListKpis, partsOf } from '../../components/lists/list-kpis/list-kpis';
 import { MAX_BLOCKS } from '../../components/kpi-card/kpi-drawing';
@@ -6,7 +6,7 @@ import type { DashboardService } from '../../services/dashboard.service';
 import { ownedErrors } from '../../services/http-errors.context';
 import type { MaintenancesService } from '../../services/maintenances.service';
 import type { GerenciaSummary } from '../../types/gerencia-summary.types';
-import type { MaintenanceFilters, MaintenanceStatus } from '../../types/maintenance.types';
+import type { MaintenanceStatus } from '../../types/maintenance.types';
 import { nearDay } from '../../utils/near-day';
 
 export type MaintenanceTab = MaintenanceStatus | '';
@@ -24,58 +24,60 @@ export type MaintenanceDay = 'inProgress' | 'scheduled' | 'done' | 'next';
 
 type Queries = Pick<MaintenancesService, 'query'>;
 
-const one = (service: Queries, filters: MaintenanceFilters) =>
-  service.query({ ...filters, page: 0, size: 1 }, ownedErrors());
+/** Um carro, com o resumo dele; ou a empresa, com o painel (`null` = o gasto não é pedido de novo). */
+export type MaintenanceScope =
+  | { readonly id: string; readonly summary: Observable<GerenciaSummary> }
+  | { readonly dashboard: Pick<DashboardService, 'loadOverview'> | null };
 
-/** O resumo de um carro, pedido uma vez só para os números e os dias. */
-export interface MaintenanceCar {
-  readonly id: string;
-  readonly summary: Observable<GerenciaSummary>;
+export interface MaintenanceSources {
+  readonly totals: Partial<Record<MaintenanceTotal, Observable<number | null>>>;
+  readonly days: Partial<Record<MaintenanceDay, Observable<string | null>>>;
 }
 
-/** As contagens são o total da listagem com cada situação; o dinheiro vem de quem já o calcula. */
-export function maintenanceTotalSources(
-  service: Queries,
-  dashboard: Pick<DashboardService, 'loadOverview'>,
-  car?: MaintenanceCar,
-): Record<MaintenanceTotal, Observable<number | null>> {
-  const count = (status: MaintenanceTab): Observable<number | null> =>
-    one(service, { vehicleId: car?.id, status }).pipe(map((res) => res.total ?? null));
-  return {
-    '': count(''),
-    IN_PROGRESS: count('IN_PROGRESS'),
-    SCHEDULED: count('SCHEDULED'),
-    DONE: count('DONE'),
-    CANCELED: count('CANCELED'),
-    open: car ? car.summary.pipe(map((s) => s.maintenances?.openCount ?? null)) : of(null),
-    spentCents: car
-      ? car.summary.pipe(map((s) => s.finance?.totalMaintenanceExpenseCents ?? null))
-      : dashboard
-          .loadOverview(undefined, undefined, ownedErrors())
-          .pipe(map((s) => s?.finance?.maintenanceExpenseCents ?? null)),
+/**
+ * As contagens são o total da listagem com cada situação; o dinheiro vem de quem já o calcula. O
+ * dia de cada cartão é o da primeira da situação na ordem pedida: a mesma resposta dá a contagem
+ * e o dia, então cada situação é pedida uma vez só.
+ */
+export function maintenanceSources(service: Queries, scope: MaintenanceScope): MaintenanceSources {
+  const car = 'id' in scope ? scope : null;
+  const ask = (status: MaintenanceTab, sort?: string) =>
+    service
+      .query({ vehicleId: car?.id, status, sort, page: 0, size: 1 }, ownedErrors())
+      .pipe(shareReplay({ bufferSize: 1, refCount: true }));
+  const count = (answer: ReturnType<typeof ask>) => answer.pipe(map((res) => res.total ?? null));
+  const day = (answer: ReturnType<typeof ask>) =>
+    answer.pipe(map((res) => res.content?.[0]?.serviceDate ?? null));
+
+  const inProgress = ask('IN_PROGRESS', 'service_date_asc');
+  const scheduled = ask('SCHEDULED', 'service_date_asc');
+  // Da empresa, "desde" quando; de um carro, a última.
+  const done = ask('DONE', car ? 'service_date_desc' : 'service_date_asc');
+  const totals = {
+    '': count(ask('')),
+    IN_PROGRESS: count(inProgress),
+    SCHEDULED: count(scheduled),
+    DONE: count(done),
+    CANCELED: count(ask('CANCELED')),
   };
-}
-
-/** O dia que cada cartão conta: a primeira da situação, na ordem da data do serviço. */
-export function maintenanceDaySources(
-  service: Queries,
-  car?: MaintenanceCar,
-): Record<MaintenanceDay, Observable<string | null>> {
-  const first = (status: MaintenanceStatus, sort: string): Observable<string | null> =>
-    one(service, { vehicleId: car?.id, status, sort }).pipe(
-      map((res) => res.content?.[0]?.serviceDate ?? null),
-    );
+  if ('id' in scope) {
+    const own = scope.summary.pipe(shareReplay({ bufferSize: 1, refCount: true }));
+    return {
+      totals: {
+        ...totals,
+        open: own.pipe(map((s) => s.maintenances?.openCount ?? null)),
+        spentCents: own.pipe(map((s) => s.finance?.totalMaintenanceExpenseCents ?? null)),
+      },
+      days: { done: day(done), next: own.pipe(map((s) => s.maintenances?.nextServiceDate ?? null)) },
+    };
+  }
+  const spent = scope.dashboard
+    ?.loadOverview(undefined, undefined, ownedErrors())
+    .pipe(map((s) => s?.finance?.maintenanceExpenseCents ?? null));
   return {
-    inProgress: car ? of(null) : first('IN_PROGRESS', 'service_date_asc'),
-    scheduled: car ? of(null) : first('SCHEDULED', 'service_date_asc'),
-    // Da empresa, "desde" quando; de um carro, a última.
-    done: first('DONE', car ? 'service_date_desc' : 'service_date_asc'),
-    next: car ? car.summary.pipe(map((s) => s.maintenances?.nextServiceDate ?? null)) : of(null),
+    totals: spent ? { ...totals, spentCents: spent } : totals,
+    days: { inProgress: day(inProgress), scheduled: day(scheduled), done: day(done) },
   };
-}
-
-export function carOf(id: string, summary: Observable<GerenciaSummary>): MaintenanceCar {
-  return { id, summary: summary.pipe(shareReplay({ bufferSize: 1, refCount: true })) };
 }
 
 export function maintenanceKpis(
@@ -123,11 +125,12 @@ export function maintenanceKpis(
     },
     {
       key: 'spent',
-      label: 'Gasto',
+      // Conta também a agendada e a em andamento com data de serviço no período.
+      label: 'Manutenções',
       icon: 'money',
       value: total('spentCents'),
       format: 'brl-cents',
-      detail: 'Últimos 30 dias',
+      detail: 'Últimos 30 dias, pela empresa',
     },
   ];
 }
@@ -169,7 +172,7 @@ export function carMaintenanceKpis(
     },
     {
       key: 'spent',
-      label: 'Gasto',
+      label: 'Manutenções',
       icon: 'money',
       value: total('spentCents'),
       format: 'brl-cents',

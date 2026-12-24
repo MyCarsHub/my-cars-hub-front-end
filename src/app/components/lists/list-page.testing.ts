@@ -1,20 +1,24 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { EnvironmentProviders, Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { expect } from 'vitest';
+import type { Subject } from 'rxjs';
+import { type Mock, expect } from 'vitest';
 
-import { provideUiNextOn } from '../../services/ui-next.testing';
+import { lookProviders } from '../../services/ui-next.testing';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 
-/** Test: opens a list page with the new look on, at `url` ("/lista?status=PAID"). */
+/** Test: opens a list page at `url` ("/lista?status=PAID"), with the new look on unless `newLook` is false. */
 export async function openListPage(
   page: Type<unknown>,
   url: string,
   providers: (Provider | EnvironmentProviders)[],
+  newLook = true,
 ) {
   TestBed.configureTestingModule({
     providers: [
-      provideUiNextOn(),
+      ...lookProviders(newLook),
       provideRouter([
         { path: 'lista', component: page },
         { path: '**', children: [] },
@@ -55,9 +59,62 @@ export async function openListPage(
   };
 }
 
+export type OpenedList = Awaited<ReturnType<typeof openListPage>>;
+
 /** The buttons of the dialog that is open. */
 export function dialogButtons(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button, [role="dialog"] button')];
+}
+
+/** Presses `words` in the open dialog. */
+export async function confirmDialog(opened: OpenedList, words: string): Promise<void> {
+  dialogButtons()
+    .find((b) => b.textContent!.trim() === words)!
+    .click();
+  await opened.settle();
+}
+
+/**
+ * The guard of a write (`RecordWrites.answer`): the person left the list before the answer. A lost
+ * one is told once, with the name of the record; a good one does nothing on the page of now.
+ * `send`: opens the list, confirms the action and gives the request on its way.
+ */
+export async function expectAnswerAfterLeaving(
+  send: () => Promise<{
+    opened: OpenedList;
+    notify: { success: Mock; error: Mock };
+    answer: Subject<unknown>;
+  }>,
+  told: RegExp,
+): Promise<void> {
+  const lost = await send();
+  await lost.opened.harness.navigateByUrl('/outra');
+  lost.answer.error(new HttpErrorResponse({ status: 0 }));
+  expect(lost.notify.error).toHaveBeenCalledTimes(1);
+  expect(lost.notify.error.mock.calls[0][0]).toMatch(told);
+
+  TestBed.resetTestingModule();
+  const good = await send();
+  await good.opened.harness.navigateByUrl('/outra');
+  good.answer.next(undefined);
+  good.answer.complete();
+  expect(good.notify.success).not.toHaveBeenCalled();
+}
+
+/** Every request behind the numbers has its failure owned: a dash, never a notice for each. */
+export function expectOwnedErrors(query: Mock): void {
+  expect(query).toHaveBeenCalled();
+  for (const args of query.mock.calls) {
+    const context: unknown = args.at(-1);
+    expect(context instanceof HttpContext && context.get(OWNED_HTTP_ERRORS)).toBe(true);
+  }
+}
+
+/** Beside a list with another filter on, the counts of the tabs would lie. */
+export function expectTabsWithoutCounts(el: HTMLElement): void {
+  const tabs = [...el.querySelectorAll('app-filter-chip-group button')];
+  expect(tabs.length).toBeGreaterThan(1);
+  expect(tabs.map((b) => b.textContent).join(' ')).not.toMatch(/\d/);
 }
 
 function buttonNamed(el: ParentNode, scope: string, words: string): HTMLElement {

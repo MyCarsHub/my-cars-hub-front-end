@@ -4,7 +4,15 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dialogButtons, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
+import {
+  confirmDialog,
+  dialogButtons,
+  expectAnswerAfterLeaving,
+  expectListRecipe,
+  expectOwnedErrors,
+  expectTabsWithoutCounts,
+  openListPage,
+} from '../../components/lists/list-page.testing';
 import { NotificationService } from '../../services/notification.service';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -45,7 +53,7 @@ function incidents(rows: unknown[] = ROWS, summary: object = SUMMARY) {
   };
 }
 
-async function open(url = '/lista', service = incidents()) {
+async function open(url = '/lista', service = incidents(), newLook = true) {
   const notify = { push: vi.fn(), success: vi.fn(), error: vi.fn() };
   const opened = await openListPage(IncidentsList, url, [
     { provide: VehicleIncidentsService, useValue: service },
@@ -57,7 +65,7 @@ async function open(url = '/lista', service = incidents()) {
       },
     },
     { provide: NotificationService, useValue: notify },
-  ]);
+  ], newLook);
   return { ...opened, service, notify };
 }
 
@@ -146,6 +154,67 @@ describe('Sinistros, new look', () => {
     await settle();
     expect(el.textContent).toContain('O sinistro pode ter sido excluído.');
     expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  const removing = async () => {
+    const opened = await open();
+    await opened.pick(0, 'Excluir');
+    await confirmDialog(opened, 'Excluir');
+    return { opened, notify: opened.notify, answer: opened.service.remove.mock.results[0].value as Subject<unknown> };
+  };
+
+  it('an answer that comes after leaving is told with the day of the incident, or does nothing', () =>
+    expectAnswerAfterLeaving(removing, /^Sinistro de 07\/12: .*pode ter sido excluído/));
+
+  it('after a delete the list and its numbers are read again', async () => {
+    const { opened, answer } = await removing();
+    const { service } = opened;
+    service.list.mockClear();
+    service.summary.mockClear();
+    service.query.mockClear();
+    answer.next(undefined);
+    answer.complete();
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(service.summary).toHaveBeenCalledTimes(1);
+    expect(service.query).toHaveBeenCalled();
+  });
+
+  it.each(['tipo=THEFT', 'seguro=DENIED', 'de=2026-01-01'])('%s: the tabs show no count', async (filter) => {
+    const { el, service } = await open(`/lista?${filter}`);
+    expectTabsWithoutCounts(el);
+    expectOwnedErrors(service.query);
+  });
+
+  it("today's look never asks for the numbers of the new one, not even after a delete", async () => {
+    const { harness, service } = await open('/lista', incidents(), false);
+    const page = harness.routeDebugElement!.componentInstance as unknown as { askDelete(i: unknown): void; confirmDelete(): void };
+    page.askDelete(ROWS[0]);
+    page.confirmDelete();
+    const answer = service.remove.mock.results[0].value as Subject<void>;
+    answer.next();
+    answer.complete();
+    expect(service.list).toHaveBeenCalledTimes(2);
+    expect(service.query).not.toHaveBeenCalled();
+    expect(service.summary).not.toHaveBeenCalled();
+  });
+
+  it('one car in the address: the cards and the tabs count that car, never the company', async () => {
+    const { el, kpi, tab, service, settle } = await open(`/lista?vehicleId=${SOLD}`);
+    expect(service.summary).not.toHaveBeenCalled();
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === SOLD)).toBe(true);
+    expect([...el.querySelectorAll('[data-kpi]')].map((c) => c.getAttribute('data-kpi'))).toEqual([
+      'inRepair', 'resolved', 'open', 'writtenOff',
+    ]);
+    expect(kpi('inRepair').textContent).toMatch(/1.*De 2 deste carro/s);
+    expect(tab('Resolvidos').textContent).toContain('1');
+
+    // Back to every car: the numbers of the company, asked again.
+    service.query.mockClear();
+    el.querySelector<HTMLElement>('[data-vehicle-filter-clear]')!.click();
+    await settle();
+    expect(service.summary).toHaveBeenCalledTimes(1);
+    expect(service.query.mock.calls.every(([f]) => f.vehicleId === undefined)).toBe(true);
+    expect(kpi('estimated').textContent).toContain('3.800');
   });
 
   it('empty, no match and error are three different things', async () => {

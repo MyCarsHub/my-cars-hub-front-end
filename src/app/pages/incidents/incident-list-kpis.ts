@@ -1,6 +1,7 @@
 import { Observable, map, of, shareReplay } from 'rxjs';
 
-import { type ListKpis, partsOf } from '../../components/lists/list-kpis/list-kpis';
+import type { IconName } from '../../components/core/icon/icon-set';
+import { type ListKpi, type ListKpis, partsOf } from '../../components/lists/list-kpis/list-kpis';
 import { MAX_BLOCKS } from '../../components/kpi-card/kpi-drawing';
 import { ownedErrors } from '../../services/http-errors.context';
 import type { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
@@ -25,7 +26,8 @@ export type IncidentTotal = IncidentTab | 'estimatedCents' | 'actualCents' | 'fi
 
 /**
  * As contagens são o total da listagem com cada situação; o dinheiro e o seguro vêm do resumo do
- * servidor. O resumo é da empresa inteira: na lista travada num carro ele não é pedido.
+ * servidor. O resumo é da empresa inteira: na lista de um carro ele não é pedido, e os cartões são
+ * só as contagens dele (`carIncidentKpis`).
  */
 export function incidentTotalSources(
   service: Pick<VehicleIncidentsService, 'query' | 'summary'>,
@@ -93,5 +95,27 @@ export function incidentKpis(total: (key: IncidentTotal) => number | null): List
       detail:
         filed === null ? null : filed === 0 ? 'Nenhum seguro acionado' : `${filed} com seguro acionado`,
     },
+  ];
+}
+
+/** Os cartões da lista de um carro só: o servidor não tem o dinheiro por carro, só as contagens. */
+export function carIncidentKpis(total: (key: IncidentTotal) => number | null): ListKpis {
+  const all = total('');
+  const card = (key: string, label: string, icon: IconName, tab: IncidentTab): ListKpi => {
+    const n = total(tab);
+    return {
+      key,
+      label,
+      icon,
+      value: n,
+      detail: n === null || all === null ? null : all === 0 ? 'Nenhum sinistro' : `De ${all} deste carro`,
+      parts: all !== null && all <= MAX_BLOCKS ? partsOf(n, all) : null,
+    };
+  };
+  return [
+    card('inRepair', 'Em reparo', 'alert', 'IN_REPAIR'),
+    card('resolved', 'Resolvidos', 'check', 'RESOLVED'),
+    card('open', 'Em aberto', 'clock', 'OPEN'),
+    card('writtenOff', 'Perda total', 'car', 'WRITTEN_OFF'),
   ];
 }

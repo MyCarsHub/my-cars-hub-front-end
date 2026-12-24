@@ -61,7 +61,7 @@
       [page]="page()"
       [totalPages]="totalPages()"
       [total]="total()"
-      (removed)="deleting.set($event)"
+      (removed)="removal.ask($event)"
       (pageChange)="goTo($event)"
       (retry)="load()"
       (clearFilters)="clearFilters()"
@@ -74,12 +74,12 @@
 </app-default-page-layout>
 
 <app-confirm-dialog
-  [open]="deleting() !== null"
+  [open]="removal.record() !== null"
   title="Excluir gasto"
   message="Tem certeza que deseja excluir este gasto? Ele sai de Despesas do mês e o Lucro sobe o mesmo valor. Não dá para desfazer."
   confirmLabel="Excluir"
   variant="danger"
-  [busy]="deletingBusy()"
-  (confirmed)="confirmDelete()"
-  (cancelled)="cancelDelete()"
+  [busy]="removal.busy()"
+  (confirmed)="removal.confirm()"
+  (cancelled)="removal.cancel()"
 />

@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Observable, map } from 'rxjs';
+import { map } from 'rxjs';
 import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -23,19 +23,11 @@ import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { ListLoad } from '../../components/lists/list-load';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import { ListFilterSelect, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
-import { ListTotals } from '../../components/lists/list-totals';
 import { ApiErrorService } from '../../services/api-error.service';
-import { DashboardService } from '../../services/dashboard.service';
-import { ownedErrors } from '../../services/http-errors.context';
-import { NotificationService } from '../../services/notification.service';
 import { MaintenancesService } from '../../services/maintenances.service';
-import { RecordWrites, type WriteWords } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
-import {
-  ConcludeMaintenanceDialog,
-  isInputRejection,
-} from './components/conclude-maintenance-dialog/conclude-maintenance-dialog';
+import { ConcludeMaintenanceDialog } from './components/conclude-maintenance-dialog/conclude-maintenance-dialog';
 import { MaintenanceRecords } from './components/maintenance-records';
 import { MaintenancesListRows } from './components/maintenances-list-rows';
 import {
@@ -50,24 +42,12 @@ import { VehicleListItem } from '../../types/vehicle.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
-import {
-  MAINTENANCE_TABS,
-  type MaintenanceDay,
-  type MaintenanceTab,
-  type MaintenanceTotal,
-  carMaintenanceKpis,
-  carOf,
-  maintenanceDaySources,
-  maintenanceKpis,
-  maintenanceTotalSources,
-} from './maintenance-list-kpis';
+import { MaintenanceListActions } from './maintenance-list-actions';
+import { MAINTENANCE_TABS, type MaintenanceTab } from './maintenance-list-kpis';
+import { MaintenanceListNumbers } from './maintenance-list-numbers';
 import { maintenanceRowView } from './maintenance-row';
-import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
 
 const DEFAULT_SORT = 'service_date_desc';
-
-/** Transições de status disponíveis numa linha (backend: `/conclude`, `/cancel`). */
-type MaintenanceTransition = 'conclude' | 'cancel';
 
 @Component({
   selector: 'app-maintenances-list',
@@ -96,11 +76,8 @@ export class MaintenancesList implements OnInit {
   private readonly maintenancesService = inject(MaintenancesService);
   private readonly vehiclesService = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly notifications = inject(NotificationService);
-  private readonly dashboard = inject(DashboardService);
   private readonly life = inject(DestroyRef);
   protected readonly ui = inject(UiNext);
-  private readonly writes = new RecordWrites();
   private readonly today = todayInBusinessTz();
 
   /**
@@ -133,38 +110,16 @@ export class MaintenancesList implements OnInit {
   protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
 
-  protected readonly deleting = signal<MaintenanceListItem | null>(null);
-  protected readonly deletingBusy = signal(false);
-  /** Failure of a row action (delete / concluir / cancelar). Banner, right above the list. */
-  protected readonly actionError = signal<string | null>(null);
+  protected readonly actions = new MaintenanceListActions((spent) => {
+    this.numbers.load(spent);
+    this.reload(this.page());
+  });
+  protected readonly deleting = this.actions.removal.record;
+  protected readonly concludeOpen = computed(() => this.actions.conclusion.record() !== null);
+  protected readonly cancelOpen = computed(() => this.actions.cancelation.record() !== null);
 
-  /** Transição de status pendente de confirmação (kebab → diálogo). */
-  protected readonly pendingAction = signal<MaintenanceTransition | null>(null);
-  protected readonly pendingItem = signal<MaintenanceListItem | null>(null);
-  protected readonly actionBusy = signal(false);
-  /**
-   * Hodômetro do veículo da linha pendente. `VehicleListItem` não traz a leitura,
-   * então ela é buscada ao abrir o diálogo e chega depois da abertura.
-   */
-  protected readonly pendingVehicleHodometer = signal<number | null>(null);
-  /** A busca do hodômetro do veículo falhou: o campo abre vazio e sem sugestão. */
-  protected readonly pendingVehicleFailed = signal(false);
-  /**
-   * Recusa da leitura pelo backend (400/422). Fica DENTRO do diálogo, que
-   * permanece aberto com o valor digitado para o usuário corrigir e repetir.
-   */
-  protected readonly concludeError = signal<string | null>(null);
-
-  protected readonly concludeOpen = computed(() => this.pendingAction() === 'conclude');
-  protected readonly cancelOpen = computed(() => this.pendingAction() === 'cancel');
-
-  /** Leitura sugerida: a real do veículo quando disponível, senão a já gravada. */
-  protected readonly concludeDefault = computed(
-    () => this.pendingVehicleHodometer() ?? this.pendingItem()?.hodometerReading ?? null,
-  );
-
-  protected readonly pendingLabel = computed(() => {
-    const m = this.pendingItem();
+  protected readonly concludeLabel = computed(() => {
+    const m = this.actions.conclusion.record();
     if (!m) return '';
     return `${this.vehiclePlate(m.vehicleId)}${this.ui.on() ? ', ' : ' · '}${m.description}`;
   });
@@ -182,22 +137,13 @@ export class MaintenancesList implements OnInit {
     const cars = this.vehiclesById();
     return this.items().map((m) => maintenanceRowView(m, cars.get(m.vehicleId), this.today));
   });
-  /** Visual novo: os números da empresa ou do carro. Só carregam com a chave ligada. */
-  protected readonly totals = new ListTotals<MaintenanceTotal>();
-  private readonly days = new ListTotals<MaintenanceDay, string>();
-  protected readonly cards = computed(() =>
-    (this.vehicleIdPrefilter() ? carMaintenanceKpis : maintenanceKpis)(
-      (key) => this.totals.of(key),
-      (key) => this.days.of(key),
-      this.today,
-    ),
-  );
+  protected readonly numbers = new MaintenanceListNumbers(() => this.vehicleIdPrefilter(), this.today);
   private readonly otherFilters = computed(
     () => this.typeFilter() !== '' || (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()),
   );
   protected readonly filtered = computed(() => this.statusFilter() !== '' || this.otherFilters());
   protected readonly tabs = computed(() =>
-    tabsWithCounts(MAINTENANCE_TABS, (key) => this.totals.of(key), !this.otherFilters()),
+    tabsWithCounts(MAINTENANCE_TABS, (tab) => this.numbers.count(tab), !this.otherFilters()),
   );
   /** "TST-0A10, Chevrolet Onix", na lista de um carro só. */
   protected readonly carLine = computed(() => {
@@ -220,7 +166,7 @@ export class MaintenancesList implements OnInit {
       tipo: this.typeFilter(),
       ordem: this.sort() === DEFAULT_SORT ? '' : this.sort(),
     }),
-    loadTotals: () => this.loadTotals(),
+    loadTotals: () => this.numbers.load(),
     request: (page) =>
       this.maintenancesService.list({
         vehicleId: this.vehicleFilter() || undefined,
@@ -249,14 +195,6 @@ export class MaintenancesList implements OnInit {
       error: () => undefined,
     });
     this.list.start();
-  }
-
-  private loadTotals(): void {
-    if (!this.ui.on()) return;
-    const id = this.vehicleIdPrefilter();
-    const car = id ? carOf(id, this.vehiclesService.getGerenciaSummary(id)) : undefined;
-    this.totals.load(maintenanceTotalSources(this.maintenancesService, this.dashboard, car));
-    this.days.load(maintenanceDaySources(this.maintenancesService, car));
   }
 
   protected onTab(tab: MaintenanceTab): void {
@@ -308,139 +246,26 @@ export class MaintenancesList implements OnInit {
    * diálogo (painel `z-[60]` × diálogo `z-50`).
    */
   protected askConclude(m: MaintenanceListItem): void {
-    this.pendingItem.set(m);
-    this.pendingVehicleHodometer.set(null);
-    this.pendingVehicleFailed.set(false);
-    this.concludeError.set(null);
-    this.pendingAction.set('conclude');
-    // O diálogo abre imediatamente com a leitura gravada e adota a do veículo
-    // quando ela chega (enquanto o campo não foi editado).
-    this.vehiclesService.getOne(m.vehicleId).subscribe({
-      next: (v) => {
-        if (this.pendingItem()?.id === m.id) this.pendingVehicleHodometer.set(v.hodometer ?? null);
-      },
-      // Sem a leitura do veículo o campo fica vazio: troca a dica genérica por
-      // uma que diz explicitamente ao usuário para digitar a leitura atual.
-      error: (err: unknown) => {
-        this.apiErrors.claim(err);
-        if (this.pendingItem()?.id === m.id) this.pendingVehicleFailed.set(true);
-      },
-    });
-  }
-
-  protected askCancel(m: MaintenanceListItem): void {
-    this.pendingItem.set(m);
-    this.pendingAction.set('cancel');
-  }
-
-  protected closeActionDialog(): void {
-    if (this.actionBusy()) return;
-    this.pendingAction.set(null);
-    this.pendingItem.set(null);
-    this.pendingVehicleHodometer.set(null);
-    this.pendingVehicleFailed.set(false);
-    this.concludeError.set(null);
+    this.actions.askConclude(m);
   }
 
   protected confirmConclude(hodometerReading: number): void {
-    const m = this.pendingItem();
-    if (!m || this.actionBusy()) return;
-    this.concludeError.set(null);
-    this.runTransition(
-      m,
-      this.maintenancesService.conclude(m.id, { hodometerReading }, ownedErrors()),
-      'Manutenção concluída.',
-      MAINTENANCE_WRITES.conclude,
-      // 400/422 = leitura recusada pelo backend; corrigível no próprio campo.
-      (message) => this.concludeError.set(message),
-    );
+    this.actions.conclusion.confirm(hodometerReading);
+  }
+
+  protected askCancel(m: MaintenanceListItem): void {
+    this.actions.cancelation.ask(m);
   }
 
   protected confirmCancel(): void {
-    const m = this.pendingItem();
-    if (!m || this.actionBusy()) return;
-    this.runTransition(
-      m,
-      this.maintenancesService.cancel(m.id, ownedErrors()),
-      'Manutenção cancelada.',
-      MAINTENANCE_WRITES.cancel,
-    );
-  }
-
-  /**
-   * @param onFieldError Quando informado e o backend recusar a ENTRADA (400/422),
-   * o diálogo permanece aberto com o valor digitado e a mensagem é renderizada
-   * dentro dele. Os demais erros (409 de status, 404, 5xx) fecham e vão para o
-   * banner — não há o que corrigir no campo.
-   */
-  private runTransition(
-    item: MaintenanceListItem,
-    request: Observable<unknown>,
-    successMessage: string,
-    words: WriteWords,
-    onFieldError?: (message: string) => void,
-  ): void {
-    this.actionError.set(null);
-    this.actionBusy.set(true);
-    const done = (): void => {
-      this.actionBusy.set(false);
-      this.pendingAction.set(null);
-      this.pendingItem.set(null);
-      this.pendingVehicleHodometer.set(null);
-      this.pendingVehicleFailed.set(false);
-    };
-    request.pipe(this.writes.answer(maintenanceName(item.description), words)).subscribe({
-      next: () => {
-        done();
-        this.concludeError.set(null);
-        this.notifications.success(successMessage);
-        this.loadTotals();
-        this.reload(this.page());
-      },
-      error: (err: unknown) => {
-        const message = this.writes.failure(err, words);
-        if (onFieldError && isInputRejection(err)) {
-          this.actionBusy.set(false);
-          onFieldError(message);
-          return;
-        }
-        done();
-        this.actionError.set(message);
-      },
-    });
+    this.actions.cancelation.confirm();
   }
 
   protected askDelete(m: MaintenanceListItem): void {
-    this.deleting.set(m);
-  }
-
-  protected cancelDelete(): void {
-    if (this.deletingBusy()) return;
-    this.deleting.set(null);
+    this.actions.removal.ask(m);
   }
 
   protected confirmDelete(): void {
-    const m = this.deleting();
-    if (!m || this.deletingBusy()) return;
-    this.actionError.set(null);
-    this.deletingBusy.set(true);
-    const words = MAINTENANCE_WRITES.remove;
-    const name = maintenanceName(m.description);
-    this.maintenancesService.remove(m.id, ownedErrors()).pipe(this.writes.answer(name, words)).subscribe({
-      next: () => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.notifications.success('Manutenção removida.');
-        this.loadTotals();
-        this.reload(this.page());
-      },
-      // Business failures (409 / 404) get the inline banner above the list — there is
-      // no single field to anchor them to and the confirm dialog closes on error.
-      error: (err: unknown) => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.actionError.set(this.writes.failure(err, words));
-      },
-    });
+    this.actions.removal.confirm();
   }
 }

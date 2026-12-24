@@ -24,10 +24,9 @@ import { ListLoad } from '../../components/lists/list-load';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import { ListFilterSelect, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
 import { ListTotals } from '../../components/lists/list-totals';
+import { RowAction } from '../../components/lists/row-action';
 import { ApiErrorService } from '../../services/api-error.service';
 import { ownedErrors } from '../../services/http-errors.context';
-import { NotificationService } from '../../services/notification.service';
-import { RecordWrites } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -58,6 +57,7 @@ import {
   INCIDENT_TABS,
   type IncidentTab,
   type IncidentTotal,
+  carIncidentKpis,
   incidentKpis,
   incidentTotalSources,
 } from './incident-list-kpis';
@@ -107,10 +107,8 @@ export class IncidentsList implements OnInit {
   private readonly incidentsService = inject(VehicleIncidentsService);
   private readonly vehiclesService = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly notifications = inject(NotificationService);
   private readonly life = inject(DestroyRef);
   protected readonly ui = inject(UiNext);
-  private readonly writes = new RecordWrites();
   private readonly today = todayInBusinessTz();
 
   /** Trava a lista num veículo só (drill-down a partir do detalhe do veículo). */
@@ -159,9 +157,20 @@ export class IncidentsList implements OnInit {
   protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
 
-  protected readonly deleting = signal<VehicleIncidentListItem | null>(null);
-  protected readonly deletingBusy = signal(false);
   protected readonly actionError = signal<string | null>(null);
+  private readonly removal = new RowAction<VehicleIncidentListItem>({
+    request: (incident) => this.incidentsService.remove(incident.id, ownedErrors()),
+    name: (incident) => incidentName(incident.occurredAt),
+    words: INCIDENT_WRITES.remove,
+    success: 'Sinistro removido.',
+    error: this.actionError,
+    done: () => {
+      this.loadTotals();
+      this.reload(this.page());
+    },
+  });
+  protected readonly deleting = this.removal.record;
+  protected readonly deletingBusy = this.removal.busy;
 
   protected readonly totalPages = computed(() => {
     const t = this.total();
@@ -176,18 +185,25 @@ export class IncidentsList implements OnInit {
     const cars = this.vehiclesById();
     return this.items().map((i) => incidentRowView(i, cars.get(i.vehicleId), this.today));
   });
-  /** Visual novo: os números do servidor. Só carregam com a chave ligada. */
+  /** Visual novo: os números da empresa ou do carro escolhido. Só carregam com a chave ligada. */
   protected readonly totals = new ListTotals<IncidentTotal>();
-  protected readonly cards = computed(() => incidentKpis((key) => this.totals.of(key)));
+  protected readonly cards = computed(() =>
+    (this.vehicleFilter() ? carIncidentKpis : incidentKpis)((key) => this.totals.of(key)),
+  );
+  /** O carro não entra: os números já são dele. */
   private readonly otherFilters = computed(
     () =>
-      (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()) ||
       this.typeFilter() !== '' ||
       this.insuranceFilter() !== '' ||
       this.from() !== '' ||
       this.to() !== '',
   );
-  protected readonly filtered = computed(() => this.resolutionFilter() !== '' || this.otherFilters());
+  protected readonly filtered = computed(
+    () =>
+      this.resolutionFilter() !== '' ||
+      (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()) ||
+      this.otherFilters(),
+  );
   protected readonly tabs = computed(() =>
     tabsWithCounts(INCIDENT_TABS, (key) => this.totals.of(key), !this.otherFilters()),
   );
@@ -251,7 +267,7 @@ export class IncidentsList implements OnInit {
 
   private loadTotals(): void {
     if (!this.ui.on()) return;
-    this.totals.load(incidentTotalSources(this.incidentsService, this.vehicleIdPrefilter()));
+    this.totals.load(incidentTotalSources(this.incidentsService, this.vehicleFilter() || undefined));
   }
 
   protected onTab(tab: IncidentTab): void {
@@ -270,6 +286,7 @@ export class IncidentsList implements OnInit {
   protected onVehicleChange(id: string): void {
     this.vehicleFilter.set(id);
     this.vehicleQuery.set(id);
+    this.otherCar();
     this.reload(0);
   }
 
@@ -278,7 +295,14 @@ export class IncidentsList implements OnInit {
     this.onVehicleChange('');
   }
 
+  /** Os números na tela são de outro carro (ou da empresa). */
+  private otherCar(): void {
+    this.totals.clear();
+    this.loadTotals();
+  }
+
   protected clearFilters(): void {
+    const hadCar = this.vehicleFilter() !== (this.vehicleIdPrefilter() ?? '');
     this.vehicleFilter.set(this.vehicleIdPrefilter() ?? '');
     if (!this.vehicleIdPrefilter()) this.vehicleQuery.clear();
     this.typeFilter.set('');
@@ -287,6 +311,7 @@ export class IncidentsList implements OnInit {
     this.from.set('');
     this.to.set('');
     this.sort.set(DEFAULT_SORT);
+    if (hadCar) this.otherCar();
     this.reload(0);
   }
 
@@ -307,34 +332,14 @@ export class IncidentsList implements OnInit {
   }
 
   protected askDelete(incident: VehicleIncidentListItem): void {
-    this.deleting.set(incident);
+    this.removal.ask(incident);
   }
 
   protected cancelDelete(): void {
-    if (this.deletingBusy()) return;
-    this.deleting.set(null);
+    this.removal.cancel();
   }
 
   protected confirmDelete(): void {
-    const incident = this.deleting();
-    if (!incident || this.deletingBusy()) return;
-    this.actionError.set(null);
-    this.deletingBusy.set(true);
-    const words = INCIDENT_WRITES.remove;
-    const name = incidentName(incident.occurredAt);
-    this.incidentsService.remove(incident.id, ownedErrors()).pipe(this.writes.answer(name, words)).subscribe({
-      next: () => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.notifications.success('Sinistro removido.');
-        this.loadTotals();
-        this.reload(this.page());
-      },
-      error: (err: unknown) => {
-        this.deletingBusy.set(false);
-        this.deleting.set(null);
-        this.actionError.set(this.writes.failure(err, words));
-      },
-    });
+    this.removal.confirm();
   }
 }

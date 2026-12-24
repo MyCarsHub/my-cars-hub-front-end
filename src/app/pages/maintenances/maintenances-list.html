@@ -32,10 +32,10 @@
           <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
         }
       </select></label>
-      <app-list-kpis listSummary ariaLabel="Resumo das manutenções" [cards]="cards()" [loading]="totals.loading()" />
+      <app-list-kpis listSummary ariaLabel="Resumo das manutenções" [cards]="numbers.cards()" [loading]="numbers.loading()" />
     </app-list-toolbar>
 
-    @if (actionError(); as actionMessage) {
+    @if (actions.error(); as actionMessage) {
       <app-alert-banner variant="error" [message]="actionMessage" />
     }
 
@@ -158,7 +158,7 @@
       @if (error(); as listError) {
         <app-alert-banner variant="error" [message]="listError" />
       }
-      @if (actionError(); as actionMessage) {
+      @if (actions.error(); as actionMessage) {
         <app-alert-banner variant="error" [message]="actionMessage" />
       }
 
@@ -229,21 +229,21 @@
   message="Tem certeza que deseja excluir esta manutenção? Esta ação não pode ser desfeita."
   confirmLabel="Excluir"
   variant="danger"
-  [busy]="deletingBusy()"
+  [busy]="actions.removal.busy()"
   (confirmed)="confirmDelete()"
-  (cancelled)="cancelDelete()"
+  (cancelled)="actions.removal.cancel()"
 />
 
 <app-conclude-maintenance-dialog
   [open]="concludeOpen()"
-  [entityLabel]="pendingLabel()"
-  [defaultValue]="concludeDefault()"
-  [vehicleHodometer]="pendingVehicleHodometer()"
-  [vehicleLookupFailed]="pendingVehicleFailed()"
-  [errorMessage]="concludeError()"
-  [busy]="actionBusy()"
+  [entityLabel]="concludeLabel()"
+  [defaultValue]="actions.suggested()"
+  [vehicleHodometer]="actions.vehicleHodometer()"
+  [vehicleLookupFailed]="actions.vehicleFailed()"
+  [errorMessage]="actions.refusal()"
+  [busy]="actions.conclusion.busy()"
   (confirmed)="confirmConclude($event)"
-  (cancelled)="closeActionDialog()"
+  (cancelled)="actions.conclusion.cancel()"
 />
 
 <app-confirm-dialog
@@ -253,7 +253,7 @@
   confirmLabel="Cancelar manutenção"
   cancelLabel="Voltar"
   variant="danger"
-  [busy]="actionBusy()"
+  [busy]="actions.cancelation.busy()"
   (confirmed)="confirmCancel()"
-  (cancelled)="closeActionDialog()"
+  (cancelled)="actions.cancelation.cancel()"
 />

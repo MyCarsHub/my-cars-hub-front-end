@@ -27,6 +27,7 @@ import {
   ListToolbar,
 } from '../../../components/lists/list-toolbar/list-toolbar';
 import { ListUrl } from '../../../components/lists/list-url';
+import { RowAction } from '../../../components/lists/row-action';
 import { VehicleFilterChip } from '../../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
 import {
   VEHICLE_QUERY_PARAM,
@@ -36,8 +37,7 @@ import { PeriodStepper } from '../../../components/owner-payouts/period-stepper'
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ExpensesService } from '../../../services/expenses.service';
 import { ownedErrors } from '../../../services/http-errors.context';
-import { NotificationService } from '../../../services/notification.service';
-import { RecordWrites, clip } from '../../../services/record-write';
+import { clip } from '../../../services/record-write';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import {
@@ -91,11 +91,9 @@ export class MonthExpenses implements OnInit {
   private readonly service = inject(ExpensesService);
   private readonly vehicles = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly notifications = inject(NotificationService);
   private readonly life = inject(DestroyRef);
   private readonly car = inject(VehicleQueryFilter);
   protected readonly dock = inject(DockStore);
-  private readonly writes = new RecordWrites();
   private readonly url = new ListUrl();
   private readonly today = todayInBusinessTz();
   private request: Subscription | null = null;
@@ -114,9 +112,19 @@ export class MonthExpenses implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly cars = signal<readonly VehicleListItem[]>([]);
 
-  protected readonly deleting = signal<Expense | null>(null);
-  protected readonly deletingBusy = signal(false);
   protected readonly actionError = signal<string | null>(null);
+  protected readonly removal = new RowAction<Expense>({
+    request: (expense) => this.service.remove(expense.id, ownedErrors()),
+    name: (expense) => `Gasto ${clip(expense.description)}`,
+    words: EXPENSE_REMOVE,
+    success: 'Gasto excluído.',
+    error: this.actionError,
+    done: () => this.load(),
+    // Already deleted somewhere else: the row leaves the list.
+    failed: (err) => {
+      if (err instanceof HttpErrorResponse && err.status === 404) this.load();
+    },
+  });
 
   protected readonly cards = computed(() => expenseKpis(this.items(), this.vehicleId() !== ''));
   protected readonly tabs = computed(() => {
@@ -242,36 +250,5 @@ export class MonthExpenses implements OnInit {
 
   protected carName(car: VehicleListItem): string {
     return [formatPlate(car.plate), formatVehicleLabel(car.brand, car.model)].filter(Boolean).join(', ');
-  }
-
-  protected cancelDelete(): void {
-    if (!this.deletingBusy()) this.deleting.set(null);
-  }
-
-  protected confirmDelete(): void {
-    const expense = this.deleting();
-    if (!expense || this.deletingBusy()) return;
-    this.actionError.set(null);
-    this.deletingBusy.set(true);
-    const done = (): void => {
-      this.deletingBusy.set(false);
-      this.deleting.set(null);
-    };
-    this.service
-      .remove(expense.id, ownedErrors())
-      .pipe(this.writes.answer(`Gasto ${clip(expense.description)}`, EXPENSE_REMOVE))
-      .subscribe({
-        next: () => {
-          done();
-          this.notifications.success('Gasto excluído.');
-          this.load();
-        },
-        error: (err: unknown) => {
-          done();
-          this.actionError.set(this.writes.failure(err, EXPENSE_REMOVE));
-          // Already deleted somewhere else: the row leaves the list.
-          if (err instanceof HttpErrorResponse && err.status === 404) this.load();
-        },
-      });
   }
 }

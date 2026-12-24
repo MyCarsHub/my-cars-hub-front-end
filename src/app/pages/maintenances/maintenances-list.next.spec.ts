@@ -4,7 +4,15 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dialogButtons, expectListRecipe, openListPage } from '../../components/lists/list-page.testing';
+import {
+  confirmDialog,
+  dialogButtons,
+  expectAnswerAfterLeaving,
+  expectListRecipe,
+  expectOwnedErrors,
+  expectTabsWithoutCounts,
+  openListPage,
+} from '../../components/lists/list-page.testing';
 import { DashboardService } from '../../services/dashboard.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { NotificationService } from '../../services/notification.service';
@@ -48,7 +56,7 @@ function maintenances(rows: unknown[] = ROWS) {
 @Component({ imports: [MaintenancesList], template: '<app-maintenances-list vehicleIdPrefilter="v1" />' })
 class OneCar {}
 
-async function open(url = '/lista', service = maintenances(), page: typeof MaintenancesList | typeof OneCar = MaintenancesList) {
+async function open(url = '/lista', service = maintenances(), page: typeof MaintenancesList | typeof OneCar = MaintenancesList, newLook = true) {
   const notify = { push: vi.fn(), success: vi.fn(), error: vi.fn() };
   const dashboard = { loadOverview: vi.fn(() => of({ finance: { maintenanceExpenseCents: 124000 } })) };
   const opened = await openListPage(page, url, [
@@ -64,7 +72,7 @@ async function open(url = '/lista', service = maintenances(), page: typeof Maint
       },
     },
     { provide: NotificationService, useValue: notify },
-  ]);
+  ], newLook);
   return { ...opened, service, notify, dashboard };
 }
 const dialogButton = (words: string) => dialogButtons().find((b) => b.textContent!.trim() === words)!;
@@ -86,7 +94,7 @@ describe('Manutenções, new look', () => {
     expect(kpi('inProgress').textContent).toMatch(/Na oficina.*1.*Desde 20\/12/s);
     expect(kpi('done').textContent).toMatch(/3.*Desde 21\/11/s);
     expect(kpi('scheduled').textContent).toMatch(/26.*dez.*2.*Próxima em 26\/12/s);
-    expect(kpi('spent').textContent).toMatch(/1\.240.*Últimos 30 dias/s);
+    expect(kpi('spent').textContent).toMatch(/Manutenções.*1\.240.*Últimos 30 dias, pela empresa/s);
     expect(tab('Concluídas').textContent).toContain('3');
     expect([...el.querySelectorAll('[data-maintenance-note]')].map((n) => n.textContent)).toEqual([
       'Preventiva, desde 20/12',
@@ -140,6 +148,67 @@ describe('Manutenções, new look', () => {
     await settle();
     expect(el.textContent).toContain(words);
     expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  const sending = (action: string, confirm: string, call: 'remove' | 'cancel' | 'conclude', row = 0) => async () => {
+    const opened = await open();
+    await opened.pick(row, action);
+    await confirmDialog(opened, confirm);
+    return { opened, notify: opened.notify, answer: opened.service[call].mock.results[0].value as Subject<unknown> };
+  };
+
+  it.each([
+    ['Excluir', 'Excluir', 'remove', /^Manutenção Troca de óleo: .*excluída/],
+    ['Cancelar manutenção', 'Cancelar manutenção', 'cancel', /^Manutenção Troca de óleo: .*cancelada/],
+    ['Concluir', 'Concluir manutenção', 'conclude', /^Manutenção Troca de óleo: .*concluída/],
+  ] as const)('%s: an answer after leaving is told with the name, or does nothing', (action, confirm, call, told) =>
+    expectAnswerAfterLeaving(sending(action, confirm, call), told),
+  );
+
+  it.each([
+    ['Excluir', 'Excluir', 'remove', 0, 1],
+    ['Cancelar manutenção', 'Cancelar manutenção', 'cancel', 0, 1],
+    // Its cost and date stay: the money is the same.
+    ['Concluir', 'Concluir manutenção', 'conclude', 0, 0],
+    // Paid by the driver: it was never in the money of the company.
+    ['Excluir', 'Excluir', 'remove', 2, 0],
+  ] as const)('%s (row %#): the numbers are read again, the money only when it can change', async (action, confirm, call, row, asked) => {
+    const { opened, answer } = await sending(action, confirm, call, row)();
+    const { service, dashboard, kpi, settle } = opened as Awaited<ReturnType<typeof open>>;
+    service.query.mockClear();
+    service.list.mockClear();
+    dashboard.loadOverview.mockClear();
+    answer.next(undefined);
+    answer.complete();
+    await settle();
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(service.query).toHaveBeenCalledTimes(5);
+    expect(dashboard.loadOverview).toHaveBeenCalledTimes(asked);
+    expect(kpi('spent').textContent).toContain('1.240');
+  });
+
+  it('each situation is asked once, for its count and its day, and a failure is a dash', async () => {
+    const { service } = await open();
+    expect(service.query.mock.calls.map(([f]) => f.status)).toHaveLength(5);
+    expect(new Set(service.query.mock.calls.map(([f]) => f.status)).size).toBe(5);
+    expectOwnedErrors(service.query);
+  });
+
+  it.each(['tipo=TIRE', 'veiculo=v1'])('%s: the tabs show no count', async (filter) => {
+    expectTabsWithoutCounts((await open(`/lista?${filter}`)).el);
+  });
+
+  it("today's look never asks for the numbers of the new one, not even after a delete", async () => {
+    const { harness, service, dashboard } = await open('/lista', maintenances(), MaintenancesList, false);
+    const page = harness.routeDebugElement!.componentInstance as unknown as { askDelete(m: unknown): void; confirmDelete(): void };
+    page.askDelete(ROWS[0]);
+    page.confirmDelete();
+    const answer = service.remove.mock.results[0].value as Subject<void>;
+    answer.next();
+    answer.complete();
+    expect(service.list).toHaveBeenCalledTimes(2);
+    expect(service.query).not.toHaveBeenCalled();
+    expect(dashboard.loadOverview).not.toHaveBeenCalled();
   });
 
   it('a refused reading stays in the dialog, and the next try works', async () => {
