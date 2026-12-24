@@ -10,7 +10,7 @@ import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from '../driver-finance.sou
 import { FakeFinanceSource, TODAY, income } from '../driver-finance.testing';
 import type { DriverGoals, DriverGoalsState } from '../driver-finance.types';
 import { DriverGoalsPage } from '../driver-goals';
-import { goalCards, goalHero, goalWeekBars } from './goals.model';
+import { goalCards, goalHero, goalWeekBars, goalWeeks } from './goals.model';
 
 class SlowGoals extends FakeFinanceSource {
   readonly saves: Subject<DriverGoalsState>[] = [];
@@ -159,6 +159,14 @@ describe('as metas do servidor em texto', () => {
     const late = { ...p(26000, 25000, 104), reached: false };
     expect(plain(goalHero(goals(late)).value)).toBe('R$ 0,00');
     expect(plain(goalCards({ ...goals(), week: late })[0].status)).toContain('faltam R$ 0,00');
+  });
+
+  it('a semana que bateu a meta diz "Meta batida"; a outra diz quanto fez', () => {
+    const weeks = [p(172000, 150000, 115, '2026-12-07'), p(90000, 150000, 60, '2026-12-14')];
+    expect(goalWeeks({ ...goals(), lastWeeks: weeks }).map((w) => [w.chip, w.hit])).toEqual([
+      ['60% da meta', false],
+      ['Meta batida', true],
+    ]);
   });
 
   it('as semanas são uma fração da melhor, e a de agora é a última', () => {
