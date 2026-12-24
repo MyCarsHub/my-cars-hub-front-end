@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { Button } from '../../../components/core/button/button';
+import { Icon } from '../../../components/core/icon/icon';
+import { UiNext } from '../../../services/ui-next.service';
 import { ADVANCED_QUERY, planTitle } from './fine-lookup-copy';
 import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_OUTLINE_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
 import { FineLookupSheets } from './fine-lookup-sheets';
@@ -38,7 +41,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
 @Component({
   selector: 'app-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FineLookupRowCard, FineLookupSheets],
+  imports: [Button, FineLookupRowCard, FineLookupSheets, Icon],
   providers: [FineLookupSheetsController],
   host: { class: 'block empty:hidden' },
   template: `
@@ -97,7 +100,21 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
           }
         }
 
-        @if (c.canEdit() || c.usage()) {
+        @if (next() && (c.canEdit() || c.usage())) {
+          <div cardAction class="flex flex-wrap gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
+            @if (c.canEdit()) {
+              <button type="button" appButton="neutral" class="min-w-fit grow basis-2/5 @min-[592px]:basis-auto" data-lookup-frequency
+                aria-haspopup="dialog" aria-label="Editar busca de multas" (click)="c.openFrequency(false)">Editar</button>
+            } @else {
+              <button type="button" appButton="neutral" class="min-w-fit grow basis-2/5 @min-[592px]:basis-auto" data-lookup-view
+                aria-haspopup="dialog" aria-label="Ver busca de multas" (click)="c.openUsage()">Ver</button>
+            }
+            @if (c.canLookupNow()) {
+              <button type="button" appButton="positive" class="min-w-fit grow basis-2/5 @min-[592px]:basis-auto" data-lookup-now
+                aria-haspopup="dialog" (click)="c.openLookupNow()"><app-icon name="search" /> Buscar agora</button>
+            }
+          </div>
+        } @else if (c.canEdit() || c.usage()) {
           <div cardAction class="flex gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
             @if (c.canEdit()) {
               <button
@@ -140,6 +157,7 @@ export class FineLookupCard {
   protected readonly c = inject(FineLookupSheetsController);
   private readonly route = inject(ActivatedRoute, { optional: true });
 
+  protected readonly next = inject(UiNext).on;
   protected readonly actionButton = ACTION_BUTTON;
   protected readonly nowButton = NOW_BUTTON;
   protected readonly textLink = LOOKUP_TEXT_LINK;
@@ -164,6 +182,11 @@ export class FineLookupCard {
     const s = this.c.settings();
     const st = this.status();
     if (!s || !st?.on) return null;
+    if (this.next()) {
+      // "Toda segunda, nos carros…": o dia já diz a frequência.
+      const plan = planTitle(s).replace(/^[^,]+, t(od[ao] )/, 'T$1');
+      return st.next ? `${plan}. Próxima em ${st.next}.` : `${plan}.`;
+    }
     return st.next ? `${planTitle(s)} · Próxima: ${st.next}` : planTitle(s);
   });
 

@@ -1,14 +1,15 @@
 <!-- Um `ng-content` por componente: repetido nas duas formas, só uma receberia o conteúdo. -->
 <ng-template #content><ng-content /></ng-template>
 
-<app-bottom-sheet #sheet variant="bare" [shape]="succeeded() ? 'page' : 'sheet'" [title]="title()"
+<app-bottom-sheet #sheet variant="bare" [shape]="succeeded() ? 'page' : 'sheet'" [inPlace]="succeeded() && !pending()" [title]="title()"
   [labelledBy]="pending() ? null : titleId" [busy]="busy() || pending()" (closed)="closed.emit()">
   <div sheetBare class="relative flex min-h-full flex-col">
     <ng-content select="[resultPending]" />
     @if (!pending()) {
     @if (succeeded()) {
     <app-result-success [titleId]="titleId" [lead]="lead()" [title]="title()" [message]="message()" [tone]="tone()"
-      [photo]="photo()" [photoAlt]="photoAlt()" [car]="car()" [carParked]="carParked()" [stepsTitle]="stepsTitle()" [steps]="steps()"
+      [photo]="photo()" [photoAlt]="photoAlt()" [vehicle]="vehicle()" [person]="person()" [car]="car()" [carParked]="carParked()"
+      [stepsTitle]="stepsTitle()" [steps]="steps()"
       (dismissed)="sheet.requestClose()">
       <ng-container [ngTemplateOutlet]="content" />
     </app-result-success>
@@ -67,7 +68,7 @@
         </button>
       } @else if (actionLabel()) {
         <button appButton type="button" full [class]="succeeded() ? 'md:w-auto md:min-w-55' : ''"
-          [phase]="busy() ? 'busy' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
+          [phase]="busy() || opening() ? 'busy' : done() ? 'done' : 'idle'" (click)="action.emit()">{{ actionLabel() }}</button>
       }
       @if (secondaryLabel()) {
         <button type="button" [disabled]="busy()" (click)="secondary.emit()" [class.md:w-auto]="succeeded()"

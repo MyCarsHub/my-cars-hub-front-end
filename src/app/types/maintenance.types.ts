@@ -34,7 +34,7 @@ export const MAINTENANCE_STATUS_OPTIONS = MAINTENANCE_STATUS_FILTER_OPTIONS;
 export const MAINTENANCE_SORT_OPTIONS = [
   { value: 'service_date_desc', label: 'Serviço (recente)' },
   { value: 'service_date_asc', label: 'Serviço (antigo)' },
-  { value: 'next_service_asc', label: 'Próximo serviço (próximo)' },
+  { value: 'next_service_date_asc', label: 'Próximo serviço (próximo)' },
   { value: 'cost_desc', label: 'Custo (maior)' },
   { value: 'cost_asc', label: 'Custo (menor)' },
   { value: 'created_desc', label: 'Cadastro (recente)' },

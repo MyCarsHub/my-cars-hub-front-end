@@ -90,7 +90,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
       <!-- Nothing was read: a step drawn now would ask for a contract that may be signed. -->
     } @else if (next()) {
       <app-rental-progress-next
-        [loading]="loading()" [steps]="steps()" [facts]="facts()" [open]="openSteps()" [asked]="asked()"
+        [loading]="loading()" [status]="status()" [steps]="steps()" [facts]="facts()" [open]="openSteps()" [asked]="asked()"
         [vehicle]="vehicle()" [checkin]="photoCounts().checkin" [checkout]="photoCounts().checkout"
         [panel]="panelTpl" (toggled)="toggleNext($event)"
       />

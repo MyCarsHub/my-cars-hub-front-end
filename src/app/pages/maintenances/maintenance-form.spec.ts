@@ -147,7 +147,7 @@ describe('MaintenanceForm — hodômetro condicional ao status', () => {
   it('permite manutenção agendada sem hodômetro e envia status SCHEDULED', () => {
     const { fixture, component, create } = configure(null);
 
-    component.form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED' });
+    component.form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED', labourReais: '10,00' });
     fixture.detectChanges();
 
     expect(component.hodometerRequired()).toBe(false);
@@ -272,7 +272,7 @@ describe('MaintenanceForm — erros de campo vindos do backend', () => {
     fixture.detectChanges();
     (
       fixture.componentInstance as unknown as { form: { patchValue: (v: unknown) => void } }
-    ).form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED' });
+    ).form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED', labourReais: '10,00' });
     fixture.detectChanges();
   });
 
@@ -595,7 +595,7 @@ describe('MaintenanceForm — digitação pt-BR pelo DOM (nunca setValue)', () =
 
   function ready() {
     const ctx = configure(null);
-    ctx.component.form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED' });
+    ctx.component.form.patchValue({ ...BASE_VALUES, status: 'SCHEDULED', labourReais: '10,00' });
     ctx.fixture.detectChanges();
     return ctx;
   }

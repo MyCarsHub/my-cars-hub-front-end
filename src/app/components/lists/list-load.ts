@@ -68,8 +68,10 @@ export class ListLoad<
     this.load(page);
   }
 
+  /** The numbers above usually failed with the list: they are asked again too. */
   retry(): void {
     this.reload(this.ui.on() ? this.asked : this.options.page());
+    if (this.ui.on()) this.options.loadTotals();
   }
 
   private begin(): void {

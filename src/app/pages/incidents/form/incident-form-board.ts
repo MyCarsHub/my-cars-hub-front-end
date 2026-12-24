@@ -71,7 +71,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
   host: { class: 'block' },
   template: `
     @let p = parts();
-    <app-form-board [steps]="creating() ? [ok(), true] : []" [missing]="missing()" [missingLabel]="creating() && !saved() ? 'Falta para registrar' : 'Falta para salvar'"
+    <app-form-board [steps]="creating() ? [ok(), ok()] : []" [missing]="missing()" [missingLabel]="creating() && !saved() ? 'Falta para registrar' : 'Falta para salvar'"
       [notes]="later()" [ready]="{ label: type(), text: plate() }" [saveLabel]="creating() && !saved() ? 'Registrar sinistro' : 'Salvar alterações'"
       [barLabel]="creating() && !saved() ? 'Registrar' : 'Salvar'" [saving]="saving()" (save)="save.emit()" (cancelled)="cancelled.emit()">
       <app-page-card title="O que aconteceu" data-card="event">
@@ -118,7 +118,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
       }
 
       <app-page-card title="Quem responde" data-card="fault">
-        <app-step-mark cardIcon [step]="2" [done]="true" />
+        <app-step-mark cardIcon [step]="2" [done]="ok()" />
         <div class="p-4 pt-0! sm:p-6">
           <app-option-group ariaLabel="Quem responde" testId="fault" [options]="faults" [columns]="3" [value]="[text('atFaultParty')]"
             (valueChange)="$event[0] && set('atFaultParty', $event[0])" />

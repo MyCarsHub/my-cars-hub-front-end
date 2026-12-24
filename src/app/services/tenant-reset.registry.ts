@@ -32,10 +32,29 @@ import { Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class TenantResetRegistry {
   private readonly hooks: Array<() => void> = [];
+  private readonly unsent: Array<() => void> = [];
   private running = false;
 
   register(hook: () => void): void {
     this.hooks.push(hook);
+  }
+
+  /**
+   * Quem espera para enviar (excluir com desfazer) registra aqui como desistir. Roda ANTES de sair das
+   * telas no fim do suporte: ao sair, elas mandariam o pedido na hora, com a credencial que vai acabar.
+   */
+  registerUnsent(hook: () => void): void {
+    this.unsent.push(hook);
+  }
+
+  dropUnsent(): void {
+    for (const hook of this.unsent) {
+      try {
+        hook();
+      } catch {
+        // Best-effort: ver contrato acima.
+      }
+    }
   }
 
   /** Quantos caches estão vivos e cobertos neste momento. Só para diagnóstico e specs. */

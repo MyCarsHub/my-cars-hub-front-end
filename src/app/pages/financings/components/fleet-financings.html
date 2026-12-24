@@ -1,0 +1,97 @@
+<app-default-page-layout title="Financiamentos" [description]="carLine()">
+  @if (!lockedCar()) {
+    <app-list-create pageActions label="Novo financiamento" (pressed)="adding.set(true)" />
+  }
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <!-- No search: the server does not look for a financing by plate or model yet. -->
+    <app-list-toolbar
+      [search]="false"
+      [statusOptions]="tabs()"
+      [status]="status()"
+      (statusChange)="onTab($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      @if (!lockedCar()) {
+        <label listFilters>Veículo <select listFilterSelect (change)="onVehicle($any($event.target).value)">
+          <option value="" [selected]="!vehicleId()">Todos</option>
+          @for (car of cars(); track car.id) {
+            <option [value]="car.id" [selected]="car.id === vehicleId()">{{ carName(car) }}</option>
+          }
+        </select></label>
+      }
+      <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); reload()">
+        @for (o of sorts; track o.value) {
+          <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
+        }
+      </select></label>
+      <app-list-kpis
+        listSummary
+        ariaLabel="Resumo dos financiamentos"
+        [cards]="cards()"
+        [loading]="totals.loading()"
+      />
+    </app-list-toolbar>
+
+    <app-vehicle-filter-chip [label]="vehicleChip()" (removed)="onVehicle('')" />
+
+    @if (actionError(); as message) {
+      <app-alert-banner variant="error" [message]="message" />
+    }
+
+    <app-financing-records
+      [rows]="rows()"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [canCreate]="!lockedCar()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (payOff)="payOff.ask($event)"
+      (removed)="removal.ask($event)"
+      (create)="adding.set(true)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+
+@if (adding()) {
+  <app-pick-vehicle-sheet
+    title="Adicionar financiamento"
+    subtitle="Escolha um veículo sem financiamento ativo."
+    emptyText="Todos os veículos da frota já têm um financiamento ativo."
+    [filter]="withoutFinancing"
+    block="financiamento"
+    (closed)="adding.set(false)"
+  />
+}
+
+<app-confirm-dialog
+  [open]="payOff.record() !== null"
+  title="Quitar financiamento"
+  message="Marcar este financiamento como quitado? O contrato deixa de contar como em aberto na frota."
+  confirmLabel="Quitar"
+  cancelLabel="Voltar"
+  variant="warning"
+  [busy]="payOff.busy()"
+  (confirmed)="payOff.confirm()"
+  (cancelled)="payOff.cancel()"
+/>
+
+<app-confirm-dialog
+  [open]="removal.record() !== null"
+  title="Excluir financiamento"
+  message="Tem certeza que deseja excluir este financiamento? O cronograma de parcelas será removido junto e esta ação não pode ser desfeita."
+  confirmLabel="Excluir"
+  cancelLabel="Voltar"
+  variant="danger"
+  [busy]="removal.busy()"
+  (confirmed)="removal.confirm()"
+  (cancelled)="removal.cancel()"
+/>

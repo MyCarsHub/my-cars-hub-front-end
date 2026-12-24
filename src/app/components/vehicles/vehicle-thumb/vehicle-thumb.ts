@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  linkedSignal,
+} from '@angular/core';
 
 import type { VehicleType } from '../../../types/vehicle.types';
 import { Icon } from '../../core/icon/icon';
@@ -34,10 +41,10 @@ export interface VehicleThumbSource {
     @switch (kind()) {
       @case ('photo') {
         <img
+          [attr.loading]="eager() ? 'eager' : 'lazy'"
+          [attr.decoding]="eager() ? 'sync' : 'async'"
           [src]="vehicle().photoUrl"
           alt=""
-          loading="lazy"
-          decoding="async"
           class="absolute inset-0 size-full object-cover"
           (error)="photoBroken.set(true)"
         />
@@ -62,6 +69,9 @@ export class VehicleThumb {
   readonly vehicle = input.required<VehicleThumbSource>();
   /** How wide the drawn car is shown, for whoever gives the picture another size. */
   readonly sizes = input('76px');
+
+  /** For the picture that is itself the scene: it is there on the first frame. */
+  readonly eager = input(false, { transform: booleanAttribute });
 
   protected readonly look = computed(() => carLook(this.vehicle()));
 

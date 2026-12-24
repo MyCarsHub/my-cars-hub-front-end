@@ -5,14 +5,13 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
+import { isUuid } from '../../../utils/uuid';
 
 /** The query param a list reads to show only one vehicle's records. */
 export const VEHICLE_QUERY_PARAM = 'vehicleId';
 
 /** The label while the vehicle is loading, or when the user cannot read it (driver: 403). */
 export const VEHICLE_FILTER_FALLBACK_LABEL = 'Veículo selecionado';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The `?vehicleId=` filter of a list page (`/vistorias`, `/sinistros`).
@@ -48,7 +47,7 @@ export class VehicleQueryFilter {
   constructor() {
     if (this.isDriver) return;
     const raw = this.route.snapshot.queryParamMap.get(VEHICLE_QUERY_PARAM) ?? '';
-    if (UUID_RE.test(raw)) {
+    if (isUuid(raw)) {
       this.current.set(raw);
       this.loadName(raw);
     } else if (raw) {
@@ -59,7 +58,7 @@ export class VehicleQueryFilter {
   /** Narrows the list to `id` (empty clears it) and keeps the URL in step. */
   set(id: string): void {
     if (this.isDriver) return;
-    const next = UUID_RE.test(id) ? id : '';
+    const next = isUuid(id) ? id : '';
     if (next === this.current()) return;
     this.current.set(next);
     this.vehicleName.set(null);

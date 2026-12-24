@@ -3,7 +3,7 @@ import { FineDriverCharge, FineListItem } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { FINE_STATUS_META } from '../../utils/status-maps';
-import { isDriverChargeLive } from './responsibility/fine-responsibility';
+import { fineDriverId, isDriverChargeLive } from './responsibility/fine-responsibility';
 
 /**
  * O ⋮ da lista leva ao detalhe já na ação: `/multas/:id?acao=cobrar` abre a cobrança ao
@@ -21,6 +21,8 @@ export interface FineRowView {
   readonly due: string;
   /** A linha de baixo no celular e no iPad: "Ana Souza · vence 22/12" / "Sem motorista · sem vencimento". */
   readonly meta: string;
+  /** O mesmo, no visual novo: "Venceu em 17/12, com Anderson". */
+  readonly note: string;
   readonly amount: string;
   readonly status: { readonly label: string; readonly tone: StatusChipTone };
   readonly ariaLabel: string;
@@ -89,6 +91,20 @@ export function fineRowMeta(driverName: string | null, dueDate: string | null | 
   return `${driver} · ${due}`;
 }
 
+/** Visual novo: o vencimento e o primeiro nome de quem estava com o carro. */
+export function fineRowNote(
+  driverName: string | null,
+  dueDate: string | null | undefined,
+  today: string,
+  hasDriver = false,
+): string {
+  // Um nome que ainda não chegou não é uma multa sem motorista.
+  const unnamed = hasDriver ? 'com motorista' : 'sem motorista';
+  const who = driverName ? `com ${formatPersonName(driverName).split(' ', 1)[0]}` : unnamed;
+  if (!dueDate || dueDate.length < 10) return `Sem vencimento, ${who}`;
+  return `${dueDate < today ? 'Venceu' : 'Vence'} em ${shortDate(dueDate)}, ${who}`;
+}
+
 export function fineRowView(
   fine: FineListItem,
   vehicle: VehicleListItem | undefined,
@@ -103,6 +119,7 @@ export function fineRowView(
     driver: driverName ? formatPersonName(driverName) : '—',
     due: shortDate(fine.dueDate),
     meta: fineRowMeta(driverName, fine.dueDate),
+    note: fineRowNote(driverName, fine.dueDate, today, !!fineDriverId(fine)),
     amount: fine.amountCents == null ? '—' : BRL.format(fine.amountCents / 100),
     status: fineRowStatus(fine, today),
     ariaLabel: `Multa ${plate}, ${fine.description}`,

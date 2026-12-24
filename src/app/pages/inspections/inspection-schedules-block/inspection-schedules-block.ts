@@ -19,6 +19,9 @@ import {
 import { Observable, map, startWith, switchMap, tap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
+import { Icon } from '../../../components/core/icon/icon';
+import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
+import { UiNext } from '../../../services/ui-next.service';
 import {
   FilterChipGroup,
   FilterChipOption,
@@ -96,6 +99,9 @@ function fromTomorrow(control: AbstractControl): ValidationErrors | null {
     ReactiveFormsModule,
     AlertBanner,
     ConfirmDialog,
+    Icon,
+    ListChevron,
+    ListRow,
     FilterChipGroup,
     FormField,
     FieldControl,
@@ -191,6 +197,23 @@ export class InspectionSchedulesBlock implements OnInit {
     const tail = next ? `Próxima em ${next}, com ${notice}.` : `Com ${notice}.`;
     return `Toda a frota, ${this.phrase(fleet.frequency)}. ${tail}${ownText}`;
   });
+
+  protected readonly next = inject(UiNext).on;
+
+  /** New look: one short line in a row, "Peça as fotos sem lembrar de cada um. 4 carros com regra própria". */
+  protected readonly rowText = computed(() => {
+    if (this.loading()) return 'Carregando…';
+    if (this.loadFailed()) return 'Não foi possível carregar. Toque para tentar de novo';
+    if (this.active()) return this.summaryText();
+    const own = this.vehicleRules().length;
+    const rules = own ? `. ${pluralize(own, 'carro', 'carros')} com regra própria` : '';
+    return `Peça as fotos sem lembrar de cada um${rules}`;
+  });
+
+  protected pressRow(): void {
+    if (this.loadFailed()) this.load();
+    else if (!this.loading()) this.openDialog();
+  }
 
   protected readonly dialogTitle = computed(() =>
     this.all().length > 0 ? 'Agendamento automático' : 'Ativar vistorias automáticas',

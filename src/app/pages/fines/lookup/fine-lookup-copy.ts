@@ -78,3 +78,6 @@ export function planTitle(settings: FineLookupSettings): string {
  * limite (o valor do parâmetro ficou do tempo do "Avançado"; links antigos seguem valendo).
  */
 export const ADVANCED_QUERY = { limite: 'avancado' } as const;
+
+/** `/multas?buscar=ligar`: os convites das outras telas abrem a folha de ligar. */
+export const TURN_ON_QUERY = { buscar: 'ligar' } as const;

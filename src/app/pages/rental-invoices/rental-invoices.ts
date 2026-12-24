@@ -260,7 +260,7 @@ export class RentalInvoices implements OnInit {
     );
     this.filters.set({
       paid: this.url.oneOf('cobranca', ['pagas', 'vencidas'], '' as never),
-      driverId: this.url.text('motorista'),
+      driverId: this.url.id('motorista'),
       car: this.url.oneOf('carro', ['locadora', 'terceiros'], '' as never),
     });
     const chargeId = this.url.text('nota');

@@ -1,6 +1,7 @@
 import { DestroyRef, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { isUuid } from '../../utils/uuid';
 import { ListAddresses, pathOf } from './list-return';
 
 /** The page of the list in the address, counted from 1 as people read it. */
@@ -21,6 +22,12 @@ export class ListUrl {
 
   text(key: string): string {
     return this.route.snapshot.queryParamMap.get(key)?.trim() ?? '';
+  }
+
+  /** The id of a record, or '' when the address brings anything else. */
+  id(key: string): string {
+    const value = this.text(key);
+    return isUuid(value) ? value : '';
   }
 
   flag(key: string): boolean {

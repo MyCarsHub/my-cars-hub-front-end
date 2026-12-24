@@ -106,7 +106,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
 
     it('Lançar → valor → Salvar grava um ganho de hoje', async () => {
       const fixture = mount(DriverDashboard);
-      const success = vi.spyOn(TestBed.inject(NotificationService), 'success');
+      const toasts = TestBed.inject(NotificationService).notifications;
 
       // 1º toque
       q(launch)!.click();
@@ -125,7 +125,7 @@ describe.each(LOOKS)('driver finance screens, $look', ({ next }) => {
         fixture.detectChanges();
         expect(q('[role="dialog"]')).toBeNull();
       });
-      expect(success).toHaveBeenCalledWith('Ganho de R$ 150,50 lançado.');
+      expect(toasts().map((t) => t.message)).toEqual(['Ganho de R$ 150,50 lançado.']);
     });
 
     it('a aba Custo do mesmo popup grava um custo', () => {

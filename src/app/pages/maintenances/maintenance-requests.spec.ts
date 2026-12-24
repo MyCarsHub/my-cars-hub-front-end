@@ -15,6 +15,7 @@ import { watchScroll } from '../../components/alert-banner/banner-in-view.testin
 import type { Maintenance } from '../../types/maintenance.types';
 import { MaintenanceDetail } from './maintenance-detail';
 import { MaintenanceForm } from './maintenance-form';
+import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
 
 const ITEM: Maintenance = {
   id: 'a', createdDate: '2026-12-01T09:00:00', modifyDate: null, companyId: 'co', vehicleId: 'v1', type: 'OIL',
@@ -100,7 +101,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
     f.detectChanges();
     save(f);
@@ -115,7 +116,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
     f.detectChanges();
     save(f);
@@ -134,7 +135,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     for (const kind of kinds) page.onDocFilePicked({ kind, file: new File(['x'], `${kind}.pdf`, { type: 'application/pdf' }) });
     f.detectChanges();
     return { http, f, page };
@@ -211,6 +212,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
     save(f);
     http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    openSaved(next);
     await f.whenStable();
     f.detectChanges();
     save(f);

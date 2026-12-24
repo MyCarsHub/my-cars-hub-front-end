@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -91,16 +91,18 @@ export class InsurancesService {
     vehicleId: string,
     insuranceId: string,
     payload: CancelInsuranceRequest,
+    context?: HttpContext,
   ): Observable<Insurance> {
     return this.http.patch<Insurance>(
       `${VEHICLES_BASE}/${vehicleId}/insurances/${insuranceId}/cancel`,
       payload,
+      { context },
     );
   }
 
-  remove(vehicleId: string, insuranceId: string): Observable<void> {
+  remove(vehicleId: string, insuranceId: string, context?: HttpContext): Observable<void> {
     return this.http
-      .delete(`${VEHICLES_BASE}/${vehicleId}/insurances/${insuranceId}`, { responseType: 'text' })
+      .delete(`${VEHICLES_BASE}/${vehicleId}/insurances/${insuranceId}`, { responseType: 'text', context })
       .pipe(map(() => void 0));
   }
 
@@ -118,18 +120,7 @@ export class InsurancesService {
     this._loading.set(true);
     this._error.set(null);
 
-    let params = new HttpParams();
-    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
-    if (filters.expiringInDays != null) {
-      params = params.set('expiringInDays', String(filters.expiringInDays));
-    } else if (filters.status) {
-      params = params.set('status', filters.status);
-    }
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-
-    return this.http.get<PagedResponse<InsuranceListItem>>(FLEET_BASE, { params }).pipe(
+    return this.query(filters).pipe(
       tap((res) => {
         this._insurances.set(res.content ?? []);
         this._page.set(res.page ?? 0);
@@ -142,6 +133,21 @@ export class InsurancesService {
       }),
       finalize(() => this._loading.set(false)),
     );
+  }
+
+  /** A mesma listagem sem mexer na lista da tela (uma contagem, a apólice de um carro). */
+  query(filters: InsuranceFilters, context?: HttpContext): Observable<PagedResponse<InsuranceListItem>> {
+    let params = new HttpParams();
+    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
+    if (filters.expiringInDays != null) {
+      params = params.set('expiringInDays', String(filters.expiringInDays));
+    } else if (filters.status) {
+      params = params.set('status', filters.status);
+    }
+    if (filters.sort) params = params.set('sort', filters.sort);
+    if (filters.page !== undefined) params = params.set('page', String(filters.page));
+    if (filters.size !== undefined) params = params.set('size', String(filters.size));
+    return this.http.get<PagedResponse<InsuranceListItem>>(FLEET_BASE, { params, context });
   }
 
   // ---------------------------------------------------- apólice em PDF

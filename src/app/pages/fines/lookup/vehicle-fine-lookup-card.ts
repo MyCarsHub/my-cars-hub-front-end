@@ -13,6 +13,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
+import { Button } from '../../../components/core/button/button';
+import { Icon } from '../../../components/core/icon/icon';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { SessionService } from '../../../services/session.service';
@@ -25,12 +27,13 @@ import {
   FineLookupUsage,
   FineLookupVehicleStatus,
 } from '../../../types/fine-lookup.types';
+import { UiNext } from '../../../services/ui-next.service';
 import { FINES_LOOKUP_DISABLED } from '../../../types/fine-lookup-settings.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { ADVANCED_QUERY } from './fine-lookup-copy';
 import { FineLookupLimitHit, FineLookupNowSheet } from './fine-lookup-now-sheet';
 import { FineLookupRowCard, LOOKUP_NOW_LOOK, LOOKUP_TEXT_LINK } from './fine-lookup-row-card';
-import { limitSentence, vehicleSummaryLine } from './fine-lookup-usage-copy';
+import { limitSentence, vehicleSummaryLine, vehicleSummaryText } from './fine-lookup-usage-copy';
 
 /** Bloqueios que não são limite do mês: uma frase curta no vocabulário do dono. */
 const BLOCKED_TEXT: Record<string, string> = {
@@ -57,7 +60,7 @@ const BLOCKED_TEXT: Record<string, string> = {
 @Component({
   selector: 'app-vehicle-fine-lookup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FineLookupRowCard, RouterLink, FineLookupNowSheet],
+  imports: [Button, FineLookupRowCard, Icon, RouterLink, FineLookupNowSheet],
   host: { class: 'block empty:hidden' },
   template: `
     @if (visible(); as st) {
@@ -90,7 +93,7 @@ const BLOCKED_TEXT: Record<string, string> = {
                 >Mudar o limite</a>
               </p>
             }
-          } @else {
+          } @else if (!next()) {
             <button
               cardAction
               type="button"
@@ -100,6 +103,10 @@ const BLOCKED_TEXT: Record<string, string> = {
               (click)="sheetOpen.set(true)"
             >Buscar agora · {{ price() }} por veículo</button>
           }
+        }
+        @if (next() && st.queryable && !blockedText()) {
+          <button cardAction type="button" appButton="positive" class="w-full shrink-0 @min-[592px]:w-auto" data-vehicle-lookup-now
+            aria-haspopup="dialog" (click)="sheetOpen.set(true)"><app-icon name="search" /> Buscar agora, {{ price() }}</button>
         }
       </app-fine-lookup-row-card>
 
@@ -149,9 +156,13 @@ export class VehicleFineLookupCard {
     return st;
   });
 
-  protected readonly summary = computed(() =>
-    vehicleSummaryLine(this.status()?.lastRun ?? null, this.usage()?.nextPassAt ?? null),
-  );
+  protected readonly next = inject(UiNext).on;
+
+  protected readonly summary = computed(() => {
+    const run = this.status()?.lastRun ?? null;
+    const nextPass = this.usage()?.nextPassAt ?? null;
+    return this.next() ? vehicleSummaryText(run, nextPass) : vehicleSummaryLine(run, nextPass);
+  });
 
   protected readonly price = computed(() => brlFromCents(this.status()?.priceCents));
 

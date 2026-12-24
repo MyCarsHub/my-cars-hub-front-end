@@ -116,7 +116,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         </div>
       </app-page-card>
 
-      <app-page-card title="Quem pagou?" data-card="paid-by">
+      <app-page-card [title]="text('status') === 'SCHEDULED' ? 'Quem vai pagar?' : 'Quem pagou?'" data-card="paid-by">
         <div class="p-4 pt-0! sm:p-6"><ng-container [ngTemplateOutlet]="p.paidBy" /></div>
       </app-page-card>
 
@@ -201,14 +201,16 @@ export class MaintenanceFormBoard {
     { initialValue: {} },
   );
 
-  private text(path: string): string {
+  protected text(path: string): string {
     this.version();
     return String(this.form().get(path)?.value ?? '').trim();
   }
 
   protected readonly missing = computed(() => {
     this.version();
-    return BLOCKERS.filter(([path]) => this.form().get(path)?.invalid).map(([, label]) => label);
+    const fields = BLOCKERS.filter(([path]) => this.form().get(path)?.invalid).map(([, label]) => label);
+    // O servidor não aceita manutenção sem custo, nem só agendada: falta desde que a tela abre.
+    return this.cost().totalCents > 0 ? fields : [...fields, 'custo'];
   });
 
   protected readonly waiting = computed<FormNote[]>(() =>

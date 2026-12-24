@@ -1,6 +1,6 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import { EMPTY, Observable, Subject, expand, map, reduce, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { Expense, ExpenseRequest } from '../types/expense.types';
@@ -20,6 +20,9 @@ const MAX_PAGES = 50;
 @Injectable({ providedIn: 'root' })
 export class ExpensesService {
   private readonly http = inject(HttpClient);
+  private readonly undone = new Subject<void>();
+  /** A gasto undone away from its list: the list on screen reads again, where it is. */
+  readonly undone$ = this.undone.asObservable();
 
   /** UMA página de um mês `yyyy-MM`; com `vehicleId`, só os gastos daquele veículo. */
   page(month: string, page: number, vehicleId?: string): Observable<PagedResponse<Expense>> {
@@ -59,7 +62,14 @@ export class ExpensesService {
     return this.http.put<Expense>(`${BASE}/${id}`, payload);
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete(`${BASE}/${id}`, { responseType: 'text' }).pipe(map(() => void 0));
+  remove(id: string, context?: HttpContext): Observable<void> {
+    return this.http
+      .delete(`${BASE}/${id}`, { responseType: 'text', context })
+      .pipe(map(() => void 0));
+  }
+
+  /** `remove` for the "Desfazer" of a new gasto: once the server confirms, `undone$` tells. */
+  undo(id: string, context?: HttpContext): Observable<void> {
+    return this.remove(id, context).pipe(tap(() => this.undone.next()));
   }
 }

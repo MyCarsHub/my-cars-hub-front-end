@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -8,6 +9,7 @@ import { DashboardHome } from './dashboard-home';
 import { boardLook, moneyAxisMark, nextDelta, shortMoney } from './dashboard-look';
 import { DashboardService } from '../../services/dashboard.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
+import { ImpersonationService } from '../../services/impersonation.service';
 import { SessionService } from '../../services/session.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
@@ -93,6 +95,7 @@ function render(role = 'OWNER', answer: DashboardSummaryDto | null = summary()) 
       },
       { provide: VehiclesService, useValue: { list: carList } },
       { provide: FleetActivationService, useValue: { hasVehicles: () => of(true) } },
+      { provide: ImpersonationService, useValue: { active: signal(false) } },
       {
         provide: SessionService,
         useValue: { getItem: () => role, isPlatformAdmin: () => false, getCompanyRoleFromToken: () => role },

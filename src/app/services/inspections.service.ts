@@ -113,9 +113,10 @@ export class InspectionsService {
    * uma decisao. Falha NAO e engolida aqui — quem chama decide mostrar "—", porque inventar
    * zero afirmaria que nao ha vistoria a decidir.
    */
-  summary(filters: InspectionFilters = {}): Observable<InspectionSummary> {
+  summary(filters: InspectionFilters = {}, context?: HttpContext): Observable<InspectionSummary> {
     return this.http.get<InspectionSummary>(`${BASE}/summary`, {
       params: this.withOptional(new HttpParams(), filters, false),
+      context,
     });
   }
 

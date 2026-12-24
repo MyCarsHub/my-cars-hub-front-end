@@ -348,16 +348,18 @@ export class VehiclesService {
     vehicleId: string,
     financingId: string,
     payload: MarkPaidOffRequest = {},
+    context?: HttpContext,
   ): Observable<Financing> {
     return this.http.patch<Financing>(
       `${BASE}/${vehicleId}/financings/${financingId}/paid-off`,
       payload,
+      { context },
     );
   }
 
-  deleteFinancing(vehicleId: string, financingId: string): Observable<void> {
+  deleteFinancing(vehicleId: string, financingId: string, context?: HttpContext): Observable<void> {
     return this.http
-      .delete(`${BASE}/${vehicleId}/financings/${financingId}`, { responseType: 'text' })
+      .delete(`${BASE}/${vehicleId}/financings/${financingId}`, { responseType: 'text', context })
       .pipe(map(() => void 0));
   }
 
@@ -404,15 +406,7 @@ export class VehiclesService {
     this._financingsLoading.set(true);
     this._financingsError.set(null);
 
-    let params = new HttpParams();
-    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.sort) params = params.set('sort', filters.sort);
-    if (filters.page !== undefined) params = params.set('page', String(filters.page));
-    if (filters.size !== undefined) params = params.set('size', String(filters.size));
-
-    return this.http
-      .get<PagedResponse<FinancingListItem>>(FLEET_FINANCINGS_BASE, { params })
+    return this.queryFleetFinancings(filters)
       .pipe(
         tap((res) => {
           this._financings.set(res.content ?? []);
@@ -426,6 +420,20 @@ export class VehiclesService {
         }),
         finalize(() => this._financingsLoading.set(false)),
       );
+  }
+
+  /** The same listing without touching the list on screen (a count, the contract of one car). */
+  queryFleetFinancings(
+    filters: FinancingFilters,
+    context?: HttpContext,
+  ): Observable<PagedResponse<FinancingListItem>> {
+    let params = new HttpParams();
+    if (filters.vehicleId) params = params.set('vehicleId', filters.vehicleId);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.sort) params = params.set('sort', filters.sort);
+    if (filters.page !== undefined) params = params.set('page', String(filters.page));
+    if (filters.size !== undefined) params = params.set('size', String(filters.size));
+    return this.http.get<PagedResponse<FinancingListItem>>(FLEET_FINANCINGS_BASE, { params, context });
   }
 
   // ------------------------------------------------------------------ anexos

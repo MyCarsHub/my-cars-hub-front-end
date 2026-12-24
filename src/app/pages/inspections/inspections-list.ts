@@ -7,9 +7,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { EMPTY, Subject, debounceTime, expand } from 'rxjs';
+import { Subject, debounceTime, filter, takeUntil } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
@@ -39,19 +39,13 @@ import {
 import { formatVehicleLabel, formatPlate, formatModel } from '../../utils/display-format';
 import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
 import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
+import { everyCar } from '../../components/lists/every-car';
+import { UiNext } from '../../services/ui-next.service';
+import { CompanyInspections } from './components/company-inspections';
 import { KIND_OPTIONS, KPI_TILES, SORT_OPTIONS, STATUS_OPTIONS } from './inspections-list.options';
 
 /** Espera depois da ultima tecla antes de buscar — uma consulta por palavra, nao por letra. */
 export const SEARCH_DEBOUNCE_MS = 300;
-
-/**
- * Tamanho de cada pagina ao carregar os veiculos do dialogo de agendamento. 100 e o teto do
- * backend: pedir mais NAO devolve mais, devolve 100 em silencio. Por isso a tela PAGINA ate
- * o total em vez de pedir uma pagina enorme.
- */
-const VEHICLE_PAGE_SIZE = 100;
-/** Trava de seguranca do laco de paginas (20 x 100 = 2000 veiculos). */
-const VEHICLE_MAX_PAGES = 20;
 
 /** Um carro de um aluguel ATIVO do motorista — a porta dele para "Fazer vistoria". */
 interface DriverVehicle {
@@ -83,6 +77,7 @@ interface DriverVehicle {
     AlertBanner,
     KpiCard,
     InspectionSchedulesBlock,
+    CompanyInspections,
     DriverInspectionsHome,
     VehicleFilterChip,
   ],
@@ -108,6 +103,11 @@ export class InspectionsList implements OnInit {
    * e o resumo e da empresa — alem do que e escondido.
    */
   protected readonly isDriver = this.session.getCompanyRoleFromToken() === 'DRIVER';
+
+  /** New look: the company has its own component; a request of today still on its way is dropped. */
+  private readonly ui = inject(UiNext);
+  protected readonly company = computed(() => !this.isDriver && this.ui.on());
+  private readonly handedOver = toObservable(this.company).pipe(filter(Boolean));
 
   protected readonly pageDescription = this.isDriver
     ? 'Suas vistorias e o carro do seu aluguel ativo.'
@@ -232,6 +232,7 @@ export class InspectionsList implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.company()) return;
     this.reload(0);
     if (this.isDriver) {
       // `/v1/vehicles` e 403 para o motorista: nada de carregar a frota. O carro dele
@@ -269,29 +270,16 @@ export class InspectionsList implements OnInit {
    * O seletor e conveniencia: sem ele o dialogo de agendamento ainda agenda a frota inteira.
    */
   private loadVehicleOptions(): void {
-    const toOptions = (items: VehicleListItem[]) =>
+    const toOptions = (items: readonly VehicleListItem[]) =>
       items.map((v) => ({
         id: v.id,
         label: [formatPlate(v.plate, { hyphen: false, empty: '' }), formatModel(v.model)].filter(Boolean).join(' · '),
         motorcycle: v.type === 'MOTORCYCLE',
       }));
-    const fetchPage = (page: number) =>
-      this.vehicles.list({ page, size: VEHICLE_PAGE_SIZE, sort: 'plate_asc' });
-
-    fetchPage(0)
-      .pipe(
-        expand((res) => {
-          const size = res.size || VEHICLE_PAGE_SIZE;
-          const next = (res.page ?? 0) + 1;
-          const hasMore = (res.content ?? []).length > 0 && next * size < (res.total ?? 0);
-          return hasMore && next < VEHICLE_MAX_PAGES ? fetchPage(next) : EMPTY;
-        }),
-      )
-      .subscribe({
-        next: (res) =>
-          this.vehicleOptions.update((current) => [...current, ...toOptions(res.content ?? [])]),
-        error: () => undefined,
-      });
+    everyCar(this.vehicles).subscribe({
+      next: (cars) => this.vehicleOptions.update((current) => [...current, ...toOptions(cars)]),
+      error: () => undefined,
+    });
   }
 
   /** Os carros dos alugueis ATIVOS do motorista — de onde ele pode fazer vistoria. */
@@ -342,6 +330,7 @@ export class InspectionsList implements OnInit {
         q: this.appliedQuery || null,
         sort: this.sort(),
       })
+      .pipe(takeUntil(this.handedOver))
       // O servico ja grava a falha no signal `error` (banner inline) — reivindica o erro
       // para a rede de seguranca nao disparar toast duplo.
       .subscribe({

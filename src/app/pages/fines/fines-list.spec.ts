@@ -195,7 +195,7 @@ describe('FinesList — menu de ações', () => {
     expect(removeSpy).not.toHaveBeenCalled();
 
     component.confirmDelete();
-    expect(removeSpy).toHaveBeenCalledWith('f-1');
+    expect(removeSpy).toHaveBeenCalledWith('f-1', expect.anything());
   });
 
   it('erro do servidor mantém a multa na lista e mostra a mensagem inline, sem toast', () => {

@@ -15,6 +15,7 @@ import { SessionService } from '../../services/session.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
 import { LOOKS, lookProviders, renderNext } from '../../services/ui-next.testing';
+import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /**
  * Foto do veículo no formulário (cadastro e edição): campo opcional, só dono e
@@ -171,6 +172,30 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       await setup({ role: 'OWNER' });
     });
 
+    if (next) {
+      it('saiu antes da resposta: o aviso diz que o carro foi cadastrado, e ninguém é puxado', () => {
+        const reply = new Subject<unknown>();
+        create.mockReturnValue(reply);
+        fillValidVehicle();
+        api().submit();
+        fixture.destroy();
+        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+        expect(notifySuccess.mock.calls).toEqual([['Veículo ABC-1D23 cadastrado.']]);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('saiu da conta antes da resposta: nada aparece', () => {
+        const reply = new Subject<unknown>();
+        create.mockReturnValue(reply);
+        fillValidVehicle();
+        api().submit();
+        fixture.destroy();
+        TestBed.inject(SessionService).clear();
+        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+        expect(notifySuccess).not.toHaveBeenCalled();
+      });
+    }
+
     it('cria COM foto: o veículo é criado primeiro e a foto sobe como PHOTO, depois navega', async () => {
       fillValidVehicle();
       await choose(photo);
@@ -187,7 +212,9 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create.mock.invocationCallOrder[0]).toBeLessThan(
         uploadDocument.mock.invocationCallOrder[0],
       );
-      expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
+      if (next) expect(savedMoment()!.textContent).toMatch(/Salvo junto\s*Foto/i);
+      else expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
+      openSaved(next);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
@@ -199,6 +226,7 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create).toHaveBeenCalledTimes(1);
       expect(uploadDocument).not.toHaveBeenCalled();
       expect(deleteDocument).not.toHaveBeenCalled();
+      openSaved(next);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 

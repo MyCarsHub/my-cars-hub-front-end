@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -168,6 +169,7 @@ export class CompanyMembers implements OnInit {
   /** Set only when the copy / WhatsApp could not be done by the page itself. */
   protected readonly sharedLink = signal<SharedLink | null>(null);
   protected readonly inviteOpen = signal(false);
+  private readonly inviteSheet = viewChild(InviteSheet);
   /** Where the invite dialog opens: a link from Convites or from an owner's detail. */
   protected readonly inviteStart = signal<InviteStart | null>(null);
 
@@ -539,7 +541,8 @@ export class CompanyMembers implements OnInit {
   }
 
   protected onInviteSent(invite: InviteResponse): void {
-    this.notifications.success(`Convite enviado para «${invite.email}».`);
+    // New look: the scene on screen already says it.
+    if (!this.inviteSheet()?.scene()) this.notifications.success(`Convite enviado para «${invite.email}».`);
     this.clearFilters();
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }

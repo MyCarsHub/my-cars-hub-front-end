@@ -61,6 +61,20 @@ export interface VehicleIncidentListItem {
   paidBy?: ExpensePaidBy;
 }
 
+/** `GET /vehicle-incidents/summary`. O dinheiro não vem para quem não vê despesas. */
+export interface VehicleIncidentSummary {
+  openCount: number;
+  inRepairCount: number;
+  activeCount: number;
+  writtenOffCount: number;
+  totalEstimatedCostCents?: number | null;
+  totalActualCostCents?: number | null;
+  insuranceFiledCount: number;
+  awaitingInsurerCount: number;
+  /** Só dos em aberto e em reparo. */
+  openEstimatedCostCents?: number | null;
+}
+
 /**
  * Sinistro completo. Carrega dado pessoal de terceiro — só renderize numa tela
  * de detalhe, nunca numa lista, e jamais mande para log/telemetria (LGPD).
