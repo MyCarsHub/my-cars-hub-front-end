@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { EVERY_PAGE_SIZE, everyPage } from '../components/lists/every-page';
 import { SearchSelectOption } from '../components/search-select/search-select';
 import { environment } from '../../environments/environment';
 import { InspectionListItem } from '../types/inspection.types';
@@ -16,8 +17,8 @@ import { kindLabel } from '../pages/inspections/inspection-view';
 import { formatDayMonth, parseServerTime } from '../utils/server-time';
 
 const API = environment.apiUrl;
-/** Um pedido por tipo, o bastante para o seletor de uma locadora pequena/média. */
-const PICK_SIZE = '100';
+/** Carros e motoristas vêm todos; os demais tipos, um pedido só (os mais recentes). */
+const PICK_SIZE = String(EVERY_PAGE_SIZE);
 
 type OptionsByType = Partial<Record<NoteLinkType, readonly SearchSelectOption[]>>;
 
@@ -35,7 +36,7 @@ function brDay(iso: string | null | undefined): string {
 /**
  * Opções do seletor de vínculo de uma anotação (veículo, aluguel, vistoria, motorista,
  * proprietário). O chip usa o `linkLabel` da própria nota; estas listas só entram no seletor
- * e como reserva quando a nota chega sem rótulo — um pedido por tipo, até a troca de empresa.
+ * e como reserva quando a nota chega sem rótulo — uma leitura por tipo, até a troca de empresa.
  *
  * Leitura à parte das listas das telas: os serviços de Veículos/Motoristas guardam a página
  * que está na tela, e usá-los aqui trocaria a página de quem está olhando.
@@ -83,14 +84,18 @@ export class NoteLinksService {
     const params = new HttpParams().set('page', '0').set('size', PICK_SIZE);
     switch (type) {
       case 'VEHICLE':
-        return this.http.get<PagedResponse<VehicleListItem>>(`${API}/vehicles`, { params }).pipe(
+        return everyPage((page) =>
+          this.http.get<PagedResponse<VehicleListItem>>(`${API}/vehicles`, { params: params.set('page', page) }),
+        ).pipe(
           map((res) =>
-            (res.content ?? []).map((v) => ({ id: v.id, title: v.plate, subtitle: `${v.brand} ${v.model}`.trim() })),
+            res.content.map((v) => ({ id: v.id, title: v.plate, subtitle: `${v.brand} ${v.model}`.trim() })),
           ),
         );
       case 'DRIVER':
-        return this.http.get<PagedResponse<DriverListItem>>(`${API}/drivers`, { params }).pipe(
-          map((res) => (res.content ?? []).map((d) => ({ id: d.id, title: d.name, initials: initials(d.name) }))),
+        return everyPage((page) =>
+          this.http.get<PagedResponse<DriverListItem>>(`${API}/drivers`, { params: params.set('page', page) }),
+        ).pipe(
+          map((res) => res.content.map((d) => ({ id: d.id, title: d.name, initials: initials(d.name) }))),
         );
       case 'OWNER':
         return this.http.get<Owner[]>(`${API}/owners`).pipe(

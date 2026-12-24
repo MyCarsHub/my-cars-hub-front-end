@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, from, map, mergeMap, of } from 'rxjs';
+import { everyVehicle } from '../../../components/lists/every-record';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
@@ -297,8 +298,7 @@ export class FineLookupCarPickerSheet implements OnInit {
   });
 
   ngOnInit(): void {
-    this.vehicles
-      .list({ size: 500, sort: 'plate_asc' })
+    everyVehicle(this.vehicles, { sort: 'plate_asc' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {

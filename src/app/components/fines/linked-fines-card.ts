@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { ListChevron, ListGroup, ListRow } from '../core/list-group/list-group';
 import { StatusChip } from '../core/status-chip/status-chip';
+import { everyVehicle } from '../lists/every-record';
 import { FinesService } from '../../services/fines.service';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -158,8 +159,7 @@ export class LinkedFinesCard {
   /** Motorista: as multas podem ser de carros diferentes; a linha começa pela placa. */
   private loadPlates(): void {
     if (this.plates().size > 0) return;
-    this.vehiclesService
-      .list({ size: 500, sort: 'plate_asc' })
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {

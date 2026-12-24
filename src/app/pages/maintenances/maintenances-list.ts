@@ -11,7 +11,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { map } from 'rxjs';
 import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -190,10 +189,7 @@ export class MaintenancesList implements OnInit {
       this.vehicleFilter.set(prefilter);
     }
     // No visual novo, com a foto, e sem trocar a lista da página Veículos.
-    const cars = this.ui.on()
-      ? everyCar(this.vehiclesService, true)
-      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(map((res) => res.content ?? []));
-    cars.pipe(takeUntilDestroyed(this.life)).subscribe({
+    everyCar(this.vehiclesService, this.ui.on()).pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (more) => this.vehicles.update((all) => [...all, ...more]),
       error: () => undefined,
     });

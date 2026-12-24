@@ -45,7 +45,7 @@ describe('AdjustmentForm', () => {
     total: 2,
   };
 
-  function setup(list: (filters: { name?: string }) => unknown = vi.fn().mockReturnValue(of(TWO))) {
+  function setup(list: (filters: { name?: string; page?: number }) => unknown = vi.fn().mockReturnValue(of(TWO))) {
     TestBed.resetTestingModule();
     create = vi.fn();
     success = vi.fn();
@@ -171,36 +171,23 @@ describe('AdjustmentForm', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Escolha o motorista.');
   });
 
-  it('lista cortada no limite: avisa o total e a busca vai ao servidor', async () => {
-    const big = vi.fn((filters: { name?: string }) =>
-      of(
-        filters.name
-          ? { content: [{ id: 'd900', name: 'Zélia Prado' }], total: 1 }
-          : { ...TWO, total: 600 },
-      ),
+  it('130 motoristas com o servidor dando 100 por vez: o 130º pode ser escolhido', async () => {
+    const all = Array.from({ length: 130 }, (_, i) => ({ id: `d${i + 1}`, name: `Motorista ${i + 1}` }));
+    const list = vi.fn(({ page = 0 }: { page?: number }) =>
+      of({ content: all.slice(page * 100, page * 100 + 100), page, size: 100, total: 130 }),
     );
-    const { el, fixture, api } = setup(big);
+    const { el, fixture, api } = setup(list);
     (el.querySelector('#adjustment-driver') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(el.querySelector('[data-testid="driver-picker-more"]')?.textContent).toContain(
-      'Mostrando 2 de 600',
-    );
-
-    const search = el.querySelector('[data-testid="driver-picker-search"]') as HTMLInputElement;
-    search.value = 'zelia';
-    search.dispatchEvent(new Event('input'));
-    await new Promise((r) => setTimeout(r, 300));
+    const last = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="driver-picker-option"]')).find(
+      (b) => b.textContent?.trim() === 'Motorista 130',
+    )!;
+    expect(last).toBeDefined();
+    last.click();
     fixture.detectChanges();
-    expect(big).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'zelia' }));
-    const zelia = el.querySelector<HTMLButtonElement>('[data-testid="driver-picker-option"]')!;
-    expect(zelia.textContent).toContain('Zélia Prado');
-    zelia.click();
-    fixture.detectChanges();
-    expect(api.form.controls['driverId'].value).toBe('d900');
-    expect((el.querySelector('#adjustment-driver') as HTMLButtonElement).textContent).toContain(
-      'Zélia Prado',
-    );
+    expect(api.form.controls['driverId'].value).toBe('d130');
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it('fechar a folha sem escolher mostra o erro de obrigatório', async () => {

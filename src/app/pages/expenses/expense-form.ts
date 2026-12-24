@@ -1,13 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { everyVehicle } from '../../components/lists/every-record';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -71,6 +73,7 @@ export class ExpenseForm implements OnInit {
   private readonly sameSession = injectSameSession();
   private readonly writes = new RecordWrites();
   private readonly launched = injectExpenseLaunched();
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly categoryOptions = EXPENSE_CATEGORY_OPTIONS;
   protected readonly descriptionMax = EXPENSE_DESCRIPTION_MAX;
@@ -131,7 +134,7 @@ export class ExpenseForm implements OnInit {
   });
 
   ngOnInit(): void {
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });

@@ -276,7 +276,7 @@ export class InspectionsList implements OnInit {
         label: [formatPlate(v.plate, { hyphen: false, empty: '' }), formatModel(v.model)].filter(Boolean).join(' · '),
         motorcycle: v.type === 'MOTORCYCLE',
       }));
-    everyCar(this.vehicles).subscribe({
+    everyCar(this.vehicles).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (cars) => this.vehicleOptions.update((current) => [...current, ...toOptions(cars)]),
       error: () => undefined,
     });
