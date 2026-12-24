@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { everyVehicle } from '../../components/lists/every-record';
@@ -14,8 +15,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BackLink } from '../../components/core/back-link/back-link';
+import { FormBoard, FormNote } from '../../components/core/form-board/form-board';
+import { KvList } from '../../components/core/kv-list/kv-list';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
+import { StepMark } from '../../components/core/form-board/step-mark';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
@@ -45,6 +50,7 @@ import {
   monthOf,
   notBlankValidator,
 } from '../../utils/expenses-view';
+import { fullDate } from '../../utils/owners-view';
 import { applyPtBrMoneyMaskToControl } from '../../utils/ptbr-money-mask';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
@@ -57,7 +63,10 @@ import { injectExpenseLaunched } from './expense-launched';
 @Component({
   selector: 'app-expense-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, LoadFailed, DefaultPageLayout, PageCard, AlertBanner, FormField, FieldControl],
+  imports: [
+    ReactiveFormsModule, NgTemplateOutlet, LoadFailed, DefaultPageLayout, PageCard, AlertBanner,
+    FormField, FieldControl, BackLink, FormBoard, KvList, StepMark,
+  ],
   templateUrl: './expense-form.html',
 })
 export class ExpenseForm implements OnInit {
@@ -68,7 +77,7 @@ export class ExpenseForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly next = inject(UiNext).on;
+  protected readonly next = inject(UiNext).on;
   private readonly stillHere = injectStillHere();
   private readonly sameSession = injectSameSession();
   private readonly writes = new RecordWrites();
@@ -133,6 +142,41 @@ export class ExpenseForm implements OnInit {
     return c === null ? null : formatBRL(c);
   });
 
+  // ── Resumo do visual novo ────────────────────────────────────────────────
+  protected readonly amountAndDateDone = computed(() => {
+    this.values();
+    return this.form.controls.amountReais.valid && this.form.controls.expenseDate.valid;
+  });
+  protected readonly descriptionDone = computed(() => {
+    this.values();
+    return this.form.controls.description.valid;
+  });
+  protected readonly steps = computed(() =>
+    this.isEdit() ? [] : [this.amountAndDateDone(), this.descriptionDone()],
+  );
+  protected readonly missing = computed(() => {
+    this.values();
+    const c = this.form.controls;
+    return [
+      ...(c.amountReais.valid ? [] : ['valor']),
+      ...(c.expenseDate.valid ? [] : ['data']),
+      ...(c.description.valid ? [] : ['descrição']),
+    ];
+  });
+  protected readonly dateText = computed(() => fullDate(this.values().expenseDate || null));
+  protected readonly categoryText = computed(
+    () => this.categoryOptions.find((o) => o.value === this.values().category)?.label ?? '—',
+  );
+  protected readonly vehicleText = computed(() => {
+    const id = this.values().vehicleId;
+    if (!id) return 'Locadora toda';
+    return formatPlate(this.vehicles().find((v) => v.id === id)?.plate ?? '') || '—';
+  });
+  protected readonly ready = computed<FormNote>(() => ({
+    label: `Gasto em ${this.effectMonth() ?? 'aberto'}`,
+    text: this.effectAmount() ?? '',
+  }));
+
   ngOnInit(): void {
     everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
@@ -169,7 +213,7 @@ export class ExpenseForm implements OnInit {
   }
 
   protected vehicleOption(v: VehicleListItem): string {
-    return `${formatPlate(v.plate)} · ${formatVehicleLabel(v.brand, v.model)}`;
+    return `${formatPlate(v.plate)}${this.next() ? ', ' : ' · '}${formatVehicleLabel(v.brand, v.model)}`;
   }
 
   /** O controle guarda TEXTO; a máscara reescreve o campo a cada tecla. */

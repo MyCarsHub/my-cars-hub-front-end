@@ -35,6 +35,9 @@ import {
   INSURANCE_STATUS_META,
 } from '../../utils/status-maps';
 import { todayIso } from '../../components/vehicles/insurance-form-fields/insurance-utils';
+import { UiNext } from '../../services/ui-next.service';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { InsuranceFacts, InsuranceSide } from './components/insurance-facts';
 import { InsurancePolicyDocumentCard } from './insurance-policy-document-card';
 import { InsuranceInstallmentsCard } from './insurance-installments-card';
 
@@ -57,6 +60,9 @@ type PendingAction = 'cancel' | 'delete';
     VehicleSummaryChip,
     InsurancePolicyDocumentCard,
     InsuranceInstallmentsCard,
+    InsuranceFacts,
+    InsuranceSide,
+    StatusChip,
   ],
   templateUrl: './insurance-detail.html',
 })
@@ -66,6 +72,7 @@ export class InsuranceDetail implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly next = inject(UiNext).on;
 
   protected readonly insurance = signal<InsuranceDetailDto | null>(null);
   protected readonly loading = signal(false);

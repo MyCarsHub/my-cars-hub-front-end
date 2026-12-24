@@ -17,6 +17,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { InsurancePolicyDocument } from '../../types/insurance.types';
 
@@ -76,7 +77,7 @@ const MAX_POLICY_LABEL = '10MB';
         } @else if (document(); as doc) {
           <div
             class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl
-                   border border-edge bg-surface p-3"
+                   border border-edge bg-surface p-3 next:flex-col next:items-stretch next:border-0 next:p-0"
           >
             <div class="flex items-center gap-3 min-w-0">
               <span
@@ -102,11 +103,11 @@ const MAX_POLICY_LABEL = '10MB';
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-fg">Apólice (PDF)</p>
                 <p class="text-xs text-fg-subtle tabular-nums">
-                  {{ sizeText() }} · Enviada {{ uploadedAtText() }}
+                  {{ sizeText() }}{{ next() ? ', enviada em' : ' · Enviada' }} {{ uploadedAtText() }}
                 </p>
               </div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-2 shrink-0">
+            <div class="flex flex-col sm:flex-row next:flex-col next:*:w-full gap-2 shrink-0">
               <button
                 type="button"
                 (click)="openDocument()"
@@ -194,6 +195,7 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
+  protected readonly next = inject(UiNext).on;
 
   readonly insuranceId = input.required<string>();
   /** Documento vindo do `GET /v1/insurances/{id}`. `null` = nada anexado. */

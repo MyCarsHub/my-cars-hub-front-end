@@ -9,6 +9,8 @@ import {
   INSURANCE_PAYMENT_METHOD_OPTIONS,
 } from '../../../utils/status-maps';
 
+export type InsuranceFormSection = 'policy' | 'values' | 'dates' | 'notes';
+
 /**
  * Campos da apólice de seguro, reaproveitados pelo cadastro dentro do
  * formulário de veículo e pela tela de edição da apólice.
@@ -28,6 +30,8 @@ import {
 })
 export class InsuranceFormFields {
   readonly formGroup = input.required<FormGroup>();
+  /** Só os campos de um cartão, na tela que separa a apólice em cartões. `null` = todos. */
+  readonly section = input<InsuranceFormSection | null>(null);
 
   protected readonly coverageOptions = INSURANCE_COVERAGE_OPTIONS;
   protected readonly paymentMethodOptions = INSURANCE_PAYMENT_METHOD_OPTIONS;
@@ -53,6 +57,10 @@ export class InsuranceFormFields {
   protected readonly endDateMessages: Readonly<Record<string, string>> = {
     required: 'Informe o fim da vigência.',
   };
+
+  protected shows(section: InsuranceFormSection): boolean {
+    return (this.section() ?? section) === section;
+  }
 
   protected control(name: string): AbstractControl | null {
     return this.formGroup().get(name);
