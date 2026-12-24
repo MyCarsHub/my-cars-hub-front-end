@@ -323,8 +323,12 @@ export class IncidentForm implements OnInit {
       );
     }
     if (left || this.files.waiting().length === 0) return;
-    // Daqui em diante salvar de novo é edição: um anexo que falhou não pode registrar outro sinistro.
-    this.editingId.set(incident.id);
+    this.nowEditing(incident.id);
+  }
+
+  /** O sinistro existe: salvar de novo atualiza ele, nunca registra outro. */
+  private nowEditing(id: string): void {
+    this.editingId.set(id);
     this.form.controls.vehicleId.disable();
   }
 
@@ -353,7 +357,10 @@ export class IncidentForm implements OnInit {
 
   private onSaved(id: string, message: string): void {
     this.notifications.success(message);
-    this.router.navigate(['/sinistros', id]);
+    this.writes.open(['/sinistros', id], () => {
+      this.nowEditing(id);
+      this.saving.set(false);
+    });
   }
 
   /**

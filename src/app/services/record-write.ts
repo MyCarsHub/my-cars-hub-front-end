@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { EMPTY, MonoTypeOperatorFunction, NEVER, catchError, defer, filter, finalize, throwError } from 'rxjs';
+import { ErrorHandler, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { EMPTY, MonoTypeOperatorFunction, NEVER, catchError, defer, filter, finalize, from, throwError } from 'rxjs';
 
 import { ApiErrorService } from './api-error.service';
 import { NotificationService } from './notification.service';
@@ -40,6 +41,8 @@ export class RecordWrites {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly sameSession = injectSameSession();
+  private readonly router = inject(Router);
+  private readonly errorHandler = inject(ErrorHandler);
 
   constructor(private readonly visit = new RentalVisit()) {}
 
@@ -74,6 +77,23 @@ export class RecordWrites {
           this.visit.ifStillOpen(),
         );
       });
+  }
+
+  /**
+   * Abre a página do que acabou de ser salvo. Quando ela não abre (sem conexão, versão nova no ar),
+   * `stayed` devolve o formulário, já como edição do registro que existe. Quem foi para outro
+   * registro nesse meio tempo não é tocado.
+   */
+  open(page: readonly unknown[], stayed: () => void): void {
+    from(this.router.navigate(page)).pipe(this.visit.whileOpen()).subscribe({
+      next: (opened) => {
+        if (!opened) stayed();
+      },
+      error: (err: unknown) => {
+        stayed();
+        this.errorHandler.handleError(err);
+      },
+    });
   }
 
   /** O texto da falha: resposta perdida nunca vira "não foi salvo". */

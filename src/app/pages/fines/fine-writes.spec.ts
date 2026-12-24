@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -295,6 +296,27 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
       expect(stops.length).toBeGreaterThan(0);
       for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it.each([
+    ['não abre', () => Promise.resolve(false)],
+    ['falha ao abrir', () => Promise.reject(new Error('sem conexão'))],
+  ])('a multa foi salva e a página dela %s: o formulário volta, e salvar de novo atualiza a mesma', async (_, go) => {
+    vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
+    const { f, page } = form(null);
+    page.submit();
+    write().flush({ ...FINE, id: 'nova', infractionDate: '2026-11-11T14:30:22' });
+    page.submit();
+    http.expectNone((r) => r.method !== 'GET');
+    await f.whenStable();
+    f.detectChanges();
+    page.submit();
+    const again = write();
+    expect(again.request.method).toBe('PUT');
+    expect(again.request.url).toMatch(/\/fines\/nova$/);
+    // A data intocada volta como o servidor gravou, com os segundos: senão ele religaria o aluguel.
+    expect(again.request.body).toMatchObject({ infractionDate: '2026-11-11T14:30:22' });
   });
 
   it('tocar de novo enquanto a folha sai não manda outra cobrança', () => {

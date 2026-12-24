@@ -763,7 +763,7 @@ export class MaintenanceForm implements OnInit {
 
   private onSaved(id: string): void {
     this.notifications.success('Manutenção salva.');
-    this.router.navigate(['/manutencoes', id]);
+    this.writes.open(['/manutencoes', id], () => this.saving.set(false));
   }
 
   /**

@@ -406,7 +406,7 @@ export class FineForm implements OnInit {
         ...this.rentalChange(raw.rentalId),
       };
       this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f.id),
+        next: (f) => this.onSaved(f),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     } else {
@@ -427,7 +427,7 @@ export class FineForm implements OnInit {
         ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f.id),
+        next: (f) => this.onSaved(f),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     }
@@ -458,9 +458,15 @@ export class FineForm implements OnInit {
     return this.rentalMode === 'user' ? { noRental: true } : {};
   }
 
-  private onSaved(id: string): void {
+  private onSaved(fine: Fine): void {
     this.notifications.success('Multa salva.');
-    this.router.navigate(['/multas', id]);
+    this.writes.open(['/multas', fine.id], () => {
+      // A multa existe: salvar de novo atualiza ela, nunca cadastra outra.
+      this.saved.set(fine);
+      this.editingId.set(fine.id);
+      this.form.controls.vehicleId.disable();
+      this.saving.set(false);
+    });
   }
 
   /**

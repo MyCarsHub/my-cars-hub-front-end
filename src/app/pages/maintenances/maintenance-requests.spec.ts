@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -199,6 +200,39 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     expect(wire(http.expectOne((r) => r.method === 'PUT'))).toMatchObject({
       url: '/maintenances/b', body: { description: 'Pastilhas de freio' },
     });
+  });
+
+  it.each([
+    ['não abre', () => Promise.resolve(false)],
+    ['falha ao abrir', () => Promise.reject(new Error('sem conexão'))],
+  ])('salvou e o detalhe %s: o formulário volta, e salvar de novo atualiza a mesma', async (_, go) => {
+    const { http, f } = filled();
+    vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+    await f.whenStable();
+    f.detectChanges();
+    save(f);
+    expect(writes(http).map((one) => [wire(one).method, wire(one).url])).toEqual([['PUT', '/maintenances/novo']]);
+  });
+
+  it('o detalhe não abriu porque a pessoa foi para outra edição: a anterior não volta', async () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceForm);
+    f.detectChanges();
+    answer(http, f);
+    let settle: (ok: boolean) => void = () => undefined;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(new Promise((done) => (settle = done)));
+    save(f);
+    http.expectOne((r) => r.method === 'PUT').flush(ITEM);
+    params.next(convertToParamMap({ id: 'b' }));
+    f.detectChanges();
+    answer(http, f, 'b');
+    settle(false);
+    await f.whenStable();
+    save(f);
+    expect(wire(http.expectOne((r) => r.method === 'PUT')).url).toBe('/maintenances/b');
   });
 
   describe('a fila de arquivos e a troca de empresa', () => {

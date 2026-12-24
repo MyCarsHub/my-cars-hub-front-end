@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
@@ -222,6 +223,21 @@ describe.each(LOOKS)('Sinistro, o que vai ao servidor ($look)', ({ next }) => {
     first.flush({});
     expect(writes(http)).toHaveLength(0);
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['não abre', () => Promise.resolve(false)],
+    ['falha ao abrir', () => Promise.reject(new Error('sem conexão'))],
+  ])('registrou e o detalhe %s: o formulário volta, e salvar de novo atualiza o mesmo', async (_, go) => {
+    const { http, f } = filled();
+    vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
+    save(f);
+    http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo' });
+    await f.whenStable();
+    f.detectChanges();
+    save(f);
+    expect(writes(http).map((one) => [wire(one).method, wire(one).url])).toEqual([['PUT', '/vehicle-incidents/novo']]);
   });
 
   describe('com a sessão mudada', () => {
