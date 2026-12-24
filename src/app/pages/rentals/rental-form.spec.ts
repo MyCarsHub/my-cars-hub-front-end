@@ -71,17 +71,19 @@ describe('RentalForm picker filters', () => {
 
     expect(vehiclesList).toHaveBeenCalledTimes(1);
     expect(vehiclesList).toHaveBeenCalledWith({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'plate_asc',
       availableForRental: true,
-    });
+    }, { apart: true });
 
     expect(driversList).toHaveBeenCalledTimes(1);
     expect(driversList).toHaveBeenCalledWith({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'name_asc',
       availableForRental: true,
-    });
+    }, { apart: true });
   });
 
   it('edit mode: passes availableForRental=true AND includeCurrentRentalId', () => {
@@ -91,18 +93,20 @@ describe('RentalForm picker filters', () => {
     fixture.detectChanges();
 
     expect(vehiclesList).toHaveBeenCalledWith({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'plate_asc',
       availableForRental: true,
       includeCurrentRentalId: rentalId,
-    });
+    }, { apart: true });
 
     expect(driversList).toHaveBeenCalledWith({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'name_asc',
       availableForRental: true,
       includeCurrentRentalId: rentalId,
-    });
+    }, { apart: true });
   });
 
   it('caucaoPaid toggle: present in form, only visible when caucaoReais > 0, and included in the create payload', () => {
@@ -305,14 +309,16 @@ describe('RentalForm período nos pickers', () => {
     await afterDebounce(fixture);
 
     expect(lastCalls().vehicle).toEqual({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'plate_asc',
       availableForRental: true,
       periodStart: '2026-09-01',
       periodEnd: '2026-09-10',
     });
     expect(lastCalls().driver).toEqual({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'name_asc',
       availableForRental: true,
       periodStart: '2026-09-01',
@@ -427,7 +433,8 @@ describe('RentalForm período nos pickers', () => {
     await afterDebounce(fixture);
 
     expect(lastCalls().vehicle).toEqual({
-      size: 500,
+      page: 0,
+      size: 100,
       sort: 'plate_asc',
       availableForRental: true,
       includeCurrentRentalId: 'rental-uuid-42',

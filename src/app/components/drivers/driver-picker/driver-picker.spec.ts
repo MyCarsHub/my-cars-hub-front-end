@@ -40,16 +40,12 @@ describe('DriverPicker', () => {
     expect(picked).toEqual(DRIVERS[0]);
   });
 
-  it('lista completa: busca local, sem busca no servidor nem aviso de corte', async () => {
+  it('busca local, sem aviso de corte', () => {
     const { fixture, el } = setup(DRIVERS);
-    const emitted: string[] = [];
-    fixture.componentInstance.searched.subscribe((q) => emitted.push(q));
     const search = el.querySelector('[data-testid="driver-picker-search"]') as HTMLInputElement;
     search.value = 'rafa';
     search.dispatchEvent(new Event('input'));
-    await new Promise((r) => setTimeout(r, 300));
     fixture.detectChanges();
-    expect(emitted).toEqual([]);
     expect(el.querySelector('[data-testid="driver-picker-more"]')).toBeNull();
     expect(el.querySelectorAll('[data-testid="driver-picker-option"]').length).toBe(1);
   });

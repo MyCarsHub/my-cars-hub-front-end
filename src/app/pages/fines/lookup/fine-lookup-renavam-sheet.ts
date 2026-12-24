@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
+import { everyVehicle } from '../../../components/lists/every-record';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { VehicleListItem } from '../../../types/vehicle.types';
 import { FineLookupPlate } from './fine-lookup-plate';
@@ -60,8 +61,7 @@ export class FineLookupRenavamSheet {
   });
 
   constructor() {
-    this.vehicles
-      .list({ size: 500, sort: 'plate_asc' })
+    everyVehicle(this.vehicles, { sort: 'plate_asc' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {

@@ -178,7 +178,10 @@ describe('FineLookupCard — Buscar agora em lote', () => {
         { provide: NotificationFeedService, useValue: { refreshUnreadCount: refreshUnread } },
         {
           provide: VehiclesService,
-          useValue: { list: () => of({ content: CARS, page: 0, size: 500, total: fleetTotal }) },
+          useValue: {
+            list: ({ page = 0 }: { page?: number }) =>
+              of({ content: page ? [] : CARS, page, size: 100, total: fleetTotal }),
+          },
         },
       ],
     });

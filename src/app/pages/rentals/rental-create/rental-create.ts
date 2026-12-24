@@ -10,16 +10,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, map, merge, of, switchMap } from 'rxjs';
 
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import { everyDriver, everyVehicle } from '../../../components/lists/every-record';
 import { SearchSelectOption } from '../../../components/search-select/search-select';
 import { NotificationService } from '../../../services/notification.service';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { isAnswerLost } from '../../../services/record-write';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../../services/company-contact-gate.service';
-import {
-  DRIVER_REGISTRATION_INCOMPLETE_COPY,
-  isDriverRegistrationIncomplete,
-} from '../../../services/driver-invite-outcome';
+import { DRIVER_REGISTRATION_INCOMPLETE_COPY, isDriverRegistrationIncomplete } from '../../../services/driver-invite-outcome';
 import { DriverService } from '../../../services/driver.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
@@ -906,7 +904,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc', ...(this.next() && { includePhoto: true }) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc', ...(this.next() && { includePhoto: true }) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         this.vehicles.set(res.content ?? []);
@@ -914,7 +912,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ size: 500, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         // Suspensos ficam na lista, apagados com o motivo (trava, 08/12).
@@ -940,13 +938,13 @@ export class RentalCreate implements OnInit {
       return;
     }
     const [periodStart, periodEnd] = key.split('|');
-    const free = { size: 500, availableForRental: true, periodStart, periodEnd };
+    const free = { availableForRental: true, periodStart, periodEnd };
     const fail = (err: unknown): void => {
       if (id !== this.freeRequest) return;
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ ...free, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    everyVehicle(this.vehiclesService, { ...free, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).map((c) => c.id));
@@ -960,7 +958,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ ...free, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    everyDriver(this.driverService, { ...free, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).filter((d) => d.status !== 'SUSPENDED').map((d) => d.id));
