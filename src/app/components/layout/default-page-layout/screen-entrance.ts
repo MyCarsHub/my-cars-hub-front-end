@@ -26,8 +26,9 @@ const TOUCH = ['pointerdown', 'keydown', 'click'] as const;
  * nenhuma página liga nada.
  *
  * Cada peça toca UMA vez, quando entra na página. No primeiro toque ou tecla a entrada da tela
- * acabou: o que um filtro, um período ou uma atualização trouxer depois só aparece. Nada fica
- * preso no elemento, e nenhum toque espera.
+ * acabou: o que ainda sobe chega ao lugar na hora, antes de a página responder ao toque (um
+ * `transform` no meio do caminho seguraria o menu `fixed` da linha), e o que um filtro, um período
+ * ou uma atualização trouxer depois só aparece. Nada fica preso no elemento, e nenhum toque espera.
  */
 @Directive({ selector: '[appScreenEntrance]' })
 export class ScreenEntrance {
@@ -35,6 +36,7 @@ export class ScreenEntrance {
   private readonly seen = new WeakSet<HTMLElement>();
   private observer: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private rising: Animation[] = [];
 
   constructor() {
     if (!untracked(inject(UiNext).on)) return;
@@ -63,6 +65,8 @@ export class ScreenEntrance {
     for (const type of TOUCH) {
       this.root.ownerDocument.removeEventListener(type, this.settle, { capture: true });
     }
+    for (const rise of this.rising) rise.finish();
+    this.rising = [];
     // As listas que têm entrada em CSS também param de repetir (`styles.css`).
     this.root.dataset['settled'] = '';
   };
@@ -73,13 +77,19 @@ export class ScreenEntrance {
       .map((el) => ({ el, at: el.getBoundingClientRect() }))
       .filter(({ at }) => at.height > 0 && at.top < bottom && at.bottom > 0)
       .sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left);
-    pieces.forEach(({ el }, index) => {
-      el.animate(RISE, {
-        duration: 340,
-        delay: Math.min(index, LAST_STEP) * STEP_MS,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'backwards',
-      });
+    // Cada coluna desce no próprio ritmo, um passo depois da coluna à esquerda.
+    const columns = [...new Set(pieces.map(({ at }) => at.left))].sort((a, b) => a - b);
+    pieces.forEach(({ el, at }, order) => {
+      const above = pieces.slice(0, order).filter((piece) => piece.at.left === at.left).length;
+      const index = columns.indexOf(at.left) + above;
+      this.rising.push(
+        el.animate(RISE, {
+          duration: 340,
+          delay: Math.min(index, LAST_STEP) * STEP_MS,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        }),
+      );
     });
   }
 
