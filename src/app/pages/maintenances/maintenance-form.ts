@@ -29,12 +29,12 @@ import { FormDate } from '../../components/form-field/form-date';
 import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
 import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
 import { UiNext } from '../../services/ui-next.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { routeIds } from '../../services/route-ids';
-import { injectSameSession } from '../../services/still-here';
-import { sendInTurn } from '../../components/documents/send-in-turn';
+import { type SameSession, injectSameSession } from '../../services/still-here';
+import { injectSendInTurn } from '../../components/documents/send-in-turn';
 import { UploadHold } from '../../components/documents/upload-hold';
 import { MAINTENANCE_STATUS_META } from '../../utils/status-maps';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -135,6 +135,7 @@ export class MaintenanceForm implements OnInit {
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
   private readonly sameSession = injectSameSession();
+  private readonly sendInTurn = injectSendInTurn();
   protected readonly next = inject(UiNext).on;
 
   protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.flatMap(({ value, label }) =>
@@ -657,12 +658,11 @@ export class MaintenanceForm implements OnInit {
     save$
       .pipe(
         tap((m) => {
+          // Outra manutenção já está aberta: salvar a dela gravaria por cima desta.
+          if (watch.left()) return;
           this.editingId.set(m.id);
-          // A manutenção agora EXISTE, então a tela passou a ser edição de fato
-          // e o veículo deixa de ser editável — igual ao caminho de edição por
-          // rota (ngOnInit). Sem isto o select continuaria habilitado enquanto o
-          // PUT do reenvio NÃO carrega `vehicleId`: o usuário trocaria o veículo,
-          // salvaria, veria sucesso e a troca seria descartada em silêncio.
+          // A manutenção agora EXISTE, então a tela passou a ser edição de fato. O PUT do
+          // reenvio NÃO carrega `vehicleId`: uma troca de veículo seria descartada em silêncio.
           this.form.controls.vehicleId.disable();
         }),
         switchMap((m) => this.documentsStep(m, name, watch.left, same)),
@@ -683,14 +683,12 @@ export class MaintenanceForm implements OnInit {
    * por manutenção, então disparar tudo em paralelo tornaria a mensagem de teto
    * não-determinística e o progresso ilegível.
    *
-   * Cada sucesso REMOVE o seu item da fila. É essa remoção que faz o reenvio
-   * mandar só o que faltou: sem ela, uma falha no terceiro arquivo faria o
-   * retry subir o primeiro e o segundo de novo, duplicando anexo — e anexo
-   * duplicado aqui é nota fiscal repetida no custo da manutenção.
+   * Cada sucesso REMOVE o seu item da fila, e o reenvio manda só o que faltou:
+   * anexo duplicado aqui é nota fiscal repetida no custo da manutenção.
    */
-  private documentsStep(m: Maintenance, name: string, left: () => boolean, same: () => boolean): Observable<Maintenance> {
+  private documentsStep(m: Maintenance, name: string, left: () => boolean, same: SameSession): Observable<Maintenance> {
     if (this.pendingDocs().length === 0) return of(m);
-    return sendInTurn(
+    return this.sendInTurn(
       this.pendingDocs(),
       (doc) => this.maintenancesService.uploadDocument(m.id, doc.kind, doc.file, ownedErrors()),
       (doc) => this.pendingDocs.update((list) => list.filter((d) => d.uid !== doc.uid)),
@@ -698,8 +696,9 @@ export class MaintenanceForm implements OnInit {
     ).pipe(
       switchMap(() => (same() ? of(m) : EMPTY)),
       catchError((err: HttpErrorResponse) => {
+        if (!same()) return EMPTY;
         if (!left()) this.handleDocumentsError(err);
-        else if (same() && err.status !== 401) {
+        else if (err.status !== 401) {
           this.notifications.error(`${name} foi salva, mas um arquivo pode não ter subido. ${this.documentError(err, 'Confira nos documentos dela.')}`);
         }
         return EMPTY;
@@ -764,7 +763,7 @@ export class MaintenanceForm implements OnInit {
 
   private onSaved(id: string): void {
     this.notifications.success('Manutenção salva.');
-    this.router.navigate(['/manutencoes', id]);
+    this.writes.open(['/manutencoes', id], () => this.saving.set(false));
   }
 
   /**

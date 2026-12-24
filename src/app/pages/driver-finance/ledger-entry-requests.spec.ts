@@ -1,23 +1,27 @@
-import { Component, viewChild } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationService } from '../../services/notification.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DriverFinanceClock } from './driver-finance.clock';
 import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from './driver-finance.source';
 import { FakeFinanceSource, TODAY, expense, income } from './driver-finance.testing';
+import type { LedgerItem } from './driver-finance.types';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
+import type { LedgerEntryState } from './ledger-entry-state';
 
 @Component({
   imports: [LedgerEntrySheet],
   providers: [DriverFinanceClock],
-  template: `<app-ledger-entry-sheet [lastOdometer]="49050" />`,
+  template: `<app-ledger-entry-sheet [lastOdometer]="49050" (check)="checked.set(checked() + 1)" />`,
 })
 class Host {
   readonly sheet = viewChild.required(LedgerEntrySheet);
+  readonly checked = signal(0);
 }
 
 /** The body of a launch, field by field, is the same in the two looks. */
@@ -26,6 +30,8 @@ describe.each(LOOKS)('o que o lançamento envia, $look', ({ next }) => {
   let fixture: ComponentFixture<Host>;
 
   const q = <E extends HTMLElement>(sel: string) => document.body.querySelector<E>(sel);
+  const state = () =>
+    (fixture.componentInstance.sheet() as unknown as { entry: LedgerEntryState }).entry;
   const press = (sel: string) => {
     q(sel)!.click();
     fixture.detectChanges();
@@ -135,18 +141,64 @@ describe.each(LOOKS)('o que o lançamento envia, $look', ({ next }) => {
   });
 
   it('salvar recusado: diz por quê e não perde nada do que foi digitado', () => {
-    source.writeError = new HttpErrorResponse({ status: 0 });
+    source.writeError = new HttpErrorResponse({ status: 400 });
     fixture.componentInstance.sheet().openCreate('INCOME');
     fixture.detectChanges();
     type(AMOUNT, '210,00');
     type('#ledger-km', '150');
     press('[data-action="save"]');
-    expect(document.body.textContent).toContain('Sem conexão. Confira a internet e tente de novo.');
+    expect(document.body.textContent).toContain('O servidor recusou o lançamento. Confira os valores');
+    expect(q('[data-action="check"]')).toBeNull();
     expect(q<HTMLInputElement>(AMOUNT)!.value).toBe('210,00');
     expect(q<HTMLInputElement>('#ledger-km')!.value).toBe('150');
     source.writeError = null;
     press('[data-action="save"]');
     expect(source.created).toHaveLength(1);
+  });
+
+  it.each([0, 503])('salvar sem resposta (%i): pode ter sido salvo, e conferir fecha e relê a lista', (status) => {
+    source.writeError = new HttpErrorResponse({ status });
+    fixture.componentInstance.sheet().openCreate('INCOME');
+    fixture.detectChanges();
+    type(AMOUNT, '210,00');
+    press('[data-action="save"]');
+    expect(document.body.textContent).toContain('O lançamento pode ter sido salvo.');
+    expect(document.body.textContent).not.toContain('Não foi possível');
+    expect(q<HTMLInputElement>(AMOUNT)!.value).toBe('210,00');
+    expect(fixture.componentInstance.checked()).toBe(0);
+    press('[data-action="check"]');
+    expect(fixture.componentInstance.checked()).toBe(1);
+    expect(state().open()).toBe(false);
+    expect(source.created).toHaveLength(0);
+  });
+
+  it('excluir sem resposta: pode ter sido excluído, e o botão de voltar confere', () => {
+    source.removeError = new HttpErrorResponse({ status: 502 });
+    fixture.componentInstance.sheet().openEdit(income({ id: 'x' }));
+    fixture.detectChanges();
+    state().askRemove();
+    state().remove();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('O lançamento pode ter sido excluído.');
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Conferir')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.checked()).toBe(1);
+    expect(state().open()).toBe(false);
+    expect(state().confirming()).toBe(false);
+  });
+
+  it('saiu da página e o lançamento foi recusado ou se perdeu: o aviso diz qual é', () => {
+    const told = vi.spyOn(TestBed.inject(NotificationService), 'error');
+    const answer = new Subject<LedgerItem>();
+    vi.spyOn(source, 'create').mockReturnValue(answer);
+    fixture.componentInstance.sheet().openCreate('INCOME');
+    fixture.detectChanges();
+    type(AMOUNT, '210,00');
+    press('[data-action="save"]');
+    fixture.destroy();
+    answer.error(new HttpErrorResponse({ status: 503 }));
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls[0][0]).toMatch(/^Ganho de R\$\s210,00.*pode ter sido salvo/);
   });
 
   if (!next) return;

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { expenseLabel } from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import {
@@ -11,7 +12,7 @@ import {
   HttpDriverFinanceSource,
 } from './driver-finance.source';
 import { DriverGoalsState, LedgerItem } from './driver-finance.types';
-import { TODAY } from './driver-finance.testing';
+import { TODAY, income } from './driver-finance.testing';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 
 /**
@@ -179,6 +180,15 @@ describe('HttpDriverFinanceSource — wire contract', () => {
         odometerKm: 48320,
       });
       req.flush(serverEntry({ kind: 'EXPENSE', category: 'FOOD', app: null }));
+    });
+
+    it('the popup owns the failure of a write: no generic toast on top of it', () => {
+      const entry = { ...income(), id: undefined };
+      source.create(entry).subscribe();
+      source.update('abc', entry).subscribe();
+      source.remove('abc').subscribe();
+      const sent = http.match((r) => r.method !== 'GET');
+      expect(sent.map((one) => one.request.context.get(OWNED_HTTP_ERRORS))).toEqual([true, true, true]);
     });
 
     it('deletes by id', () => {

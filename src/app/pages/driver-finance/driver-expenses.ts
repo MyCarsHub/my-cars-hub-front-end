@@ -214,7 +214,7 @@ type CategoryFilter = ExpenseCategory | 'ALL';
     }
 
     <app-ledger-entry-sheet [lastOdometer]="lastOdometer()" (saved)="onSaved($event.item)"
-      (removed)="onRemoved($event)" />
+      (removed)="onRemoved($event)" (check)="load()" />
     }
   `,
 })

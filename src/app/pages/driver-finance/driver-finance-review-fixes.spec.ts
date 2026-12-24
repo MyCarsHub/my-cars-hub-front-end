@@ -130,7 +130,7 @@ describe('driver finance — review fixes', () => {
       expect(saveErrorMessage(new HttpErrorResponse({ status: 400 }), 'salvar')).toContain(
         'Confira os valores',
       );
-      expect(saveErrorMessage(new HttpErrorResponse({ status: 0 }), 'salvar')).toContain('conexão');
+      expect(saveErrorMessage(new HttpErrorResponse({ status: 404 }), 'salvar')).toContain('não existe mais');
       source.writeError = new HttpErrorResponse({ status: 400 });
       const fixture = mount(DriverEarnings);
       q('[data-action="first"]')!.click();

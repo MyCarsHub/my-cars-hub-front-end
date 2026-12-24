@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
-import { injectStillHere } from '../../services/still-here';
+import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
 import {
   formatPtBrMoney,
@@ -53,7 +53,6 @@ export function parseHours(raw: string): { value: number | null; error: string |
 /** The message a refused save shows: a 400 is about the values, not about the connection. */
 export function saveErrorMessage(error: unknown, action: 'salvar' | 'excluir'): string {
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) return 'Sem conexão. Confira a internet e tente de novo.';
     if (error.status === 400 || error.status === 422) {
       return 'O servidor recusou o lançamento. Confira os valores e tente de novo.';
     }
@@ -68,7 +67,22 @@ export function odometerHint(last: number | null): string {
 }
 
 export type LedgerEntryDone =
-  { kind: 'saved'; item: LedgerItem; created: boolean } | { kind: 'removed'; id: string };
+  | { kind: 'saved'; item: LedgerItem; created: boolean }
+  | { kind: 'removed'; id: string }
+  | { kind: 'check' };
+
+const SAVE_WORDS: WriteWords = {
+  maybe: 'O lançamento pode ter sido salvo.',
+  refused: 'Não foi possível salvar o lançamento.',
+};
+const REMOVE_WORDS: WriteWords = {
+  maybe: 'O lançamento pode ter sido excluído.',
+  refused: 'Não foi possível excluir o lançamento.',
+};
+
+/** Which entry a late failure is about, once the driver is on another page. */
+const entryName = (entry: Pick<LedgerItem, 'type' | 'amount'>) =>
+  `${entry.type === 'INCOME' ? 'Ganho' : 'Custo'} de ${brl(entry.amount)}`;
 
 /**
  * What is typed in the launch popup, its limits and its writes: one form for the two looks
@@ -85,7 +99,7 @@ export class LedgerEntryState {
   private readonly clock = inject(DriverFinanceClock);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly since = injectStillHere();
+  private readonly writes = new RecordWrites();
   private readonly next = inject(UiNext).on;
 
   /** An answer the screen still waits for: late ones (page gone, other company) never arrive. */
@@ -112,6 +126,8 @@ export class LedgerEntryState {
   readonly odometerError = signal<string | null>(null);
   readonly amountError = signal<string | null>(null);
   readonly serverError = signal<string | null>(null);
+  /** The last write got no answer: it may have been done, so the popup offers to check first. */
+  readonly lost = signal(false);
   readonly busy = signal(false);
   /** "Excluir?" is on screen, waiting for the answer. */
   readonly confirming = signal(false);
@@ -146,12 +162,16 @@ export class LedgerEntryState {
   askRemove(item?: LedgerItem): void {
     if (this.busy()) return;
     if (item) this.fill(item);
+    this.lost.set(false);
     this.serverError.set(null);
     this.confirming.set(true);
   }
 
+  /** "Voltar", which is "Conferir" once the answer of the delete got lost. */
   keep(): void {
-    if (!this.busy()) this.confirming.set(false);
+    if (this.busy()) return;
+    if (this.lost()) this.check();
+    else this.confirming.set(false);
   }
 
   private fill(item: LedgerItem): void {
@@ -224,45 +244,56 @@ export class LedgerEntryState {
     }
     const request = this.request(scaled, details);
     const editing = this.editing();
-    const here = this.since();
-    this.busy.set(true);
-    this.serverError.set(null);
+    this.sending();
     const call = editing ? this.source.update(editing.id, request) : this.source.create(request);
-    call.subscribe({
+    call.pipe(this.writes.answer(entryName(request), SAVE_WORDS)).subscribe({
       next: (item) => {
         this.busy.set(false);
         this.open.set(false);
-        if (!here()) return;
         this.done.next({ kind: 'saved', item, created: !editing });
         this.notify.success(this.savedText(item, !editing));
       },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        if (here()) this.serverError.set(saveErrorMessage(error, 'salvar'));
-      },
+      error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
     });
   }
 
   remove(): void {
     const editing = this.editing();
     if (!editing || this.busy()) return;
-    const here = this.since();
-    this.busy.set(true);
-    this.serverError.set(null);
-    this.source.remove(editing.id).subscribe({
+    this.sending();
+    this.source.remove(editing.id).pipe(this.writes.answer(entryName(editing), REMOVE_WORDS)).subscribe({
       next: () => {
         this.busy.set(false);
         this.confirming.set(false);
         this.open.set(false);
-        if (!here()) return;
         this.done.next({ kind: 'removed', id: editing.id });
         this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
       },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        if (here()) this.serverError.set(saveErrorMessage(error, 'excluir'));
-      },
+      error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
     });
+  }
+
+  /** The answer got lost: closes the popup, and the page reads its entries again. */
+  check(): void {
+    this.confirming.set(false);
+    this.open.set(false);
+    this.done.next({ kind: 'check' });
+  }
+
+  private sending(): void {
+    this.busy.set(true);
+    this.lost.set(false);
+    this.serverError.set(null);
+  }
+
+  private failed(error: unknown, words: WriteWords, action: 'salvar' | 'excluir'): void {
+    this.busy.set(false);
+    this.lost.set(isAnswerLost(error));
+    this.serverError.set(
+      this.lost()
+        ? this.writes.failure(error, words, 'Confira antes de repetir.')
+        : saveErrorMessage(error, action),
+    );
   }
 
   /** An entry of another day may not be in the list on screen: the message says which day it went to. */
@@ -348,6 +379,7 @@ export class LedgerEntryState {
     this.odometerError.set(null);
     this.amountError.set(null);
     this.serverError.set(null);
+    this.lost.set(false);
     this.busy.set(false);
   }
 

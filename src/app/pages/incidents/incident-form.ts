@@ -13,11 +13,11 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { routeIds } from '../../services/route-ids';
-import { injectSameSession } from '../../services/still-here';
+import { type SameSession, injectSameSession } from '../../services/still-here';
 import { UiNext } from '../../services/ui-next.service';
 import { formatPersonName, formatPlate } from '../../utils/display-format';
 import { formatPhoneDisplay, phoneToSave } from '../../utils/phone-mask';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { IncidentAttachments } from './form/incident-attachments';
 import { IncidentFormBoard } from './form/incident-form-board';
 import { INCIDENT_WRITES, incidentName } from './incident-words';
@@ -275,9 +275,14 @@ export class IncidentForm implements OnInit {
       vehicleId: raw.vehicleId,
       takeVehicleOutOfService: raw.takeVehicleOutOfService,
     };
-    const created$ = this.incidentsService
-      .create(payload, ownedErrors())
-      .pipe(tap((incident) => this.onCreated(incident, raw.takeVehicleOutOfService)));
+    const watch = this.writes.watch();
+    const same = this.sameSession();
+    const created$ = this.incidentsService.create(payload, ownedErrors()).pipe(
+      tap((incident) => {
+        if (same()) this.onCreated(incident, raw.takeVehicleOutOfService, watch.left());
+      }),
+      finalize(() => watch.stop()),
+    );
     this.save(created$, raw.occurredAt).subscribe({
       next: (incident) => this.onSaved(incident.id, 'Sinistro registrado.'),
       error: (err: HttpErrorResponse) => this.handleError(err),
@@ -307,32 +312,37 @@ export class IncidentForm implements OnInit {
     );
   }
 
-  private onCreated(incident: VehicleIncident, asked: boolean): void {
+  private onCreated(incident: VehicleIncident, asked: boolean, left: boolean): void {
     // O backend só para o veículo se ele estava AVAILABLE; quando o pedido
     // não pôde ser atendido o usuário precisa saber, ou vai supor que o
     // carro saiu de circulação e ele continua alugável.
     if (asked && incident.vehicleTakenOutOfService === false) {
       this.notifications.warning(
-        'Sinistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ' +
+        `${left ? `${incidentName(incident.occurredAt)}: s` : 'S'}inistro registrado, mas o veículo NÃO foi parado: ele não estava disponível ` +
           '(alugado ou já em manutenção). Ajuste o status do veículo manualmente.',
       );
     }
-    if (this.files.waiting().length === 0) return;
-    // Daqui em diante salvar de novo é edição: um anexo que falhou não pode registrar outro sinistro.
-    this.editingId.set(incident.id);
+    if (left || this.files.waiting().length === 0) return;
+    this.nowEditing(incident.id);
+  }
+
+  /** O sinistro existe: salvar de novo atualiza ele, nunca registra outro. */
+  private nowEditing(id: string): void {
+    this.editingId.set(id);
     this.form.controls.vehicleId.disable();
   }
 
   /** Os anexos sobem depois de o sinistro existir. Se um falha, a tela fica, e salvar de novo manda só o que faltou. */
-  private sendFiles(incident: VehicleIncident, name: string, left: () => boolean, same: () => boolean): Observable<VehicleIncident> {
+  private sendFiles(incident: VehicleIncident, name: string, left: () => boolean, same: SameSession): Observable<VehicleIncident> {
     return this.files.send((kind, file) => this.incidentsService.uploadDocument(incident.id, kind, file, ownedErrors()), same).pipe(
       switchMap(() => (same() ? of(incident) : EMPTY)),
       catchError((err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
+        if (!same()) return EMPTY;
         const check = left() ? 'Confira nos documentos dele.' : 'Confira antes de repetir.';
         const reason = err.status === 413 ? 'O arquivo passou do limite de 10 MB.' : this.writes.failure(err, INCIDENT_WRITES.file, check);
         if (left()) {
-          if (same() && err.status !== 401) this.notifications.error(`${name} foi registrado, mas um arquivo pode não ter subido. ${reason}`);
+          if (err.status !== 401) this.notifications.error(`${name} foi registrado, mas um arquivo pode não ter subido. ${reason}`);
           return EMPTY;
         }
         this.saving.set(false);
@@ -347,7 +357,10 @@ export class IncidentForm implements OnInit {
 
   private onSaved(id: string, message: string): void {
     this.notifications.success(message);
-    this.router.navigate(['/sinistros', id]);
+    this.writes.open(['/sinistros', id], () => {
+      this.nowEditing(id);
+      this.saving.set(false);
+    });
   }
 
   /**

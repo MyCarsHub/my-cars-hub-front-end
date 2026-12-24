@@ -205,7 +205,7 @@ import { DockStore, offerDockAction } from '../../components/core/dock/dock.stor
       </div>
     }
 
-    <app-ledger-entry-sheet (saved)="onSaved($event.item)" (removed)="onRemoved($event)" />
+    <app-ledger-entry-sheet (saved)="onSaved($event.item)" (removed)="onRemoved($event)" (check)="load()" />
     }
   `,
 })

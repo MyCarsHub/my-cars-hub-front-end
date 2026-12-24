@@ -40,7 +40,7 @@ import { Fine } from '../../types/fine.types';
 import type { Vehicle } from '../../types/vehicle.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { FineOriginCard } from './fine-origin-card';
 import { FineUnlistedCard } from './lookup/fine-unlisted-card';
 import { FineLinksCard } from './fine-links-card';
@@ -264,7 +264,7 @@ export class FineDetail implements OnInit {
   }
 
   private loadDriver(id: string, name: WritableSignal<string | null>): void {
-    this.driverService.getOne(id).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => name.set(d.name),
       error: () => name.set(null),
     });

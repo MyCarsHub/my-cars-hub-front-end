@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RentalVisit } from '../pages/rentals/rental-visit';
+import { ApiErrorService } from './api-error.service';
 import { NotificationService } from './notification.service';
 import { RecordWrites, clip, isAnswerLost } from './record-write';
+import { RentalVisit } from './rental-visit';
+import { SessionService } from './session.service';
 
 const WORDS = { maybe: 'O registro pode ter sido salvo.', refused: 'Não foi possível salvar.' };
 const failed = (status: number, message?: string) =>
@@ -92,6 +94,38 @@ describe('RecordWrites', () => {
     visit.leave();
     answer.error(failed(401));
     expect(notifications.error).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    ['saiu da conta', () => TestBed.inject(SessionService).clear()],
+    ['trocou de empresa', () => TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra')],
+  ] as const)('a pessoa %s com o pedido no caminho', (_, change) => {
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    it.each([true, false])('a falha não diz nada nem age (saiu da tela: %s)', (left) => {
+      const { answer, error } = send();
+      change();
+      if (left) visit.leave();
+      answer.error(failed(409, 'Alterado por outra pessoa.'));
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('o sucesso não age na tela', () => {
+      const { answer, next } = send();
+      change();
+      answer.next('salvo');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('ninguém mais avisa a falha por ela', () => {
+      const claim = vi.spyOn(TestBed.inject(ApiErrorService), 'claim');
+      const { answer } = send();
+      change();
+      const err = failed(400);
+      answer.error(err);
+      expect(claim).toHaveBeenCalledWith(err);
+    });
   });
 
   it('watch: diz se a pessoa saiu depois do pedido', () => {

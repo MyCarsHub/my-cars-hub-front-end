@@ -305,7 +305,7 @@ export class DriverDashboard {
   }
 
   /** After a save, a delete or a new day: every part re-reads; stale answers are dropped. */
-  private refresh(): void {
+  protected refresh(): void {
     if (this.state() !== 'ready') return;
     this.retryPeriod();
     this.retryCalendar();

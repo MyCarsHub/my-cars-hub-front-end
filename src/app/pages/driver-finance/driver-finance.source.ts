@@ -4,6 +4,7 @@ import { EMPTY, Observable, catchError, expand, map, of, reduce, switchMap } fro
 import { environment } from '../../../environments/environment';
 import { isOpenChargeStatus } from '../../utils/rental-charges';
 import { DriverProfileService } from '../../services/driver-profile.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { RentalChargeDto } from '../../types/rental.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { RIDE_APPS, addDays, daysBetween } from './driver-finance.calc';
@@ -128,17 +129,19 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
   }
 
   create(request: LedgerItemRequest): Observable<LedgerItem> {
-    return this.http.post<unknown>(LEDGER, toWire(request)).pipe(map(itemOrFail));
+    return this.http
+      .post<unknown>(LEDGER, toWire(request), { context: ownedErrors() })
+      .pipe(map(itemOrFail));
   }
 
   update(id: string, request: LedgerItemRequest): Observable<LedgerItem> {
     return this.http
-      .put<unknown>(`${LEDGER}/${encodeURIComponent(id)}`, toWire(request))
+      .put<unknown>(`${LEDGER}/${encodeURIComponent(id)}`, toWire(request), { context: ownedErrors() })
       .pipe(map(itemOrFail));
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${LEDGER}/${encodeURIComponent(id)}`);
+    return this.http.delete<void>(`${LEDGER}/${encodeURIComponent(id)}`, { context: ownedErrors() });
   }
 
   goals(): Observable<DriverGoalsState> {

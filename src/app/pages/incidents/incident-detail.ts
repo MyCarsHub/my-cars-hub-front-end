@@ -42,7 +42,7 @@ import { DriverService } from '../../services/driver.service';
 import { formatBRL } from '../../types/dashboard.types';
 import type { Vehicle } from '../../types/vehicle.types';
 import { fullDate } from '../../utils/owners-view';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { IncidentDetailBoard } from './detail/incident-detail-board';
 import { IncidentDocumentsCard } from './incident-documents-card';
 import { IncidentStatusCard } from './incident-status-card';

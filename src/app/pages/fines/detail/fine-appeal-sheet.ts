@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
@@ -24,6 +24,7 @@ import {
   formatDocumentSize,
   isAllowedDocumentFile,
 } from '../../../components/documents/document-file-rules';
+import { injectSendInTurn } from '../../../components/documents/send-in-turn';
 import { FieldBox } from '../../../components/form-field/field-box';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
@@ -40,6 +41,7 @@ import {
 } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { RecordWrites } from '../../../services/record-write';
+import { type SameSession, injectSameSession } from '../../../services/still-here';
 import { fineName } from '../fine-write';
 import { FineSubject } from './fine-subject';
 import {
@@ -200,6 +202,8 @@ export class FineAppealSheet implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
+  private readonly sameSession = injectSameSession();
+  private readonly sendInTurn = injectSendInTurn();
   protected readonly next = inject(UiNext).on;
 
   readonly fine = input.required<Fine>();
@@ -298,7 +302,12 @@ export class FineAppealSheet implements OnInit {
       refused: 'Não foi possível salvar o recurso.',
     };
     const watch = this.writes.watch();
-    request$.pipe(switchMap((updated) => this.attach(updated, watch.left)), this.writes.answer(fineName(f), words)).subscribe({
+    const same = this.sameSession();
+    request$.pipe(
+      switchMap((updated) => this.attach(updated, watch.left, same)),
+      finalize(() => watch.stop()),
+      this.writes.answer(fineName(f), words),
+    ).subscribe({
       next: (updated) => {
         // `saving` fica até a folha sair: um segundo toque registraria outro recurso.
         this.notifications.success(a ? 'Recurso atualizado.' : 'Recurso registrado.');
@@ -316,16 +325,18 @@ export class FineAppealSheet implements OnInit {
 
   /**
    * O anexo sobe DEPOIS do recurso existir. Falhar no anexo não desfaz o recurso: avisa e deixa
-   * anexar de novo no cartão Recursos.
+   * anexar de novo no cartão Recursos. Com a sessão mudada não sobe (`injectSendInTurn`).
    */
-  private attach(updated: Fine, left: () => boolean): Observable<Fine> {
+  private attach(updated: Fine, left: () => boolean, same: SameSession): Observable<Fine> {
     const file = this.file();
     const pending = pendingAppeal(updated);
     if (this.appeal() || !file || !pending) return of(updated);
-    return this.appeals.uploadDocument(updated.id, pending.id, file, ownedErrors()).pipe(
-      map((doc) => withAppealDocument(updated, pending.id, doc)),
+    const upload = (one: File) => this.appeals.uploadDocument(updated.id, pending.id, one, ownedErrors());
+    return this.sendInTurn([file], upload, () => undefined, same).pipe(
+      map(([doc]) => (doc ? withAppealDocument(updated, pending.id, doc) : updated)),
       catchError((err: unknown) => {
         this.apiErrors.claim(err);
+        if (!same()) return EMPTY;
         const text = 'Recurso registrado, mas o anexo não foi enviado. Anexe de novo em Recursos.';
         this.notifications.warning(left() ? `${fineName(updated)}: ${text}` : text);
         return of(updated);

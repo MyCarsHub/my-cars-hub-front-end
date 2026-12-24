@@ -25,7 +25,7 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { ownedErrors } from '../../services/http-errors.context';
 import { UiNext } from '../../services/ui-next.service';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { FineFormBoard } from './form/fine-form-board';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
@@ -406,7 +406,7 @@ export class FineForm implements OnInit {
         ...this.rentalChange(raw.rentalId),
       };
       this.finesService.update(this.editingId()!, payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f.id),
+        next: (f) => this.onSaved(f),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     } else {
@@ -427,7 +427,7 @@ export class FineForm implements OnInit {
         ...this.rentalOnCreate(raw.rentalId),
       };
       this.finesService.create(payload).pipe(this.writes.answer(fineName(payload), SAVE_WORDS)).subscribe({
-        next: (f) => this.onSaved(f.id),
+        next: (f) => this.onSaved(f),
         error: (err: HttpErrorResponse) => this.handleError(err),
       });
     }
@@ -458,9 +458,15 @@ export class FineForm implements OnInit {
     return this.rentalMode === 'user' ? { noRental: true } : {};
   }
 
-  private onSaved(id: string): void {
+  private onSaved(fine: Fine): void {
     this.notifications.success('Multa salva.');
-    this.router.navigate(['/multas', id]);
+    this.writes.open(['/multas', fine.id], () => {
+      // A multa existe: salvar de novo atualiza ela, nunca cadastra outra.
+      this.saved.set(fine);
+      this.editingId.set(fine.id);
+      this.form.controls.vehicleId.disable();
+      this.saving.set(false);
+    });
   }
 
   /**

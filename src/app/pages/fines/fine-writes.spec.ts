@@ -1,13 +1,17 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { errorInterceptor } from '../../services/error.interceptor';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites } from '../../services/record-write';
+import { SessionService } from '../../services/session.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Fine } from '../../types/fine.types';
 import type { FineAppeal } from '../../types/fine-appeal.types';
@@ -45,7 +49,7 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     params = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next), provideRouter([]), provideNoopAnimations(), provideHttpClient(), provideHttpClientTesting(),
+        ...lookProviders(next), provideRouter([]), provideNoopAnimations(), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(),
         { provide: NotificationService, useValue: toasts },
         {
           provide: ActivatedRoute,
@@ -186,6 +190,17 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
       expect(said).toContain('Motivo do servidor.');
     });
 
+    it('a recusa que chega em outra empresa não diz o nome de ninguém', () => {
+      const f = SHEETS[name]();
+      const sent = write();
+      const session = TestBed.inject(SessionService);
+      session.setItem('selectedCompanyId', 'outra');
+      f.destroy();
+      sent.flush({ message: 'Motivo do servidor.' }, { status: 409, statusText: 'x' });
+      session.clear();
+      expect(toasts.error).not.toHaveBeenCalled();
+    });
+
     it('a resposta perdida depois de sair diz que pode ter sido feito', () => {
       const f = SHEETS[name]();
       const sent = write();
@@ -203,6 +218,105 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
       expect(toasts.error).not.toHaveBeenCalled();
       expect(all(f)).toContain('pode ter sido');
     });
+  });
+
+  describe('o anexo do recurso novo', () => {
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    interface Sheet { file: { set(f: File): void }; saving(): boolean; confirm(): void }
+    /** "Registrar recurso" com um arquivo, já enviado; `answer` devolve o recurso criado. */
+    function filing() {
+      const f = TestBed.createComponent(FineAppealSheet);
+      f.componentRef.setInput('fine', FINE);
+      f.detectChanges();
+      const page = f.componentInstance as unknown as Sheet;
+      page.file.set(new File(['x'], 'recurso.pdf', { type: 'application/pdf' }));
+      click(f, '[data-action="confirm-appeal"]');
+      const sent = write();
+      return { f, page, answer: () => sent.flush({ ...FINE, appeals: [APPEAL] }) };
+    }
+
+    it('trocou de empresa: não sobe, e a pessoa fica sabendo sem nome nenhum', () => {
+      const { answer } = filing();
+      TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+      answer();
+      http.expectNone((r) => r.method !== 'GET');
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(toasts.warning).toHaveBeenCalledExactlyOnceWith('Você trocou de empresa e 1 arquivo não terminou de subir.');
+    });
+
+    it('saiu da conta: não sobe e não diz nada', () => {
+      const { answer } = filing();
+      TestBed.inject(SessionService).clear();
+      answer();
+      http.expectNone((r) => r.method !== 'GET');
+      for (const toast of Object.values(toasts)) expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('a sessão venceu no anexo: só o aviso dela', () => {
+      const { answer } = filing();
+      answer();
+      write().flush(null, { status: 401, statusText: 'x' });
+      const said = Object.values(toasts).flatMap((toast) => toast.mock.calls.map((call) => String(call[0])));
+      expect(said).toEqual([expect.stringMatching(/^Sessão inválida/)]);
+    });
+
+    it('recusado depois de sair: o aviso diz de qual multa é', () => {
+      const { f, answer } = filing();
+      f.destroy();
+      answer();
+      write().flush(null, { status: 400, statusText: 'x' });
+      expect(toasts.warning).toHaveBeenCalledTimes(1);
+      expect(String(toasts.warning.mock.lastCall?.[0])).toMatch(/Avançar o sinal.*anexo não foi enviado/);
+    });
+
+    it('registrado, e a folha ainda saindo: outro toque não registra de novo', () => {
+      const { page, answer } = filing();
+      answer();
+      write().flush({ id: 'doc' });
+      expect(toasts.success).toHaveBeenCalledTimes(1);
+      expect(page.saving()).toBe(true);
+      page.confirm();
+      http.expectNone((r) => r.method !== 'GET');
+    });
+
+    it('cada tentativa solta a espera dela quando termina', () => {
+      const stops: ReturnType<typeof vi.fn>[] = [];
+      const original = RecordWrites.prototype.watch;
+      const watch = vi.spyOn(RecordWrites.prototype, 'watch').mockImplementation(function (this: RecordWrites) {
+        const one = original.call(this);
+        const stop = vi.fn(one.stop);
+        stops.push(stop);
+        return { left: one.left, stop };
+      });
+      const { answer } = filing();
+      answer();
+      write().flush({ id: 'doc' });
+      watch.mockRestore();
+      expect(stops.length).toBeGreaterThan(0);
+      for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each([
+    ['não abre', () => Promise.resolve(false)],
+    ['falha ao abrir', () => Promise.reject(new Error('sem conexão'))],
+  ])('a multa foi salva e a página dela %s: o formulário volta, e salvar de novo atualiza a mesma', async (_, go) => {
+    vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(go);
+    const { f, page } = form(null);
+    page.submit();
+    write().flush({ ...FINE, id: 'nova', infractionDate: '2026-11-11T14:30:22' });
+    page.submit();
+    http.expectNone((r) => r.method !== 'GET');
+    await f.whenStable();
+    f.detectChanges();
+    page.submit();
+    const again = write();
+    expect(again.request.method).toBe('PUT');
+    expect(again.request.url).toMatch(/\/fines\/nova$/);
+    // A data intocada volta como o servidor gravou, com os segundos: senão ele religaria o aluguel.
+    expect(again.request.body).toMatchObject({ infractionDate: '2026-11-11T14:30:22' });
   });
 
   it('tocar de novo enquanto a folha sai não manda outra cobrança', () => {
@@ -346,6 +460,17 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     write().flush(issuing);
     expect(sheet.decided).toHaveBeenCalled();
     expect(String(toasts.success.mock.lastCall?.[0])).toContain('sendo confirmada');
+  });
+
+  it.each([
+    ['no detalhe', () => detail()],
+    ['na folha de quem assume', () => payer(FINE, { start: 'charge' })],
+  ])('o motorista não veio (%s): a tela já se vira, sem aviso vermelho por cima', (_, open) => {
+    open();
+    const asked = http.match((r) => r.url.endsWith('/drivers/d1'));
+    expect(asked.length).toBeGreaterThan(0);
+    for (const one of asked) one.flush({ message: 'Erro interno.' }, { status: 500, statusText: 'x' });
+    expect(toasts.error).not.toHaveBeenCalled();
   });
 
   it('sem o nome do motorista não cobra; tentar de novo traz o nome e libera', () => {

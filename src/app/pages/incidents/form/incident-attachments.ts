@@ -2,8 +2,9 @@ import { computed, signal } from '@angular/core';
 import { type Observable, of } from 'rxjs';
 
 import { formatDocumentSize } from '../../../components/documents/document-file-rules';
-import { sendInTurn } from '../../../components/documents/send-in-turn';
+import { injectSendInTurn } from '../../../components/documents/send-in-turn';
 import type { PendingSlotView } from '../../../components/documents/pending-documents-block';
+import type { SameSession } from '../../../services/still-here';
 import type { IncidentDocumentKind } from '../../../types/vehicle-incident.types';
 
 interface Waiting {
@@ -22,8 +23,10 @@ const SLOTS: readonly (readonly [kind: IncidentDocumentKind, label: string, note
 /**
  * Os arquivos escolhidos no registro, antes de o sinistro existir: um por tipo, e sobem um a um
  * depois que ele é salvo. O que sobe sai da fila, então tentar de novo manda só o que faltou.
+ * Criar num contexto de injeção.
  */
 export class IncidentAttachments {
+  private readonly sendInTurn = injectSendInTurn();
   readonly waiting = signal<readonly Waiting[]>([]);
   private seq = 0;
 
@@ -51,8 +54,8 @@ export class IncidentAttachments {
     this.waiting.update((all) => all.filter((one) => one.uid !== uid));
   }
 
-  send(upload: (kind: IncidentDocumentKind, file: File) => Observable<unknown>, here: () => boolean): Observable<unknown> {
+  send(upload: (kind: IncidentDocumentKind, file: File) => Observable<unknown>, same: SameSession): Observable<unknown> {
     if (this.waiting().length === 0) return of(undefined);
-    return sendInTurn(this.waiting(), (one) => upload(one.kind, one.file), (one) => this.remove(one.uid), here);
+    return this.sendInTurn(this.waiting(), (one) => upload(one.kind, one.file), (one) => this.remove(one.uid), same);
   }
 }
