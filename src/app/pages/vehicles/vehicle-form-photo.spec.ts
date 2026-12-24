@@ -172,6 +172,30 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       await setup({ role: 'OWNER' });
     });
 
+    if (next) {
+      it('saiu antes da resposta: o aviso diz que o carro foi cadastrado, e ninguém é puxado', () => {
+        const reply = new Subject<unknown>();
+        create.mockReturnValue(reply);
+        fillValidVehicle();
+        api().submit();
+        fixture.destroy();
+        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+        expect(notifySuccess.mock.calls).toEqual([['Veículo ABC-1D23 cadastrado.']]);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('saiu da conta antes da resposta: nada aparece', () => {
+        const reply = new Subject<unknown>();
+        create.mockReturnValue(reply);
+        fillValidVehicle();
+        api().submit();
+        fixture.destroy();
+        TestBed.inject(SessionService).clear();
+        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+        expect(notifySuccess).not.toHaveBeenCalled();
+      });
+    }
+
     it('cria COM foto: o veículo é criado primeiro e a foto sobe como PHOTO, depois navega', async () => {
       fillValidVehicle();
       await choose(photo);

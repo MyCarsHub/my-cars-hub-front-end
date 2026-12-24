@@ -129,9 +129,9 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { FormDate } from '../../components/form-field/form-date';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { UiNext } from '../../services/ui-next.service';
-import { injectStillHere } from '../../services/still-here';
+import { injectSameSession, injectStillHere } from '../../services/still-here';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
-import { extraNotices, vehicleSaved } from './vehicle-moment';
+import { extraNotices, savedAway, vehicleSaved } from './vehicle-moment';
 import { vehicleLine } from '../../utils/display-format';
 import {
   DocumentOwnerChoice,
@@ -339,6 +339,7 @@ export class VehicleForm implements OnInit {
   private createdHere = false;
   private readonly celebrate = injectSavedMoment();
   private readonly stillHere = injectStillHere();
+  private readonly sameSession = injectSameSession();
 
   // ---- trava no aluguel (08/12): the rental's "Completar" opens here and comes back
   /** The rental to go back to after saving: editing only, and only `/alugueis/novo…` (`safeReturnUrl`). */
@@ -1564,7 +1565,7 @@ export class VehicleForm implements OnInit {
   }
 
   private saveChildren(save$: Observable<Vehicle>): void {
-    const here = this.stillHere();
+    const [here, same] = [this.stillHere(), this.sameSession()];
     save$
       .pipe(
         tap((v) => {
@@ -1584,8 +1585,6 @@ export class VehicleForm implements OnInit {
       )
       .subscribe({
         next: (v) => {
-          // Visual novo: quem já saiu da tela não é puxado de volta.
-          if (this.next() && !here()) return;
           // `willSubmitDocuments()` não serve aqui: os arquivos já estão `uploaded`.
           const extras = {
             financing: this.willSubmitFinancing(),
@@ -1593,11 +1592,12 @@ export class VehicleForm implements OnInit {
             documents: this.documentsEnabled() ? this.pendingDocuments().length : 0,
             photo: this.photoSaved,
           };
+          // Visual novo: quem já saiu da tela não é puxado de volta, mas fica sabendo.
+          if (this.next() && !here()) return same() ? this.notifications.success(savedAway(v, this.createdHere)) : undefined;
           // Cadastro (inclusive o retry): o detalhe abre com o cartão "Próximo passo".
           const page = ['/veiculos', v.id];
           const state = { state: onboardingNextState() };
-          const stayed = () => this.saving.set(false);
-          const ways = { page, list: ['/veiculos'], extras: state, stayed };
+          const ways = { page, list: ['/veiculos'], extras: state, stayed: () => this.saving.set(false) };
           if (this.createdHere && this.celebrate(() => vehicleSaved(v, extras), ways)) return;
           this.saving.set(false);
           for (const notice of extraNotices(extras)) this.notifications.success(notice);

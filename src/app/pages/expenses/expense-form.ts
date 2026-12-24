@@ -21,7 +21,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites } from '../../services/record-write';
-import { injectStillHere } from '../../services/still-here';
+import { injectSameSession, injectStillHere } from '../../services/still-here';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { formatBRL } from '../../types/dashboard.types';
@@ -68,6 +68,7 @@ export class ExpenseForm implements OnInit {
   private readonly router = inject(Router);
   private readonly next = inject(UiNext).on;
   private readonly stillHere = injectStillHere();
+  private readonly sameSession = injectSameSession();
   private readonly writes = new RecordWrites();
   private readonly launched = injectExpenseLaunched();
 
@@ -198,13 +199,19 @@ export class ExpenseForm implements OnInit {
     const payload = this.buildPayload();
     const id = this.editingId();
     const here = this.stillHere();
+    const same = this.sameSession();
     const call = id
       ? this.expensesService.update(id, payload)
       : this.expensesService.create(payload);
     call.subscribe({
       next: (e) => {
-        // Visual novo: quem já saiu da tela não é puxado de volta.
-        if (this.next() && !here()) return;
+        // Visual novo: quem já saiu da tela não é puxado de volta, mas fica sabendo (e pode desfazer).
+        if (this.next() && !here()) {
+          if (!same()) return;
+          if (id) this.notifications.success('Gasto salvo.');
+          else this.launched(e);
+          return;
+        }
         if (this.next() && !id) {
           this.launched(e);
           this.writes.open(['/gastos'], () => {

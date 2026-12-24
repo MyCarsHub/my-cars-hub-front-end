@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ExpensesService } from '../../services/expenses.service';
@@ -51,7 +51,7 @@ describe.each(LOOKS)('o fim de um gasto novo ($look)', ({ next }) => {
     page.submit();
     const toasts = TestBed.inject(NotificationService).notifications;
     const texts = () => toasts().map((t) => t.message.replace(/\u00a0/g, ' '));
-    return { create, remove, router, page, toasts, texts };
+    return { create, remove, router, page, toasts, texts, fixture };
   }
 
   it('um pedido só, e o aviso conta a resposta do servidor', async () => {
@@ -70,6 +70,27 @@ describe.each(LOOKS)('o fim de um gasto novo ($look)', ({ next }) => {
   });
 
   if (!next) return;
+
+  it('saiu antes da resposta: o aviso com "Desfazer" aparece, e ninguém é puxado', async () => {
+    const reply = new Subject<unknown>();
+    const { fixture, router, texts, toasts, remove } = await launch(reply);
+    const go = vi.spyOn(router, 'navigate');
+    fixture.destroy();
+    reply.next(EXPENSE);
+    expect(texts()).toEqual(['Gasto de R$ 999,00 lançado em novembro de 2026.']);
+    expect(go).not.toHaveBeenCalled();
+    toasts()[0].action!.run();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('saiu da conta antes da resposta: nada aparece', async () => {
+    const reply = new Subject<unknown>();
+    const { fixture, toasts } = await launch(reply);
+    fixture.destroy();
+    TestBed.inject(SessionService).clear();
+    reply.next(EXPENSE);
+    expect(toasts()).toEqual([]);
+  });
 
   it('"Desfazer" exclui o gasto e a lista lê de novo', async () => {
     const { router, remove, toasts, texts } = await launch();

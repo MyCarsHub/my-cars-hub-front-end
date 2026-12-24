@@ -24,6 +24,11 @@ export function extraNotices(extras: VehicleExtras): string[] {
   ].filter(Boolean);
 }
 
+/** Para quem saiu do formulário antes da resposta. */
+export function savedAway(vehicle: Vehicle, created: boolean): string {
+  return `Veículo ${formatPlate(vehicle.plate)} ${created ? 'cadastrado' : 'salvo'}.`;
+}
+
 export function vehicleSaved(vehicle: Vehicle, extras: VehicleExtras): SavedMoment {
   const steps: ResultStep[] = [
     { icon: 'car', title: formatPlate(vehicle.plate), detail: vehicleStatusMeta(vehicle.status).label },
