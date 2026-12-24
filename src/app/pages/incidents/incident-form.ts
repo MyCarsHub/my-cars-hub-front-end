@@ -8,6 +8,7 @@ import { EMPTY, type Observable, catchError, finalize, of, switchMap, tap } from
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BackLink } from '../../components/core/back-link/back-link';
+import { everyDriver, everyVehicle } from '../../components/lists/every-record';
 import { FormLoading } from '../../components/core/form-board/form-loading';
 import { FieldBox } from '../../components/form-field/field-box';
 import { ownedErrors } from '../../services/http-errors.context';
@@ -162,7 +163,7 @@ export class IncidentForm implements OnInit {
   });
 
   ngOnInit(): void {
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.drivers.set(res.content ?? []),
       error: () => this.drivers.set([]),
     });
@@ -185,7 +186,7 @@ export class IncidentForm implements OnInit {
       this.load(id);
       return;
     }
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(this.visit.whileOpen()).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(this.visit.whileOpen()).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });

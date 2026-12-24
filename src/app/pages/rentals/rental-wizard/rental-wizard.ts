@@ -1,10 +1,8 @@
 import {
   ChangeDetectionStrategy,
-  Component,
-  ViewEncapsulation,
-  ElementRef,
-  Injector,
-  OnInit,
+  Component, DestroyRef,
+  ViewEncapsulation, ElementRef,
+  Injector, OnInit,
   afterNextRender,
   computed,
   effect,
@@ -23,6 +21,7 @@ import { FieldControl, FormField } from '../../../components/form-field/form-fie
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { PaintedCard } from '../../../components/core/painted-card/painted-card';
+import { everyDriver, everyVehicle } from '../../../components/lists/every-record';
 import {
   SegmentedToggle,
   SegmentedToggleOption,
@@ -262,6 +261,7 @@ export class RentalWizard implements OnInit {
   private readonly rentalService = inject(RentalService);
   private readonly vehiclesService = inject(VehiclesService);
   private readonly driverService = inject(DriverService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly asaasService = inject(AsaasIntegrationService);
   private readonly contractTemplateService = inject(ContractTemplateService);
   private readonly contactGate = inject(CompanyContactGate);
@@ -1016,9 +1016,9 @@ export class RentalWizard implements OnInit {
       this.pickersFailed.set(true);
     };
     forkJoin([
-      this.vehiclesService.list({ size: 500, sort: 'plate_asc', ...free }),
-      this.vehiclesService.list({ size: 500, sort: 'plate_asc' }),
-    ]).subscribe({
+      everyVehicle(this.vehiclesService, { sort: 'plate_asc', ...free }),
+      everyVehicle(this.vehiclesService, { sort: 'plate_asc' }),
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([freeRes, allRes]) => {
         if (id !== this.pickerRequest) return;
         const freeIds = new Set((freeRes.content ?? []).map((c) => c.id));
@@ -1033,9 +1033,9 @@ export class RentalWizard implements OnInit {
       error: fail,
     });
     forkJoin([
-      this.driverService.list({ size: 500, sort: 'name_asc', ...free }),
-      this.driverService.list({ size: 500, sort: 'name_asc' }),
-    ]).subscribe({
+      everyDriver(this.driverService, { sort: 'name_asc', ...free }),
+      everyDriver(this.driverService, { sort: 'name_asc' }),
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([freeRes, allRes]) => {
         if (id !== this.pickerRequest) return;
         const freeIds = new Set((freeRes.content ?? []).filter((x) => x.status !== 'SUSPENDED').map((x) => x.id));

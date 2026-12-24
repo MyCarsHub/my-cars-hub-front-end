@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   effect,
@@ -9,7 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { everyVehicle } from '../../components/lists/every-record';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { filter, takeUntil } from 'rxjs';
@@ -83,6 +85,7 @@ export class InsurancesList implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly fleetFinance = inject(FleetFinanceService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Visual novo: a página é o `FleetInsurances`; um pedido de hoje ainda a caminho é largado. */
   protected readonly newLook = inject(UiNext).on;
@@ -219,7 +222,7 @@ export class InsurancesList implements OnInit {
   ngOnInit(): void {
     if (this.newLook()) return;
     if (!this.vehicleIdPrefilter()) this.loadSummary();
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    everyVehicle(this.vehiclesService, { sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });

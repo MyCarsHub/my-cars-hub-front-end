@@ -12,7 +12,7 @@ import { map, tap } from 'rxjs';
 
 import { DockStore } from '../../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
-import { EVERY_PAGE_SIZE, everyPage } from '../../../components/lists/every-page';
+import { everyDriver } from '../../../components/lists/every-record';
 import { ListCreate } from '../../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../../components/lists/list-kpis/list-kpis';
 import { ListLoad } from '../../../components/lists/list-load';
@@ -155,12 +155,10 @@ export class MonthAdjustments implements OnInit {
   });
 
   ngOnInit(): void {
-    everyPage((page) =>
-      this.driverService.list({ page, size: EVERY_PAGE_SIZE, sort: 'name_asc' }, { apart: true }),
-    )
+    everyDriver(this.driverService, { sort: 'name_asc' })
       .pipe(takeUntilDestroyed(this.life))
       .subscribe({
-        next: (drivers) => this.drivers.update((all) => [...all, ...drivers]),
+        next: (res) => this.drivers.set(res.content),
         error: (err: unknown) => this.apiErrors.claim(err),
       });
     this.list.start();

@@ -149,11 +149,9 @@
   <app-bottom-sheet title="Escolha o motorista" (closed)="onDriverPickerClosed()">
     <div class="pb-2">
       <app-driver-picker
-        [drivers]="pickerDrivers()"
-        [total]="driversTotal()"
+        [drivers]="drivers()"
         [selectedId]="form.controls.driverId.value"
         (picked)="pickDriver($event)"
-        (searched)="onDriverSearch($event)"
       />
     </div>
   </app-bottom-sheet>

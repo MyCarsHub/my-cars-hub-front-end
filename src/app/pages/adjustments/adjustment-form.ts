@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -8,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subject, catchError, of, switchMap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,11 +16,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { PageCard } from '../../components/core/page-card/page-card';
-import {
-  DRIVER_PICKER_PAGE_SIZE,
-  DriverPicker,
-  DriverPickerItem,
-} from '../../components/drivers/driver-picker/driver-picker';
+import { DriverPicker, DriverPickerItem } from '../../components/drivers/driver-picker/driver-picker';
+import { everyDriver } from '../../components/lists/every-record';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
@@ -80,6 +77,7 @@ export class AdjustmentForm implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Público para o spec trocar o gerador de chave por um determinístico. */
   readonly keys = new IdempotencyKeyKeeper();
@@ -94,8 +92,6 @@ export class AdjustmentForm implements OnInit {
   protected readonly drivers = signal<DriverListItem[]>([]);
   protected readonly driversLoaded = signal(false);
   protected readonly driversError = signal<string | null>(null);
-  /** Total no servidor; acima de {@link DRIVER_PICKER_PAGE_SIZE} o seletor avisa o corte. */
-  protected readonly driversTotal = signal(0);
   protected readonly driversEmpty = computed(
     () => this.driversLoaded() && !this.driversError() && this.drivers().length === 0,
   );
@@ -132,16 +128,9 @@ export class AdjustmentForm implements OnInit {
   private readonly driverId = toSignal(this.form.controls.driverId.valueChanges, {
     initialValue: this.form.controls.driverId.value,
   });
-  /** O que a folha lista: a primeira página ou o resultado da busca no servidor. */
-  protected readonly pickerDrivers = signal<readonly DriverPickerItem[]>([]);
-  /** Escolhido via busca no servidor pode não estar na primeira página. */
-  private readonly pickedDriver = signal<DriverPickerItem | null>(null);
-  private readonly driverSearch$ = new Subject<string>();
   protected readonly selectedDriver = computed(() => {
     const id = this.driverId();
-    if (!id) return null;
-    const picked = this.pickedDriver();
-    return this.drivers().find((d) => d.id === id) ?? (picked?.id === id ? picked : null);
+    return this.drivers().find((d) => d.id === id) ?? null;
   });
   /** A `<label>` sozinha daria só "Motorista": o nome acessível leva o valor atual. */
   protected readonly driverAriaLabel = computed(() => {
@@ -150,30 +139,8 @@ export class AdjustmentForm implements OnInit {
     return this.driversLoaded() ? 'Motorista: escolha o motorista' : 'Motorista: carregando';
   });
 
-  constructor() {
-    this.driverSearch$
-      .pipe(
-        switchMap((name) =>
-          name
-            ? this.driverService
-                .list({ name, size: DRIVER_PICKER_PAGE_SIZE, sort: 'name_asc' })
-                .pipe(catchError(() => of(null)))
-            : of({ content: this.drivers() }),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((res) => {
-        if (res) this.pickerDrivers.set(res.content ?? []);
-      });
-  }
-
   ngOnInit(): void {
     this.loadDrivers();
-  }
-
-  /** Só chamada com a lista cortada em {@link DRIVER_PICKER_PAGE_SIZE}. */
-  protected onDriverSearch(name: string): void {
-    this.driverSearch$.next(name);
   }
 
   /**
@@ -183,17 +150,13 @@ export class AdjustmentForm implements OnInit {
   protected loadDrivers(): void {
     this.driversLoaded.set(false);
     this.driversError.set(null);
-    this.driverService.list({ size: DRIVER_PICKER_PAGE_SIZE, sort: 'name_asc' }).subscribe({
+    everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
-        const content = res.content ?? [];
-        this.drivers.set(content);
-        this.pickerDrivers.set(content);
-        this.driversTotal.set(Math.max(res.total ?? 0, content.length));
+        this.drivers.set(res.content);
         this.driversLoaded.set(true);
       },
       error: (err: unknown) => {
         this.drivers.set([]);
-        this.driversTotal.set(0);
         this.driversError.set(this.apiErrors.messageFor(err, 'Não foi possível carregar os motoristas.'));
         this.driversLoaded.set(true);
       },
@@ -201,13 +164,11 @@ export class AdjustmentForm implements OnInit {
   }
 
   protected openDriverPicker(): void {
-    this.pickerDrivers.set(this.drivers());
     this.driverPickerOpen.set(true);
   }
 
   protected pickDriver(driver: DriverPickerItem): void {
     const control = this.form.controls.driverId;
-    this.pickedDriver.set(driver);
     control.setValue(driver.id);
     control.markAsDirty();
     this.driverSheet()?.requestClose();

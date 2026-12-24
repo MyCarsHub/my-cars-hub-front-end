@@ -16,6 +16,7 @@ import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
 import { MonthGroup } from '../../../components/core/month-group/month-group';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { everyDriver } from '../../../components/lists/every-record';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
 import { KpiCard } from '../../../components/kpi-card/kpi-card';
 import { isNoAccess } from '../../../services/api-error';
@@ -309,8 +310,7 @@ export class VehicleFines implements OnInit {
   private loadDriverNames(): void {
     if (this.driversRequested || !(this.items() ?? []).some((f) => fineDriverId(f))) return;
     this.driversRequested = true;
-    this.drivers
-      .list({ size: 500, sort: 'name_asc' })
+    everyDriver(this.drivers, { sort: 'name_asc' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) =>

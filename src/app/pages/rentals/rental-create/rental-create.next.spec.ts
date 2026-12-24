@@ -105,7 +105,7 @@ describe('RentalCreate no visual novo', () => {
     TestBed.resetTestingModule();
     vehicles.list.mockClear();
     await open(true, false);
-    expect(vehicles.list.mock.calls[0][0]).toMatchObject({ size: 500, includePhoto: true });
+    expect(vehicles.list.mock.calls[0][0]).toMatchObject({ size: 100, includePhoto: true });
   });
 
   it('com a lista a caminho o campo diz "Carregando…", nunca que não há veículo', async () => {

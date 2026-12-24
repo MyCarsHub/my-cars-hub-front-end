@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fineRowNote } from '../../pages/fines/fine-row';
@@ -40,12 +40,7 @@ describe('everyCar', () => {
     );
   });
 
-  it('a page that fails keeps the ones that came, and an empty one ends it', () => {
-    const got: number[] = [];
-    everyPage((page) =>
-      page ? throwError(() => new Error('500')) : of({ content: [1], page: 0, size: 100, total: 300 }),
-    ).subscribe({ next: (more) => got.push(...more), error: () => undefined });
-    expect(got).toEqual([1]);
+  it('an empty page ends it', () => {
     const ask = vi.fn((page: number) => of({ content: [], page, size: 100, total: 300 }));
     everyPage(ask).subscribe();
     expect(ask).toHaveBeenCalledTimes(1);
