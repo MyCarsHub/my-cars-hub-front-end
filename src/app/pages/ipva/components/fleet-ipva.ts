@@ -203,7 +203,6 @@ export class FleetIpva implements OnInit {
 
   protected retry(): void {
     this.list.retry();
-    this.loadTotals();
   }
 
   protected added(): void {

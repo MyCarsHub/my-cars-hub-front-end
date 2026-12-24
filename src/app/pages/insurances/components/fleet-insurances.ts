@@ -197,7 +197,6 @@ export class FleetInsurances implements OnInit {
 
   protected retry(): void {
     this.list.retry();
-    this.loadTotals();
   }
 
   protected onTab(tab: InsuranceTab): void {

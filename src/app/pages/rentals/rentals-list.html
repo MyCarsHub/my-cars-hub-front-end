@@ -15,7 +15,7 @@
       (filtersPressed)="openFilters()"
       [filtersActive]="filtered()"
       (clearFilters)="resetFilters()"
-      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       <select #period listPeriod aria-label="Período" (change)="period.value = onPeriod(period.value)">

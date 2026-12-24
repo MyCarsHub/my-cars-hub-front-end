@@ -58,6 +58,16 @@ describe.each(LOOKS)('ListLoad, $look', ({ next }) => {
     expect(page.answers[0].observed).toBe(false);
   });
 
+  it('trying again asks for the numbers too: they failed with the list', () => {
+    const { page } = open();
+    page.list.start();
+    page.answers[0].error(new Error('500'));
+    page.totals.mockClear();
+    page.list.retry();
+    expect(page.answers).toHaveLength(2);
+    expect(page.totals).toHaveBeenCalledTimes(next ? 1 : 0);
+  });
+
   it('only the new look asks for the numbers', () => {
     const { page } = open();
     page.list.start();

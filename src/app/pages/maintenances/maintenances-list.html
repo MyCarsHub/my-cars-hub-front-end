@@ -11,7 +11,7 @@
       (statusChange)="onTab($event)"
       [filtersActive]="filtered()"
       (clearFilters)="clearFilters()"
-      [resultCount]="filtered() && !loading() ? total() : null"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       @if (!vehicleIdPrefilter()) {

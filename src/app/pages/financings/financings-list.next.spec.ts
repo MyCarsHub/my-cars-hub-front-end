@@ -8,6 +8,7 @@ import {
   confirmDialog,
   dialogButtons,
   expectAnswerAfterLeaving,
+  expectFailedList,
   expectListRecipe,
   expectOwnedErrors,
   openListPage,
@@ -233,5 +234,10 @@ describe('Financiamentos, new look', () => {
     service.financingsError.set('Não foi possível carregar os financiamentos.');
     await settle();
     expect(list()).toContain('Tentar');
+  });
+
+  it('a list that failed says no total, and trying again reads its numbers too', async () => {
+    const opened = await open('/lista?status=ACTIVE');
+    await expectFailedList(opened, opened.service.financingsError, opened.fleet.financingsSummary);
   });
 });

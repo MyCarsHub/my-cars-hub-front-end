@@ -16,7 +16,7 @@
       (filtersPressed)="openFilters()"
       [filtersActive]="filters.any()"
       (clearFilters)="clearFilters()"
-      [resultCount]="filters.any() && !loading() ? total() : null"
+      [resultCount]="filters.any() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
       <div listSummary class="space-y-stack max-sm:space-y-4">
