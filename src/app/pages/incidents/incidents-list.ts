@@ -1,62 +1,81 @@
-import { PaidByBadge } from '../../components/paid-by/paid-by-badge';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { ListCreate } from '../../components/lists/list-create/list-create';
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
+import { ListLoad } from '../../components/lists/list-load';
+import { tabsWithCounts } from '../../components/lists/list-tabs';
+import { ListFilterSelect, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { ListTotals } from '../../components/lists/list-totals';
 import { ApiErrorService } from '../../services/api-error.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites } from '../../services/record-write';
+import { UiNext } from '../../services/ui-next.service';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { VehiclesService } from '../../services/vehicles.service';
-import { formatBRL } from '../../types/dashboard.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import {
   INCIDENT_INSURANCE_FILTER_OPTIONS,
-  INCIDENT_INSURANCE_META,
   INCIDENT_RESOLUTION_FILTER_OPTIONS,
-  INCIDENT_RESOLUTION_META,
   INCIDENT_SORT_OPTIONS,
   INCIDENT_TYPE_FILTER_OPTIONS,
   INSURANCE_DIMENSION_LABEL,
   IncidentInsuranceStatus,
   IncidentResolutionStatus,
-  IncidentStatusMeta,
   IncidentType,
   RESOLUTION_DIMENSION_LABEL,
   VehicleIncidentListItem,
 } from '../../types/vehicle-incident.types';
-import { formatPlate, formatVehicleLabel } from '../../utils/display-format';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { VehicleFilterChip } from '../../components/lists/vehicle-filter-chip/vehicle-filter-chip';
-import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
+import {
+  VEHICLE_QUERY_PARAM,
+  VehicleQueryFilter,
+} from '../../components/lists/vehicle-filter-chip/vehicle-query-filter';
+import { IncidentRecords } from './components/incident-records';
+import { IncidentsListRows } from './components/incidents-list-rows';
+import {
+  INCIDENT_TABS,
+  type IncidentTab,
+  type IncidentTotal,
+  incidentKpis,
+  incidentTotalSources,
+} from './incident-list-kpis';
+import { incidentRowView } from './incident-row';
+import { INCIDENT_WRITES, incidentName } from './incident-words';
+
+const DEFAULT_SORT = 'occurred_desc';
+const isDay = (text: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(text);
 
 /**
  * Visão consolidada de sinistros cross-veículos: a lista filtrável É a tela.
  *
- * O cartão "Resumo" foi retirado por decisão do dono do produto, e com ele a
- * chamada a `GET /vehicle-incidents/summary` — que sem nada para renderizar
- * seria só uma requisição a mais no celular. Não reintroduza uma sem a outra.
+ * No visual de hoje não há resumo (decisão do dono) nem a chamada a
+ * `GET /vehicle-incidents/summary`. No visual novo os quatro cartões voltaram, no desenho que ele
+ * aprovou, e só ali o resumo é pedido.
  *
  * DADO PESSOAL: a linha da listagem NÃO traz os dados do terceiro envolvido
  * (nome, documento, telefone, placa). O backend os mantém fora do
  * `VehicleIncidentListItemDto` de propósito e esta tela não pode reintroduzi-los
  * — nem buscando o detalhe por baixo para "enriquecer" a lista.
- *
- * Cada linha mostra AS DUAS situações com o prefixo da dimensão ("Veículo:" /
- * "Seguro:") porque elas avançam independentemente: sem o prefixo, "Resolvido"
- * e "Indenizado" viram dois rótulos verdes indistinguíveis.
  */
 @Component({
   selector: 'app-incidents-list',
@@ -68,11 +87,16 @@ import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/v
     DefaultPageLayout,
     PageCard,
     ConfirmDialog,
-    ActionsMenu,
     AlertBanner,
-    PaidByBadge,
     VehicleFilterChip,
     DockCreate,
+    IncidentRecords,
+    IncidentsListRows,
+    ListCreate,
+    ListFilterSelect,
+    ListKpiCards,
+    ListSummary,
+    ListToolbar,
   ],
   providers: [VehicleQueryFilter],
   templateUrl: './incidents-list.html',
@@ -82,7 +106,10 @@ export class IncidentsList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
-  private readonly router = inject(Router);
+  private readonly life = inject(DestroyRef);
+  protected readonly ui = inject(UiNext);
+  private readonly writes = new RecordWrites();
+  private readonly today = todayInBusinessTz();
 
   /** Trava a lista num veículo só (drill-down a partir do detalhe do veículo). */
   readonly vehicleIdPrefilter = input<string | undefined>(undefined);
@@ -127,7 +154,7 @@ export class IncidentsList implements OnInit {
   protected readonly insuranceFilter = signal<IncidentInsuranceStatus | ''>('');
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly sort = signal<string>('occurred_desc');
+  protected readonly sort = signal<string>(DEFAULT_SORT);
   protected readonly pageSize = signal(20);
 
   protected readonly deleting = signal<VehicleIncidentListItem | null>(null);
@@ -142,16 +169,96 @@ export class IncidentsList implements OnInit {
 
   protected readonly pageNumber = computed(() => this.page() + 1);
 
+  protected readonly noun = ['sinistro', 'sinistros'] as const;
+  protected readonly rows = computed(() => {
+    const cars = this.vehiclesById();
+    return this.items().map((i) => incidentRowView(i, cars.get(i.vehicleId), this.today));
+  });
+  /** Visual novo: os números do servidor. Só carregam com a chave ligada. */
+  protected readonly totals = new ListTotals<IncidentTotal>();
+  protected readonly cards = computed(() => incidentKpis((key) => this.totals.of(key)));
+  private readonly otherFilters = computed(
+    () =>
+      (this.vehicleFilter() !== '' && !this.vehicleIdPrefilter()) ||
+      this.typeFilter() !== '' ||
+      this.insuranceFilter() !== '' ||
+      this.from() !== '' ||
+      this.to() !== '',
+  );
+  protected readonly filtered = computed(() => this.resolutionFilter() !== '' || this.otherFilters());
+  protected readonly tabs = computed(() =>
+    tabsWithCounts(INCIDENT_TABS, (key) => this.totals.of(key), !this.otherFilters()),
+  );
+  protected readonly vehicleChip = computed(() => this.vehicleQuery.label().replace(' · ', ', '));
+
+  private readonly list = new ListLoad({
+    page: this.page,
+    // O carro (`?vehicleId=`) é lido pelo `VehicleQueryFilter`.
+    readFilters: (url) => {
+      this.resolutionFilter.set(url.oneOf('status', INCIDENT_TABS.map((t) => t.value), ''));
+      this.typeFilter.set(url.oneOf('tipo', INCIDENT_TYPE_FILTER_OPTIONS.map((o) => o.value), ''));
+      this.insuranceFilter.set(
+        url.oneOf('seguro', INCIDENT_INSURANCE_FILTER_OPTIONS.map((o) => o.value), ''),
+      );
+      if (isDay(url.text('de'))) this.from.set(url.text('de'));
+      if (isDay(url.text('ate'))) this.to.set(url.text('ate'));
+      this.sort.set(url.oneOf('ordem', INCIDENT_SORT_OPTIONS.map((o) => o.value), DEFAULT_SORT));
+    },
+    filters: () => ({
+      [VEHICLE_QUERY_PARAM]: this.vehicleIdPrefilter() ? '' : this.vehicleFilter(),
+      status: this.resolutionFilter(),
+      tipo: this.typeFilter(),
+      seguro: this.insuranceFilter(),
+      de: this.from(),
+      ate: this.to(),
+      ordem: this.sort() === DEFAULT_SORT ? '' : this.sort(),
+    }),
+    loadTotals: () => this.loadTotals(),
+    request: (page) =>
+      this.incidentsService.list({
+        vehicleId: this.vehicleFilter() || undefined,
+        incidentType: this.typeFilter() || undefined,
+        resolutionStatus: this.resolutionFilter() || undefined,
+        insuranceStatus: this.insuranceFilter() || undefined,
+        from: this.from() || undefined,
+        to: this.to() || undefined,
+        sort: this.sort(),
+        page,
+        size: this.pageSize(),
+      }),
+    // O service já escreve a falha no seu signal `error`, que o template renderiza como banner —
+    // reivindique para a rede de segurança não disparar um toast em cima.
+    failed: (err) => this.apiErrors.claim(err),
+  });
+
   ngOnInit(): void {
     const prefilter = this.vehicleIdPrefilter();
     this.vehicleFilter.set(prefilter || this.vehicleQuery.id());
 
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    // No visual novo, com a foto, e sem trocar a lista da página Veículos.
+    const cars = this.ui.on()
+      ? this.vehiclesService.list({ size: 500, sort: 'plate_asc', includePhoto: true }, { apart: true })
+      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' });
+    cars.pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (res) => this.vehicles.set(res.content ?? []),
       error: () => this.vehicles.set([]),
     });
 
+    this.list.start();
+  }
+
+  private loadTotals(): void {
+    if (!this.ui.on()) return;
+    this.totals.load(incidentTotalSources(this.incidentsService, this.vehicleIdPrefilter()));
+  }
+
+  protected onTab(tab: IncidentTab): void {
+    this.resolutionFilter.set(tab);
     this.reload(0);
+  }
+
+  protected retry(): void {
+    this.list.retry();
   }
 
   protected onFilterChange(): void {
@@ -177,7 +284,7 @@ export class IncidentsList implements OnInit {
     this.insuranceFilter.set('');
     this.from.set('');
     this.to.set('');
-    this.sort.set('occurred_desc');
+    this.sort.set(DEFAULT_SORT);
     this.reload(0);
   }
 
@@ -189,70 +296,15 @@ export class IncidentsList implements OnInit {
     if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
-  private reload(page: number): void {
-    this.incidentsService
-      .list({
-        vehicleId: this.vehicleFilter() || undefined,
-        incidentType: this.typeFilter() || undefined,
-        resolutionStatus: this.resolutionFilter() || undefined,
-        insuranceStatus: this.insuranceFilter() || undefined,
-        from: this.from() || undefined,
-        to: this.to() || undefined,
-        sort: this.sort(),
-        page,
-        size: this.pageSize(),
-      })
-      // O service já escreve a falha no seu signal `error`, que o template
-      // renderiza como banner — reivindique para a rede de segurança não
-      // disparar um toast em cima.
-      .subscribe({ error: (err: unknown) => this.apiErrors.claim(err) });
-  }
-
-  protected resolutionMeta(status: IncidentResolutionStatus): IncidentStatusMeta {
-    return INCIDENT_RESOLUTION_META[status];
-  }
-
-  protected insuranceMeta(status: IncidentInsuranceStatus): IncidentStatusMeta {
-    return INCIDENT_INSURANCE_META[status];
-  }
-
-  protected vehiclePlate(vehicleId: string): string {
-    const v = this.vehiclesById().get(vehicleId);
-    return v ? this.formatPlate(v.plate) : '—';
-  }
-
-  protected vehicleModel(vehicleId: string): string {
-    const v = this.vehiclesById().get(vehicleId);
-    return v ? formatVehicleLabel(v.brand, v.model) : '';
+  protected reload(page: number): void {
+    this.list.reload(page);
   }
 
   protected formatPlate(plate: string): string {
     return formatPlate(plate);
   }
 
-  protected formatDateTime(iso: string | null): string {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
-
-  /** Valores trafegam em CENTAVOS — formate sempre pelo utilitário do projeto. */
-  protected formatCurrency(cents: number | null | undefined): string {
-    if (cents == null) return '—';
-    return formatBRL(cents);
-  }
-
-  protected openDetail(incident: VehicleIncidentListItem): void {
-    this.router.navigate(['/sinistros', incident.id]);
-  }
-
-  protected askDelete(incident: VehicleIncidentListItem, event?: Event): void {
-    event?.stopPropagation();
+  protected askDelete(incident: VehicleIncidentListItem): void {
     this.deleting.set(incident);
   }
 
@@ -263,22 +315,23 @@ export class IncidentsList implements OnInit {
 
   protected confirmDelete(): void {
     const incident = this.deleting();
-    if (!incident) return;
+    if (!incident || this.deletingBusy()) return;
     this.actionError.set(null);
     this.deletingBusy.set(true);
-    this.incidentsService.remove(incident.id).subscribe({
+    const words = INCIDENT_WRITES.remove;
+    const name = incidentName(incident.occurredAt);
+    this.incidentsService.remove(incident.id, ownedErrors()).pipe(this.writes.answer(name, words)).subscribe({
       next: () => {
         this.deletingBusy.set(false);
         this.deleting.set(null);
         this.notifications.success('Sinistro removido.');
+        this.loadTotals();
         this.reload(this.page());
       },
       error: (err: unknown) => {
         this.deletingBusy.set(false);
         this.deleting.set(null);
-        this.actionError.set(
-          this.apiErrors.messageFor(err, 'Não foi possível excluir o sinistro.'),
-        );
+        this.actionError.set(this.writes.failure(err, words));
       },
     });
   }

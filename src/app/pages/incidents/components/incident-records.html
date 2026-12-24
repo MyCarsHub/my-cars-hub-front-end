@@ -1,0 +1,80 @@
+<app-data-list
+  [columns]="columns"
+  [rows]="rows()"
+  [rowId]="rowId"
+  [loading]="loading()"
+  [error]="error()"
+  [filtered]="filtered()"
+  noMatchText="Nenhum sinistro encontrado com esses filtros."
+  emptyText="Nenhum sinistro registrado."
+  ariaLabel="Sinistros"
+  pictureShape="wide"
+  cardsBelow="lg"
+  [fit]="true"
+  [rowTarget]="true"
+  [animateRows]="true"
+  [actionsLabel]="actionsLabel"
+  [menuHeader]="menuHeader"
+  [page]="page()"
+  [totalPages]="totalPages()"
+  [total]="total()"
+  [itemNoun]="noun"
+  (rowActivate)="open($event)"
+  (pageChange)="pageChange.emit($event)"
+  (retry)="retry.emit()"
+  (clearFilters)="clearFilters.emit()"
+>
+  <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="picture(asRow(row))" /></ng-template>
+
+  <ng-template dataListCell="vehicle" let-row let-card="card">
+    @let r = asRow(row);
+    <a
+      data-incident-open
+      [routerLink]="['/sinistros', r.item.id]"
+      [attr.aria-label]="'Sinistro ' + r.plate + ', ' + r.title"
+      class="block rounded-lg font-semibold text-fg whitespace-nowrap tabular-nums focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400"
+      >{{ r.plate }}</a
+    >
+    <!-- No celular o modelo fica na página do sinistro: a foto já diz qual carro é. -->
+    @if (!card) {
+      <span class="block mt-1 text-xs font-normal text-fg-subtle">{{ r.model }}</span>
+    }
+  </ng-template>
+
+  <!-- No celular a situação do seguro vem na mesma linha do tipo. -->
+  <ng-template dataListCell="type" let-row let-card="card">
+    @let r = asRow(row);
+    {{ card ? r.title : r.item.incidentTypeLabel }}
+  </ng-template>
+
+  <!-- No celular, um valor só: o real quando existe, senão o estimado (a nota da linha diz qual). -->
+  <ng-template dataListCell="actual" let-row let-card="card">
+    @let r = asRow(row);
+    {{ (card ? r.costCents : r.item.actualCostCents) | brl }}
+  </ng-template>
+
+  <ng-template dataListCell="day" let-row>
+    @let r = asRow(row);
+    {{ r.day }}
+    <span class="block mt-1 text-xs text-fg-subtle">{{ r.time }}</span>
+  </ng-template>
+
+  <ng-template dataListCell="status" let-row let-card="card">
+    @let r = asRow(row);
+    <app-status-chip size="sm" [tone]="r.status.tone" data-incident-status>{{ r.status.label }}</app-status-chip>
+    @if (card) {
+      <span data-incident-note class="block mt-1 tabular-nums">{{ r.note }}</span>
+    } @else if (r.paidBy; as paidBy) {
+      <span class="block mt-1 text-xs text-fg-subtle">{{ paidBy }}</span>
+    }
+  </ng-template>
+
+  <ng-template dataListActions let-row>
+    @let r = asRow(row);
+    <a role="menuitem" dataListMenuItem [routerLink]="['/sinistros', r.item.id, 'editar']">Editar</a>
+    <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+  </ng-template>
+
+  <a dataListEmptyAction appButton="neutral" routerLink="/sinistros/novo">Registrar sinistro</a>
+</app-data-list>

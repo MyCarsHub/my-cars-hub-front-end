@@ -192,7 +192,7 @@ describe('IncidentsList', () => {
     expect(remove).not.toHaveBeenCalled();
 
     component.confirmDelete();
-    expect(remove).toHaveBeenCalledWith('inc-1');
+    expect(remove).toHaveBeenCalledWith('inc-1', expect.anything());
   });
 
   it('erro ao excluir aparece inline, sem toast', () => {
