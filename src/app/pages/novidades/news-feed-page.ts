@@ -15,6 +15,9 @@ import { classifyAppLink } from '../../utils/app-link';
 import { AnnouncementMedia, AnnouncementMediaRefresh } from '../../components/notices/announcement-media';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { UiNext } from '../../services/ui-next.service';
+import { Icon } from '../../components/core/icon/icon';
+import { NewsAsideNext } from './news-aside-next';
 import { NewsFeedService } from '../../services/news-feed.service';
 import { NewsUnreadBadgeStore } from '../../services/news-unread-badge.store';
 import { SessionService } from '../../services/session.service';
@@ -106,7 +109,7 @@ function feedLink(url: string | null, label: string | null, currentHost: string 
 @Component({
   selector: 'app-news-feed-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DefaultPageLayout, StatusChip, AnnouncementMedia, NewsTabs],
+  imports: [DefaultPageLayout, StatusChip, AnnouncementMedia, NewsTabs, Icon, NewsAsideNext],
   templateUrl: './news-feed-page.html',
 })
 export class NewsFeedPage {
@@ -129,6 +132,7 @@ export class NewsFeedPage {
   private generation = 0;
 
   protected readonly isDriver = this.session.getCompanyRoleFromToken() === 'DRIVER';
+  protected readonly next = inject(UiNext).on;
   protected readonly skeletons = [true, false, false];
   protected readonly skeletonTitleWidths = ['78%', '64%', '70%'];
 

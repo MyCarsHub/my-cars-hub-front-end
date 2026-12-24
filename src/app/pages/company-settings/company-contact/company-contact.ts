@@ -25,6 +25,7 @@ import { CepLookupResult, CepService } from '../../../services/cep.service';
 import { CompanyContactService } from '../../../services/company-contact.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
+import { UiNext } from '../../../services/ui-next.service';
 import {
   CompanyContactPayload,
   CompanyContactSnapshot,
@@ -158,6 +159,7 @@ export class CompanyContact implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly sessionService = inject(SessionService);
+  protected readonly ui = inject(UiNext);
 
   /**
    * FIX-0623 — quem pode SALVAR esta tela.
@@ -165,12 +167,10 @@ export class CompanyContact implements OnInit {
    * `PUT /v1/companies/me` passa por `RoleGuard.assertCompanyOwnerRole` no
    * servidor: OWNER e so OWNER. A ausencia do bypass ali e deliberada e esta
    * pinada pelo FIX-0505 — nao e lapso que vai ser afrouxado depois.
-   *
    * Esta pagina nao tem item de menu: so se chega digitando a URL. Quem chegar
    * sem ser OWNER encontrava o formulario INTEIRO e so descobria o 403 no
    * clique de salvar, depois de preencher onze campos. A tela agora nao OFERECE
    * o que o servidor vai recusar — mesmo molde da irma `company-settings.ts`.
-   *
    * Isto e recorte de UI, NAO controle de acesso, e a distincao e o que faz o
    * recorte continuar valendo quando o guard de rota muda: quem barra o acesso
    * e o backend, e a regra acima ("so OWNER salva") nao depende de qual papel o

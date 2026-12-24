@@ -1,6 +1,6 @@
 <app-default-page-layout
-  title="Dados de contato da empresa"
-  description="Telefone, e-mail, endereço da sede e quem assina pela locadora. É o que o contrato gerado usa para identificar a sua empresa."
+  [title]="ui.on() ? 'Contato e endereço' : 'Dados de contato da empresa'"
+  [description]="ui.on() ? 'O contrato usa estes dados para identificar a locadora.' : 'Telefone, e-mail, endereço da sede e quem assina pela locadora. É o que o contrato gerado usa para identificar a sua empresa.'"
 >
   <app-back-link link="/configuracoes" label="Voltar para Configurações" placement="top" />
 
@@ -352,6 +352,10 @@
           <div data-save-error>
             <app-alert-banner variant="error" [message]="message" />
           </div>
+        }
+
+        @if (ui.on()) {
+          <p class="m-0 px-1.5 text-sm text-fg-muted" data-contact-where>Aparece no contrato, no recibo e no relatório do proprietário.</p>
         }
 
         <app-alert-banner variant="info">

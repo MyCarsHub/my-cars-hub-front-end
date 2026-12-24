@@ -13,7 +13,9 @@ import { Observable } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { BackLink } from '../../../components/core/back-link/back-link';
-import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { RouterLink } from '@angular/router';
+import { UiNext } from '../../../services/ui-next.service';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -33,6 +35,8 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
   selector: 'app-inventory-items',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
+    ListChevron,
     DefaultPageLayout,
     BackLink,
     AlertBanner,
@@ -45,7 +49,7 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
   template: `
     <app-default-page-layout
       title="Inventário dos carros"
-      description="Os itens que você confere em cada carro na entrega e na devolução do aluguel."
+      [description]="ui.on() ? 'O que você confere na entrega e na devolução.' : 'Os itens que você confere em cada carro na entrega e na devolução do aluguel.'"
     >
       <app-back-link link="/configuracoes" label="Voltar para Configurações" placement="top" />
 
@@ -101,6 +105,19 @@ const MENU_ITEM = 'w-full text-left text-base px-4 py-3 text-fg-soft hover:bg-ca
               }
             </app-list-group>
           }
+
+          @if (ui.on()) {
+            <app-list-group heading="Onde é usado" class="enter-up">
+              <a appListRow routerLink="/vistorias" data-used-inspections>
+                <span class="t"><b>Vistoria de entrega</b><small>Cada item vira uma conferência</small></span>
+                <app-list-chevron />
+              </a>
+              <a appListRow routerLink="/alugueis" data-used-rentals>
+                <span class="t"><b>Devolução do aluguel</b><small>Mostra o que falta</small></span>
+                <app-list-chevron />
+              </a>
+            </app-list-group>
+          }
         }
       </div>
     </app-default-page-layout>
@@ -121,6 +138,7 @@ export class InventoryItems implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notify = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly ui = inject(UiNext);
 
   protected readonly menuItem = MENU_ITEM;
   protected readonly items = signal<InventoryItem[]>([]);

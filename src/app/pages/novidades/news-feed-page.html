@@ -7,8 +7,9 @@
     sólido, chip Nova verde, Carregar mais verde sólido, Tentar de novo laranja sólido.
   -->
   <!-- Menu novo (prancha 4): o Roadmap é a aba ao lado de Novidades. -->
-  <app-news-tabs active="novidades" class="mb-8 lg:mb-10" />
-  <div>
+  <app-news-tabs active="novidades" class="mb-8 lg:mb-10 next:mb-4 next:lg:mb-5" />
+  <div [class]="next() && !isDriver ? 'flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start' : ''">
+  <div class="min-w-0">
     @if (loading()) {
       <div role="status" aria-label="Carregando novidades" class="flex flex-col gap-14 lg:gap-[72px]" data-testid="feed-loading">
         @for (media of skeletons; track $index) {
@@ -56,15 +57,15 @@
         <p class="max-w-[400px] text-[15px] leading-[1.55] text-fg-muted">{{ emptyText }}</p>
       </div>
     } @else {
-      <div class="flex flex-col gap-14 lg:gap-[72px]" data-testid="feed-list">
+      <div class="flex flex-col gap-14 lg:gap-[72px] next:gap-3 next:lg:gap-3" data-testid="feed-list">
         @for (row of rows(); track row.id) {
           <article
             [attr.aria-labelledby]="row.headingId"
-            class="flex flex-col lg:grid lg:grid-cols-[136px_minmax(0,1fr)] lg:items-start lg:gap-x-12"
+            class="flex flex-col lg:grid lg:grid-cols-[136px_minmax(0,1fr)] lg:items-start lg:gap-x-12 next:lg:block next:rounded-card next:bg-surface next:border next:border-edge next:p-card next:lg:p-6"
             data-testid="feed-post"
           >
             <!-- Coluna de data (computador). -->
-            <div class="hidden flex-col items-start gap-1 pt-[5px] lg:flex">
+            <div class="hidden flex-col items-start gap-1 pt-[5px] lg:flex next:lg:hidden">
               @if (row.date; as d) {
                 <time [attr.datetime]="d.iso" class="font-display text-base font-semibold tracking-[-0.01em] text-primary-700 dark:text-primary-300">{{ d.short }}</time>
                 <span class="mb-1.5 text-[13px] text-fg-muted">{{ d.year }}</span>
@@ -74,12 +75,15 @@
               }
             </div>
 
-            <div class="flex min-w-0 flex-col gap-4">
+            <div
+              class="flex min-w-0 flex-col gap-4"
+              [class]="row.mediaType ? 'next:lg:grid next:lg:grid-cols-2 next:lg:items-start next:lg:gap-x-6 next:lg:grid-flow-row-dense' : ''"
+            >
               <!-- Linha de data (celular), chip ao lado. -->
               @if (row.date || row.isNew) {
-                <div class="flex min-h-[22px] flex-wrap items-center gap-2.5 lg:hidden">
+                <div class="flex min-h-[22px] flex-wrap items-center gap-2.5 lg:hidden next:lg:flex">
                   @if (row.date; as d) {
-                    <time [attr.datetime]="d.iso" class="text-[13px] font-medium text-primary-700 dark:text-primary-300">{{ d.long }}</time>
+                    <time [attr.datetime]="d.iso" class="text-[13px] font-medium text-primary-700 dark:text-primary-300 next:text-sm next:text-fg-muted next:dark:text-fg-muted">{{ d.long }}</time> <!-- gate-ok: fe-loose-font-size today's size, only next: classes added -->
                   }
                   @if (row.isNew) {
                     <app-status-chip tone="green" size="sm">Nova</app-status-chip>
@@ -94,6 +98,7 @@
 
               @if (row.mediaType) {
                 <app-announcement-media
+                  class="next:max-lg:order-first next:lg:col-start-2 next:lg:row-start-1 next:lg:row-span-6 next:lg:self-center"
                   [type]="row.mediaType"
                   [url]="row.mediaUrl"
                   [width]="row.mediaWidth"
@@ -112,24 +117,29 @@
               }
 
               @if (row.items.length) {
-                <ul class="m-0 flex list-disc flex-col gap-1.5 pl-[22px] text-base leading-[1.55] text-fg-soft marker:text-primary-500">
+                <ul class="m-0 flex list-disc flex-col gap-1.5 pl-[22px] text-base leading-[1.55] text-fg-soft marker:text-primary-500 next:list-none next:pl-0">
                   @for (i of row.items; track $index) {
-                    <li class="pl-1 [overflow-wrap:anywhere]">{{ i }}</li>
+                    <li class="pl-1 [overflow-wrap:anywhere] next:flex next:items-start next:gap-2.5 next:pl-0">
+                      @if (next()) {
+                        <app-icon name="check" [size]="20" class="mt-1 shrink-0 text-emerald-700 dark:text-emerald-300" />
+                      }
+                      {{ i }}
+                    </li>
                   }
                 </ul>
               }
 
               @if (row.link; as link) {
-                <div>
+                <div class="next:max-sm:grid">
                   @if (link.kind === 'external') {
                     <a
                       [href]="link.href"
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="post-link"
-                      class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-500 px-[18px] text-[15px] font-semibold text-white no-underline transition-[background-color,transform] duration-150
-                             hover:bg-primary-600 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-                    >
+                      [class.next:justify-center]="next()"
+                      class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-500 px-[18px] text-[15px] font-semibold text-white no-underline transition-[background-color,transform] duration-150 hover:bg-primary-600 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"> <!-- gate-ok: fe-loose-font-size today's size, unchanged -->
+
                       {{ link.label }}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6l-6 6" /></svg>
                     </a>
@@ -138,9 +148,9 @@
                       [href]="link.href"
                       (click)="openInternal($event, link.href)"
                       data-testid="post-link"
-                      class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-500 px-[18px] text-[15px] font-semibold text-white no-underline transition-[background-color,transform] duration-150
-                             hover:bg-primary-600 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-                    >
+                      [class.next:justify-center]="next()"
+                      class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-500 px-[18px] text-[15px] font-semibold text-white no-underline transition-[background-color,transform] duration-150 hover:bg-primary-600 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"> <!-- gate-ok: fe-loose-font-size today's size, unchanged -->
+
                       {{ link.label }}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6l-6 6" /></svg>
                     </a>
@@ -152,7 +162,7 @@
         }
       </div>
 
-      <div class="mt-14 flex flex-col items-stretch gap-2.5 text-center lg:mt-[72px] lg:items-start lg:pl-[184px] lg:text-left">
+      <div class="mt-14 flex flex-col items-stretch gap-2.5 text-center lg:mt-[72px] lg:items-start lg:pl-[184px] lg:text-left next:mt-5 next:lg:mt-5 next:lg:pl-1.5">
         @if (hasMore()) {
           @if (moreFailed()) {
             <p role="alert" class="m-0 text-[13px] text-fg-muted" data-testid="feed-more-error">Não foi possível carregar mais novidades. Tente de novo.</p>
@@ -177,5 +187,9 @@
         }
       </div>
     }
+  </div>
+  @if (next() && !isDriver) {
+    <app-news-aside-next />
+  }
   </div>
 </app-default-page-layout>

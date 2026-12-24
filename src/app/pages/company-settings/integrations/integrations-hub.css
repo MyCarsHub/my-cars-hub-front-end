@@ -16,6 +16,8 @@
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .grid > li { min-width: 0; display: flex; }
 @container hub (min-width: 720px) { .grid { gap: 16px; } }
+/* Visual novo (prancha IntegracoesTela): no celular cada cartão ocupa a largura toda. */
+@container hub (max-width: 559px) { :host-context(.ui-next) .grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } }
 
 /* ---------- cartão da vitrine ---------- */
 .app {
