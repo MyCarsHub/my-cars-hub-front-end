@@ -1218,7 +1218,7 @@ export class RentalCreate implements OnInit {
       caucaoGrossCents: body.caucaoAmount ?? 0,
       useContractTemplate: body.contractSource === 'AUTO',
       minimum: body.minimumTerm === true,
-    });
+    }, this.next());
   });
 
   private readonly createdInput = computed(() => {
@@ -1228,7 +1228,7 @@ export class RentalCreate implements OnInit {
   });
   protected readonly done = computed(() => {
     const i = this.createdInput();
-    return i && createdModel(i);
+    return i && createdModel(i, this.next());
   });
   protected readonly doneSteps = computed(() => {
     const i = this.createdInput();
