@@ -183,6 +183,8 @@ export class ActionsMenu {
   protected readonly painted = MENU_PAINTED;
 
   protected readonly open = signal(false);
+  /** Para quem só busca o que falta quando a pessoa abre o menu. */
+  readonly opened = this.open.asReadonly();
   /** O ponto do botão direito; sem ele, o painel se prende aos pontos. */
   private at: DOMRect | null = null;
   /** Decidido ao abrir: girar o aparelho não troca um menu aberto. */

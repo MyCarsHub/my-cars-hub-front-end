@@ -89,10 +89,13 @@ function service(rows: unknown[]) {
     updateStatus: vi.fn(() => of({ status: 'MAINTENANCE' })),
     changeStatus: vi.fn(() => of({})),
     remove: vi.fn(() => of(undefined)),
+    getOne: vi.fn((_id: string) => of({ contact: { phone: '11988880000' } })),
   };
 }
 
 interface Options {
+  /** O servidor devolve no máximo 100 motoristas por vez. */
+  loadedDrivers?: unknown[];
   open?: (status: string) => Observable<unknown>;
   empty?: boolean;
   role?: string;
@@ -101,7 +104,7 @@ interface Options {
 
 async function open(page: Type<unknown>, url: string, options: Options = {}) {
   const vehicles = service(options.empty && page === VehiclesList ? [] : VEHICLES);
-  const drivers = service(options.empty && page === DriversList ? [] : DRIVERS);
+  const drivers = service(options.empty && page === DriversList ? [] : (options.loadedDrivers ?? DRIVERS));
   const rentals = service(options.empty ? [] : RENTALS);
   const openList = vi.fn(
     options.open ??
@@ -449,8 +452,17 @@ describe('Aluguéis, new look', () => {
     const { el } = await open(RentalsList, '/lista');
     const page = ['Contrato', 'Vistoria'];
     expect(menuOf(el, 0)).toEqual(['Cobranças', 'WhatsApp', ...page, 'Editar', 'Iniciar aluguel', 'Nova anotação', 'Cancelar', 'Excluir']);
-    // Este motorista não está no cadastro carregado: sem telefone, sem botão.
+    // Este motorista não tem telefone no cadastro: sem botão.
     expect(menuOf(el, 1)).toEqual(['Cobranças', ...page, 'Nova anotação', 'Excluir']);
+  });
+
+  it('WhatsApp past the drivers the list loaded: only that one is read, when its menu opens', async () => {
+    const { el, drivers } = await open(RentalsList, '/lista', { loadedDrivers: DRIVERS.slice(0, 1) });
+    expect(drivers.list).toHaveBeenCalledTimes(1);
+    expect(menuOf(el, 0)).toContain('WhatsApp');
+    expect(drivers.getOne).not.toHaveBeenCalled();
+    expect(menuOf(el, 1)).toContain('WhatsApp');
+    expect(drivers.getOne.mock.calls.map((call) => call[0])).toEqual(['d2']);
   });
 
   it('the dashboard link opens the "Com atraso" tab, and another tab leaves it', async () => {

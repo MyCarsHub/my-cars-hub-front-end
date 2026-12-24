@@ -108,6 +108,7 @@ import type { DataListRowView } from './data-list-column';
       @if (menu(); as items) {
         @if (view().hasActions) {
           <app-actions-menu
+            #kebabMenu
             [cover]="view().menuHeader?.cover ?? null"
             [coverPicture]="picture()"
             [coverRow]="view().row"
@@ -118,7 +119,7 @@ import type { DataListRowView } from './data-list-column';
           >
             <ng-container
               [ngTemplateOutlet]="items"
-              [ngTemplateOutletContext]="{ $implicit: view().row }"
+              [ngTemplateOutletContext]="{ $implicit: view().row, opened: kebabMenu.opened() }"
             />
           </app-actions-menu>
         }
@@ -154,7 +155,7 @@ export class DataListCard {
   /** Draws one cell of any column (chip, custom template or text). */
   readonly cell = input.required<TemplateRef<unknown>>();
   readonly picture = input<TemplateRef<{ $implicit: unknown }> | null>(null);
-  readonly menu = input<TemplateRef<{ $implicit: unknown }> | null>(null);
+  readonly menu = input<TemplateRef<{ $implicit: unknown; opened?: boolean }> | null>(null);
 
   /** A row that opens and has no kebab ends in an arrow. */
   readonly chevron = input(false);

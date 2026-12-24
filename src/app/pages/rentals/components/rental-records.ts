@@ -202,6 +202,11 @@ export class RentalRecords {
     return formatPersonName(this.drivers().get(r.driverId)?.name) || '—';
   }
 
+  /** `undefined` = fora dos carregados. Aqui e não no template, onde `?.` devolve `null`. */
+  protected driverPhone(r: RentalListItemDto): string | null | undefined {
+    return this.drivers().get(r.driverId)?.phone;
+  }
+
   protected formatDate(iso: string | null): string {
     if (!iso) return '—';
     return new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('pt-BR');

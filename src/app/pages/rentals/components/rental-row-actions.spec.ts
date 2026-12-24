@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DriverService } from '../../../services/driver.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import type { RentalListItemDto } from '../../../types/rental.types';
@@ -23,6 +25,8 @@ const RENTAL: RentalListItemDto = {
 
 describe('RentalRowActions', () => {
   let fixture: ComponentFixture<RentalRowActions>;
+  let answer: Subject<unknown>;
+  let getOne: ReturnType<typeof vi.fn>;
   const chargesFlex = signal(true);
   const readOnly = signal(false);
 
@@ -30,19 +34,28 @@ describe('RentalRowActions', () => {
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="menuitem"]'));
   const labels = (): string[] => items().map((el) => el.textContent!.trim());
   const item = (label: string): HTMLElement => items()[labels().indexOf(label)];
-  const show = (rental: Partial<RentalListItemDto> = {}, phone: string | null = null): void => {
+  /** `phone` undefined: o motorista não está entre os que a lista carregou. */
+  const show = (
+    rental: Partial<RentalListItemDto> = {},
+    ...rest: [phone?: string | null, opened?: boolean]
+  ): void => {
+    const [phone, opened = true] = rest.length ? rest : [null];
     fixture = TestBed.createComponent(RentalRowActions);
     fixture.componentRef.setInput('rental', { ...RENTAL, ...rental });
     fixture.componentRef.setInput('phone', phone);
+    fixture.componentRef.setInput('opened', opened);
     fixture.detectChanges();
   };
 
   beforeEach(() => {
     chargesFlex.set(true);
     readOnly.set(false);
+    answer = new Subject();
+    getOne = vi.fn(() => answer);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: DriverService, useValue: { getOne } },
         { provide: ImpersonationService, useValue: { readOnly } },
         { provide: FeatureFlagsService, useValue: { chargesFlex } },
       ],
@@ -91,9 +104,63 @@ describe('RentalRowActions', () => {
     expect(item('WhatsApp').getAttribute('rel')).toContain('noopener');
   });
 
-  it.each([null, '', '123'])('no usable phone (%s): no button', (phone) => {
+  it.each([null, '', '123'])('no usable phone (%s): no button, and nothing asked', (phone) => {
     show({}, phone);
     expect(labels()).not.toContain('WhatsApp');
+    expect(getOne).not.toHaveBeenCalled();
+  });
+
+  describe('a driver outside the ones the list loaded (the server caps them at 100)', () => {
+    const open = (opened: boolean): void => {
+      fixture.componentRef.setInput('opened', opened);
+      fixture.detectChanges();
+    };
+
+    it('that one is asked once, only when the menu opens', () => {
+      show({}, undefined, false);
+      expect(getOne).not.toHaveBeenCalled();
+      open(true);
+      expect(getOne).toHaveBeenCalledTimes(1);
+      expect(getOne.mock.calls[0][0]).toBe('d-1');
+      answer.next({ contact: { phone: '+55 (11) 98888-7777' } });
+      fixture.detectChanges();
+      expect(item('WhatsApp').getAttribute('href')).toBe('https://wa.me/5511988887777');
+      open(false);
+      open(true);
+      expect(getOne).toHaveBeenCalledTimes(1);
+    });
+
+    it('while it is read the place is kept, out of reach of the keyboard', () => {
+      show({}, undefined);
+      const waiting = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-round]')[1];
+      expect(waiting.getAttribute('role')).toBe('none');
+      expect(waiting.getAttribute('aria-hidden')).toBe('true');
+      expect(waiting.hasAttribute('href')).toBe(false);
+      expect(labels()).not.toContain('WhatsApp');
+      answer.next({ contact: { phone: '11988887777' } });
+      fixture.detectChanges();
+      expect(waiting.getAttribute('role')).toBe('menuitem');
+      expect(waiting.hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('no phone, or the read failed: no button and no error on the screen', () => {
+      show({}, undefined);
+      answer.next({ contact: { phone: null } });
+      fixture.detectChanges();
+      expect(labels()).not.toContain('WhatsApp');
+      getOne.mockReturnValue(throwError(() => new Error('403')));
+      show({}, undefined);
+      expect(labels()).not.toContain('WhatsApp');
+    });
+
+    it('the list arrives while it is being read: its phone wins and the read is dropped', () => {
+      show({}, undefined);
+      expect(answer.observed).toBe(true);
+      fixture.componentRef.setInput('phone', '11977776666');
+      fixture.detectChanges();
+      expect(answer.observed).toBe(false);
+      expect(item('WhatsApp').getAttribute('href')).toBe('https://wa.me/5511977776666');
+    });
   });
 
   it('Contrato and Vistoria open the step of the rental page', () => {

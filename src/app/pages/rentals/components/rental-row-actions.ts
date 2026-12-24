@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { MenuRound } from '../../../components/core/actions-menu/menu-round';
 import { Icon } from '../../../components/core/icon/icon';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { DriverService } from '../../../services/driver.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import type { RentalListItemDto } from '../../../types/rental.types';
 import { nationalPhone } from '../../../utils/phone-mask';
@@ -24,8 +35,20 @@ import { askedState } from '../open-asked';
     @let r = rental();
     @let page = ['/alugueis', r.id];
     <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
-    @if (whatsApp(); as chat) {
-      <a menuRound="whatsapp" [href]="chat" target="_blank" rel="noopener">WhatsApp</a>
+    @if (asking() || whatsApp()) {
+      <!-- Apagado até o telefone chegar: guarda o lugar, e as outras não andam. -->
+      <a
+        menuRound="whatsapp"
+        class="transition-[opacity,transform]! duration-200! motion-reduce:transition-none!"
+        [class.opacity-0]="asking()"
+        [class.pointer-events-none]="asking()"
+        [attr.role]="asking() ? 'none' : 'menuitem'"
+        [attr.aria-hidden]="asking() || null"
+        [attr.href]="whatsApp()"
+        target="_blank"
+        rel="noopener"
+        >WhatsApp</a
+      >
     }
     <a menuRound="file" [routerLink]="page" [queryParams]="{ step: 'contract' }">Contrato</a>
     <a menuRound="camera" [routerLink]="page" [queryParams]="{ step: inspection() }">Vistoria</a>
@@ -67,10 +90,15 @@ import { askedState } from '../open-asked';
 })
 export class RentalRowActions {
   readonly rental = input.required<RentalListItemDto>();
-  /** O do motorista, do cadastro que a lista já tem. Sem um que sirva, não há botão. */
-  readonly phone = input<string | null>(null);
+  /**
+   * O do motorista, do cadastro que a lista já tem; `null` se lá ele não tem. `undefined`: ele não está
+   * entre os carregados (o servidor manda no máximo 100), e aí só ele é lido, quando o menu abre.
+   */
+  readonly phone = input<string | null | undefined>();
+  readonly opened = input(false);
   readonly act = output<'activate' | 'cancel' | 'delete'>();
 
+  private readonly drivers = inject(DriverService);
   private readonly flags = inject(FeatureFlagsService);
   /** O suporte que só olha: excluir seria recusado depois de cinco segundos de "excluído". */
   protected readonly onlyLooking = inject(ImpersonationService).readOnly;
@@ -96,8 +124,30 @@ export class RentalRowActions {
       : 'checkin',
   );
 
+  private readonly driverId = computed(() => this.rental().driverId);
+  /** O lido à parte. `null` também quando não deu para ler: o botão não aparece. */
+  private readonly read = linkedSignal<string, string | null | undefined>({
+    source: this.driverId,
+    computation: () => undefined,
+  });
+  private readonly known = computed(() =>
+    this.phone() === undefined ? this.read() : this.phone(),
+  );
+  protected readonly asking = computed(() => this.known() === undefined);
   protected readonly whatsApp = computed(() => {
-    const digits = nationalPhone(this.phone());
+    const digits = nationalPhone(this.known());
     return digits ? `https://wa.me/55${digits}` : null;
   });
+
+  constructor() {
+    effect((onCleanup) => {
+      const id = this.driverId();
+      if (!this.opened() || !this.asking()) return;
+      const reading = this.drivers.getOne(id, ownedErrors()).subscribe({
+        next: (driver) => this.read.set(driver.contact?.phone ?? null),
+        error: () => this.read.set(null),
+      });
+      onCleanup(() => reading.unsubscribe());
+    });
+  }
 }
