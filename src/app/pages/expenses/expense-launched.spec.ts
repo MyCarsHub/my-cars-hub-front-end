@@ -39,7 +39,7 @@ describe.each(LOOKS)('o fim de um gasto novo ($look)', ({ next }) => {
         provideRouter([{ path: 'gastos', component: Blank, canActivate: [() => ++opened > 0] }, { path: 'gastos/novo', component: Blank }, { path: 'gastos/:id', component: Blank }]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) }, paramMap: NEVER } },
         { provide: VehiclesService, useValue: { list: () => of({ content: [] }) } },
-        { provide: ExpensesService, useValue: { create, remove } },
+        { provide: ExpensesService, useValue: { create, undo: remove } },
       ],
     });
     const router = TestBed.inject(Router);
@@ -92,14 +92,14 @@ describe.each(LOOKS)('o fim de um gasto novo ($look)', ({ next }) => {
     expect(toasts()).toEqual([]);
   });
 
-  it('"Desfazer" exclui o gasto e a lista lê de novo', async () => {
+  it('"Desfazer" exclui o gasto sem abrir a lista de novo', async () => {
     const { router, remove, toasts, texts } = await launch();
     await vi.waitFor(() => expect(opened).toBe(1));
     toasts()[0].action!.run();
     expect(remove.mock.calls[0]).toEqual(['x1', expect.anything()]);
-    await vi.waitFor(() => expect(opened).toBe(2));
-    expect(router.url).toBe('/gastos');
     expect(texts().at(-1)).toBe('Gasto de R$ 999,00 desfeito.');
+    expect(router.url).toBe('/gastos');
+    expect(opened).toBe(1);
   });
 
   it('"Desfazer" sem resposta não diz que desfez', async () => {

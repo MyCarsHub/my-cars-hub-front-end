@@ -173,6 +173,8 @@ export class MonthExpenses implements OnInit {
         next: (cars) => this.cars.update((all) => [...all, ...cars]),
         error: (err: unknown) => this.apiErrors.claim(err),
       });
+    // Month, category, car and page stay: only the rows and the numbers are read again.
+    this.service.undone$.pipe(takeUntilDestroyed(this.life)).subscribe(() => this.load());
     this.load(this.url.page());
   }
 

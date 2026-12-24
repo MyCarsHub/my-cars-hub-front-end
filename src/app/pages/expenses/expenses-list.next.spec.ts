@@ -30,7 +30,11 @@ const cars = {
 };
 
 async function open(url = '/lista', rows: unknown = of(ROWS)) {
-  const service = { listMonth: vi.fn((..._a: unknown[]) => rows), remove: vi.fn((..._a: unknown[]): unknown => of(undefined)) };
+  const service = {
+    listMonth: vi.fn((..._a: unknown[]) => rows),
+    remove: vi.fn((..._a: unknown[]): unknown => of(undefined)),
+    undone$: new Subject<void>(),
+  };
   const opened = await openListPage(ExpensesList, url, [
     { provide: ExpensesService, useValue: service },
     { provide: VehiclesService, useValue: cars },
@@ -100,6 +104,16 @@ describe('Gastos, new look', () => {
     expect(service.listMonth).toHaveBeenLastCalledWith('2026-10', CAR);
     expect(router.url).toContain('mes=2026-10');
     expect(router.url).not.toContain('categoria');
+  });
+
+  it('"Desfazer" reads the list again in the month, category and car on screen', async () => {
+    const { service, settle, router } = await open(`/lista?mes=2026-11&categoria=FUEL&vehicleId=${CAR}`);
+    service.listMonth.mockClear();
+    service.undone$.next();
+    await settle();
+    expect(service.listMonth.mock.calls).toEqual([['2026-11', CAR]]);
+    expect(router.url).toContain('mes=2026-11');
+    expect(router.url).toContain('categoria=FUEL');
   });
 
   it('an address with a wrong month opens the current one', async () => {

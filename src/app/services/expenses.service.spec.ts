@@ -111,4 +111,20 @@ describe('ExpensesService', () => {
     expect(del.request.method).toBe('DELETE');
     del.flush('');
   });
+
+  it('undo tells `undone$` only once the server confirms; a plain remove tells nobody', () => {
+    let told = 0;
+    svc.undone$.subscribe(() => told++);
+    svc.remove('e1').subscribe();
+    http.expectOne(`${BASE}/e1`).flush('');
+    svc.undo('e2').subscribe({ error: () => undefined });
+    http.expectOne(`${BASE}/e2`).flush('', { status: 500, statusText: 'x' });
+    expect(told).toBe(0);
+    svc.undo('e3').subscribe();
+    const req = http.expectOne(`${BASE}/e3`);
+    expect(req.request.method).toBe('DELETE');
+    expect(told).toBe(0);
+    req.flush('');
+    expect(told).toBe(1);
+  });
 });
