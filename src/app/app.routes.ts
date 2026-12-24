@@ -56,6 +56,14 @@ export const routes: Routes = [
         },
     },
     {
+        // Impresso no QR code dos adesivos: este endereço nunca pode sair do ar. Provisório até a
+        // página do motorista; o mesmo redirecionamento está em `vercel.json`, e aqui atende quem
+        // já tem o app instalado (o service worker responde antes da Vercel).
+        path: 'driver',
+        redirectTo: '/?utm_source=adesivo-driver',
+        pathMatch: 'full',
+    },
+    {
         path: 'login',
         loadComponent: () =>
             import('./pages/google-login/google-login').then(
