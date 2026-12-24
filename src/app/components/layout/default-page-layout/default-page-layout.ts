@@ -3,10 +3,11 @@ import { Component, Input, inject, input } from "@angular/core";
 import { DockStore } from "../../core/dock/dock.store";
 import { PastDueBanner } from "../../past-due-banner/past-due-banner";
 import { PageTop } from "../page-top/page-top";
+import { ScreenEntrance } from "./screen-entrance";
 
 @Component({
     selector: 'app-default-page-layout',
-    imports: [NgTemplateOutlet, PageTop, PastDueBanner],
+    imports: [NgTemplateOutlet, PageTop, PastDueBanner, ScreenEntrance],
     templateUrl: './default-page-layout.html',
     styleUrl: './default-page-layout.css'
 })
