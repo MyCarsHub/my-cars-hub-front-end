@@ -38,14 +38,18 @@
             class="justify-center md:max-lg:col-span-2"
             data-progress="day"
           >
-            <div class="flex items-center justify-between gap-4">
+            <div class="@container flex items-center justify-between gap-4">
               <div class="min-w-0 tabular-nums">
                 <h2 class="m-0 text-base font-normal">{{ hero().label }}</h2>
-                <p class="my-1 text-4xl/11 tracking-tight" data-goal-hero>{{ hero().value }}</p>
+                <p class="my-1 tracking-tight" [class]="heroSize()" data-goal-hero>
+                  {{ hero().value }}
+                </p>
                 <p class="m-0 text-base/5 text-pretty lg:text-sm/5">{{ hero().text }}</p>
               </div>
-              @if (hero().percent; as pct) {
+              @let pct = hero().percent;
+              @if (pct !== null) {
                 <app-painted-ring
+                  class="size-24!"
                   tone="orange"
                   [percent]="pct"
                   [value]="pct + '%'"
@@ -57,7 +61,8 @@
           </app-painted-card>
           @for (card of cards(); track card.key) {
             <section
-              class="flex min-w-0 flex-col justify-center gap-3 rounded-card border border-edge bg-surface p-card sm:px-6 tabular-nums"
+              class="enter-up flex min-w-0 flex-col justify-center gap-3 rounded-card border border-edge bg-surface p-card sm:px-6 tabular-nums"
+              [style.--stagger-i]="$index + 1"
               [attr.data-progress]="card.key"
             >
               <div class="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -75,7 +80,11 @@
                 [attr.aria-label]="card.label"
                 [attr.aria-valuenow]="card.pct"
               >
-                <i class="block h-full rounded-full bg-success-500" [style.width.%]="card.pct"></i>
+                <i
+                  class="bar-fill block h-full rounded-full bg-success-500"
+                  [style.--stagger-i]="$index + 1"
+                  [style.width.%]="card.pct"
+                ></i>
               </div>
               <p class="m-0 text-sm/5 text-fg-body">{{ card.status }}</p>
             </section>

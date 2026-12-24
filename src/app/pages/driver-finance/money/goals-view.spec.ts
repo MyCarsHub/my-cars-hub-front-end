@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
@@ -64,7 +65,7 @@ describe.each(LOOKS)('Metas, $look', ({ next }) => {
     daily.value = '250,00';
     daily.dispatchEvent(new Event('input'));
     save();
-    source.saves[0].error(new Error('x'));
+    source.saves[0].error(new HttpErrorResponse({ status: 400 }));
     fixture.detectChanges();
     expect(text()).toContain('Não foi possível salvar. Tente novamente.');
     expect(q<HTMLInputElement>('#goal-daily')!.value).toBe('250,00');
@@ -93,6 +94,20 @@ describe.each(LOOKS)('Metas, $look', ({ next }) => {
     expect(text()).toContain('Defina uma meta e veja aqui quanto falta.');
     expect(text()).toContain('Definir metas');
     expect(q('app-painted-ring')).toBeNull();
+  });
+
+  it('nada feito ainda hoje: o anel aparece vazio, em 0%', () => {
+    mount();
+    const ring = q('app-painted-ring');
+    expect(ring?.getAttribute('aria-label')).toBe('0% da meta de hoje');
+  });
+
+  it('as barras crescem e os cartões da semana e do mês sobem', () => {
+    source.items = [income()];
+    mount();
+    const cards = [...document.body.querySelectorAll('[data-progress]')];
+    expect(cards.map((c) => c.classList.contains('enter-up'))).toEqual([true, true]);
+    expect(cards.map((c) => !!c.querySelector('[role="progressbar"] .bar-fill'))).toEqual([true, true]);
   });
 
   it('carregando e falha com repetir', () => {
@@ -133,6 +148,17 @@ describe('as metas do servidor em texto', () => {
     expect(plain(done.value)).toBe('R$ 260,00');
     expect(goalHero(goals(p(Number.NaN, 25000, 0))).value).toBe('—');
     expect(plain(goalCards(goals())[1].status)).toBe('69% da meta, faltam R$ 1.880,00');
+  });
+
+  it('meta passada: a barra para em 100% e nunca "falta" um valor negativo', () => {
+    const over = { ...goals(), week: p(300000, 150000, 200), month: p(412000, 400000, 103) };
+    const [week, month] = goalCards(over);
+    expect([week.pct, month.pct]).toEqual([100, 100]);
+    expect(week.status).toBe('Meta batida, 200% da meta');
+    // The server decides what "reached" is: even without it, what is left stops at zero.
+    const late = { ...p(26000, 25000, 104), reached: false };
+    expect(plain(goalHero(goals(late)).value)).toBe('R$ 0,00');
+    expect(plain(goalCards({ ...goals(), week: late })[0].status)).toContain('faltam R$ 0,00');
   });
 
   it('as semanas são uma fração da melhor, e a de agora é a última', () => {
