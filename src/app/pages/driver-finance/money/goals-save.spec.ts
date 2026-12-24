@@ -149,6 +149,17 @@ describe.each(LOOKS)('salvar as metas sem resposta, $look', ({ next }) => {
     expect(daily().value).toBe('250,00');
   });
 
+  it('o salvar cortou uma leitura e falhou: ela é feita de novo', () => {
+    source.mode = 'never';
+    turnDay();
+    expect(source.reads).toBe(2);
+    source.mode = 'ok';
+    save();
+    fail(400);
+    expect(source.reads).toBe(3);
+    expect(text()).toMatch(/R\$\s77/);
+  });
+
   it('sem virar o dia, um salvar que falhou não lê de novo', () => {
     save();
     fail(400);
