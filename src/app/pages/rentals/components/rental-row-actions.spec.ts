@@ -55,7 +55,11 @@ describe('RentalRowActions', () => {
   it.each([
     ['RESERVED', false, ['Editar', 'Iniciar aluguel', 'Nova anotação', 'Cancelar', 'Excluir']],
     ['RESERVED', true, ['Editar', 'Nova anotação', 'Cancelar', 'Excluir']],
-    ['ACTIVE', false, ['Editar', 'Renovar', 'Concluir', 'Nova anotação', 'Excluir']],
+    [
+      'ACTIVE',
+      false,
+      ['Editar', 'Renovar aluguel', 'Concluir aluguel', 'Nova anotação', 'Excluir'],
+    ],
     ['COMPLETED', false, ['Nova anotação', 'Excluir']],
     ['CANCELLED', false, ['Nova anotação', 'Excluir']],
   ] as const)(
@@ -69,8 +73,8 @@ describe('RentalRowActions', () => {
   it('Renovar follows the same key as the rental page', () => {
     chargesFlex.set(false);
     show();
-    expect(labels()).not.toContain('Renovar');
-    expect(labels()).toContain('Concluir');
+    expect(labels()).not.toContain('Renovar aluguel');
+    expect(labels()).toContain('Concluir aluguel');
   });
 
   it('the phone is asked once, only when the menu opens', () => {
@@ -91,12 +95,25 @@ describe('RentalRowActions', () => {
     expect(getOne).toHaveBeenCalledTimes(1);
   });
 
+  it('while the phone is being read the place is kept, out of reach of the keyboard', () => {
+    show();
+    const waiting = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-round]')[1];
+    expect(waiting.getAttribute('role')).toBe('none');
+    expect(waiting.getAttribute('aria-hidden')).toBe('true');
+    expect(waiting.hasAttribute('href')).toBe(false);
+    expect(labels()).not.toContain('WhatsApp');
+    answer.next({ contact: { phone: '11988887777' } });
+    fixture.detectChanges();
+    expect(waiting.getAttribute('role')).toBe('menuitem');
+    expect(waiting.hasAttribute('aria-hidden')).toBe(false);
+  });
+
   it.each([null, '', '123'])('no usable phone (%s): no button', (phone) => {
     show();
     answer.next({ contact: { phone } });
     fixture.detectChanges();
     expect(labels()).not.toContain('WhatsApp');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.invisible')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-round]')).toHaveLength(3);
   });
 
   it('the read failed: no button and no error on the screen', () => {
@@ -115,8 +132,8 @@ describe('RentalRowActions', () => {
 
   it.each([
     ['Cobranças', 'charges'],
-    ['Renovar', 'renew'],
-    ['Concluir', 'complete'],
+    ['Renovar aluguel', 'renew'],
+    ['Concluir aluguel', 'complete'],
     ['Nova anotação', 'note'],
   ])('%s asks the rental page, outside the address', (label, asked) => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

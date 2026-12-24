@@ -13,6 +13,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { UiNext } from '../../../services/ui-next.service';
@@ -22,6 +23,7 @@ import { DockStore } from '../dock/dock.store';
 import { raise } from '../bottom-sheet/top-layer';
 import { PopupMotion } from '../popup-motion/popup-motion';
 import { type Tint, namedTint, photoTint } from '../../../utils/photo-tint';
+import { enterParts } from './cover-motion';
 import { MenuCover } from './menu-cover';
 import { MENU_BESIDE, MENU_IN_COVER, MENU_IN_SHEET, MENU_PAINTED, MENU_TODAY } from './menu-look';
 import { MENU_START, placeMenu } from './menu-position';
@@ -230,10 +232,14 @@ export class ActionsMenu {
       const menu = this.menuRef();
       if (!this.open() || this.sheet() || !menu) return;
       const painted = this.paintedRef()?.nativeElement;
-      if (painted?.parentElement) raise(painted.parentElement);
-      this.reposition(painted ?? menu.nativeElement);
-      this.positioned.set(true);
-      this.focusItemAt(0);
+      // Uma vez por abertura: o registro relido com o menu aberto não refaz a entrada nem o foco.
+      untracked(() => {
+        if (painted?.parentElement) raise(painted.parentElement);
+        this.reposition(painted ?? menu.nativeElement);
+        if (painted) enterParts(this.parts(painted));
+        this.positioned.set(true);
+        this.focusItemAt(0);
+      });
     });
 
     if (this.isBrowser) {
@@ -394,6 +400,10 @@ export class ActionsMenu {
     return Array.from(
       menu.querySelectorAll<HTMLElement>(`${ITEM}:not([disabled]):not([aria-disabled="true"])`),
     );
+  }
+
+  private parts(painted: HTMLElement): HTMLElement[] {
+    return Array.from(painted.querySelectorAll<HTMLElement>(`[data-round], ${ITEM}`));
   }
 
   private focusItemAt(index: number): void {

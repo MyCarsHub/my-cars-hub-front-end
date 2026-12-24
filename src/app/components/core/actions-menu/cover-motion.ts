@@ -20,6 +20,26 @@ const ELASTIC_LIMIT_PX = 70;
 /** Aba escondida não tem quadros: a saída termina mesmo assim. */
 const LEAVE_LIMIT_MS = 900;
 
+/** As partes de um menu com capa entram uma a uma, de baixo. */
+export function enterParts(parts: readonly HTMLElement[], delay = 0): void {
+  if (prefersReducedMotion()) return;
+  parts.forEach((part, i) =>
+    part.animate?.(
+      [
+        { opacity: 0, transform: `translateY(${PART_IN.from}px)` },
+        // Até o estado de cada uma: a que ainda espera um dado (`data-round` sem papel) segue apagada.
+        {},
+      ],
+      {
+        duration: PART_IN.duration,
+        delay: delay + i * PART_IN.step,
+        easing: EASE,
+        fill: 'backwards',
+      },
+    ),
+  );
+}
+
 export interface CoverParts {
   readonly panel: HTMLElement;
   readonly tint: HTMLElement;
@@ -90,21 +110,7 @@ export class CoverMotion {
     this.hideThumb();
     this.fly.to(1, { ...FLY_IN, onRest: () => this.paint() });
     this.tint.to(1, TINT);
-    if (prefersReducedMotion()) return;
-    this.cover.parts().forEach((part, i) =>
-      part.animate?.(
-        [
-          { opacity: 0, transform: `translateY(${PART_IN.from}px)` },
-          { opacity: 1, transform: 'none' },
-        ],
-        {
-          duration: PART_IN.duration,
-          delay: PART_IN.delay + i * PART_IN.step,
-          easing: EASE,
-          fill: 'backwards',
-        },
-      ),
-    );
+    enterParts(this.cover.parts(), PART_IN.delay);
   }
 
   /** Volta para a linha e avisa UMA vez. Chamada de novo no caminho, só troca quem é avisado. */

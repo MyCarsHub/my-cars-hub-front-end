@@ -42,16 +42,15 @@ export const MENU_IN_COVER =
 /** Do tablet para cima: o painel pintado, escuro nos dois temas como a capa. */
 export const MENU_PAINTED = {
   layer:
-    'dark fixed inset-0 z-[60] m-0 block h-full max-h-none w-full max-w-none overflow-visible ' +
+    'dark fixed inset-0 z-[60] text-left whitespace-normal m-0 block h-full max-h-none w-full max-w-none overflow-visible ' +
     'border-0 bg-transparent p-0 pointer-events-none',
   veil: 'absolute inset-0 bg-black/34',
   panel:
-    'fixed flex flex-col overflow-y-auto overscroll-contain rounded-card bg-surface text-white ' +
+    'fixed flex flex-col overflow-y-auto overscroll-contain rounded-card bg-[hsl(240_4%_11%)] text-white ' +
     'shadow-2xl ring-[0.5px] ring-white/12 pointer-events-auto',
   head: 'flex shrink-0 items-center gap-3.5 px-4 pt-3.5 pb-3',
   wash: 'linear-gradient(to bottom, var(--tin), var(--tin2) 60%, transparent)',
-  photo:
-    'size-16.5 shrink-0 overflow-hidden rounded-2xl [&>*]:!size-full [&>*]:!rounded-none',
+  photo: 'size-16.5 shrink-0 overflow-hidden rounded-2xl [&>*]:!size-full [&>*]:!rounded-none',
   menu:
     `${COVERED} shrink-0 px-2 pt-1.5 pb-2.5 [&_[data-round]]:mb-1.5 ` +
     '[&_[role=menuitem]:not([data-round])]:min-h-11 [&_[role=menuitem]:not([data-round])]:gap-3.5 ' +

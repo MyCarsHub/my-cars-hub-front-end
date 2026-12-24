@@ -36,12 +36,21 @@ import { askedState } from '../open-asked';
   template: `
     @let r = rental();
     @let page = ['/alugueis', r.id];
-    <a menuRound="receipt" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
-    @if (whatsApp(); as address) {
-      <a menuRound="whatsapp" [href]="address" target="_blank" rel="noopener">WhatsApp</a>
-    } @else if (asking()) {
-      <!-- Guarda o lugar: as outras não andam quando o telefone chega. -->
-      <span data-round class="invisible" aria-hidden="true"></span>
+    <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
+    @if (asking() || whatsApp()) {
+      <!-- Apagado até o telefone chegar: guarda o lugar, e as outras não andam. -->
+      <a
+        menuRound="whatsapp"
+        class="transition-[opacity,transform]! duration-200! motion-reduce:transition-none!"
+        [class.opacity-0]="asking()"
+        [class.pointer-events-none]="asking()"
+        [attr.role]="asking() ? 'none' : 'menuitem'"
+        [attr.aria-hidden]="asking() || null"
+        [attr.href]="whatsApp()"
+        target="_blank"
+        rel="noopener"
+        >WhatsApp</a
+      >
     }
     <a menuRound="file" [routerLink]="page" [queryParams]="{ step: 'contract' }">Contrato</a>
     <a menuRound="camera" [routerLink]="page" [queryParams]="{ step: inspection() }">Vistoria</a>
@@ -58,12 +67,12 @@ import { askedState } from '../open-asked';
     }
     @if (canRenew()) {
       <a dataListMenuItem [routerLink]="page" [state]="asked.renew"
-        ><app-icon name="refresh" [size]="24" /> Renovar</a
+        ><app-icon name="refresh" [size]="24" /> Renovar aluguel</a
       >
     }
     @if (r.status === 'ACTIVE') {
       <a dataListMenuItem [routerLink]="page" [state]="asked.complete"
-        ><app-icon name="check" [size]="24" /> Concluir</a
+        ><app-icon name="check" [size]="24" /> Concluir aluguel</a
       >
     }
     <a dataListMenuItem [routerLink]="page" [state]="asked.note"

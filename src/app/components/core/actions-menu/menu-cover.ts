@@ -179,7 +179,9 @@ export class MenuCover implements StackedSheet, OnDestroy {
       photo: this.photoRef().nativeElement,
       thumb: () => this.thumb()(),
       parts: () =>
-        Array.from(panel.querySelectorAll<HTMLElement>('[data-cover-part], [role="menuitem"]')),
+        Array.from(
+          panel.querySelectorAll<HTMLElement>('[data-cover-part], [data-round], [role="menuitem"]'),
+        ),
       progress: (shown) => this.stack.progress(this, shown * PAGE_BEHIND),
       flung: () => this.requestClose(),
     });

@@ -27,7 +27,7 @@
     (clearFilters)="clearFilters.emit()"
   >
     <ng-template dataListLeading let-row let-large="large"
-      ><app-vehicle-thumb [vehicle]="picture(asRental(row))" [sizes]="large ? '216px' : '76px'"
+      ><app-vehicle-thumb [vehicle]="picture(asRental(row))" [eager]="large" [sizes]="large ? '216px' : '76px'"
     /></ng-template>
 
     <ng-template dataListCell="vehicle" let-row let-card="card">
