@@ -28,7 +28,8 @@ export class FineLookupSettingsService {
     });
   }
 
-  update(body: FineLookupSettingsUpdate): Observable<FineLookupSettings> {
-    return this.http.put<FineLookupSettings>(BASE, body);
+  /** `context`: `ownedErrors()` quando a tela mostra ela mesma a falha, uma vez só. */
+  update(body: FineLookupSettingsUpdate, context?: HttpContext): Observable<FineLookupSettings> {
+    return this.http.put<FineLookupSettings>(BASE, body, context ? { context } : undefined);
   }
 }

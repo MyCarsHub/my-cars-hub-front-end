@@ -1,6 +1,13 @@
 @if (ui.on()) {
 <app-default-page-layout [title]="heading()" [description]="carLine()">
-  <app-list-create pageActions link="/multas/novo" label="Nova multa" />
+  <!-- Quem pode ligar a busca automática tem a ação laranja no bloco dela, e esta fica neutra. -->
+  <app-list-create
+    pageActions
+    link="/multas/novo"
+    [label]="lookupLeads() ? 'Cadastrar multa à mão' : 'Nova multa'"
+    [text]="lookupLeads() ? 'Cadastrar à mão' : null"
+    [tone]="lookupLeads() ? 'neutral' : 'primary'"
+  />
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
@@ -20,11 +27,13 @@
       [resultNoun]="noun"
     >
       <div listSummary class="space-y-stack max-sm:space-y-4">
+        @if (!vehicleIdPrefilter()) {
+          <app-fine-lookup-block (searched)="onLookupSearched()" />
+        }
         <app-list-kpis ariaLabel="Resumo das multas" [cards]="numbers.cards()" [loading]="numbers.loading()" (pressed)="onCard($event)" />
         @if (vehicleIdPrefilter(); as vid) {
           <app-vehicle-fine-lookup-card [vehicleId]="vid" [plate]="vehiclePlate(vid)" (searched)="onLookupSearched()" />
-        } @else {
-          <app-fine-lookup-card (searched)="onLookupSearched()" />
+          <app-fine-lookup-invite text="A busca automática está desligada" />
         }
         <app-fine-unlisted-card [vehicleId]="vehicleIdPrefilter()" />
       </div>
@@ -40,6 +49,7 @@
       [loading]="loading()"
       [error]="error()"
       [filtered]="filters.any()"
+      [empty]="lookup()?.empty() ?? null"
       [page]="page()"
       [totalPages]="totalPages()"
       [total]="total()"

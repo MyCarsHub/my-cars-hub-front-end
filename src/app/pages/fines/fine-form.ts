@@ -56,6 +56,7 @@ import { SearchSelect, SearchSelectOption } from '../../components/search-select
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { initialsOf } from '../../utils/adjustments-view';
 import { FineRentalField, FineRentalMode } from './fine-rental-field';
+import { FineLookupInvite } from './lookup/fine-lookup-invite';
 import { FineOriginCard } from './fine-origin-card';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { fineLoadFallback, fineName } from './fine-write';
@@ -70,7 +71,7 @@ const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED']
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle, FineLookupInvite],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {

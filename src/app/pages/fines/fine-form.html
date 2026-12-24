@@ -18,6 +18,10 @@
   </a>
   }
 
+  @if (next() && !isEdit() && !saving()) {
+    <app-fine-lookup-invite class="mb-stack" text="Multa nova pode entrar sem você digitar" [unsaved]="form.dirty" />
+  }
+
   @if (loading() && next()) {
     <app-form-loading label="Abrindo a multa." [cards]="[[1, 2], [1, 2, 3, 4], [1, 2, 3, 4]]" />
   } @else if (loading()) {

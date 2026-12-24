@@ -6,7 +6,7 @@
   [error]="error()"
   [filtered]="filtered()"
   noMatchText="Nenhuma multa encontrada com essa busca ou esses filtros."
-  emptyText="Nenhuma multa cadastrada."
+  [emptyText]="empty() ?? 'Nenhuma multa cadastrada.'"
   ariaLabel="Multas"
   pictureShape="wide"
   cardsBelow="lg"
@@ -77,7 +77,9 @@
     <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.fine)">Excluir</button>
   </ng-template>
 
-  <a dataListEmptyAction appButton="neutral" routerLink="/multas/novo">Cadastrar multa</a>
+  @if (!empty()) {
+    <a dataListEmptyAction appButton="neutral" routerLink="/multas/novo">Cadastrar multa</a>
+  }
 </app-data-list>
 <app-list-count
   [total]="total()"

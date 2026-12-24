@@ -353,6 +353,23 @@ describe('ShellDock', () => {
     expect(action(el)).toBeNull();
   });
 
+  it('a página com outra ação laranja deixa o botão redondo neutro, e só enquanto pede', async () => {
+    const el = await render({ role: 'OWNER', url: '/multas' });
+    expect(action(el)!.className).toContain('bg-primary-500');
+    const release = TestBed.inject(DockStore).take({
+      label: () => 'Cadastrar multa à mão',
+      neutral: () => true,
+      run: () => undefined,
+    });
+    fixture.detectChanges();
+    expect(action(el)!.getAttribute('aria-label')).toBe('Cadastrar multa à mão');
+    expect(action(el)!.className).toContain('bg-surface-strong');
+    expect(action(el)!.className).not.toContain('bg-primary');
+    release();
+    fixture.detectChanges();
+    expect(action(el)!.className).toContain('bg-primary-500');
+  });
+
   it.each([
     ['a barra cria o mesmo: o "Novo" da página sai', { url: '/veiculos' }, true],
     ['computador: o "Novo" fica', { url: '/veiculos', mobile: false }, false],

@@ -20,6 +20,7 @@ export function countUp(
   target: Signal<number | null>,
   animate: Signal<boolean>,
   loading: Signal<boolean>,
+  durationMs = COUNT_UP_MS,
 ): Signal<number | null> {
   const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   const shown = signal<number | null>(null);
@@ -40,7 +41,7 @@ export function countUp(
     shown.set(from);
     const start = performance.now();
     const tick = (now: number): void => {
-      const t = Math.min((now - start) / COUNT_UP_MS, 1);
+      const t = Math.min((now - start) / durationMs, 1);
       const eased = 1 - Math.pow(1 - t, 3);
       shown.set(t >= 1 ? to : from + (to - from) * eased);
       if (t < 1) frame = requestAnimationFrame(tick);

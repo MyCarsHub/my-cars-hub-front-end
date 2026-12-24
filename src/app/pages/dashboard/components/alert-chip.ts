@@ -61,7 +61,9 @@ const NEXT_NUMBERS: Record<AlertVariant, string> = {
     template: `
         @if (next()) {
         <button type="button" [class]="nextChip" (click)="chipClick.emit()">
+            @if (count() !== null) {
             <b class="font-bold tabular-nums" [class]="nextNumber()">{{ count() }}</b>
+            }
             <span>{{ nextLabel() }}</span>
         </button>
         } @else {
@@ -93,7 +95,8 @@ export class AlertChip {
     });
     readonly variant = input<AlertVariant>('info');
     readonly label = input.required<string>();
-    readonly count = input.required<number>();
+    /** `null`: um aviso sem quantidade ("Busca de multas desligada"), só no visual novo. */
+    readonly count = input<number | null>(null);
     /** New look: the label when the count is one ("seguro a vencer"). */
     readonly one = input<string | null>(null);
     /** Extra detail, only for chips the canvas does not have (fines, failed charges); the canvas chips are count + label. */

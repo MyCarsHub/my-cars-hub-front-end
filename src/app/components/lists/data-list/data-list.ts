@@ -32,7 +32,7 @@ import { DataListExit } from './data-list-exit';
 import { DataListFitMeter, joinPt } from './data-list-fit';
 import { EXPORT, NEXT_CARD, NEXT_CARDS, NEXT_EXPORT, NEXT_TABLE } from './data-list-look';
 import { DataListPager } from './data-list-pager';
-import { DataListSkeleton, DataListState, type DataListStateKind } from './data-list-state';
+import { DataListSkeleton, DataListState, type DataListStateKind, type DataListWords } from './data-list-state';
 
 export type { DataListColumn, DataListMenuHeader } from './data-list-column';
 export { fitLayout, joinPt, type DataListFit } from './data-list-fit';
@@ -366,7 +366,7 @@ export class DataList<T = unknown> {
   /** `rowId`s out of sight for now (a delete that can still be undone). New look: the row slides out. */
   readonly gone = input<ReadonlySet<string | number>>(new Set());
   readonly loading = input(false);
-  readonly emptyText = input('Nada por aqui.');
+  readonly emptyText = input<DataListWords>('Nada por aqui.');
   /** The load failed: the message, in place of the rows. `null` (default) = no error. */
   readonly error = input<string | null>(null);
   /** A search or filter is on, so no rows means "nothing matches", not "nothing exists yet". */

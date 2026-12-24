@@ -17,10 +17,15 @@ import {
 } from '../../components/lists/list-page.testing';
 import { DriverService } from '../../services/driver.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
+import { FineLookupService } from '../../services/fine-lookup.service';
 import { FinesService } from '../../services/fines.service';
+import { ImpersonationService } from '../../services/impersonation.service';
 import { NotificationService } from '../../services/notification.service';
+import { SessionService } from '../../services/session.service';
 import { VehiclesService } from '../../services/vehicles.service';
+import type { FineLookupSettings } from '../../types/fine-lookup-settings.types';
 import type { FineFilters } from '../../types/fine.types';
+import { lookupSettings } from './lookup/fine-lookup.testing';
 import { FinesList } from './fines-list';
 
 const FINES = [
@@ -54,11 +59,14 @@ function fines(rows: unknown[] = FINES) {
 @Component({ imports: [FinesList], template: '<app-fines-list vehicleIdPrefilter="v1" />' })
 class OneCar {}
 
-async function open(url = '/lista', service = fines(), page: typeof FinesList | typeof OneCar = FinesList, newLook = true) {
+async function open(url = '/lista', service = fines(), page: typeof FinesList | typeof OneCar = FinesList, newLook = true, lookup?: FineLookupSettings) {
   const notify = { push: vi.fn(), success: vi.fn(), error: vi.fn() };
   const opened = await openListPage(page, url, [
     { provide: FinesService, useValue: service },
-    { provide: FineLookupSettingsService, useValue: { get: () => throwError(() => new Error('off')) } },
+    { provide: FineLookupSettingsService, useValue: { get: () => (lookup ? of(lookup) : throwError(() => new Error('off'))) } },
+    { provide: SessionService, useValue: { getCompanyRoleFromToken: () => 'OWNER', getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clears: 0 } },
+    { provide: ImpersonationService, useValue: { active: signal(false) } },
+    { provide: FineLookupService, useValue: { usage: () => throwError(() => new Error('off')), vehicle: () => throwError(() => new Error('off')) } },
     { provide: VehiclesService, useValue: { list: () => of({ content: CARS }), getOne: () => of({ id: 'v1', ownerId: null }), getGerenciaSummary: () => of({ fines: { openCount: 2, openAmountCents: 26032 } }) } },
     { provide: DriverService, useValue: { list: () => of({ content: [{ id: 'd1', name: 'CARLOS MENEZES' }] }) } },
     { provide: NotificationService, useValue: notify },
@@ -218,13 +226,41 @@ describe('Multas, new look', () => {
   it('empty, no match and error are three different things', async () => {
     const service = fines([]);
     const { el, tab, settle } = await open('/lista', service);
-    expect(el.querySelector('app-data-list')!.textContent).toMatch(/Nenhuma multa cadastrada.*Cadastrar multa/s);
+    expect(el.querySelector('app-data-list')!.textContent).toMatch(/Nenhuma multa cadastrada.*Pode existir multa/s);
     tab('Pagas').click();
     await settle();
     expect(el.querySelector('app-data-list')!.textContent).toContain('Limpar filtros');
     service.error.set('Não foi possível carregar as multas.');
     await settle();
     expect(el.querySelector('app-data-list')!.textContent).toContain('Tentar');
+  });
+
+  it('with the lookup off in the platform, an empty list is as before, button included', async () => {
+    const { el, settle } = await open('/lista', fines([]), FinesList, true, lookupSettings({ lookupEnabled: false }));
+    await settle();
+    const list = el.querySelector('app-data-list')!;
+    expect(list.textContent).toContain('Nenhuma multa cadastrada.');
+    expect(list.textContent).not.toContain('Pode existir');
+    expect(list.querySelector('a[href="/multas/novo"]')!.textContent!.trim()).toBe('Cadastrar multa');
+  });
+
+  it('who may turn the automatic lookup on sees it first, and "Nova multa" gives the orange away', async () => {
+    const off = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' });
+    const { el, settle } = await open('/lista', fines(), FinesList, true, off);
+    await settle();
+    const create = () => el.querySelector<HTMLElement>('app-list-create a')!;
+    const offer = el.querySelector('[data-lookup-offer]')!;
+    expect(offer.compareDocumentPosition(el.querySelector('app-list-kpis')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(create().textContent!.trim()).toBe('Cadastrar à mão');
+    expect(create().className).not.toContain('bg-primary');
+    expect(create().getAttribute('href')).toBe('/multas/novo');
+
+    TestBed.resetTestingModule();
+    const on = await open('/lista', fines(), FinesList, true, lookupSettings());
+    await on.settle();
+    const orange = on.el.querySelector<HTMLElement>('app-list-create a')!;
+    expect(orange.textContent!.trim()).toBe('Nova');
+    expect(orange.className).toContain('bg-primary');
   });
 
   it('a car chosen in the address has its own numbers; without it, the company again', async () => {

@@ -3,7 +3,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { UiNext } from '../../../services/ui-next.service';
 import { Button } from '../../core/button/button';
 import { Icon } from '../../core/icon/icon';
+import type { IconName } from '../../core/icon/icon-set';
 import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
+
+/** An empty list with something to explain: a title over the text, and its own icon. */
+export interface DataListNote {
+  readonly title?: string;
+  readonly text: string;
+  readonly icon?: IconName;
+}
+
+export type DataListWords = string | DataListNote;
 
 /** Why there is no row: nothing exists yet, the filters hide everything, or the load failed. */
 export type DataListStateKind = 'empty' | 'no-match' | 'error';
@@ -45,10 +55,14 @@ export type DataListStateKind = 'empty' | 'no-match' | 'error';
         </svg>
       }
     </div>
+    @if (words().title; as title) {
+      <h3 class="text-xl leading-6.5 font-bold text-balance text-fg" data-empty-title>{{ title }}</h3>
+    }
     <p
       data-empty-text
+      [class]="words().title ? 'mx-auto max-w-105 text-pretty next:text-fg-muted!' : ''"
       class="text-sm text-fg-subtle next:text-base next:text-fg-body"
-      [textContent]="text()"
+      [textContent]="words().text"
     ></p>
     @if (wayOut(); as label) {
       <button type="button" appButton="neutral" data-list-way-out (click)="solve.emit()">
@@ -60,16 +74,20 @@ export type DataListStateKind = 'empty' | 'no-match' | 'error';
 })
 export class DataListState {
   readonly kind = input.required<DataListStateKind>({ alias: 'dataListState' });
-  readonly text = input.required<string>();
+  readonly text = input.required<DataListWords>();
   readonly solve = output<void>();
 
+  protected readonly words = computed<DataListNote>(() => {
+    const text = this.text();
+    return typeof text === 'string' ? { text } : text;
+  });
   protected readonly next = inject(UiNext).on;
   protected readonly nextDisc = `${CHOICE_FILL} text-fg-muted`;
 
   protected readonly icon = computed(() => {
     if (this.kind() === 'error') return 'alert' as const;
     if (this.kind() === 'no-match') return 'search' as const;
-    return this.next() ? ('folder' as const) : null;
+    return this.next() ? (this.words().icon ?? 'folder') : null;
   });
   protected readonly wayOut = computed(() => {
     if (this.kind() === 'error') return 'Tentar de novo';

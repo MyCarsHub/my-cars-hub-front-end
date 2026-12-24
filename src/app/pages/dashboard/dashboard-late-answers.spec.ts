@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DebugElement } from '@angular/core';
@@ -13,6 +14,7 @@ import { FinancialCalendar } from '../../components/financial-calendar/financial
 import { DashboardService } from '../../services/dashboard.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { ImpersonationService } from '../../services/impersonation.service';
 import { SessionService } from '../../services/session.service';
 
 import { provideUiNextOn } from '../../services/ui-next.testing';
@@ -93,6 +95,7 @@ function open(next: boolean) {
       provideHttpClientTesting(),
       { provide: DashboardService, useValue: { loadOverview, loadCashAccumulation: () => of(null) } },
       { provide: FleetActivationService, useValue: { hasVehicles: () => of(true) } },
+      { provide: ImpersonationService, useValue: { active: signal(false) } },
       {
         provide: SessionService,
         useValue: {
