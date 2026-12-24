@@ -21,7 +21,7 @@ const HOUR = { required: 'Informe a hora.' };
   template: `
     <app-form-date label="Quando aconteceu" controlId="incident-day" data-control="occurredAt" [required]="true" hint="Não pode ser no futuro."
       [control]="day" [max]="max()" [messages]="dayMessages" />
-    <app-form-field label="Às" controlId="incident-hour" [required]="true" [control]="hour" [messages]="hourMessages">
+    <app-form-field label="Às" controlId="incident-hour" hint="Ex.: 14:30" [required]="true" [control]="hour" [messages]="hourMessages">
       <input appFieldControl type="time" [formControl]="hour" aria-label="Hora em que aconteceu"
         class="w-full rounded-xl border bg-surface-muted px-4 py-3 text-base text-fg-body tabular-nums transition-colors
                focus:border-primary-600 focus:ring-2 focus:ring-primary-600" />

@@ -97,7 +97,7 @@ const CAMERA =
           <b class="text-base font-semibold">{{
             uploading() ? 'Enviando a foto…' : 'Adicionar foto'
           }}</b>
-          <small class="text-sm text-fg-muted">Toque para enviar ou arraste a imagem</small>
+          <small class="text-sm text-fg-muted">Toque para enviar<span class="pointer-coarse:hidden"> ou arraste a imagem</span></small>
           <small class="text-xs text-fg-subtle">JPG, PNG ou WebP, até {{ maxLabel }}</small>
         </button>
       } @else {

@@ -71,6 +71,15 @@ describe('Sinistro no visual novo', () => {
     expect(text).toContain('07/12/2026, às 12:00');
   });
 
+  it('o cadastro abre em 0%, com a etapa 2 por fazer', () => {
+    setup(null);
+    const f = TestBed.createComponent(IncidentForm);
+    f.detectChanges();
+    const bar = el(f).querySelector('app-step-progress')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+    expect(bar.textContent).toContain('0% concluído');
+  });
+
   it('valor escrito errado avisa e não envia', () => {
     const f = detail();
     el(f).querySelector<HTMLElement>('[data-step=APPROVED]')!.click();
