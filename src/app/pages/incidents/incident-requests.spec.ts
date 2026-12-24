@@ -227,6 +227,31 @@ describe.each(LOOKS)('Sinistro, o que vai ao servidor ($look)', ({ next }) => {
   describe('com a sessão mudada', () => {
     afterEach(() => TestBed.inject(SessionService).clear());
 
+    it('trocou de empresa no meio da fila: um aviso com quantos faltaram, sem nome nenhum', () => {
+      const { http, f } = filled(['POLICE_REPORT', 'OTHER']);
+      const notes = TestBed.inject(NotificationService);
+      const [warned, told] = [vi.spyOn(notes, 'warning'), vi.spyOn(notes, 'error')];
+      save(f);
+      const post = http.expectOne((r) => r.method === 'POST');
+      TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+      f.destroy();
+      post.flush({ ...INCIDENT, id: 'novo' });
+      expect(writes(http)).toHaveLength(0);
+      expect(warned).toHaveBeenCalledExactlyOnceWith('Você trocou de empresa e 2 arquivos não terminaram de subir.');
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('saiu da conta: nenhum aviso', () => {
+      const { http, f } = filled(['POLICE_REPORT', 'OTHER']);
+      const warned = vi.spyOn(TestBed.inject(NotificationService), 'warning');
+      save(f);
+      http.expectOne((r) => r.method === 'POST').flush({ ...INCIDENT, id: 'novo' });
+      const [first] = writes(http);
+      TestBed.inject(SessionService).clear();
+      first.flush({});
+      expect(warned).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['trocou de empresa', () => TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra')],
       ['saiu da conta', () => TestBed.inject(SessionService).clear()],

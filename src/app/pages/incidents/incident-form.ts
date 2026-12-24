@@ -13,7 +13,7 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { ownedErrors } from '../../services/http-errors.context';
 import { RecordWrites, isAnswerLost } from '../../services/record-write';
 import { routeIds } from '../../services/route-ids';
-import { injectSameSession } from '../../services/still-here';
+import { type SameSession, injectSameSession } from '../../services/still-here';
 import { UiNext } from '../../services/ui-next.service';
 import { formatPersonName, formatPlate } from '../../utils/display-format';
 import { formatPhoneDisplay, phoneToSave } from '../../utils/phone-mask';
@@ -329,15 +329,16 @@ export class IncidentForm implements OnInit {
   }
 
   /** Os anexos sobem depois de o sinistro existir. Se um falha, a tela fica, e salvar de novo manda só o que faltou. */
-  private sendFiles(incident: VehicleIncident, name: string, left: () => boolean, same: () => boolean): Observable<VehicleIncident> {
+  private sendFiles(incident: VehicleIncident, name: string, left: () => boolean, same: SameSession): Observable<VehicleIncident> {
     return this.files.send((kind, file) => this.incidentsService.uploadDocument(incident.id, kind, file, ownedErrors()), same).pipe(
       switchMap(() => (same() ? of(incident) : EMPTY)),
       catchError((err: HttpErrorResponse) => {
         this.apiErrors.claim(err);
+        if (!same()) return EMPTY;
         const check = left() ? 'Confira nos documentos dele.' : 'Confira antes de repetir.';
         const reason = err.status === 413 ? 'O arquivo passou do limite de 10 MB.' : this.writes.failure(err, INCIDENT_WRITES.file, check);
         if (left()) {
-          if (same() && err.status !== 401) this.notifications.error(`${name} foi registrado, mas um arquivo pode não ter subido. ${reason}`);
+          if (err.status !== 401) this.notifications.error(`${name} foi registrado, mas um arquivo pode não ter subido. ${reason}`);
           return EMPTY;
         }
         this.saving.set(false);

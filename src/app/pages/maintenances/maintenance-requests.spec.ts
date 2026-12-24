@@ -4,7 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
@@ -181,6 +181,53 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     first.flush({});
     expect(writes(http)).toHaveLength(0);
     expect(go).not.toHaveBeenCalled();
+  });
+
+  describe('a fila de arquivos e a troca de empresa', () => {
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    it('trocou no meio da fila: um aviso com quantos faltaram, sem nome nenhum', () => {
+      const { http, f } = filled(['NOTA_FISCAL', 'OTHER']);
+      const notes = TestBed.inject(NotificationService);
+      const [warned, told] = [vi.spyOn(notes, 'warning'), vi.spyOn(notes, 'error')];
+      save(f);
+      http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+      const [first] = writes(http);
+      TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+      f.destroy();
+      first.flush({});
+      expect(writes(http)).toHaveLength(0);
+      expect(warned).toHaveBeenCalledExactlyOnceWith('Você trocou de empresa e 1 arquivo não terminou de subir.');
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('o que estava subindo falhou depois da troca: conta junto, no mesmo aviso', () => {
+      const { http, f } = filled(['NOTA_FISCAL', 'OTHER']);
+      const notes = TestBed.inject(NotificationService);
+      const [warned, told] = [vi.spyOn(notes, 'warning'), vi.spyOn(notes, 'error')];
+      save(f);
+      http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+      const [first] = writes(http);
+      TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+      f.destroy();
+      first.flush(null, { status: 400, statusText: 'x' });
+      expect(warned).toHaveBeenCalledExactlyOnceWith('Você trocou de empresa e 2 arquivos não terminaram de subir.');
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('saiu da conta: nenhum aviso', () => {
+      const { http, f } = filled(['NOTA_FISCAL', 'OTHER']);
+      const notes = TestBed.inject(NotificationService);
+      const [warned, told] = [vi.spyOn(notes, 'warning'), vi.spyOn(notes, 'error')];
+      save(f);
+      http.expectOne((r) => r.method === 'POST').flush({ ...ITEM, id: 'novo' });
+      const [first] = writes(http);
+      TestBed.inject(SessionService).clear();
+      f.destroy();
+      first.flush({});
+      expect(warned).not.toHaveBeenCalled();
+      expect(told).not.toHaveBeenCalled();
+    });
   });
 
   it('a resposta se perdeu: a tela não diz que não salvou, e leva à lista para conferir', () => {
