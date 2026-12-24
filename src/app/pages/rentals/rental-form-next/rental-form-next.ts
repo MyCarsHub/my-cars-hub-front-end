@@ -352,8 +352,9 @@ export class RentalFormNext extends RentalForm {
   }
 
   protected override sendCreate(payload: CreateRentalRequest): Observable<RentalResponseDto> {
+    const clearDraft = this.draftService.clearer();
     return this.rentals.create(payload, ownedErrors()).pipe(
-      tap(() => this.dropDraft()),
+      tap(() => this.dropDraft(clearDraft)),
       this.writes.answer('Novo aluguel', CREATE_WORDS),
     );
   }

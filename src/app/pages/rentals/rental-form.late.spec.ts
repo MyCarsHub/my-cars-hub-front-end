@@ -7,10 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompanyContactGate } from '../../services/company-contact-gate.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { VehiclesService } from '../../services/vehicles.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import { RentalForm } from './rental-form';
+import { RentalFormNext } from './rental-form-next/rental-form-next';
 import { RentalService } from './rental.service';
 
 /** A pessoa saiu da edição (ou trocou de empresa) com o salvar em voo: a resposta não é de ninguém. */
@@ -77,5 +79,37 @@ describe('RentalForm: a resposta do salvar chega depois', () => {
     saved.next({ id: 'r-1' });
     expect(navigate).not.toHaveBeenCalled();
     expect(success).not.toHaveBeenCalled();
+  });
+});
+
+/** O aluguel criado chega depois de uma troca de empresa: o rascunho que some é o de quem enviou. */
+describe.each(LOOKS)('RentalForm: o rascunho e a troca de empresa ($look)', ({ next }) => {
+  const draft = (company: string) => sessionStorage.getItem(`rentalDraft:pessoa:${company}`);
+
+  it('a resposta de uma empresa não apaga o rascunho da outra', () => {
+    sessionStorage.clear();
+    sessionStorage.setItem('id', 'pessoa');
+    sessionStorage.setItem('selectedCompanyId', 'empresa-a');
+    for (const company of ['empresa-a', 'empresa-b']) sessionStorage.setItem(`rentalDraft:pessoa:${company}`, '{}');
+    const created = new Subject<{ id: string }>();
+    TestBed.configureTestingModule({
+      providers: [
+        ...lookProviders(next),
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+        { provide: VehiclesService, useValue: { list: () => EMPTY } },
+        { provide: DriverService, useValue: { list: () => EMPTY } },
+        { provide: CompanyContactGate, useValue: { ensureComplete: () => of(true) } },
+        { provide: AsaasIntegrationService, useValue: { status: signal(null), load: () => EMPTY } },
+        { provide: ContractTemplateService, useValue: { get: () => EMPTY } },
+        { provide: RentalService, useValue: { preflight: () => EMPTY, create: () => created } },
+      ],
+    });
+    const form = TestBed.createComponent<RentalForm>(next ? RentalFormNext : RentalForm).componentInstance;
+    (form as unknown as { createRental(body: object): void }).createRental({});
+    sessionStorage.setItem('selectedCompanyId', 'empresa-b');
+    created.next({ id: 'r-9' });
+    expect(draft('empresa-b')).toBe('{}');
+    expect(draft('empresa-a')).toBeNull();
   });
 });
