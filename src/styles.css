@@ -277,6 +277,8 @@
   --color-sheet: var(--color-white);
   --color-sheet-alert: var(--color-white);
   --color-sheet-edge: transparent;
+  /* O erro dentro do aviso do visual novo, que é o avesso da página: preto no claro, branco no escuro. */
+  --color-toast-danger: var(--color-red-400);
 
   /* Movimento: uma curva e três durações (resposta ao toque, troca de estado, entrada de bloco).
      O que segue o dedo ou pode ser interrompido usa a mola (`utils/spring.ts`), não duração. */
@@ -638,6 +640,7 @@ body {
   --color-sheet: #161618;
   --color-sheet-alert: #262629;
   --color-sheet-edge: rgba(255, 255, 255, 0.12);
+  --color-toast-danger: var(--color-red-700);
 }
 
 /* PAPEL: contrato, prévias, o extrato do proprietário que vira PDF e os cards de plano. As cores
@@ -672,6 +675,7 @@ body {
   --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
 
   --color-sheet: var(--color-white);
+  --color-toast-danger: var(--color-red-400);
   --color-sheet-alert: var(--color-white);
   --color-sheet-edge: transparent;
 }
