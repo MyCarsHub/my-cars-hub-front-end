@@ -108,6 +108,10 @@ describe('lançamentos do motorista: nada se perde nem chega na tela errada', ()
     fixture.detectChanges();
     expect(success).not.toHaveBeenCalled();
     expect(document.body.querySelectorAll('[data-row]')).toHaveLength(1);
+    // The dropped answer frees the popup: it can be closed.
+    source.writes[0].complete();
+    fixture.detectChanges();
+    expect(q<HTMLButtonElement>('[data-action="save"]')!.disabled).toBe(false);
     TestBed.inject(SessionService).removeItem('selectedCompanyId');
   });
 

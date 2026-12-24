@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, finalize } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
@@ -254,33 +254,44 @@ export class LedgerEntryState {
     const editing = this.editing();
     this.sending();
     const call = editing ? this.source.update(editing.id, request) : this.source.create(request);
-    call.pipe(this.writes.answer(entryName(request), SAVE_WORDS)).subscribe({
-      next: (item) => {
-        this.busy.set(false);
-        this.open.set(false);
-        this.unread = false;
-        this.done.next({ kind: 'saved', item, created: !editing });
-        this.notify.success(this.savedText(item, !editing));
-      },
-      error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
-    });
+    call
+      .pipe(
+        this.writes.answer(entryName(request), SAVE_WORDS),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: (item) => {
+          this.busy.set(false);
+          this.open.set(false);
+          this.unread = false;
+          this.done.next({ kind: 'saved', item, created: !editing });
+          this.notify.success(this.savedText(item, !editing));
+        },
+        error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
+      });
   }
 
   remove(): void {
     const editing = this.editing();
     if (!editing || this.busy()) return;
     this.sending();
-    this.source.remove(editing.id).pipe(this.writes.answer(entryName(editing), REMOVE_WORDS)).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.confirming.set(false);
-        this.open.set(false);
-        this.unread = false;
-        this.done.next({ kind: 'removed', id: editing.id });
-        this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
-      },
-      error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
-    });
+    this.source
+      .remove(editing.id)
+      .pipe(
+        this.writes.answer(entryName(editing), REMOVE_WORDS),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.confirming.set(false);
+          this.open.set(false);
+          this.unread = false;
+          this.done.next({ kind: 'removed', id: editing.id });
+          this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
+        },
+        error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
+      });
   }
 
   /** The answer got lost: closes the popup, and the page reads its entries again. */
