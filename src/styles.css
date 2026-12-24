@@ -1246,7 +1246,7 @@ body.has-consent-banner {
    * `position: fixed` dentro dele — o painel do ActionsMenu (kebab) abria
    * deslocado pela altura do cartão, fora da tela no celular.
    */
-  animation: enter-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation: enter-up var(--enter-ms, 260ms) cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
   animation-delay: calc(var(--enter-at, 0ms) + min(var(--stagger-i, 0), 8) * 40ms);
 }
 @keyframes enter-up {
@@ -1322,6 +1322,7 @@ body.has-consent-banner {
  * O fim de uma ação (pranchas `FolhaSucesso` e `LuxoCriado`), e a espera por ele.
  * `.stroke-in`: o traço se desenha (o anel fecha, o certo risca). Pede `pathLength="100"`.
  * `.drive-in`: o carro chega pela direita, de frente.
+ * `.drop-in`: o bloco de cor desce do alto da tela.
  * `.run-bar`: o servidor está trabalhando e não diz quanto falta: a barra corre até ele responder.
  */
 @keyframes stroke-in {
@@ -1341,6 +1342,14 @@ body.has-consent-banner {
 }
 .drive-in {
   animation: drive-in 350ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--enter-at, 0ms) backwards;
+}
+@keyframes drop-in {
+  from {
+    transform: translate3d(0, -101%, 0);
+  }
+}
+.drop-in {
+  animation: drop-in 350ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--enter-at, 60ms) backwards;
 }
 @keyframes run-bar {
   0% {
@@ -1420,6 +1429,7 @@ tr.is-leaving .cell-collapse {
   .pop,
   .stroke-in,
   .drive-in,
+  .drop-in,
   .run-bar::before {
     animation: none;
   }

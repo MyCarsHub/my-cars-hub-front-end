@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ComponentFixture } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { renderNext } from '../../../services/ui-next.testing';
 import { clockText } from './countdown';
@@ -41,8 +41,21 @@ describe('ResultSheet', () => {
     expect(text(name)).toBe('Multa paga com desconto');
     expect(text(root(fixture).querySelector('li b'))).toBe('Os avisos param');
     expect(text(root(fixture).querySelector('li small'))).toBe('Venceria em 10/01');
-    expect(root(fixture).querySelector('header')!.className).toContain('bg-emerald-600');
+    expect(root(fixture).querySelector('[data-testid="result-colour"]')!.className).toContain('bg-emerald-600');
     expect(dialog.className).not.toContain('emerald');
+  });
+
+  it('a cena: a cor desce, e o retrato é a foto do carro, o desenho dele ou as iniciais da pessoa', () => {
+    const success = { kind: 'success', title: 'x', actionLabel: 'Ver' };
+    const photo = renderNext(ResultSheet, { ...success, vehicle: { photoUrl: 'https://exemplo.test/f.jpg', type: 'CAR' } });
+    expect(root(photo).querySelector('[data-testid="result-colour"]')!.classList).toContain('drop-in');
+    expect(root(photo).querySelector('app-vehicle-thumb')!.getAttribute('data-vehicle-picture')).toBe('photo');
+    TestBed.resetTestingModule();
+    const person = renderNext(ResultSheet, { ...success, person: 'HELENA EXEMPLO' });
+    expect(text(root(person).querySelector('app-initials'))).toBe('HE');
+    TestBed.resetTestingModule();
+    const plain = renderNext(ResultSheet, success);
+    expect(root(plain).querySelector('app-initials, app-vehicle-thumb')).toBeNull();
   });
 
   it('deu certo: tela inteira no celular, e os passos num cartão branco fora da cor', () => {

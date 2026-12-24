@@ -13,6 +13,8 @@ export interface LiveSheetParts {
   readonly body: HTMLElement;
   /** Centrado em qualquer tela, e a página atrás não recua: como o alerta do iPhone. */
   readonly alert: boolean;
+  /** Ver `SheetMotionParts.inPlace`. */
+  readonly inPlace: boolean;
   readonly pinned: boolean;
   busy(): boolean;
   /** Pediram para fechar: Esc, ou o dedo, que manda a velocidade com que soltou. */
@@ -49,6 +51,7 @@ export class LiveSheet implements StackedSheet {
       panel,
       veil,
       alwaysCentered: parts.alert,
+      inPlace: parts.inPlace,
       locked: () => parts.busy(),
       progress: (shown) => stack.progress(this, parts.alert ? 0 : shown),
       flung: (velocity) => parts.close(velocity),

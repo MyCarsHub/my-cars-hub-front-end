@@ -8,7 +8,9 @@ import {
 } from '@angular/core';
 
 import { CarImage } from '../../vehicles/car-image/car-image';
+import { VehicleThumb, VehicleThumbSource } from '../../vehicles/vehicle-thumb/vehicle-thumb';
 import { Icon } from '../icon/icon';
+import { Initials } from '../initials/initials';
 import type { IconName } from '../icon/icon-set';
 import { playsOnce } from './plays-once';
 
@@ -22,9 +24,10 @@ export interface ResultStep {
 /** Verde é dinheiro que entrou ou saiu; o resto é azul. */
 export type ResultTone = 'blue' | 'green';
 
-const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close', string>> = {
+const TONE: Record<ResultTone, Record<'top' | 'text' | 'disc' | 'ring' | 'check' | 'close', string>> = {
   blue: {
-    top: 'bg-brand-blue text-on-brand-blue',
+    top: 'bg-brand-blue',
+    text: 'text-on-brand-blue',
     disc: 'bg-black border-brand-blue',
     ring: 'text-black',
     check: 'text-white',
@@ -32,7 +35,8 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
   },
   // Branco neste verde passa dos 3:1 do texto GRANDE: aqui em cima só vai o título.
   green: {
-    top: 'bg-emerald-600 text-white',
+    top: 'bg-emerald-600',
+    text: 'text-white',
     disc: 'bg-white border-emerald-600',
     ring: 'text-white',
     check: 'text-emerald-600',
@@ -45,21 +49,29 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
  * embaixo, um cartão BRANCO nos dois temas com o que acontece agora. Por dentro do cartão os tokens
  * de texto valem os do claro, então o conteúdo de quem usa (`ng-content`) também lê bem.
  *
- * A entrada, uma vez só e em menos de 900ms, espera a folha chegar (os primeiros 260ms): o carro
- * ou a foto, o anel que fecha e vira disco, o certo, o título e os passos. As ações são da folha e
- * não esperam nada.
+ * A entrada, uma vez só e em menos de 900ms: a cor desce do alto, o retrato (o carro do registro ou
+ * as iniciais da pessoa) salta, o anel fecha e vira disco, o certo se risca, e o cartão branco sobe
+ * com os passos em cascata. As ações são da folha e não esperam nada.
  */
 @Component({
   selector: 'app-result-success',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CarImage, Icon],
-  host: { class: 'flex flex-col' },
+  imports: [CarImage, Icon, Initials, VehicleThumb],
+  // O cartão que sobe não aumenta o que a folha rola, e só some atrás das ações.
+  host: { class: 'flex grow flex-col overflow-clip' },
   template: `
     <header
-      [class]="look().top"
-      class="relative px-6 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] pb-15 touch-none md:min-h-82 md:touch-auto md:overflow-hidden md:p-9"
+      [class]="look().text"
+      class="relative isolate px-6 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] pb-15 touch-none md:min-h-82 md:touch-auto md:overflow-hidden md:p-9"
       data-sheet-handle
     >
+      <span
+        class="absolute inset-0 -z-10"
+        [class]="look().top"
+        [class.drop-in]="playing()"
+        aria-hidden="true"
+        data-testid="result-colour"
+      ></span>
       <button
         type="button"
         aria-label="Fechar"
@@ -74,8 +86,21 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
         <app-icon name="close" />
       </button>
 
-      <div class="relative" [class]="photo() ? 'size-28' : 'size-20'">
-        @if (photo(); as src) {
+      <div class="relative" [class]="portrait() ? 'size-28' : 'size-20'">
+        @if (vehicle(); as source) {
+          <app-vehicle-thumb
+            [vehicle]="source"
+            sizes="112px"
+            class="size-full! rounded-full! bg-white! text-black! [--enter-at:170ms] [--pop-peak:1.06]"
+            [class.pop]="playing()"
+          />
+        } @else if (person()) {
+          <app-initials
+            [name]="person()"
+            class="size-full! bg-white! pr-1 text-4xl! font-light! tracking-tight text-black! [--enter-at:170ms] [--pop-peak:1.06]"
+            [class.pop]="playing()"
+          />
+        } @else if (photo(); as src) {
           <img
             [src]="src"
             [alt]="photoAlt()"
@@ -85,13 +110,13 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
         }
         <span
           class="absolute grid place-items-center"
-          [class]="photo() ? '-right-2.5 -bottom-1.5 size-13.5' : 'inset-0'"
+          [class]="portrait() ? '-right-2.5 -bottom-1.5 size-13.5' : 'inset-0'"
           aria-hidden="true"
           data-testid="result-badge"
         >
           <span
             class="absolute inset-0 rounded-full [--enter-at:420ms] [--pop-peak:1.06]"
-            [class]="look().disc + (photo() ? ' border-5' : '')"
+            [class]="look().disc + (portrait() ? ' border-5' : '')"
             [class.pop]="playing()"
           ></span>
           @if (playing()) {
@@ -101,7 +126,7 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
               stroke="currentColor"
               stroke-width="7"
               class="absolute -rotate-90"
-              [class]="look().ring + (photo() ? ' size-11' : ' size-full')"
+              [class]="look().ring + (portrait() ? ' size-11' : ' size-full')"
             >
               <circle
                 cx="50"
@@ -120,7 +145,7 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
             stroke-linecap="round"
             stroke-linejoin="round"
             class="relative"
-            [class]="look().check + (photo() ? ' size-6' : ' size-7')"
+            [class]="look().check + (portrait() ? ' size-6' : ' size-7')"
           >
             <path
               d="M4.55 12.65l5 4.9 9.75-10.8"
@@ -134,7 +159,7 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
 
       <h2
         [id]="titleId()"
-        class="mt-5 max-w-[17ch] text-4xl leading-[1.1] tracking-tighter text-balance [--enter-at:360ms] lg:text-5xl"
+        class="mt-5 max-w-[17ch] text-4xl leading-[1.1] tracking-tighter text-balance [--enter-at:260ms] lg:text-5xl"
         [class.enter-up]="playing()"
       >
         @if (lead()) {
@@ -160,7 +185,7 @@ const TONE: Record<ResultTone, Record<'top' | 'disc' | 'ring' | 'check' | 'close
              [--color-fg-muted:var(--color-neutral-600)] [--color-fg-soft:var(--color-neutral-700)]
              [--color-fg-subtle:var(--color-neutral-600)] [--color-fg:var(--color-neutral-900)]
              [--color-surface:var(--color-white)]
-             [--enter-at:300ms] [--enter-opacity:1] [--enter-y:1.75rem] *:[--enter-opacity:0]
+             [--enter-at:230ms] [--enter-opacity:1] [--enter-y:18rem] [--enter-ms:350ms] *:[--enter-ms:260ms] *:[--enter-opacity:0]
              *:[--enter-y:0.75rem] md:animate-none!
              md:mx-0 md:mt-0 md:rounded-none md:px-9 md:pt-8.5 md:pb-0"
     >
@@ -205,6 +230,10 @@ export class ResultSuccess {
   readonly tone = input<ResultTone>('blue');
   readonly photo = input<string | null>(null);
   readonly photoAlt = input('');
+  /** O carro do registro: a foto enviada ou o desenho do modelo, no lugar de `photo`. */
+  readonly vehicle = input<VehicleThumbSource | null>(null);
+  /** De quem é o acontecimento: as iniciais no retrato. */
+  readonly person = input('');
   readonly car = input(false, { transform: booleanAttribute });
   readonly stepsTitle = input('');
   readonly steps = input<readonly ResultStep[]>([]);
@@ -212,5 +241,6 @@ export class ResultSuccess {
   readonly dismissed = output<void>();
 
   protected readonly playing = playsOnce();
+  protected readonly portrait = computed(() => !!this.vehicle() || !!this.person() || !!this.photo());
   protected readonly look = computed(() => TONE[this.tone()]);
 }
