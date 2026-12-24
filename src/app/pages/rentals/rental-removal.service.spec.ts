@@ -154,6 +154,59 @@ describe('RentalRemovalService', () => {
     });
   });
 
+  it.each([
+    [409, 'Há uma vistoria em andamento.'],
+    [500, 'Não deu para confirmar'],
+    [0, 'Não deu para confirmar'],
+  ])(
+    'leaving with the request on its way, refused (%s): the person still hears it',
+    (status, text) => {
+      getById.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      ask();
+      vi.advanceTimersByTime(UNDO_MS + 200);
+      service.leave(page);
+      expect(remove).toHaveBeenCalledTimes(1);
+      fail(status, 'Há uma vistoria em andamento.');
+      expect(page.failed).not.toHaveBeenCalled();
+      expect(service.gone().size).toBe(0);
+      const told = notifications.notifications().at(-1)!;
+      expect(told.kind).toBe('error');
+      expect(told.message).toContain(text);
+    },
+  );
+
+  it('leaving with the request on its way, done: the page that is gone is not called', () => {
+    ask();
+    vi.advanceTimersByTime(UNDO_MS + 200);
+    service.leave(page);
+    answers[0].next();
+    expect(page.done).not.toHaveBeenCalled();
+    expect(notifications.notifications()).toHaveLength(0);
+  });
+
+  it('the session is about to end: not sent when the page leaves, and the person is told', () => {
+    ask();
+    const registry = TestBed.inject(TenantResetRegistry);
+    registry.dropUnsent();
+    service.leave(page);
+    // A troca de sessão que vem depois limpa os avisos; este fica.
+    registry.run();
+    expect(notifications.notifications().at(-1)).toMatchObject({
+      kind: 'warning',
+      message: 'O aluguel não foi excluído: a sessão terminou antes.',
+    });
+    vi.advanceTimersByTime(UNDO_MS * 2);
+    expect(remove).not.toHaveBeenCalled();
+    expect(toast()).toBeUndefined();
+    expect(service.gone().size).toBe(0);
+  });
+
+  it('nothing waiting when the session ends: nothing to say', () => {
+    TestBed.inject(TenantResetRegistry).dropUnsent();
+    TestBed.inject(TenantResetRegistry).run();
+    expect(notifications.notifications()).toHaveLength(0);
+  });
+
   it('another page leaving does not send it', () => {
     ask();
     service.leave({ done: vi.fn(), failed: vi.fn() });

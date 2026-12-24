@@ -12,6 +12,7 @@ import { NotificationFeedService } from './notification-feed.service';
 import { NotificationService } from './notification.service';
 import { SessionResetRegistry } from './session-reset.registry';
 import { SessionService } from './session.service';
+import { TenantResetRegistry } from './tenant-reset.registry';
 import {
   IMPERSONATION_ADMIN_CONTEXT_KEY,
   IMPERSONATION_ADMIN_TOKEN_KEY,
@@ -297,6 +298,23 @@ describe('ImpersonationService', () => {
       expect(httpDelete).toHaveBeenCalledTimes(1);
       expect(session.getToken()).toBe(ADMIN_TOKEN);
       expect(navigate).toHaveBeenCalledWith(['/admin/companies', 'co-1']);
+    });
+
+    it('descarta o que ainda não foi enviado ANTES de sair da tela', async () => {
+      // A tela que sai manda o que estava à espera (excluir com desfazer), e sairia como suporte.
+      const order: string[] = [];
+      navigateByUrl = vi.fn(() => {
+        order.push('sai da tela');
+        return Promise.resolve(true);
+      });
+      const service = build();
+      TestBed.inject(TenantResetRegistry).registerUnsent(() => order.push('descarta'));
+      service.start('co-1').subscribe();
+      expect(order).toEqual([]);
+
+      service.end().subscribe();
+      await settle();
+      expect(order.slice(0, 2)).toEqual(['descarta', 'sai da tela']);
     });
 
     it('sessão que morre DURANTE a ida ao pivô não dispara DELETE sem credencial', async () => {

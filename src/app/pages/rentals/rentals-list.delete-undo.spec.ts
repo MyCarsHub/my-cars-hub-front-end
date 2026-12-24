@@ -139,6 +139,20 @@ describe('RentalsList: delete with undo', () => {
     expect(deletes()).toHaveLength(1);
   });
 
+  it('leaving with the request on its way: a refusal still reaches the person', () => {
+    button('Excluir').click();
+    pass(5300);
+    fixture.destroy();
+    deletes()[0].flush(
+      { message: 'Há cobrança em conciliação.' },
+      { status: 409, statusText: 'x' },
+    );
+    expect(TestBed.inject(NotificationService).notifications().at(-1)).toMatchObject({
+      kind: 'error',
+      message: 'Há cobrança em conciliação.',
+    });
+  });
+
   it('the actions that wait for the server say so on the button, and send once', () => {
     fixture.componentInstance['cancelDialog']();
     fixture.componentInstance['askAction']('cancel', row('r-1', 'Beatriz Modelo') as never);

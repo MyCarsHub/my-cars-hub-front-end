@@ -14,6 +14,7 @@ import { RentalService } from './rental.service';
 export const UNDO_MS = 5000;
 const TICK_MS = 100;
 
+const NOT_SENT = 'O aluguel não foi excluído: a sessão terminou antes.';
 const REFUSED = 'Não foi possível excluir o aluguel.';
 const STILL_THERE = 'O aluguel não foi excluído. Tente de novo.';
 const UNKNOWN =
@@ -41,7 +42,7 @@ interface Pending extends RentalRemoval {
  * Excluir um aluguel com cinco segundos para desfazer. O servidor não devolve o que apagou, então o
  * pedido só sai quando o tempo acaba: até lá nada foi apagado, a linha é que saiu da vista.
  *
- * - Desfazer, fechar o app, sair da conta ou trocar de empresa: não apaga nada.
+ * - Desfazer, fechar o app, sair da conta, trocar de empresa ou encerrar o suporte: não apaga nada.
  * - Sair da página: o pedido sai na hora. A pessoa já confirmou no diálogo, e o aviso com o Desfazer
  *   é da lista; esperar longe dela seria apagar sem ela ver.
  * - Um por vez: confirmar outro manda o primeiro.
@@ -59,11 +60,21 @@ export class RentalRemovalService {
   readonly gone = this.hidden.asReadonly();
 
   private pending: Pending | null = null;
+  /** As listas que já saíram da tela: o que faltar dizer vai no aviso. */
+  private readonly left = new WeakSet<RemovalPage>();
+  /** O suporte acabou com um à espera: a troca de sessão limpa os avisos, então este vem depois dela. */
+  private owed = false;
   /** Muda quando a sessão muda: a resposta de um pedido da anterior não fala com a tela de agora. */
   private era = 0;
 
   constructor() {
-    inject(TenantResetRegistry).register(() => this.forget());
+    const registry = inject(TenantResetRegistry);
+    registry.register(() => this.forget());
+    registry.registerUnsent(() => {
+      if (!this.pending) return;
+      this.undo();
+      this.owed = true;
+    });
     this.document.defaultView?.addEventListener('pagehide', () => this.undo());
   }
 
@@ -92,13 +103,8 @@ export class RentalRemovalService {
 
   /** A lista saiu da tela. */
   leave(page: RemovalPage): void {
-    if (this.pending?.page !== page) return;
-    const quiet: RemovalPage = {
-      done: () => undefined,
-      failed: (message) => this.notifications.error(message),
-    };
-    this.pending = { ...this.pending, page: quiet };
-    this.sendNow();
+    this.left.add(page);
+    if (this.pending?.page === page) this.sendNow();
   }
 
   private undo(): void {
@@ -112,6 +118,8 @@ export class RentalRemovalService {
     this.era++;
     if (this.pending) this.settle(this.pending);
     this.hidden.set(new Set());
+    if (this.owed) this.notifications.warning(NOT_SENT);
+    this.owed = false;
   }
 
   private sendNow(): void {
@@ -127,7 +135,7 @@ export class RentalRemovalService {
       if (era === this.era) then();
     };
     this.rentals.remove(pending.id, pending.removeOverdue, ownedErrors()).subscribe({
-      next: mine(() => pending.page.done()),
+      next: mine(() => this.finished(pending)),
       error: (error: unknown) => mine(() => this.refused(pending, error))(),
     });
   }
@@ -135,7 +143,7 @@ export class RentalRemovalService {
   private refused(pending: Pending, error: unknown): void {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     if (status === 404) {
-      pending.page.done();
+      this.finished(pending);
       return;
     }
     if (status !== 0 && status < 500) {
@@ -150,15 +158,20 @@ export class RentalRemovalService {
       },
       error: (read: unknown) => {
         if (era !== this.era) return;
-        if (read instanceof HttpErrorResponse && read.status === 404) pending.page.done();
+        if (read instanceof HttpErrorResponse && read.status === 404) this.finished(pending);
         else this.bringBack(pending, UNKNOWN);
       },
     });
   }
 
+  private finished({ page }: Pending): void {
+    if (!this.left.has(page)) page.done();
+  }
+
   private bringBack(pending: Pending, message: string): void {
     this.hide(pending.id, false);
-    pending.page.failed(message);
+    if (this.left.has(pending.page)) this.notifications.error(message);
+    else pending.page.failed(message);
   }
 
   private settle(pending: Pending): void {
