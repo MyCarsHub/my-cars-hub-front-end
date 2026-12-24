@@ -33,22 +33,35 @@ describe('DocumentPreviewViewer', () => {
 
   const el = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
-  async function settle(): Promise<void> {
-    for (let i = 0; i < 8; i++) {
-      await new Promise((resolve) => setTimeout(resolve));
-      fixture.detectChanges();
-    }
+  /** O visualizador saiu do carregamento: há um arquivo na tela, ou o estado que o substitui. */
+  const shown = () =>
+    el(
+      '[data-preview-state]:not([data-preview-state="loading"]), [data-preview-image], [data-preview-docx], [data-preview-pdf] canvas',
+    ) !== null;
+
+  /** Espera a condição, e não um número de voltas: carregar e desenhar são várias promessas em fila. */
+  async function until(ready: () => boolean): Promise<void> {
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(ready()).toBe(true);
+      },
+      { timeout: 5_000, interval: 5 },
+    );
     await fixture.whenStable();
   }
 
-  async function open(request: DocumentPreviewGallery | DocumentPreviewItem): Promise<void> {
+  async function open(
+    request: DocumentPreviewGallery | DocumentPreviewItem,
+    ready: () => boolean = shown,
+  ): Promise<void> {
     fixture = TestBed.createComponent(DocumentPreviewViewer);
     const gallery = 'items' in request ? request : { items: [request] };
     fixture.componentRef.setInput('request', gallery);
     closed = 0;
     fixture.componentInstance.closeRequested.subscribe(() => closed++);
     fixture.detectChanges();
-    await settle();
+    await until(ready);
   }
 
   function key(k: string, opts: KeyboardEventInit = {}): void {
@@ -57,6 +70,9 @@ describe('DocumentPreviewViewer', () => {
   }
 
   beforeEach(() => {
+    // Os specs rodam com `isolate: false`: os da landing deixam no `globalThis` um observador que
+    // nunca avisa, e com ele nenhuma página seria desenhada. Aqui não há observador, salvo o do teste.
+    vi.stubGlobal('IntersectionObserver', undefined);
     pdfHandle = {
       numPages: 3,
       pageSizes: vi.fn().mockResolvedValue([
@@ -94,6 +110,7 @@ describe('DocumentPreviewViewer', () => {
   afterEach(() => {
     fixture?.destroy();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     // O documento é o mesmo para os specs do worker: o que um teste põe no `body` não pode sobrar.
     document.body.style.overflow = '';
   });
@@ -174,7 +191,10 @@ describe('DocumentPreviewViewer', () => {
 
   describe('PDF', () => {
     it('renderiza com pdf.js página a página e mostra "1 de 3"', async () => {
-      await open({ source: () => Promise.resolve(new Blob([PDF])), fileName: 'Laudo' });
+      await open(
+        { source: () => Promise.resolve(new Blob([PDF])), fileName: 'Laudo' },
+        () => pdfHandle.render.mock.calls.length > 0,
+      );
 
       expect(pdfOpen).toHaveBeenCalledTimes(1);
       expect(fixture.nativeElement.querySelectorAll('[data-preview-pdf] canvas').length).toBe(3);
@@ -187,40 +207,39 @@ describe('DocumentPreviewViewer', () => {
     it('página que sai da janela libera o canvas e é redesenhada quando volta', async () => {
       // IntersectionObserver controlado: o JSDOM não tem layout para decidir sozinho.
       let notify: (entries: Partial<IntersectionObserverEntry>[]) => void = () => undefined;
+      const watched = new Set<Element>();
       class FakeObserver {
         constructor(cb: (entries: Partial<IntersectionObserverEntry>[]) => void) {
           notify = cb;
         }
-        observe(): void {}
+        observe(target: Element): void {
+          watched.add(target);
+        }
         disconnect(): void {}
         unobserve(): void {}
       }
       vi.stubGlobal('IntersectionObserver', FakeObserver);
-      try {
-        await open({ source: new Blob([PDF]), fileName: 'Laudo' });
-        const canvases = Array.from(
-          fixture.nativeElement.querySelectorAll('[data-preview-pdf] canvas'),
-        ) as HTMLCanvasElement[];
-        const page3 = canvases[2];
+      await open({ source: new Blob([PDF]), fileName: 'Laudo' }, () => watched.size === 3);
+      const canvases = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-preview-pdf] canvas'),
+      ) as HTMLCanvasElement[];
+      const page3 = canvases[2];
+      const rendersOfPage3 = () => pdfHandle.render.mock.calls.filter((c) => c[0] === 3).length;
 
-        notify([{ target: page3, isIntersecting: true }]);
-        await settle();
-        const rendersOfPage3 = () => pdfHandle.render.mock.calls.filter((c) => c[0] === 3).length;
-        expect(rendersOfPage3()).toBe(1);
-        page3.width = 800;
-        page3.height = 1100;
+      notify([{ target: page3, isIntersecting: true }]);
+      await until(() => rendersOfPage3() > 0);
+      expect(rendersOfPage3()).toBe(1);
+      page3.width = 800;
+      page3.height = 1100;
 
-        notify([{ target: page3, isIntersecting: false }]);
-        expect(pdfHandle.release).toHaveBeenCalledWith(page3);
-        expect(page3.width).toBe(0);
-        expect(page3.height).toBe(0);
+      notify([{ target: page3, isIntersecting: false }]);
+      expect(pdfHandle.release).toHaveBeenCalledWith(page3);
+      expect(page3.width).toBe(0);
+      expect(page3.height).toBe(0);
 
-        notify([{ target: page3, isIntersecting: true }]);
-        await settle();
-        expect(rendersOfPage3()).toBe(2);
-      } finally {
-        vi.unstubAllGlobals();
-      }
+      notify([{ target: page3, isIntersecting: true }]);
+      await until(() => rendersOfPage3() > 1);
+      expect(rendersOfPage3()).toBe(2);
     });
 
     it('zoom pelos botões muda a largura da página e respeita os limites', async () => {
@@ -299,7 +318,10 @@ describe('DocumentPreviewViewer', () => {
     });
 
     it('fica desabilitado enquanto não há bytes', async () => {
-      await open({ source: () => new Promise<Blob>(() => undefined), fileName: 'CNH' });
+      await open(
+        { source: () => new Promise<Blob>(() => undefined), fileName: 'CNH' },
+        () => el('[data-preview-state="loading"]') !== null,
+      );
       expect((el('[data-preview-download]') as HTMLButtonElement).disabled).toBe(true);
       expect(el('[data-preview-state="loading"]')).not.toBeNull();
     });
@@ -360,7 +382,7 @@ describe('DocumentPreviewViewer', () => {
       );
 
       el('[data-preview-retry]')!.click();
-      await settle();
+      await until(shown);
 
       expect(loader).toHaveBeenCalledTimes(2);
       // A signed URL é buscada SEM credenciais do app.
@@ -385,7 +407,7 @@ describe('DocumentPreviewViewer', () => {
       expect(el('[data-preview-state="large"]')!.textContent).toContain('30 MB');
 
       el('[data-preview-force]')!.click();
-      await settle();
+      await until(shown);
 
       expect(el('[data-preview-state="large"]')).toBeNull();
       expect(pdfOpen).toHaveBeenCalledTimes(1);
