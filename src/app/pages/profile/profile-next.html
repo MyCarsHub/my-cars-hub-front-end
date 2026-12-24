@@ -1,0 +1,93 @@
+<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-x-stack items-start">
+  <div class="min-w-0 flex flex-col gap-stack">
+    <app-painted-card tone="orange" data-profile-hero>
+      <span class="size-16 rounded-full bg-black/20 grid place-items-center text-2xl font-semibold" aria-hidden="true">
+        {{ initials() }}
+      </span>
+      <div class="min-w-0">
+        <h2 class="m-0 text-2xl font-semibold break-words">{{ name() | personName }}</h2>
+        <p class="m-0 mt-1 text-sm break-words">{{ role() }} · {{ companyName() }}</p>
+      </div>
+    </app-painted-card>
+
+    @if (plan(); as current) {
+      <app-list-group [heading]="current.eyebrow" class="enter-up">
+        <button appListRow type="button" data-testid="billing-cta" (click)="billing.emit()">
+          <span class="t">
+            <b>{{ current.title }}</b>
+            @if (current.status) {
+              <small>{{ current.status }} · {{ current.detail }}</small>
+            } @else {
+              <small>{{ current.detail }}</small>
+            }
+          </span>
+          <span class="v">{{ current.cta }}</span>
+          <app-list-chevron />
+        </button>
+        @if (current.pending) {
+          <p class="m-0 px-card py-2 text-sm text-amber-700 dark:text-amber-300" role="status">
+            Aguardando confirmação do pagamento. O plano só passa a valer depois que o pagamento for confirmado.
+          </p>
+        }
+      </app-list-group>
+    }
+  </div>
+
+  <div class="min-w-0 flex flex-col">
+    <app-list-group heading="Seus dados" class="enter-up">
+      <div appListRow>
+        <span class="t"><b>Nome</b><small>{{ name() | personName }}</small></span>
+      </div>
+      <div appListRow>
+        <span class="t"><b>{{ documentType() }}</b><small class="tabular-nums break-all">{{ document() }}</small></span>
+      </div>
+      <div appListRow>
+        <span class="t"><b>E-mail</b><small class="break-all">{{ email() }}</small></span>
+      </div>
+    </app-list-group>
+
+    <app-list-group heading="Suas empresas" class="enter-up">
+      @for (company of companies(); track company.id) {
+        <div appListRow>
+          <span class="t"><b>{{ company.name }}</b><small>{{ company.role }}</small></span>
+          @if (company.active) {
+            <span class="v">Ativa</span>
+          }
+        </div>
+      } @empty {
+        <div appListRow><span class="t"><small>Nenhuma empresa vinculada.</small></span></div>
+      }
+    </app-list-group>
+  </div>
+
+  <div class="min-w-0 flex flex-col">
+    <div class="enter-up pt-[22px]">
+      <app-theme-picker />
+    </div>
+
+    <app-list-group heading="MyCarsHub" class="enter-up">
+      <button appListRow type="button" data-replay-tour (click)="tour.emit()">
+        <span class="t"><b>Rever o tour do app</b></span>
+        <app-list-chevron />
+      </button>
+      <a appListRow routerLink="/termos-de-uso">
+        <span class="t"><b>Termos de uso</b></span>
+        <app-list-chevron />
+      </a>
+      <a appListRow routerLink="/politica-de-privacidade">
+        <span class="t"><b>Privacidade</b></span>
+        <app-list-chevron />
+      </a>
+      <a appListRow routerLink="/suporte">
+        <span class="t"><b>Suporte</b></span>
+        <app-list-chevron />
+      </a>
+    </app-list-group>
+  </div>
+</div>
+
+<button type="button" data-logout (click)="logout.emit()"
+  class="press w-full min-h-action rounded-button bg-surface text-sm font-semibold text-rose-600 dark:text-rose-300
+         focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+  Sair da conta
+</button>

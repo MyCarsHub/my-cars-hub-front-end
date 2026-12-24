@@ -1,3 +1,110 @@
+<ng-template #messageField>
+  <div [formGroup]="form">
+      <app-form-field
+        label="Descrição do problema"
+        controlId="support-message"
+        [required]="true"
+        [control]="form.controls.message"
+        [messages]="messageMessages"
+      >
+        <textarea
+          #messageBox
+          appFieldControl
+          rows="5"
+          formControlName="message"
+          placeholder="Descreva seu problema, CPF/CNPJ e o email cadastrado..."
+          maxlength="2000"
+          class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-base sm:text-sm text-fg-body
+                 focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
+                 resize-y min-h-[120px]"
+        ></textarea>
+        <p class="text-xs text-fg-faint tabular-nums text-right mt-1">
+          {{ messageLength() }} / 2000
+        </p>
+      </app-form-field>
+  </div>
+</ng-template>
+
+@if (paged()) {
+  <app-default-page-layout title="Suporte">
+    <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+      <div class="min-w-0 space-y-3">
+        <app-painted-card tone="green">
+          <div>
+            <h2 class="m-0 text-xl font-semibold">Fale com uma pessoa</h2>
+            <p class="mt-1 mb-0 text-base">Uma pessoa do MyCarsHub responde, não um robô.</p>
+          </div>
+          @if (whatsappEnabled) {
+            <button
+              type="button"
+              appButton="neutral"
+              class="self-stretch sm:self-start bg-black! text-white!"
+              [disabled]="saving()"
+              (click)="sendViaWhatsapp()"
+            >
+              <app-icon name="whatsapp" />
+              Chamar no WhatsApp
+            </button>
+            <p class="m-0 text-sm">A mensagem abaixo vai junto.</p>
+          }
+        </app-painted-card>
+
+        <form
+          [formGroup]="form"
+          class="rounded-card bg-surface border border-edge p-card sm:p-6 space-y-4"
+          aria-labelledby="support-mail-title"
+          (ngSubmit)="sendViaEmail()"
+        >
+          <div>
+            <h2 id="support-mail-title" class="m-0 text-lg font-medium text-fg">
+              Ou mande por e-mail
+            </h2>
+            <p class="mt-1 mb-0 text-sm text-fg-muted">
+              Para acelerar, mande seu problema seguido do CPF/CNPJ e e-mail que usa na plataforma.
+            </p>
+          </div>
+          <ng-container [ngTemplateOutlet]="messageField" />
+          @if (error(); as formError) {
+            <app-alert-banner variant="error" [message]="formError" />
+          }
+          <button type="submit" appButton class="w-full" [disabled]="saving()">
+            <app-icon name="mail" />
+            {{ saving() ? 'Enviando…' : 'Enviar e-mail' }}
+          </button>
+        </form>
+      </div>
+
+      <div class="grid min-w-0 gap-x-3 sm:grid-cols-2 sm:items-start xl:grid-cols-1">
+        @if (tickets().length > 0) {
+          <app-list-group heading="Seus chamados" data-my-tickets>
+            @for (ticket of tickets(); track ticket.id) {
+              <div appListRow>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <p class="m-0 text-base text-fg line-clamp-3 wrap-anywhere">{{ ticket.message }}</p>
+                  <app-status-chip
+                    size="sm"
+                    [tone]="ticket.status === 'RESOLVED' ? 'green' : ticket.status === 'OPEN' ? 'neutral' : 'blue'"
+                  >
+                    {{ statusLabel(ticket) }}
+                  </app-status-chip>
+                  <p class="m-0 text-sm text-fg-muted tabular-nums">{{ ticketDate(ticket) }}</p>
+                </div>
+              </div>
+            }
+          </app-list-group>
+        }
+        <app-list-group heading="Resolva agora">
+          @for (shortcut of shortcuts; track shortcut.link) {
+            <a appListRow [routerLink]="shortcut.link">
+              <app-icon-row class="flex-1" [icon]="shortcut.icon" [title]="shortcut.title" [detail]="shortcut.detail" />
+              <app-list-chevron />
+            </a>
+          }
+        </app-list-group>
+      </div>
+    </div>
+  </app-default-page-layout>
+} @else {
 <div
   appPopupMotion="popup"
   data-popup-veil
@@ -44,27 +151,7 @@
         <strong class="text-fg-body">email</strong> que utiliza na plataforma.
       </p>
 
-      <app-form-field
-        label="Descrição do problema"
-        controlId="support-message"
-        [required]="true"
-        [control]="form.controls.message"
-        [messages]="messageMessages"
-      >
-        <textarea
-          appFieldControl
-          rows="5"
-          formControlName="message"
-          placeholder="Descreva seu problema, CPF/CNPJ e o email cadastrado..."
-          maxlength="2000"
-          class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-base sm:text-sm text-fg-body
-                 focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors
-                 resize-y min-h-[120px]"
-        ></textarea>
-        <p class="text-xs text-fg-faint tabular-nums text-right mt-1">
-          {{ messageLength() }} / 2000
-        </p>
-      </app-form-field>
+      <ng-container [ngTemplateOutlet]="messageField" />
 
       @if (error(); as formError) {
         <app-alert-banner variant="error" [message]="formError" />
@@ -152,3 +239,4 @@
     </div>
   </div>
 </div>
+}

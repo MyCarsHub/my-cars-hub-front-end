@@ -15,7 +15,7 @@ const CHIP =
   host: { class: 'block' },
   template: `
     <article
-      class="rounded-xl border border-edge bg-surface p-4 space-y-3"
+      class="rounded-xl border border-edge bg-surface p-4 space-y-3 next:border-0 next:rounded-none next:bg-transparent next:px-card next:py-3"
       [attr.data-member-row]="row().member ? '' : null"
       [attr.data-invite-row]="row().invite ? '' : null"
       [attr.aria-busy]="busy() ? 'true' : null"

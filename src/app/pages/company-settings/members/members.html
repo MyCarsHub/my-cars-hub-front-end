@@ -2,6 +2,14 @@
   title="Membros"
   description="Quem tem acesso a esta empresa e quem foi convidado."
 >
+  @if (next() && canManagePeople && membersLoaded() && !isEmpty()) {
+    <div pageActions>
+      <button type="button" data-invite-open (click)="openInvite()" appButton>
+        <app-members-icon name="userPlus" [size]="18" />Convidar
+      </button>
+    </div>
+  }
+
   <div class="space-y-6 lg:space-y-8">
     @if (!canManagePeople) {
       <app-alert-banner
@@ -71,6 +79,9 @@
           </div>
         </app-page-card>
       } @else if (membersLoaded()) {
+        @if (next()) {
+          <ng-container [ngTemplateOutlet]="listBody" />
+        } @else {
         <app-page-card title="Lista">
           <div cardActions class="flex items-center gap-2">
             @if (!isEmpty()) {
@@ -88,8 +99,24 @@
               </div>
             }
           </div>
-          <div class="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-            @if (!isEmpty()) {
+          <ng-container [ngTemplateOutlet]="listBody" />
+        </app-page-card>
+        }
+      }
+
+    }
+  </div>
+
+</app-default-page-layout>
+
+<ng-template #listBody>
+          <div class="px-4 sm:px-6 pb-4 sm:pb-6 next:px-0 next:sm:px-0 next:pb-0 next:sm:pb-0 space-y-4">
+            @if (next() && !isEmpty()) {
+              <app-members-toolbar-next [(query)]="query" [(access)]="access" [(status)]="status"
+                [anyFilter]="anyFilter()" (cleared)="clearFilters()" />
+              <p data-results role="status" aria-live="polite" class="sr-only">{{ resultsText() }}</p>
+            }
+            @if (!next() && !isEmpty()) {
               <!-- Search + filters, the same controls on every width: stacked on phones,
                    in one row from lg. -->
               <div class="space-y-3">
@@ -188,9 +215,9 @@
                 </button>
               </div>
             } @else if (isMobile()) {
-              <ul class="space-y-3" aria-label="Pessoas da empresa">
+              <ul class="space-y-3 next:space-y-0 next:bg-surface next:rounded-card next:py-1.5" aria-label="Pessoas da empresa">
                 @for (person of visiblePeople(); track person.key) {
-                  <li>
+                  <li class="enter-up">
                     <app-person-card
                       [row]="person"
                       [busy]="busyId() === person.id"
@@ -201,6 +228,7 @@
                 }
               </ul>
             } @else {
+              <div class="next:bg-surface next:rounded-card next:px-card next:py-1.5 next:overflow-x-auto">
               <app-people-table
                 [rows]="visiblePeople()"
                 [busyId]="busyId()"
@@ -210,6 +238,7 @@
                 (sendWhatsApp)="askShare($event, 'whatsapp')"
                 (cancel)="askCancel($event)"
               />
+              </div>
             }
 
             @if (isEmpty()) {
@@ -235,13 +264,7 @@
               }
             }
           </div>
-        </app-page-card>
-      }
-
-    }
-  </div>
-
-</app-default-page-layout>
+</ng-template>
 
 <ng-template #emptyAction>
   <button

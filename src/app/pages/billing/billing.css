@@ -128,6 +128,25 @@
 .hv[data-tone='blk'] .cta .note, .hv[data-tone='paid'] .cta .note { color: rgba(255, 255, 255, 0.85); }
 .hv[data-tone='blk'] .btn:focus-visible, .hv[data-tone='paid'] .btn:focus-visible { outline-color: #fff; }
 
+/* Visual novo (prancha AssinaturaTela): em dia, o cartão do plano é pintado de verde, com o degradê
+   que só a Assinatura usa, tinta branca e o botão principal branco. */
+:host-context(.ui-next) .hv[data-tone='ok'] {
+  background-image: linear-gradient(140deg, var(--color-emerald-700), var(--color-emerald-900));
+  border: 0; box-shadow: none; color: var(--color-white);
+}
+:host-context(.ui-next) .hv[data-tone='ok'] :is(.plan, .amount .big, .amount .per, .hv-math, .hv-reason,
+  .hv-reason svg, .dial .c, .dial .c .ic, .ringcap b, .ringcap span, .tl b, .tl li span, .cta .note) { color: var(--color-white); }
+:host-context(.ui-next) .hv[data-tone='ok'] .band { display: none; }
+:host-context(.ui-next) .hv[data-tone='ok'] .dial .trk { stroke: rgb(255 255 255 / 0.25); }
+:host-context(.ui-next) .hv[data-tone='ok'] .dial .arc { stroke: var(--color-white); }
+:host-context(.ui-next) .hv[data-tone='ok'] .btn.tonal { background: var(--color-white); border-color: transparent; color: var(--color-black); }
+:host-context(.ui-next) .hv[data-tone='ok'] .btn:focus-visible { outline-color: var(--color-white); }
+:host-context(.ui-next) .hv[data-tone='ok'] .tl .track { background: rgb(255 255 255 / 0.25); }
+:host-context(.ui-next) .hv[data-tone='ok'] .tl .track i { background: var(--color-white); }
+:host-context(.ui-next) .hv[data-tone='ok'] .tl .dot { background: transparent; border-color: rgb(255 255 255 / 0.5); box-shadow: none; }
+:host-context(.ui-next) .hv[data-tone='ok'] .tl li:is([data-s='done'], [data-s='now']) .dot { border-color: var(--color-white); }
+:host-context(.ui-next) .hv[data-tone='ok'] .tl li[data-s='done'] .dot { background: var(--color-white); }
+
 /* linha do tempo */
 .tl { position: relative; margin-top: 28px; }
 .tl ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; }

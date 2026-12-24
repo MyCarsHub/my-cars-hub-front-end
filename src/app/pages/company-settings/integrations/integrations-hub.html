@@ -1,6 +1,6 @@
 <app-default-page-layout
   title="Integrações"
-  description="Ligue o MyCarsHub aos serviços que sua locadora já usa."
+  [description]="ui.on() ? 'Os serviços que trabalham com o MyCarsHub.' : 'Ligue o MyCarsHub aos serviços que sua locadora já usa.'"
 >
   <!-- Falha ao carregar o status — distingue "falhou" de "nada configurado". -->
   @if (error(); as loadError) {
@@ -143,6 +143,19 @@
         </li>
       }
     </ul>
+
+    @if (ui.on()) {
+      <app-list-group heading="Também funcionam junto" class="enter-up">
+        <div appListRow data-hub-whatsapp>
+          <span class="t"><b>WhatsApp</b><small>Abre a conversa com a mensagem pronta</small></span>
+          <span class="v">Pronto</span>
+        </div>
+        <a appListRow routerLink="/configuracoes/contratos" data-hub-contracts>
+          <span class="t"><b>Contratos com IA</b><small>Ajusta o seu contrato</small></span>
+          <app-list-chevron />
+        </a>
+      </app-list-group>
+    }
 
     @if (whatsappUrl) {
       <p class="help-line">

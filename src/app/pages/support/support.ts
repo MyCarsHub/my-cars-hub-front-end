@@ -1,6 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
@@ -13,6 +23,15 @@ import { NotificationService } from '../../services/notification.service';
 import { clearServerErrors } from '../../services/api-error';
 import { PopupMotion } from '../../components/core/popup-motion/popup-motion';
 import { formatDate } from '../../types/dashboard.types';
+import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { Button } from '../../components/core/button/button';
+import { Icon } from '../../components/core/icon/icon';
+import { IconRow } from '../../components/core/icon-row/icon-row';
+import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
+import { PaintedCard } from '../../components/core/painted-card/painted-card';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { SessionService } from '../../services/session.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   MySupportTicket,
   SupportTicketChannel,
@@ -35,10 +54,27 @@ const STATUS_LABELS: Readonly<Record<SupportTicketStatus, string>> = {
 @Component({
   selector: 'app-support',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl, PopupMotion],
+  imports: [
+    ReactiveFormsModule,
+    NgTemplateOutlet,
+    RouterLink,
+    AlertBanner,
+    FormField,
+    FieldControl,
+    PopupMotion,
+    DefaultPageLayout,
+    Button,
+    Icon,
+    IconRow,
+    ListChevron,
+    ListGroup,
+    ListRow,
+    PaintedCard,
+    StatusChip,
+  ],
   templateUrl: './support.html',
   host: {
-    '(document:keydown.escape)': 'close()',
+    '(document:keydown.escape)': 'onEscape()',
   },
 })
 export class SupportPage implements OnInit {
@@ -48,6 +84,20 @@ export class SupportPage implements OnInit {
   private readonly externalNav = inject(ExternalNavigationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+
+  private readonly role = inject(SessionService).getCompanyRoleFromToken();
+  private readonly next = inject(UiNext).on;
+  private readonly message = viewChild<ElementRef<HTMLTextAreaElement>>('messageBox');
+
+  /** Visual novo da locadora: o suporte é uma página. Os demais seguem na janela. */
+  protected readonly paged = computed(
+    () => this.next() && (this.role === 'OWNER' || this.role === 'MANAGER'),
+  );
+  protected readonly shortcuts = [
+    { icon: 'key', title: 'Mudar um vencimento', detail: 'Nos 3 pontos da semana, no aluguel', link: '/alugueis' },
+    { icon: 'users', title: 'Cadastrar um motorista', detail: 'Em Motoristas, Novo', link: '/motoristas/novo' },
+    { icon: 'link', title: 'Ligar a conta Asaas', detail: 'Em Integrações', link: '/configuracoes/integracoes' },
+  ] as const;
 
   protected readonly whatsappNumber = environment.supportWhatsapp;
   protected readonly whatsappEnabled = this.whatsappNumber.length > 0;
@@ -115,6 +165,11 @@ export class SupportPage implements OnInit {
     });
   }
 
+  /** Esc fecha a janela; na página não há o que fechar. */
+  protected onEscape(): void {
+    if (!this.paged()) this.close();
+  }
+
   protected close(): void {
     this.location.back();
   }
@@ -126,6 +181,8 @@ export class SupportPage implements OnInit {
   private validate(): boolean {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      // Na página o WhatsApp fica acima do campo: leva a pessoa até o que falta.
+      if (this.paged()) this.message()?.nativeElement.focus();
       return false;
     }
     return true;

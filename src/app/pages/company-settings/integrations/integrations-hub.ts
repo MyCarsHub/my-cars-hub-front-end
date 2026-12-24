@@ -10,6 +10,8 @@ import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { UiNext } from '../../../services/ui-next.service';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { environment as appEnv } from '../../../../environments/environment';
 import { AsaasIntegrationService } from './asaas-integration.service';
@@ -38,12 +40,13 @@ type AsaasCardState = 'loading' | 'unknown' | 'off' | 'on' | 'test' | 'broken';
 @Component({
   selector: 'app-integrations-hub',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DefaultPageLayout, AlertBanner],
+  imports: [RouterLink, DefaultPageLayout, AlertBanner, ListGroup, ListRow, ListChevron],
   templateUrl: './integrations-hub.html',
   styleUrl: './integrations-hub.css',
   providers: [FinesFinderCardState],
 })
 export class IntegrationsHub implements OnInit {
+  protected readonly ui = inject(UiNext);
   private readonly asaas = inject(AsaasIntegrationService);
   private readonly apiErrors = inject(ApiErrorService);
 

@@ -1,0 +1,115 @@
+@if (loadError(); as message) {
+  <div class="space-y-3">
+    <app-alert-banner variant="error" [message]="message" />
+    <button type="button" data-retry (click)="retry.emit()"
+      class="press w-full sm:w-auto min-h-11 px-5 rounded-button text-sm font-semibold bg-surface text-fg-soft
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
+      Tentar de novo
+    </button>
+  </div>
+}
+
+@if (isOwner() && (name() || !loadError())) {
+  <app-painted-card tone="orange" data-company-hero>
+    @if (pending()) {
+      @for (width of ['w-2/3', 'w-1/2', 'w-1/3']; track width) {
+        <div class="h-6 rounded-lg bg-white/20 animate-pulse motion-reduce:animate-none {{ width }}" data-company-pending aria-hidden="true"></div>
+      }
+    } @else if (name(); as companyName) {
+      <div class="flex items-center gap-4 min-w-0">
+        <span class="size-16 shrink-0 rounded-inner bg-black/20 grid place-items-center text-2xl font-semibold" aria-hidden="true">
+          {{ initial() }}
+        </span>
+        <div class="min-w-0">
+          <h2 class="m-0 text-2xl font-semibold break-words">{{ companyName }}</h2>
+          <p class="m-0 mt-1 text-sm tabular-nums break-all">{{ document() }}</p>
+        </div>
+      </div>
+    }
+    @if (chip(); as status) {
+      <p class="m-0 flex items-center gap-2 text-sm" data-company-status>
+        Status da conta
+        <app-status-chip [tone]="status.tone" [colorClass]="status.colorClass ?? null">{{ status.label }}</app-status-chip>
+      </p>
+    }
+    @if (stats().length) {
+      <dl appPaintedStats [stats]="stats()"></dl>
+    }
+    @if (missingDocument() && canEdit()) {
+      <button type="button" data-complete-document (click)="edit.emit()"
+        class="press self-stretch sm:self-start min-h-action px-5 rounded-button text-sm font-semibold bg-black text-white
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary-500">
+        Completar com o CPF ou CNPJ
+      </button>
+    }
+  </app-painted-card>
+}
+
+@if (isOwner()) {
+  <!-- V170: salvou uma troca CPF ↔ CNPJ; o link fica até sair da página. -->
+  @if (documentChange(); as change) {
+    <app-alert-banner variant="warning" data-testid="company-document-asaas-saved">
+      Os contratos novos saem com o {{ change.to }}. Os que já foram assinados continuam com o
+      {{ change.from }}.
+      @if (asaasConnected()) {
+        O Asaas continua cobrando na conta do {{ change.from }} até você trocar a chave.
+        <a routerLink="/configuracoes/integracoes/asaas" [queryParams]="asaasKeyParams()"
+          data-testid="company-document-asaas-link"
+          class="inline-flex items-center min-h-11 font-semibold underline">Trocar a conta do Asaas</a>
+      }
+    </app-alert-banner>
+  }
+}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-stack items-start">
+  <div class="min-w-0">
+    @if (isOwner()) {
+      <app-list-group heading="Empresa" class="enter-up">
+        @if (canEdit()) {
+          <button appListRow type="button" data-edit-toggle (click)="edit.emit()">
+            <span class="t"><b>Dados da empresa</b><small>Nome e documento</small></span>
+            <app-list-chevron />
+          </button>
+        }
+        <a appListRow routerLink="/configuracoes/contato" data-contact-link>
+          <span class="t"><b>Contato e endereço</b><small>Telefone, e-mail, endereço e representante legal</small></span>
+          <app-list-chevron />
+        </a>
+        <div appListRow data-owner-row>
+          <span class="t"><b>{{ owner().name | personName }}</b><small class="break-all">{{ owner().email }}</small></span>
+          <span class="v">Dono</span>
+        </div>
+      </app-list-group>
+    }
+    <app-list-group heading="Como a locadora funciona" class="enter-up">
+      <a appListRow routerLink="/configuracoes/inventario" data-inventory-link>
+        <span class="t"><b>Inventário dos carros</b><small>Estepe, macaco, chave reserva</small></span>
+        <app-list-chevron />
+      </a>
+      <a appListRow routerLink="/configuracoes/contratos">
+        <span class="t"><b>Contratos</b><small>Seu modelo e as cláusulas</small></span>
+        <app-list-chevron />
+      </a>
+      <a appListRow routerLink="/configuracoes/membros">
+        <span class="t"><b>Membros</b><small>Quem tem acesso e quem foi convidado</small></span>
+        <app-list-chevron />
+      </a>
+    </app-list-group>
+  </div>
+
+  <app-list-group heading="Integrações" class="enter-up">
+    <a appListRow routerLink="/configuracoes/integracoes/asaas">
+      <span class="t"><b>Asaas</b><small>Cobranças de aluguéis e caução direto na sua conta</small></span>
+      @if (asaasConnected()) {
+        <span class="v">Conectado</span>
+      }
+      <app-list-chevron />
+    </a>
+    @if (finesLookup()) {
+      <a appListRow routerLink="/configuracoes/integracoes/buscador-de-multas">
+        <span class="t"><b>Buscador de multas</b><small>Consulta de multas dos seus carros</small></span>
+        <app-list-chevron />
+      </a>
+    }
+  </app-list-group>
+</div>
