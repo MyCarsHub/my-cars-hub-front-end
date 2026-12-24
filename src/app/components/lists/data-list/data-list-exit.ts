@@ -12,6 +12,14 @@ import {
 import { prefersReducedMotion } from '../../../utils/spring';
 
 type RowId = string | number;
+/** Os dois eixos: em duas colunas (tablet), quem fecha o espaço muda de coluna. */
+type Spot = Pick<DOMRect, 'left' | 'top'>;
+
+function between(from: Spot | undefined, to: Spot | undefined): Spot | null {
+  if (!from || !to) return null;
+  const by = { left: to.left - from.left, top: to.top - from.top };
+  return by.left || by.top ? by : null;
+}
 
 /** Pranchas `LuxoExcluir`: a linha sai para o lado e as outras fecham o espaço, juntas. */
 const EASE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
@@ -48,7 +56,7 @@ export class DataListExit {
     for (const id of [...this.leaving.keys()]) if (!gone.has(id)) this.turnBack(id);
     const back = [...away].filter((id) => !gone.has(id));
     if (!back.length) return;
-    const before = moves ? this.tops() : null;
+    const before = moves ? this.spots() : null;
     this.rowsAway.set(new Set([...away].filter((id) => gone.has(id))));
     if (before) afterNextRender(() => this.enter(before, back), { injector: this.injector });
   }
@@ -57,14 +65,14 @@ export class DataListExit {
   private leave(id: RowId): boolean {
     const row = this.records().get(String(id));
     if (!row?.animate) return false;
-    const before = this.tops();
+    const before = this.spots();
     row.style.display = 'none';
-    const after = this.tops();
+    const after = this.spots();
     row.style.display = '';
     row.inert = true;
     const moving = [
       row.animate([{}, { opacity: 0, transform: ASIDE }], LEAVE),
-      ...this.slide((key) => (after.get(key) ?? 0) - (before.get(key) ?? 0), 'out', id),
+      ...this.slide((key) => between(before.get(key), after.get(key)), 'out', id),
     ];
     this.leaving.set(id, moving);
     moving[0].onfinish = () => {
@@ -88,25 +96,22 @@ export class DataListExit {
     }
   }
 
-  private enter(before: ReadonlyMap<string, number>, back: readonly RowId[]): void {
-    const after = this.tops();
+  private enter(before: ReadonlyMap<string, Spot>, back: readonly RowId[]): void {
+    const after = this.spots();
     const rows = this.records();
     const entering = back.flatMap((id) => {
       const row = rows.get(String(id));
       return row?.animate ? [row.animate([{ opacity: 0, transform: ASIDE }, {}], OPTIONS)] : [];
     });
-    const others = this.slide((key) => {
-      const was = before.get(key);
-      return was === undefined ? 0 : was - (after.get(key) ?? 0);
-    }, 'in');
+    const others = this.slide((key) => between(after.get(key), before.get(key)), 'in');
     for (const animation of [...entering, ...others]) animation.onfinish = () => animation.cancel();
   }
 
-  private slide(by: (key: string) => number, way: 'in' | 'out', except?: RowId): Animation[] {
+  private slide(by: (key: string) => Spot | null, way: 'in' | 'out', except?: RowId): Animation[] {
     return [...this.records()].flatMap(([key, row]) => {
-      const distance = key === String(except) ? 0 : by(key);
+      const distance = key === String(except) ? null : by(key);
       if (!distance || !row.animate) return [];
-      const moved = { transform: `translateY(${distance}px)` };
+      const moved = { transform: `translate(${distance.left}px, ${distance.top}px)` };
       return [way === 'out' ? row.animate([{}, moved], LEAVE) : row.animate([moved, {}], OPTIONS)];
     });
   }
@@ -134,7 +139,7 @@ export class DataListExit {
     return new Map(seen.map((el) => [el.dataset['record'] ?? '', el]));
   }
 
-  private tops(): Map<string, number> {
-    return new Map([...this.records()].map(([key, el]) => [key, el.getBoundingClientRect().top]));
+  private spots(): Map<string, Spot> {
+    return new Map([...this.records()].map(([key, el]) => [key, el.getBoundingClientRect()]));
   }
 }

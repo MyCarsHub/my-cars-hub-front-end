@@ -24,6 +24,7 @@ import { raise } from '../bottom-sheet/top-layer';
 import { PopupMotion } from '../popup-motion/popup-motion';
 import { type Tint, namedTint, photoTint } from '../../../utils/photo-tint';
 import { enterParts } from './cover-motion';
+import { holdPicture } from './hold-picture';
 import { MenuCover } from './menu-cover';
 import { MENU_BESIDE, MENU_IN_COVER, MENU_IN_SHEET, MENU_PAINTED, MENU_TODAY } from './menu-look';
 import { MENU_START, placeMenu } from './menu-position';
@@ -236,8 +237,14 @@ export class ActionsMenu {
       untracked(() => {
         if (painted?.parentElement) raise(painted.parentElement);
         this.reposition(painted ?? menu.nativeElement);
-        if (painted) enterParts(this.parts(painted));
+        if (painted) {
+          holdPicture(this.thumb(), painted);
+          enterParts(this.parts(painted));
+        }
         this.positioned.set(true);
+        // O navegador ignora o foco num painel escondido, e a ligação do template só chega depois:
+        // sem isto as setas e o Esc não respondiam no computador.
+        if (this.next()) (painted?.parentElement ?? menu.nativeElement).style.visibility = 'visible';
         this.focusItemAt(0);
       });
     });

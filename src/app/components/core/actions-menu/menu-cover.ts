@@ -15,6 +15,7 @@ import { leaveAsGhost } from '../bottom-sheet/sheet-ghost';
 import { SheetStack, StackedSheet } from '../bottom-sheet/sheet-stack.service';
 import { focusableIn } from '../overlay/focus-trap';
 import { CoverMotion } from './cover-motion';
+import { holdPicture } from './hold-picture';
 
 /** A página recua 5% atrás da capa (prancha); atrás de uma folha, `PageRecede` recua 7,2%. */
 const PAGE_BEHIND = 0.69;
@@ -185,6 +186,7 @@ export class MenuCover implements StackedSheet, OnDestroy {
       progress: (shown) => this.stack.progress(this, shown * PAGE_BEHIND),
       flung: () => this.requestClose(),
     });
+    holdPicture(this.thumb()(), this.photoRef().nativeElement);
     this.leaveStack = this.stack.enter(this);
     const body = this.bodyRef().nativeElement;
     this.body = body;

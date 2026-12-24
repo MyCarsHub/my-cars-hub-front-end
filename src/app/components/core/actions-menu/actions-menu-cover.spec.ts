@@ -210,6 +210,20 @@ describe('ActionsMenu with a cover (boards FolhaAcoes, LuxoAcoes)', () => {
       expect(document.activeElement).toBe(trigger());
     });
 
+    it('the panel is already visible when the first item takes the focus', () => {
+      // A browser ignores focus() on what is hidden; jsdom does not, so the state is read here.
+      let shown: string | undefined;
+      const read = (event: Event): void => {
+        if (!(event.target as Element).matches('[role="menuitem"]')) return;
+        shown ??= $('[data-popup-panel]')!.parentElement!.style.visibility;
+      };
+      document.addEventListener('focusin', read);
+      click(trigger());
+      document.removeEventListener('focusin', read);
+      expect(shown).toBe('visible');
+      expect(document.activeElement).toBe($('#round'));
+    });
+
     it('the right button on the row opens it at the pointer; on a link it is the browser menu', () => {
       expect(rightClick($('#link')!).defaultPrevented).toBe(false);
       expect($('[role="menu"]')).toBeNull();

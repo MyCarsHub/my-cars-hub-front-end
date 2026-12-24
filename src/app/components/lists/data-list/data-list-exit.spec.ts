@@ -37,6 +37,7 @@ class Host {
 describe('DataList: a row out of sight', () => {
   let fixture: ComponentFixture<Host>;
   let played: Played[];
+  let columns: number;
 
   const cards = (): string[] =>
     Array.from(
@@ -59,6 +60,7 @@ describe('DataList: a row out of sight', () => {
 
   beforeEach(() => {
     played = [];
+    columns = 1;
     // Só os cartões têm tamanho; cada um mede 80px e a posição é a da vez dele.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
       this: HTMLElement,
@@ -71,7 +73,8 @@ describe('DataList: a row out of sight', () => {
       const line = Array.from(this.parentElement?.children ?? []).filter(
         (el) => (el as HTMLElement).style.display !== 'none',
       );
-      return new DOMRect(0, line.indexOf(this) * 80, 300, 80);
+      const at = line.indexOf(this);
+      return new DOMRect((at % columns) * 300, Math.floor(at / columns) * 80, 300, 80);
     });
     Object.assign(HTMLElement.prototype, {
       animate(this: HTMLElement, frames: Keyframe[]) {
@@ -95,10 +98,20 @@ describe('DataList: a row out of sight', () => {
     expect(cards()).toEqual(['a', 'b', 'c']);
     expect(played.map((p) => [p.el.dataset['record'], p.frames.at(-1)])).toEqual([
       ['b', { opacity: 0, transform: 'translateX(-2.875rem)' }],
-      ['c', { transform: 'translateY(-80px)' }],
+      ['c', { transform: 'translate(0px, -80px)' }],
     ]);
     finish();
     expect(cards()).toEqual(['a', 'c']);
+  });
+
+  it('in two columns (tablet) the next one crosses to the other column, over nobody', () => {
+    columns = 2;
+    start();
+    set('b');
+    expect(played.map((p) => [p.el.dataset['record'], p.frames.at(-1)])).toEqual([
+      ['b', { opacity: 0, transform: 'translateX(-2.875rem)' }],
+      ['c', { transform: 'translate(300px, -80px)' }],
+    ]);
   });
 
   it('undone after it left: it comes in from the side and the others make room', () => {
@@ -109,7 +122,7 @@ describe('DataList: a row out of sight', () => {
     expect(cards()).toEqual(['a', 'b', 'c']);
     expect(played.map((p) => [p.el.dataset['record'], p.frames[0]])).toEqual([
       ['b', { opacity: 0, transform: 'translateX(-2.875rem)' }],
-      ['c', { transform: 'translateY(-80px)' }],
+      ['c', { transform: 'translate(0px, -80px)' }],
     ]);
   });
 
