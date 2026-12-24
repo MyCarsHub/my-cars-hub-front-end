@@ -12,7 +12,6 @@ import {
   type DataListColumn,
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
-import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import {
   VehicleThumb,
   type VehicleThumbSource,
@@ -30,6 +29,7 @@ import {
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { RentalRowActions } from './rental-row-actions';
 
 export type RentalAction = 'activate' | 'cancel' | 'delete';
 
@@ -63,7 +63,7 @@ function needsYear(start: string, end: string, days: number): boolean {
     DataListActions,
     DataListCell,
     DataListLeading,
-    DataListMenuItem,
+    RentalRowActions,
     RouterLink,
     StatusChip,
     VehicleThumb,
@@ -128,8 +128,10 @@ export class RentalRecords {
   protected readonly actionsLabel = (r: RentalListItemDto): string =>
     `Ações do aluguel de ${this.vehiclePlate(r)}`;
   protected readonly menuHeader = (r: RentalListItemDto): DataListMenuHeader => ({
-    heading: this.vehiclePlate(r),
-    subtitle: [this.vehicleModel(r), this.driverName(r)].filter((t) => t && t !== '—').join(', '),
+    // De quem é o aluguel no título; o carro já está na foto.
+    heading: this.driverName(r) === '—' ? this.vehiclePlate(r) : this.driverName(r),
+    subtitle: [this.vehicleModel(r), this.vehiclePlate(r)].filter((t) => t && t !== '—').join(', '),
+    cover: { photo: this.picture(r).photoUrl, color: this.picture(r).color },
   });
   protected readonly hasActions = (r: RentalListItemDto): boolean => this.canDelete(r);
 

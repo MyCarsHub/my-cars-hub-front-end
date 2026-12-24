@@ -25,7 +25,9 @@
     (retry)="retry.emit()"
     (clearFilters)="clearFilters.emit()"
   >
-    <ng-template dataListLeading let-row><app-vehicle-thumb [vehicle]="picture(asRental(row))" /></ng-template>
+    <ng-template dataListLeading let-row let-large="large"
+      ><app-vehicle-thumb [vehicle]="picture(asRental(row))" [sizes]="large ? '216px' : '76px'"
+    /></ng-template>
 
     <ng-template dataListCell="vehicle" let-row let-card="card">
       @let r = asRental(row);
@@ -76,24 +78,9 @@
       }
     </ng-template>
 
-    <ng-template dataListActions let-row>
+    <ng-template dataListActions let-row let-opened="opened">
       @let r = asRental(row);
-      @if (canEdit(r)) {
-        <a role="menuitem" dataListMenuItem [routerLink]="['/alugueis', r.id, 'editar']">Editar</a>
-      }
-      @if (canActivate(r)) {
-        <button type="button" role="menuitem" dataListMenuItem (click)="act.emit({ action: 'activate', rental: r })">
-          Iniciar aluguel
-        </button>
-      }
-      @if (canCancel(r)) {
-        <button type="button" role="menuitem" dataListMenuItem (click)="act.emit({ action: 'cancel', rental: r })">
-          Cancelar
-        </button>
-      }
-      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="act.emit({ action: 'delete', rental: r })">
-        Excluir
-      </button>
+      <app-rental-row-actions [rental]="r" [opened]="opened" (act)="act.emit({ action: $event, rental: r })" />
     </ng-template>
 
     @if (!readOnly()) {

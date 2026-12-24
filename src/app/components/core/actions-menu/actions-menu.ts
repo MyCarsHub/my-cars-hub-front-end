@@ -5,11 +5,13 @@ import {
   DestroyRef,
   ElementRef,
   PLATFORM_ID,
+  TemplateRef,
   booleanAttribute,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -17,15 +19,30 @@ import { UiNext } from '../../../services/ui-next.service';
 import { ClickOutsideDirective } from '../../../utils/directives/click-outside.directive';
 import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { DockStore } from '../dock/dock.store';
+import { raise } from '../bottom-sheet/top-layer';
 import { PopupMotion } from '../popup-motion/popup-motion';
-import { MENU_BESIDE, MENU_IN_SHEET, MENU_TODAY } from './menu-look';
+import { type Tint, namedTint, photoTint } from '../../../utils/photo-tint';
+import { MenuCover } from './menu-cover';
+import { MENU_BESIDE, MENU_IN_COVER, MENU_IN_SHEET, MENU_PAINTED, MENU_TODAY } from './menu-look';
 import { MENU_START, placeMenu } from './menu-position';
 
 /** Daqui para cima o menu abre ao lado do botão; abaixo, na folha (o `lg` do Tailwind). */
 const DESKTOP = '(min-width: 64rem)';
 /** Largura mínima no visual novo: letra maior e ícone na frente. */
 const NEXT_MENU_WIDTH = 276;
+/** Com capa: do tablet para cima já é o painel ao lado do botão, na largura da prancha. */
+const COVER_BESIDE = '(min-width: 48rem)';
+const COVER_WIDTH = 316;
 const ITEM = '[role="menuitem"]';
+const ROW = '[data-row], [data-card]';
+
+/** O menu com capa: a foto do registro no topo e a cor dela pintando o painel. */
+export interface MenuCoverSource {
+  /** Endereço da foto. Sem ela (ou se não der para ler) vale a cor do cadastro. */
+  readonly photo?: string | null;
+  /** A cor do registro, texto livre ("Prata"). */
+  readonly color?: string | null;
+}
 
 /**
  * Menu de ações ("kebab") para linhas de listagem.
@@ -57,6 +74,10 @@ const ITEM = '[role="menuitem"]';
  * (`heading`, `subtitle`, `photo`; sem eles, o `label`). Escolher um item fecha o menu mesmo que o
  * handler do item chame `stopPropagation()`.
  *
+ * Com `cover` (só no visual novo; pranchas `FolhaAcoes` e `LuxoAcoes`): no celular, a foto cresce da
+ * linha e a cor dela toma a tela (`app-menu-cover`); do tablet para cima, o painel nasce dos pontos,
+ * ou do ponteiro com o botão direito na linha. As ações redondas são `menuRound`, antes dos itens.
+ *
  * @example
  * ```html
  * <app-actions-menu label="Mais ações">
@@ -67,7 +88,7 @@ const ITEM = '[role="menuitem"]';
 @Component({
   selector: 'app-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, ClickOutsideDirective, NgTemplateOutlet, PopupMotion],
+  imports: [BottomSheet, ClickOutsideDirective, MenuCover, NgTemplateOutlet, PopupMotion],
   templateUrl: './actions-menu.html',
   // `pop` (opt-in): o painel cresce a partir do canto do gatilho, estilo iOS. Só transform/opacity.
   // No visual novo quem move é o `appPopupMotion`: nasce do botão, também virado para cima, e volta.
@@ -123,6 +144,20 @@ export class ActionsMenu {
     this.photo() === this.brokenPhoto() ? null : this.photo(),
   );
 
+  /** Visual novo: o menu com capa. */
+  readonly cover = input<MenuCoverSource | null>(null);
+  /** O desenho da foto na capa; recebe `large: true`. O mesmo que a linha usa. */
+  readonly coverPicture = input<TemplateRef<unknown> | null>(null);
+  readonly coverRow = input<unknown>(null);
+  protected readonly covered = computed(() => (this.next() ? this.cover() : null));
+  /** Começa na cor do cadastro e passa para a da foto quando ela é lida. */
+  private readonly tint = linkedSignal<Tint>(() => namedTint(this.cover()?.color));
+  protected readonly tin = computed(() => shade(this.tint(), 33));
+  protected readonly tin2 = computed(() => shade(this.tint(), 17));
+  private tintRead: string | null = null;
+  protected readonly thumb = (): HTMLElement | null =>
+    this.host.closest(ROW)?.querySelector<HTMLElement>('[data-row-picture] > *') ?? null;
+
   /**
    * É o menu da PÁGINA (o do título de um detalhe). No celular do visual novo ele abre pelos 3 pontos
    * da barra de baixo, e o botão daqui some.
@@ -143,6 +178,8 @@ export class ActionsMenu {
 
   private readonly triggerRef = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly menuRef = viewChild<ElementRef<HTMLElement>>('menu');
+  private readonly paintedRef = viewChild<ElementRef<HTMLElement>>('paintedPanel');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly menuId = `actions-menu-${++ActionsMenu.instanceCounter}`;
   protected readonly triggerId = `${this.menuId}-trigger`;
@@ -151,7 +188,14 @@ export class ActionsMenu {
   protected readonly inSheet = MENU_IN_SHEET;
   protected readonly look = computed(() => (this.next() ? MENU_BESIDE : MENU_TODAY));
 
+  protected readonly inCover = MENU_IN_COVER;
+  protected readonly painted = MENU_PAINTED;
+
   protected readonly open = signal(false);
+  /** Para quem só busca o que falta quando a pessoa abre o menu. */
+  readonly opened = this.open.asReadonly();
+  /** O ponto do botão direito; sem ele, o painel se prende aos pontos. */
+  private at: DOMRect | null = null;
   /** Decidido ao abrir: girar o aparelho não troca um menu aberto. */
   protected readonly sheet = signal(false);
   /** Só torna o painel visível depois de medido, para não piscar na posição errada. */
@@ -185,7 +229,9 @@ export class ActionsMenu {
     effect(() => {
       const menu = this.menuRef();
       if (!this.open() || this.sheet() || !menu) return;
-      this.reposition(menu.nativeElement);
+      const painted = this.paintedRef()?.nativeElement;
+      if (painted?.parentElement) raise(painted.parentElement);
+      this.reposition(painted ?? menu.nativeElement);
       this.positioned.set(true);
       this.focusItemAt(0);
     });
@@ -194,11 +240,12 @@ export class ActionsMenu {
       const view = this.document.defaultView;
       view?.addEventListener('scroll', this.onViewportChange, true);
       view?.addEventListener('resize', this.onViewportChange);
-      inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
-        'click',
-        this.closeAfterItem,
-        { capture: true },
-      );
+      this.host.addEventListener('click', this.closeAfterItem, { capture: true });
+      effect((onCleanup) => {
+        const row = this.covered() ? this.host.closest(ROW) : null;
+        row?.addEventListener('contextmenu', this.onRightClick);
+        onCleanup(() => row?.removeEventListener('contextmenu', this.onRightClick));
+      });
       this.destroyRef.onDestroy(() => {
         view?.removeEventListener('scroll', this.onViewportChange, true);
         view?.removeEventListener('resize', this.onViewportChange);
@@ -216,7 +263,9 @@ export class ActionsMenu {
 
   private show(): void {
     this.positioned.set(false);
-    this.sheet.set(this.next() && !this.document.defaultView?.matchMedia?.(DESKTOP).matches);
+    const beside = this.covered() ? COVER_BESIDE : DESKTOP;
+    this.sheet.set(this.next() && !this.document.defaultView?.matchMedia?.(beside).matches);
+    void this.readTint();
     // A folha devolve o foco a quem o tinha, e no iPhone tocar num botão não o foca.
     if (this.sheet()) this.owner().focus({ preventScroll: true });
     this.open.set(true);
@@ -228,7 +277,27 @@ export class ActionsMenu {
     this.positioned.set(false);
     if (focusTrigger) this.owner().focus();
     this.opener = null;
+    this.at = null;
   }
+
+  private async readTint(): Promise<void> {
+    const photo = this.covered()?.photo ?? null;
+    if (!photo || photo === this.tintRead) return;
+    this.tintRead = photo;
+    const tint = await photoTint(photo, this.document);
+    if (tint && this.cover()?.photo === photo) this.tint.set(tint);
+  }
+
+  /** Num link da linha, o botão direito continua sendo o do navegador (abrir em outra aba). */
+  private readonly onRightClick = (event: Event): void => {
+    const { target, clientX, clientY } = event as MouseEvent;
+    const beside = this.document.defaultView?.matchMedia?.(COVER_BESIDE).matches;
+    if (!beside || (target instanceof Element && target.closest('a, input, [role="menu"]'))) return;
+    event.preventDefault();
+    this.close(false);
+    this.at = new DOMRect(clientX, clientY, 0, 0);
+    this.show();
+  };
 
   private owner(): HTMLElement {
     return this.opener ?? this.triggerRef().nativeElement;
@@ -345,8 +414,12 @@ export class ActionsMenu {
   private reposition(menu: HTMLElement): void {
     const view = this.isBrowser ? this.document.defaultView : null;
     if (!view) return;
-    const anchor = this.triggerRef().nativeElement.getBoundingClientRect();
-    const width = this.next() ? Math.max(this.menuWidth(), NEXT_MENU_WIDTH) : this.menuWidth();
+    const anchor = this.at ?? this.triggerRef().nativeElement.getBoundingClientRect();
+    const least = this.covered() ? COVER_WIDTH : NEXT_MENU_WIDTH;
+    const width = this.next() ? Math.max(this.menuWidth(), least) : this.menuWidth();
     this.position.set(placeMenu(anchor, { width, height: menu.scrollHeight }, view));
   }
 }
+
+const shade = ({ hue, saturation }: Tint, light: number): string =>
+  `hsl(${hue} ${saturation}% ${light}%)`;

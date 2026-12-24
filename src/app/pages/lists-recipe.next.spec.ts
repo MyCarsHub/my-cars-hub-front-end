@@ -115,7 +115,7 @@ async function open(page: Type<unknown>, url: string, options: Options = {}) {
       provideUiNextOn(),
       provideRouter([{ path: 'lista', component: page }, { path: '**', children: [] }]),
       { provide: VehiclesService, useValue: vehicles },
-      { provide: DriverService, useValue: drivers },
+      { provide: DriverService, useValue: { ...drivers, getOne: () => of({ contact: {} }) } },
       {
         provide: RentalService,
         useValue: {
@@ -190,10 +190,10 @@ describe.each(PAGES)('$name, new look', ({ page, own, create, tabs }) => {
     const { el } = await open(page, '/lista');
     el.querySelector<HTMLElement>('[data-card] app-actions-menu button')!.click();
     TestBed.tick();
-    const title = el.querySelector('[data-card] [data-driver-open], [data-card] [data-vehicle-open], [data-card] a[href]')!;
-    expect(document.querySelector('app-actions-menu [role="dialog"] h2')!.textContent!.trim()).toBe(
-      title.textContent!.trim(),
-    );
+    // Aluguéis is headed by the driver, the others by the title of the row.
+    const heading = document.querySelector('app-actions-menu [role="dialog"] h2')!.textContent!.trim();
+    expect(heading).not.toBe('');
+    expect(el.querySelector('[data-card]')!.textContent).toContain(heading);
     const create = el.querySelector<HTMLElement>('app-list-create')!;
     expect(create.style.display).toBe('');
     TestBed.inject(DockStore).create.set('/x/novo');
@@ -447,8 +447,9 @@ describe('Aluguéis, new look', () => {
 
   it('every action of today, by status', async () => {
     const { el } = await open(RentalsList, '/lista');
-    expect(menuOf(el, 0)).toEqual(['Editar', 'Iniciar aluguel', 'Cancelar', 'Excluir']);
-    expect(menuOf(el, 1)).toEqual(['Excluir']);
+    const page = ['Cobranças', 'Contrato', 'Vistoria'];
+    expect(menuOf(el, 0)).toEqual([...page, 'Editar', 'Iniciar aluguel', 'Nova anotação', 'Cancelar', 'Excluir']);
+    expect(menuOf(el, 1)).toEqual([...page, 'Nova anotação', 'Excluir']);
   });
 
   it('the dashboard link opens the "Com atraso" tab, and another tab leaves it', async () => {

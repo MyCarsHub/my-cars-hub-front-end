@@ -25,7 +25,75 @@
 
   <ng-template #items><ng-content /></ng-template>
 
-  @if (open() && sheet()) {
+  @if (open() && covered()) {
+    @if (sheet()) {
+      <app-menu-cover
+        [title]="heading() || label()"
+        [subtitle]="subtitle()"
+        [thumb]="thumb"
+        [style.--tin]="tin()"
+        [style.--tin2]="tin2()"
+        (closed)="close(true)"
+      >
+        <ng-container coverPicture [ngTemplateOutlet]="coverPicture()" [ngTemplateOutletContext]="{ $implicit: coverRow(), large: true }" />
+        <div
+          #menu
+          [id]="menuId"
+          role="menu"
+          [attr.aria-labelledby]="triggerId"
+          (keydown)="onMenuKeydown($event)"
+          (click)="onMenuClick($event)"
+          [class]="inCover"
+        >
+          <ng-container [ngTemplateOutlet]="items" />
+        </div>
+      </app-menu-cover>
+    } @else {
+      <div
+        appPopupMotion="popup"
+        [popupFrom]="trigger"
+        popover="manual"
+        [class]="painted.layer"
+        [style.visibility]="positioned() ? 'visible' : 'hidden'"
+        [style.--tin]="tin()"
+        [style.--tin2]="tin2()"
+      >
+        <div data-popup-veil [class]="painted.veil"></div>
+        <div
+          #paintedPanel
+          data-popup-panel
+          [class]="painted.panel"
+          [style.top.px]="position().top"
+          [style.left.px]="position().left"
+          [style.width.px]="position().width"
+          [style.max-height.px]="position().maxHeight"
+        >
+          <div [class]="painted.head" [style.background-image]="painted.wash">
+            <div [class]="painted.photo" aria-hidden="true">
+              <ng-container [ngTemplateOutlet]="coverPicture()" [ngTemplateOutletContext]="{ $implicit: coverRow(), large: true }" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-lg/6 font-semibold text-white wrap-anywhere">{{ heading() || label() }}</p>
+              @if (subtitle(); as text) {
+                <p class="text-sm/5 text-white/80 wrap-anywhere">{{ text }}</p>
+              }
+            </div>
+          </div>
+          <div
+            #menu
+            [id]="menuId"
+            role="menu"
+            [attr.aria-labelledby]="triggerId"
+            (keydown)="onMenuKeydown($event)"
+            (click)="onMenuClick($event)"
+            [class]="painted.menu"
+          >
+            <ng-container [ngTemplateOutlet]="items" />
+          </div>
+        </div>
+      </div>
+    }
+  } @else if (open() && sheet()) {
     <app-bottom-sheet
       [title]="heading() || label()"
       [subtitle]="subtitle()"

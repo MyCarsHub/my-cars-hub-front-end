@@ -16,7 +16,6 @@ import {
 import { UiNext } from '../../../services/ui-next.service';
 import { ActionsMenu } from '../../core/actions-menu/actions-menu';
 import { Icon } from '../../core/icon/icon';
-import { CHOICE_FILL } from '../../core/selection-marker/selection-marker';
 import { StatusChip, type StatusChipTone } from '../../core/status-chip/status-chip';
 import { DataListCard } from './data-list-card';
 import {
@@ -30,6 +29,7 @@ import {
 } from './data-list-column';
 import { buildCsv, downloadCsv, type CsvColumn } from './data-list-csv';
 import { DataListFitMeter, joinPt } from './data-list-fit';
+import { EXPORT, NEXT_CARD, NEXT_CARDS, NEXT_EXPORT, NEXT_TABLE } from './data-list-look';
 import { DataListPager } from './data-list-pager';
 import { DataListSkeleton, DataListState, type DataListStateKind } from './data-list-state';
 
@@ -53,16 +53,20 @@ export class DataListCell {
 /**
  * `<ng-template dataListLeading let-row>` — the picture of a row (photo, initials, icon; 48px), left
  * of the title in the table and in the phone row. New look only: today's list has no picture.
+ * `let-large="large"` is true on the cover of the menu (`DataListMenuHeader.cover`).
  */
 @Directive({ selector: 'ng-template[dataListLeading]' })
 export class DataListLeading {
-  readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
+  readonly template = inject<TemplateRef<{ $implicit: unknown; large?: boolean }>>(TemplateRef);
 }
 
-/** `<ng-template dataListActions let-row>` — the menu items (buttons role=menuitem) of a row's kebab. */
+/**
+ * `<ng-template dataListActions let-row>` — the menu items (buttons role=menuitem) of a row's kebab.
+ * They exist before the menu opens: `let-opened="opened"` says when it does.
+ */
 @Directive({ selector: 'ng-template[dataListActions]' })
 export class DataListActions {
-  readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
+  readonly template = inject<TemplateRef<{ $implicit: unknown; opened?: boolean }>>(TemplateRef);
 }
 
 /**
@@ -98,27 +102,6 @@ const CELL_HOVER = 'group-hover:bg-surface-sunken dark:group-hover:text-fg-stron
 const CARD_BOX =
   `${ROW_FILL} rounded-xl p-4 min-w-0 transition-[background-color,opacity] duration-150 ` +
   'motion-reduce:transition-none';
-
-/**
- * New look: no box per record. On the phone each one is text on the page, apart by space; the table
- * is one card. Hover brightens the text and a press dims the row, never a grey.
- */
-const NEXT_TABLE = 'rounded-3xl bg-surface pt-1 pb-3';
-/**
- * Two columns once each has 20rem, never three. By the size of the tracks and not by a container
- * query: a query container around the kebab displaces its `fixed` menu in older Safari.
- */
-const NEXT_CARDS =
-  'grid gap-x-8 gap-y-6 py-1 ' +
-  'grid-cols-[repeat(auto-fill,minmax(min(100%,max(20rem,50%_-_1rem)),1fr))]';
-const NEXT_CARD = 'flex items-start min-w-0 transition-opacity duration-tap motion-reduce:transition-none';
-
-const EXPORT =
-  'inline-flex items-center min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-surface-sunken text-fg-body text-sm font-semibold hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50';
-const NEXT_EXPORT =
-  `inline-flex items-center min-h-[44px] px-5 rounded-full ${CHOICE_FILL} text-fg text-sm ` +
-  'font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-primary-400 disabled:opacity-50';
 
 function titleHeader(title: DataListCellView): DataListMenuHeader | null {
   return title.custom || title.text === NO_VALUE ? null : { heading: title.text };
@@ -245,7 +228,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
               @for (r of rendered(); track r.id; let i = $index) {
                 <tr
                   data-row
-                  class="group"
+                  class="group next:has-[[aria-haspopup=menu][aria-expanded=true]]:bg-fg/6"
                   [attr.aria-current]="selected(r.id) ? 'true' : null"
                   [class.cursor-pointer]="rowTarget()"
                   [class.enter-up]="animateRows()"
@@ -275,6 +258,10 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                     <td class="px-2 py-1 text-right align-middle" [class]="cellClass() + lit(r.id)">
                       @if (r.hasActions) {
                         <app-actions-menu
+                          #kebab
+                          [cover]="r.menuHeader?.cover ?? null"
+                          [coverPicture]="picture() ?? null"
+                          [coverRow]="r.row"
                           [label]="r.actionsLabel"
                           [heading]="r.menuHeader?.heading ?? null"
                           [subtitle]="r.menuHeader?.subtitle ?? null"
@@ -282,7 +269,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                         >
                           <ng-container
                             [ngTemplateOutlet]="menu.template"
-                            [ngTemplateOutletContext]="{ $implicit: r.row }"
+                            [ngTemplateOutletContext]="{ $implicit: r.row, opened: kebab.opened() }"
                           />
                         </app-actions-menu>
                       } @else if (chevron()) {
@@ -342,7 +329,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
 
     <ng-template #pictured let-c let-row="row">
       <div class="flex items-center gap-2.5">
-        <div class="shrink-0">
+        <div class="shrink-0" data-row-picture>
           <ng-container
             [ngTemplateOutlet]="picture() ?? null"
             [ngTemplateOutletContext]="{ $implicit: row }"

@@ -1,6 +1,7 @@
 import type { TemplateRef } from '@angular/core';
 
 import { formatKpiNumber } from '../../kpi-card/kpi-card';
+import type { MenuCoverSource } from '../../core/actions-menu/actions-menu';
 import type { StatusChipTone } from '../../core/status-chip/status-chip';
 import type { CsvKind } from './data-list-csv';
 
@@ -63,6 +64,8 @@ export interface DataListMenuHeader {
   readonly subtitle?: string | null;
   /** Address of the record's photo. */
   readonly photo?: string | null;
+  /** The menu opens as a cover: the row's picture grows and its colour paints the panel. */
+  readonly cover?: MenuCoverSource;
 }
 
 /** A row, ready to draw in the table and in the card. */
