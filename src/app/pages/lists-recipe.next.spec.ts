@@ -408,16 +408,17 @@ describe('Aluguéis, new look', () => {
     expect(rentals.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
   });
 
-  it('a tab, a page and a retry ask for no other summary', async () => {
+  it('a tab and a page ask for no other summary; a retry asks for the numbers again', async () => {
     const { el, settle, rentals, loadOverview } = await open(RentalsList, '/lista?pagina=2');
     tabNamed(el, 'Ativos').click();
     await settle();
     rentals.error.set('Não foi possível carregar.');
     await settle();
+    expect(loadOverview).toHaveBeenCalledTimes(1);
     [...el.querySelectorAll<HTMLElement>('app-data-list button')].find((b) => /Tentar/.test(b.textContent!))!.click();
     await settle();
     expect(rentals.list).toHaveBeenCalledTimes(3);
-    expect(loadOverview).toHaveBeenCalledTimes(1);
+    expect(loadOverview).toHaveBeenCalledTimes(2);
   });
 
   it('one summary request feeds the cards and the tabs', async () => {
