@@ -141,14 +141,11 @@ export class PopupMotion {
     const home = homes.find((one) => one.isConnected);
     if (!home) return;
     // O Angular ainda vai tirar `layer` da página, no fim desta renderização: sai o conteúdo dele,
-    // com a mesma casca. Sem os ids: aberto de novo antes de este sair, o popup teria dois. Os de um
-    // desenho ficam: é por eles que ele acha as próprias cores.
+    // com a mesma casca. Sem o id: aberto de novo antes de este sair, o popup teria dois. Os de
+    // dentro ficam: conteúdo projetado volta na próxima abertura, e os rótulos o acham por eles.
     const ghost = layer.cloneNode() as HTMLElement;
     ghost.append(...Array.from(layer.childNodes));
     ghost.removeAttribute('id');
-    for (const el of Array.from(ghost.querySelectorAll('[id]'))) {
-      if (!el.closest('svg')) el.removeAttribute('id');
-    }
     ghost.removeAttribute('role');
     const own = (el: HTMLElement): HTMLElement => (el === layer ? ghost : el);
     const scrolled = { element: own(this.scrolled.element), scrollTop: this.scrolled.scrollTop };
