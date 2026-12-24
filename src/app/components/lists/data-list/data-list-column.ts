@@ -1,7 +1,7 @@
 import type { TemplateRef } from '@angular/core';
 
 import { formatKpiNumber } from '../../kpi-card/kpi-card';
-import type { MenuCoverSource } from '../../core/actions-menu/actions-menu';
+import type { MenuCoverSource } from '../../core/actions-menu/menu-tint';
 import type { StatusChipTone } from '../../core/status-chip/status-chip';
 import type { CsvKind } from './data-list-csv';
 

@@ -115,7 +115,7 @@ async function open(page: Type<unknown>, url: string, options: Options = {}) {
       provideUiNextOn(),
       provideRouter([{ path: 'lista', component: page }, { path: '**', children: [] }]),
       { provide: VehiclesService, useValue: vehicles },
-      { provide: DriverService, useValue: { ...drivers, getOne: () => of({ contact: {} }) } },
+      { provide: DriverService, useValue: drivers },
       {
         provide: RentalService,
         useValue: {
@@ -447,9 +447,10 @@ describe('Aluguéis, new look', () => {
 
   it('every action of today, by status', async () => {
     const { el } = await open(RentalsList, '/lista');
-    const page = ['Cobranças', 'Contrato', 'Vistoria'];
-    expect(menuOf(el, 0)).toEqual([...page, 'Editar', 'Iniciar aluguel', 'Nova anotação', 'Cancelar', 'Excluir']);
-    expect(menuOf(el, 1)).toEqual([...page, 'Nova anotação', 'Excluir']);
+    const page = ['Contrato', 'Vistoria'];
+    expect(menuOf(el, 0)).toEqual(['Cobranças', 'WhatsApp', ...page, 'Editar', 'Iniciar aluguel', 'Nova anotação', 'Cancelar', 'Excluir']);
+    // Este motorista não está no cadastro carregado: sem telefone, sem botão.
+    expect(menuOf(el, 1)).toEqual(['Cobranças', ...page, 'Nova anotação', 'Excluir']);
   });
 
   it('the dashboard link opens the "Com atraso" tab, and another tab leaves it', async () => {

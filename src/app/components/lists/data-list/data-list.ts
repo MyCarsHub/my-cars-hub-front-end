@@ -63,11 +63,10 @@ export class DataListLeading {
 
 /**
  * `<ng-template dataListActions let-row>` — the menu items (buttons role=menuitem) of a row's kebab.
- * They exist before the menu opens: `let-opened="opened"` says when it does.
  */
 @Directive({ selector: 'ng-template[dataListActions]' })
 export class DataListActions {
-  readonly template = inject<TemplateRef<{ $implicit: unknown; opened?: boolean }>>(TemplateRef);
+  readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
 }
 
 /**
@@ -260,7 +259,6 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                     <td class="px-2 py-1 text-right align-middle" [class]="cellClass() + lit(r.id)">
                       @if (r.hasActions) {
                         <app-actions-menu
-                          #kebab
                           [cover]="r.menuHeader?.cover ?? null"
                           [coverPicture]="picture() ?? null"
                           [coverRow]="r.row"
@@ -271,7 +269,7 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
                         >
                           <ng-container
                             [ngTemplateOutlet]="menu.template"
-                            [ngTemplateOutletContext]="{ $implicit: r.row, opened: kebab.opened() }"
+                            [ngTemplateOutletContext]="{ $implicit: r.row }"
                           />
                         </app-actions-menu>
                       } @else if (chevron()) {

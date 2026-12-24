@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { drag, dropTopLayer, stubMedia, stubTopLayer } from '../bottom-sheet/sheet.testing';
-import { ActionsMenu, MenuCoverSource } from './actions-menu';
+import { ActionsMenu } from './actions-menu';
+import type { MenuCoverSource } from './menu-tint';
 import { MenuRound } from './menu-round';
 
 const SETTLED_MS = 3000;
@@ -18,7 +19,6 @@ const TABLET = '48rem';
       <a href="/ficha" id="link">Ficha</a>
       <span id="blank">livre</span>
       <app-actions-menu
-        #menu
         label="Ações: TST-1B11"
         heading="Beatriz Modelo"
         subtitle="Hyundai HB20, TST-1B11"
@@ -31,7 +31,6 @@ const TABLET = '48rem';
           Editar
         </button>
       </app-actions-menu>
-      <output>{{ menu.opened() }}</output>
     </div>
     <ng-template #picture let-row let-large="large"
       ><b id="big">{{ row }} {{ large }}</b></ng-template
@@ -105,7 +104,6 @@ describe('ActionsMenu with a cover (boards FolhaAcoes, LuxoAcoes)', () => {
       expect(dialog.textContent).toContain('Hyundai HB20, TST-1B11');
       expect($('#big')!.textContent).toBe('r1 true');
       expect(dialog.querySelectorAll('[role="menu"] [role="menuitem"]')).toHaveLength(2);
-      expect($('output')!.textContent).toBe('true');
     });
 
     it('the colour of the register paints it', () => {

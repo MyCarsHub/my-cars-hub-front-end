@@ -31,8 +31,8 @@
         [title]="heading() || label()"
         [subtitle]="subtitle()"
         [thumb]="thumb"
-        [style.--tin]="tin()"
-        [style.--tin2]="tin2()"
+        [style.--tin]="tint.top()"
+        [style.--tin2]="tint.bottom()"
         (closed)="close(true)"
       >
         <ng-container coverPicture [ngTemplateOutlet]="coverPicture()" [ngTemplateOutletContext]="{ $implicit: coverRow(), large: true }" />
@@ -55,8 +55,8 @@
         popover="manual"
         [class]="painted.layer"
         [style.visibility]="positioned() ? 'visible' : 'hidden'"
-        [style.--tin]="tin()"
-        [style.--tin2]="tin2()"
+        [style.--tin]="tint.top()"
+        [style.--tin2]="tint.bottom()"
       >
         <div data-popup-veil [class]="painted.veil"></div>
         <div

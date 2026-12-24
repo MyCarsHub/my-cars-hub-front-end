@@ -11,7 +11,6 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -22,12 +21,13 @@ import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { DockStore } from '../dock/dock.store';
 import { raise } from '../bottom-sheet/top-layer';
 import { PopupMotion } from '../popup-motion/popup-motion';
-import { type Tint, namedTint, photoTint } from '../../../utils/photo-tint';
 import { enterParts } from './cover-motion';
 import { holdPicture } from './hold-picture';
 import { MenuCover } from './menu-cover';
 import { MENU_BESIDE, MENU_IN_COVER, MENU_IN_SHEET, MENU_PAINTED, MENU_TODAY } from './menu-look';
+import { ITEM, MenuItems } from './menu-items';
 import { MENU_START, placeMenu } from './menu-position';
+import { type MenuCoverSource, MenuTint } from './menu-tint';
 
 /** Daqui para cima o menu abre ao lado do botão; abaixo, na folha (o `lg` do Tailwind). */
 const DESKTOP = '(min-width: 64rem)';
@@ -36,16 +36,7 @@ const NEXT_MENU_WIDTH = 276;
 /** Com capa: do tablet para cima já é o painel ao lado do botão, na largura da prancha. */
 const COVER_BESIDE = '(min-width: 48rem)';
 const COVER_WIDTH = 316;
-const ITEM = '[role="menuitem"]';
 const ROW = '[data-row], [data-card]';
-
-/** O menu com capa: a foto do registro no topo e a cor dela pintando o painel. */
-export interface MenuCoverSource {
-  /** Endereço da foto. Sem ela (ou se não der para ler) vale a cor do cadastro. */
-  readonly photo?: string | null;
-  /** A cor do registro, texto livre ("Prata"). */
-  readonly color?: string | null;
-}
 
 /**
  * Menu de ações ("kebab") para linhas de listagem.
@@ -153,11 +144,7 @@ export class ActionsMenu {
   readonly coverPicture = input<TemplateRef<unknown> | null>(null);
   readonly coverRow = input<unknown>(null);
   protected readonly covered = computed(() => (this.next() ? this.cover() : null));
-  /** Começa na cor do cadastro e passa para a da foto quando ela é lida. */
-  private readonly tint = linkedSignal<Tint>(() => namedTint(this.cover()?.color));
-  protected readonly tin = computed(() => shade(this.tint(), 33));
-  protected readonly tin2 = computed(() => shade(this.tint(), 17));
-  private tintRead: string | null = null;
+  protected readonly tint = new MenuTint(this.covered, this.document);
   protected readonly thumb = (): HTMLElement | null =>
     this.host.closest(ROW)?.querySelector<HTMLElement>('[data-row-picture] > *') ?? null;
 
@@ -181,6 +168,7 @@ export class ActionsMenu {
 
   private readonly triggerRef = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly menuRef = viewChild<ElementRef<HTMLElement>>('menu');
+  private readonly items = new MenuItems(() => this.menuRef()?.nativeElement);
   private readonly paintedRef = viewChild<ElementRef<HTMLElement>>('paintedPanel');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -195,8 +183,6 @@ export class ActionsMenu {
   protected readonly painted = MENU_PAINTED;
 
   protected readonly open = signal(false);
-  /** Para quem só busca o que falta quando a pessoa abre o menu. */
-  readonly opened = this.open.asReadonly();
   /** O ponto do botão direito; sem ele, o painel se prende aos pontos. */
   private at: DOMRect | null = null;
   /** Decidido ao abrir: girar o aparelho não troca um menu aberto. */
@@ -245,7 +231,7 @@ export class ActionsMenu {
         // O navegador ignora o foco num painel escondido, e a ligação do template só chega depois:
         // sem isto as setas e o Esc não respondiam no computador.
         if (this.next()) (painted?.parentElement ?? menu.nativeElement).style.visibility = 'visible';
-        this.focusItemAt(0);
+        this.items.focusAt(0);
       });
     });
 
@@ -278,7 +264,7 @@ export class ActionsMenu {
     this.positioned.set(false);
     const beside = this.covered() ? COVER_BESIDE : DESKTOP;
     this.sheet.set(this.next() && !this.document.defaultView?.matchMedia?.(beside).matches);
-    void this.readTint();
+    void this.tint.read();
     // A folha devolve o foco a quem o tinha, e no iPhone tocar num botão não o foca.
     if (this.sheet()) this.owner().focus({ preventScroll: true });
     this.open.set(true);
@@ -291,14 +277,6 @@ export class ActionsMenu {
     if (focusTrigger) this.owner().focus();
     this.opener = null;
     this.at = null;
-  }
-
-  private async readTint(): Promise<void> {
-    const photo = this.covered()?.photo ?? null;
-    if (!photo || photo === this.tintRead) return;
-    this.tintRead = photo;
-    const tint = await photoTint(photo, this.document);
-    if (tint && this.cover()?.photo === photo) this.tint.set(tint);
   }
 
   /** Num link da linha, o botão direito continua sendo o do navegador (abrir em outra aba). */
@@ -335,7 +313,7 @@ export class ActionsMenu {
       this.show();
       return;
     }
-    this.moveFocus(event.key === 'ArrowDown' ? 1 : -1);
+    this.items.move(event.key === 'ArrowDown' ? 1 : -1);
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
@@ -350,19 +328,19 @@ export class ActionsMenu {
         break;
       case 'ArrowDown':
         event.preventDefault();
-        this.moveFocus(1);
+        this.items.move(1);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.moveFocus(-1);
+        this.items.move(-1);
         break;
       case 'Home':
         event.preventDefault();
-        this.focusItemAt(0);
+        this.items.focusAt(0);
         break;
       case 'End':
         event.preventDefault();
-        this.focusItemAt(this.items().length - 1);
+        this.items.focusLast();
         break;
       default:
         break;
@@ -401,31 +379,8 @@ export class ActionsMenu {
     event.stopPropagation();
   }
 
-  private items(): HTMLElement[] {
-    const menu = this.menuRef()?.nativeElement;
-    if (!menu) return [];
-    return Array.from(
-      menu.querySelectorAll<HTMLElement>(`${ITEM}:not([disabled]):not([aria-disabled="true"])`),
-    );
-  }
-
   private parts(painted: HTMLElement): HTMLElement[] {
     return Array.from(painted.querySelectorAll<HTMLElement>(`[data-round], ${ITEM}`));
-  }
-
-  private focusItemAt(index: number): void {
-    const items = this.items();
-    if (items.length === 0) return;
-    const clamped = Math.min(Math.max(index, 0), items.length - 1);
-    items[clamped].focus({ preventScroll: true });
-  }
-
-  private moveFocus(delta: number): void {
-    const items = this.items();
-    if (items.length === 0) return;
-    const current = items.indexOf(this.document.activeElement as HTMLElement);
-    const next = current === -1 ? 0 : (current + delta + items.length) % items.length;
-    items[next].focus({ preventScroll: true });
   }
 
   private reposition(menu: HTMLElement): void {
@@ -437,6 +392,3 @@ export class ActionsMenu {
     this.position.set(placeMenu(anchor, { width, height: menu.scrollHeight }, view));
   }
 }
-
-const shade = ({ hue, saturation }: Tint, light: number): string =>
-  `hsl(${hue} ${saturation}% ${light}%)`;

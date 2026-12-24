@@ -1,11 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DriverService } from '../../../services/driver.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
+import { ImpersonationService } from '../../../services/impersonation.service';
 import type { RentalListItemDto } from '../../../types/rental.types';
 import { RentalRowActions } from './rental-row-actions';
 
@@ -24,29 +23,27 @@ const RENTAL: RentalListItemDto = {
 
 describe('RentalRowActions', () => {
   let fixture: ComponentFixture<RentalRowActions>;
-  let answer: Subject<unknown>;
-  let getOne: ReturnType<typeof vi.fn>;
   const chargesFlex = signal(true);
+  const readOnly = signal(false);
 
   const items = (): HTMLElement[] =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="menuitem"]'));
   const labels = (): string[] => items().map((el) => el.textContent!.trim());
   const item = (label: string): HTMLElement => items()[labels().indexOf(label)];
-  const show = (rental: Partial<RentalListItemDto> = {}, opened = true): void => {
+  const show = (rental: Partial<RentalListItemDto> = {}, phone: string | null = null): void => {
     fixture = TestBed.createComponent(RentalRowActions);
     fixture.componentRef.setInput('rental', { ...RENTAL, ...rental });
-    fixture.componentRef.setInput('opened', opened);
+    fixture.componentRef.setInput('phone', phone);
     fixture.detectChanges();
   };
 
   beforeEach(() => {
     chargesFlex.set(true);
-    answer = new Subject();
-    getOne = vi.fn(() => answer);
+    readOnly.set(false);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: DriverService, useValue: { getOne } },
+        { provide: ImpersonationService, useValue: { readOnly } },
         { provide: FeatureFlagsService, useValue: { chargesFlex } },
       ],
     });
@@ -77,48 +74,25 @@ describe('RentalRowActions', () => {
     expect(labels()).toContain('Concluir aluguel');
   });
 
-  it('the phone is asked once, only when the menu opens', () => {
-    show({}, false);
-    expect(getOne).not.toHaveBeenCalled();
-    fixture.componentRef.setInput('opened', true);
+  it('support looking on (read only) cannot delete, so it is not offered', () => {
+    readOnly.set(true);
+    show();
+    expect(labels()).not.toContain('Excluir');
+    expect(labels()).toContain('Editar');
+    readOnly.set(false);
     fixture.detectChanges();
-    expect(getOne).toHaveBeenCalledTimes(1);
-    expect(getOne.mock.calls[0][0]).toBe('d-1');
-    answer.next({ contact: { phone: '+55 (11) 98888-7777' } });
-    fixture.detectChanges();
-    expect(item('WhatsApp').getAttribute('href')).toBe('https://wa.me/5511988887777');
-    expect(item('WhatsApp').getAttribute('rel')).toContain('noopener');
-    fixture.componentRef.setInput('opened', false);
-    fixture.detectChanges();
-    fixture.componentRef.setInput('opened', true);
-    fixture.detectChanges();
-    expect(getOne).toHaveBeenCalledTimes(1);
+    expect(labels()).toContain('Excluir');
   });
 
-  it('while the phone is being read the place is kept, out of reach of the keyboard', () => {
-    show();
-    const waiting = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-round]')[1];
-    expect(waiting.getAttribute('role')).toBe('none');
-    expect(waiting.getAttribute('aria-hidden')).toBe('true');
-    expect(waiting.hasAttribute('href')).toBe(false);
-    expect(labels()).not.toContain('WhatsApp');
-    answer.next({ contact: { phone: '11988887777' } });
-    fixture.detectChanges();
-    expect(waiting.getAttribute('role')).toBe('menuitem');
-    expect(waiting.hasAttribute('aria-hidden')).toBe(false);
+  it('WhatsApp opens the phone the list already has', () => {
+    show({}, '+55 (11) 98888-7777');
+    expect(labels().slice(0, 4)).toEqual(['Cobranças', 'WhatsApp', 'Contrato', 'Vistoria']);
+    expect(item('WhatsApp').getAttribute('href')).toBe('https://wa.me/5511988887777');
+    expect(item('WhatsApp').getAttribute('rel')).toContain('noopener');
   });
 
   it.each([null, '', '123'])('no usable phone (%s): no button', (phone) => {
-    show();
-    answer.next({ contact: { phone } });
-    fixture.detectChanges();
-    expect(labels()).not.toContain('WhatsApp');
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-round]')).toHaveLength(3);
-  });
-
-  it('the read failed: no button and no error on the screen', () => {
-    getOne.mockReturnValue(throwError(() => new Error('403')));
-    show();
+    show({}, phone);
     expect(labels()).not.toContain('WhatsApp');
   });
 
