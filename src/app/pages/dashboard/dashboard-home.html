@@ -52,7 +52,7 @@
         </app-alert-banner>
     }
 
-    <app-dashboard-alerts [summary]="summary()" [isOperator]="isOperator()" />
+    <app-dashboard-alerts appEaseHeight class="contents next:flow-root" [summary]="summary()" [pending]="pending()" [isOperator]="isOperator()" />
 
     <!-- New look: the period is above the numbers it rules; today it is below them. -->
     @if (next()) {
@@ -64,14 +64,18 @@
          (com o "Próximo passo" enquanto o checklist não termina) e a faixa de selos vêm logo
          abaixo deles. Os 4 passos e o "Quando puder" ficam na folha que o menu desenha. Só com
          a chave COMPANY_ACHIEVEMENTS; desligada, nada aqui é desenhado. -->
-    @if (achievements(); as a) {
-        <app-dashboard-achievements
-            [data]="a"
-            [isOwner]="isOwner()"
-            [openStepsOnArrival]="openStepsOnArrival()"
-            (arrivalHandled)="openStepsOnArrival.set(false)"
-        />
-    }
+    <div appEaseHeight class="contents next:flow-root">
+        @if (achievements(); as a) {
+            <app-dashboard-achievements
+                [data]="a"
+                [isOwner]="isOwner()"
+                [openStepsOnArrival]="openStepsOnArrival()"
+                (arrivalHandled)="openStepsOnArrival.set(false)"
+            />
+        } @else if (next() && achievementsPending()) {
+            <div class="mb-4 h-116 animate-pulse rounded-card bg-placeholder-fill lg:mb-6 lg:h-56" aria-hidden="true" data-achievements-pending></div>
+        }
+    </div>
 
     @if (!next()) {
         <ng-container [ngTemplateOutlet]="period" />

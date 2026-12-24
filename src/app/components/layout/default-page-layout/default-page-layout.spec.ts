@@ -1,6 +1,9 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { EaseHeight } from '../../core/ease-height/ease-height';
 import { DefaultPageLayout } from './default-page-layout';
+import { ScreenEntrance } from './screen-entrance';
 
 @Component({
   imports: [DefaultPageLayout],
@@ -42,6 +45,14 @@ describe('DefaultPageLayout', () => {
     await TestBed.configureTestingModule({
       imports: [DefaultPageLayout],
     }).compileComponents();
+  });
+
+  it('toda página entra pelo `ScreenEntrance`, e o cabeçalho abre a altura macia', () => {
+    const fixture = TestBed.createComponent(PlainHost);
+    fixture.detectChanges();
+    const entrance = fixture.debugElement.query(By.directive(ScreenEntrance));
+    expect(entrance?.nativeElement.querySelector('#corpo')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(EaseHeight))?.name).toBe('header');
   });
 
   it('should create', () => {

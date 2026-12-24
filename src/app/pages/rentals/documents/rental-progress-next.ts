@@ -59,7 +59,7 @@ export interface StepPanelContext {
   host: { class: 'block' },
   template: `
     @if (loading()) {
-      <div class="h-96 rounded-card bg-placeholder-fill motion-safe:animate-pulse" role="status">
+      <div class="h-220 rounded-card bg-placeholder-fill motion-safe:animate-pulse lg:h-134" role="status">
         <span class="sr-only">Buscando o progresso do aluguel</span>
       </div>
     } @else {

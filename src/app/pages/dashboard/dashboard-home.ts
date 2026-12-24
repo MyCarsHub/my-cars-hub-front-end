@@ -41,6 +41,7 @@ import { RankingCard, RankingItem } from '../../components/charts/ranking-card/r
 import { DetailDialog } from '../../components/core/detail-dialog/detail-dialog';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 import { AchievementsService } from '../../services/achievements.service';
+import { EaseHeight } from '../../components/core/ease-height/ease-height';
 import { DashboardAlerts } from './components/dashboard-alerts';
 import { DashboardKpis } from './components/dashboard-kpis';
 import { DashboardQuickActions } from './components/dashboard-quick-actions';
@@ -121,6 +122,7 @@ function monthLong(key: string): string {
         MonthlyResultChart,
         FinancialCalendar,
         CashflowDaySheet,
+        EaseHeight,
         GrowthChart,
         RingLegendCard,
         RankingCard,
@@ -300,7 +302,7 @@ export class DashboardHome {
      * Com a chave ligada, o lembrete de frota vazia espera a resposta dos selos: senão ele
      * aparecia e logo sumia quando o checklist chegava (piscada). Falha libera o lembrete.
      */
-    private readonly achievementsPending = computed(() => {
+    protected readonly achievementsPending = computed(() => {
         if (!this.achievementsOn()) return false;
         const service = this.achievementsService();
         return !service || service.loading();

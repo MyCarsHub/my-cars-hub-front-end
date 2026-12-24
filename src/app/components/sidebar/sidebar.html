@@ -227,7 +227,7 @@
         }
       </button>
       @if (!collapsedDesk()) {
-      <button type="button"
+      <button type="button" #accountKebab
         class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-fg-muted hover:bg-surface-sunken active:scale-95 transition-transform
                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         aria-label="Mais opções da conta" aria-haspopup="menu" [attr.aria-expanded]="accountMenuOpen()"
@@ -236,10 +236,9 @@
           <circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" />
         </svg>
       </button>
-      }
 
-      @if (accountMenuOpen() && !collapsedDesk()) {
-      <div #accountMenu role="menu" aria-label="Conta" appClickOutside (appClickOutside)="onAccountMenuOutside($event)"
+      @if (accountMenuOpen()) {
+      <div #accountMenu appPopupMotion="popup" [popupFrom]="accountKebab" role="menu" aria-label="Conta" appClickOutside (appClickOutside)="onAccountMenuOutside($event)"
         (keydown)="onAccountMenuKeydown($event)"
         class="account-menu absolute right-0 bottom-full z-10 mb-1 w-[210px] rounded-2xl bg-surface-sunken p-1.5 shadow-xl flex flex-col
                dark:border dark:border-edge">
@@ -260,6 +259,7 @@
           Sair
         </button>
       </div>
+      }
       }
     </div>
     }

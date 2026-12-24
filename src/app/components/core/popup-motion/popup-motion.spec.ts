@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
@@ -17,10 +18,10 @@ import { PopupMotion } from './popup-motion';
         id="layer"
         role="dialog"
         class="layer"
-        style="position: fixed"
+        [style.position]="position()"
       >
         <div data-popup-veil></div>
-        <div data-popup-panel aria-modal="true" role="dialog">Conteúdo</div>
+        <div data-popup-panel aria-modal="true" role="dialog" id="inside">Conteúdo</div>
       </div>
     }
   `,
@@ -28,6 +29,7 @@ import { PopupMotion } from './popup-motion';
 class Host {
   readonly open = signal(true);
   readonly fromButton = signal(false);
+  readonly position = signal('fixed');
 }
 
 interface Played {
@@ -125,11 +127,60 @@ describe('PopupMotion', () => {
     const [ghost] = layers();
     expect(ghost.hasAttribute('inert')).toBe(true);
     expect(ghost.id).toBe('');
+    expect(ghost.querySelector('[id]')).toBeNull();
+    expect((ghost as HTMLElement).style.pointerEvents).toBe('none');
     expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(played.slice(2).map((one) => one.options.fill)).toEqual(['forwards', 'forwards']);
     release.forEach((done) => done());
     await new Promise((done) => setTimeout(done));
     expect(layers()).toHaveLength(0);
+  });
+
+  it('o que estava rolado sai rolado', () => {
+    const fixture = mount();
+    const panel = document.querySelector<HTMLElement>('[data-popup-panel]')!;
+    panel.scrollTop = 120;
+    panel.dispatchEvent(new Event('scroll'));
+    panel.scrollTop = 0;
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(layers()[0].contains(panel)).toBe(true);
+    expect(panel.scrollTop).toBe(120);
+  });
+
+  it('um popup no fluxo da página não anima: a cópia dele empurraria o que está em volta', () => {
+    TestBed.configureTestingModule({ providers: [...lookProviders(true)] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.position.set('static');
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(played).toHaveLength(0);
+    expect(layers()).toHaveLength(0);
+  });
+
+  it.each([
+    { name: 'a página saiu numa navegação (sair, trocar de empresa): a cópia sai junto', navigating: true, left: 0 },
+    { name: 'só o componente que o embrulhava saiu: a cópia vai para quem ficou', navigating: false, left: 1 },
+  ])('$name', async ({ navigating, left }) => {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    TestBed.configureTestingModule({
+      providers: [
+        ...lookProviders(true),
+        { provide: Router, useValue: { currentNavigation: () => (navigating ? {} : null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    outer.append(fixture.nativeElement);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    fixture.nativeElement.remove();
+    await Promise.resolve();
+    expect(outer.querySelectorAll('.layer')).toHaveLength(left);
+    outer.remove();
   });
 
   it('aberto de novo antes de o outro sair, o novo é o único diálogo', () => {

@@ -17,7 +17,7 @@ import { ScreenEntrance } from './screen-entrance';
       <div class="rounded-card animate-pulse" id="bone"></div>
       <ul>
         @for (row of rows(); track row) {
-          <li [id]="row" data-top="300"></li>
+          <li [id]="row" [attr.data-top]="300 + $index" [attr.data-left]="row.startsWith('right') ? 500 : 0"></li>
         }
       </ul>
     </div>
@@ -28,6 +28,8 @@ class Host {
 }
 
 let played: { id: string; delay: number | undefined }[];
+let fills: (string | undefined)[];
+let finish: ReturnType<typeof vi.fn>;
 
 function mount(next = true): ComponentFixture<Host> {
   TestBed.configureTestingModule({ providers: [...lookProviders(next)] });
@@ -48,18 +50,21 @@ async function show(fixture: ComponentFixture<Host>, rows: string[]): Promise<st
 describe('ScreenEntrance', () => {
   beforeEach(() => {
     played = [];
+    fills = [];
+    finish = vi.fn();
     stubMedia();
     Object.assign(HTMLElement.prototype, {
       animate(this: HTMLElement, _: Keyframe[], options: KeyframeAnimationOptions) {
         played.push({ id: this.id, delay: options.delay });
-        return {};
+        fills.push(options.fill);
+        return { finish };
       },
     });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
       const top = Number(this.dataset['top'] ?? 0);
-      return { top, left: 0, bottom: top + 50, height: 50 } as DOMRect;
+      return { top, left: Number(this.dataset['left'] ?? 0), bottom: top + 50, height: 50 } as DOMRect;
     });
   });
   afterEach(() => {
@@ -77,17 +82,68 @@ describe('ScreenEntrance', () => {
     ]);
   });
 
+  it('duas colunas: cada uma desce no próprio ritmo, um passo depois da esquerda', async () => {
+    const fixture = mount();
+    await show(fixture, ['left-1', 'right-1', 'right-2', 'left-2']);
+    expect(played).toEqual([
+      { id: 'left-1', delay: 0 },
+      { id: 'right-1', delay: 40 },
+      { id: 'right-2', delay: 80 },
+      { id: 'left-2', delay: 40 },
+    ]);
+  });
+
   it('a linha que chega com os dados sobe uma vez; a que já estava não repete', async () => {
     const fixture = mount();
     expect(await show(fixture, ['r1', 'r2'])).toEqual(['r1', 'r2']);
     expect(await show(fixture, ['r1', 'r2', 'r3'])).toEqual(['r3']);
   });
 
-  it.each(['pointerdown', 'keydown'])('depois de um %s, o que um filtro traz só aparece', async (type) => {
+  it.each(['pointerdown', 'keydown', 'click'])('depois de um %s, o que um filtro traz só aparece', async (type) => {
     const fixture = mount();
     document.dispatchEvent(new Event(type));
     expect(await show(fixture, ['r1'])).toEqual([]);
     expect(fixture.nativeElement.querySelector('[data-settled]')).not.toBeNull();
+  });
+
+  it('nada fica preso no elemento depois da subida: um menu `fixed` da linha abriria no lugar errado', () => {
+    mount();
+    expect(fills).toEqual(['backwards', 'backwards']);
+  });
+
+  it.each(['pointerdown', 'keydown', 'click'])(
+    'um %s termina as subidas antes de a página responder a ele',
+    (type) => {
+      const fixture = mount();
+      const card = (fixture.nativeElement as HTMLElement).querySelector('#a')!;
+      document.body.append(fixture.nativeElement);
+      let finished = -1;
+      card.addEventListener(type, () => (finished = finish.mock.calls.length));
+      card.dispatchEvent(new Event(type, { bubbles: true }));
+      expect(finished).toBe(2);
+      card.dispatchEvent(new Event(type, { bubbles: true }));
+      expect(finish).toHaveBeenCalledTimes(2);
+      fixture.nativeElement.remove();
+    },
+  );
+
+  it.each([
+    { name: 'o primeiro toque', end: () => document.dispatchEvent(new Event('pointerdown')) },
+    { name: 'sair da tela', end: (fixture: ComponentFixture<Host>) => fixture.destroy() },
+  ])('$name solta o observador, o relógio e os três ouvintes', ({ end }) => {
+    vi.useFakeTimers();
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    const fixture = mount();
+    const ours = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => ['pointerdown', 'keydown', 'click'].includes(type)).map(([type, fn]) => [type, fn]);
+    expect(ours(added)).toHaveLength(3);
+    end(fixture);
+    expect(ours(removed)).toEqual(ours(added));
+    expect(disconnect).toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a entrada acaba sozinha: uma atualização mais tarde não anima', async () => {

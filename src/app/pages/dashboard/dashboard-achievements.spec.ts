@@ -8,6 +8,7 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { DashboardHome } from './dashboard-home';
 import { BillingAccessService } from '../../services/billing-access.service';
 import { DashboardService } from '../../services/dashboard.service';
@@ -108,6 +109,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     role?: string;
     hasVehicles?: boolean;
     plateLookup?: boolean;
+    next?: boolean;
     /** `history.state` na chegada (o "Ver os 4 passos" põe a marca da folha). */
     state?: Record<string, unknown>;
   }) {
@@ -116,6 +118,7 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
       imports: [DashboardHome],
       providers: [
         provideRouter([]),
+        ...lookProviders(opts.next ?? false),
         provideNoopAnimations(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -414,6 +417,15 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
     expect(strip.getAttribute('tabindex')).toBe('0');
+  });
+
+  it.each(LOOKS)('$look: só o visual novo guarda o lugar dos selos; a falha não deixa buraco', ({ next }) => {
+    const { fixture, host, http } = render({ flag: true, next });
+    const held = () => host.querySelector('[data-achievements-pending]') !== null;
+    expect(held()).toBe(next);
+    http.expectOne(URL).flush(null, { status: 500, statusText: 'erro' });
+    fixture.detectChanges();
+    expect(held()).toBe(false);
   });
 
   it('motorista não vê nem consulta', () => {

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { EaseHeight } from '../../../components/core/ease-height/ease-height';
 import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { VehicleThumbSource } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
@@ -57,6 +58,7 @@ const STEP_TO_QUERY: Record<StepKey, string> = {
     RentalProgressNext,
   ],
   host: { class: 'block' },
+  hostDirectives: [EaseHeight],
   template: `
     <!-- The panel of a step, one for both looks. The new one asks for a half at a time (view). -->
     <ng-template #panelTpl let-step let-view="view">

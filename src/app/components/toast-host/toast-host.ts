@@ -20,6 +20,8 @@ import { TOP_RANK, raiseAboveAll, stayAbove } from '../core/bottom-sheet/top-lay
 interface ToastStyle {
   container: string;
   icon: string;
+  /** Sobre a pílula do visual novo: preta no claro, branca no escuro. */
+  iconNext: string;
   iconPath: string;
 }
 
@@ -27,23 +29,27 @@ const KIND_STYLES: Record<NotificationKind, ToastStyle> = {
   info: {
     container: 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200',
     icon: 'text-blue-500 dark:text-blue-300',
+    iconNext: 'next:text-blue-400 next:dark:text-blue-700',
     iconPath:
       'M12 9v4m0 4h.01M12 2a10 10 0 100 20 10 10 0 000-20z',
   },
   success: {
     container: 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200',
     icon: 'text-emerald-500 dark:text-emerald-300',
+    iconNext: 'next:text-emerald-400 next:dark:text-emerald-700',
     iconPath: 'M5 13l4 4L19 7',
   },
   warning: {
     container: 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200',
     icon: 'text-amber-500 dark:text-amber-300',
+    iconNext: 'next:text-amber-400 next:dark:text-amber-700',
     iconPath:
       'M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z',
   },
   error: {
     container: 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-red-900 dark:text-red-200',
     icon: 'text-red-500 dark:text-red-300',
+    iconNext: 'next:text-toast-danger',
     iconPath:
       'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M12 22a10 10 0 100-20 10 10 0 000 20z',
   },
