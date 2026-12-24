@@ -59,6 +59,7 @@ const ACTION =
       </div>
 
       <div class="flex flex-col gap-2">
+        @if (ownCopy()) {
         <button type="button" data-copy-link (click)="copy()" [class]="action">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -71,6 +72,7 @@ const ACTION =
           </svg>
           {{ state() === 'copied' ? 'Link copiado' : 'Copiar link' }}
         </button>
+        }
 
         <a
           data-whatsapp-link
@@ -130,6 +132,9 @@ export class InviteShare {
   /** Named in the WhatsApp / share text when the session knows it. */
   readonly companyName = input<string | null>(null);
 
+  /** `false`: the caller has the copy button and calls `copy()`; everything else stays here. */
+  readonly ownCopy = input(true);
+
   protected readonly action = ACTION;
   protected readonly fieldId = `invite-share-link-${++nextShareId}`;
   protected readonly canShare = this.share.canNativeShare();
@@ -162,12 +167,14 @@ export class InviteShare {
     });
   }
 
-  protected async copy(): Promise<void> {
+  /** `true` when the link really went to the clipboard. The notice and the failure are told here. */
+  async copy(): Promise<boolean> {
     this.shareError.set(null);
     const ok = await this.share.copy(this.link());
     this.state.set(ok ? 'copied' : 'failed');
     if (ok) this.notifications.success('Link copiado');
     else this.notifications.error('Não foi possível copiar o link.');
+    return ok;
   }
 
   protected async shareNative(): Promise<void> {
