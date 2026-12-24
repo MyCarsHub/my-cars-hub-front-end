@@ -1,4 +1,4 @@
-<app-default-page-layout [title]="next() ? (item()?.description ?? 'Manutenção') : 'Detalhes da manutenção'" [description]="next() ? (vehicleLine() ?? '') : ''">
+<app-default-page-layout [title]="next() ? (item()?.description ?? 'Manutenção') : 'Detalhes da manutenção'" [description]="next() ? (vehicleLine() ?? '') : ''" [class]="titleSize()">
   @if (next()) {
     <app-back-link pageBack placement="top" link="/manutencoes" label="Manutenções" />
   }
