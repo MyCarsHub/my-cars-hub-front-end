@@ -1,8 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
+import { Button } from '../../../../components/core/button/button';
 import { PaintedCard } from '../../../../components/core/painted-card/painted-card';
+import { playsOnce } from '../../../../components/core/result-sheet/plays-once';
+import { UiNext } from '../../../../services/ui-next.service';
 import { BlockReason } from '../create-server';
 import { ConfirmModel } from '../create-summary';
 
@@ -26,9 +30,15 @@ const SHARED_STYLES = `
   .sh-lnk { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 600; color: var(--color-primary-700); cursor: pointer; }
   :host-context(.dark) .sh-lnk, :host-context(.dark) .kv-mu { color: var(--color-primary-400); }
   .sh-btn:focus-visible, .sh-btn2:focus-visible, .sh-lnk:focus-visible, .kv-mu:focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; }
+  .sh-wd { width: 100%; }
+  :host-context(.ui-next) .sh-ft { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; position: relative; }
+  /* Fora do fluxo: a folha não cresce quando a criação começa. */
+  .sh-run { position: absolute; inset: 0 0 auto; }
+  :host-context(.ui-next) .sh-lnk { font-weight: 400; color: var(--color-fg); }
+  :host-context(.ui-next) .sh-say b { font-weight: 400; }
   @media (min-width: 1024px) {
     .sh-act { flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: 12px; }
-    .sh-btn, .sh-btn2 { width: auto; }
+    .sh-btn, .sh-btn2, .sh-wd { width: auto; }
   }
 `;
 
@@ -39,7 +49,7 @@ const SHARED_STYLES = `
 @Component({
   selector: 'app-rc-confirm-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, PaintedCard],
+  imports: [BottomSheet, Button, NgTemplateOutlet, PaintedCard],
   template: `
     <app-bottom-sheet #sheet title="Confira antes de criar" size="lg" [busy]="saving()" (closed)="closed.emit(exit)">
       <div class="sh" data-testid="confirm-sheet">
@@ -59,7 +69,7 @@ const SHARED_STYLES = `
         <div class="kv">
           @for (r of model().rows; track r.label) {
             <div class="kv-r">
-              <span class="kv-tx"><span>{{ r.label }}</span><b>{{ r.value }}</b></span>
+              <span class="kv-tx"><span>{{ r.label }}</span><b>@for (w of words(r.value); track $index) {<i>{{ w }}</i>{{ ' ' }}}</b></span>
               <button type="button" class="kv-mu" [attr.aria-label]="'Mudar ' + r.label.toLowerCase()"
                 [attr.data-testid]="'confirm-change-' + r.card" [disabled]="saving()" (click)="leave({ kind: 'card', card: r.card })">Mudar</button>
             </div>
@@ -76,20 +86,36 @@ const SHARED_STYLES = `
             }
           </ul>
         }
-        @if (model().automatic) {
-          <p class="sh-say" data-testid="confirm-say">{{ model().say.before }}<b>{{ model().say.bold }}</b>{{ model().say.after }}</p>
-        } @else {
-          <!-- Por fora, o servidor só anota as cobranças quando o aluguel começa (Marcar como ativo). -->
-          <p class="sh-say" data-testid="confirm-say">Ao criar, nada é enviado para ele. As {{ model().countText }} ficam anotadas quando o aluguel começar (Marcar como ativo), e você marca cada uma quando receber.</p>
-        }
+        @if (!next()) { <ng-container [ngTemplateOutlet]="say" /> }
       </div>
-      <div sheetFooter class="sh-act">
-        <button type="button" class="sh-btn" data-testid="confirm-create" [disabled]="saving()" (click)="create.emit()">
-          {{ saving() ? 'Criando…' : model().automatic ? 'Criar aluguel e cobranças' : 'Criar aluguel' }}
-        </button>
-        <button type="button" class="sh-btn2" data-testid="confirm-back" [disabled]="saving()" (click)="leave({ kind: 'back' })">Voltar e editar</button>
+      <div sheetFooter class="sh-ft">
+        <!-- Visual novo: o que acontece ao criar fica sempre à vista, junto do botão. -->
+        @if (next()) {
+          @if (saving()) { <span class="run-bar sh-run" aria-hidden="true" data-testid="confirm-running"></span> }
+          <ng-container [ngTemplateOutlet]="say" />
+        }
+        <div class="sh-act">
+          @if (next()) {
+            <button appButton type="button" class="sh-wd" data-testid="confirm-create" [phase]="saving() ? 'busy' : 'idle'" (click)="create.emit()">{{ createLabel() }}</button>
+            <button appButton="neutral" type="button" class="sh-wd" data-testid="confirm-back" [disabled]="saving()" (click)="leave({ kind: 'back' })">Voltar e editar</button>
+          } @else {
+          <button type="button" class="sh-btn" data-testid="confirm-create" [disabled]="saving()" (click)="create.emit()">
+            {{ saving() ? 'Criando…' : createLabel() }}
+          </button>
+          <button type="button" class="sh-btn2" data-testid="confirm-back" [disabled]="saving()" (click)="leave({ kind: 'back' })">Voltar e editar</button>
+          }
+        </div>
       </div>
     </app-bottom-sheet>
+
+    <ng-template #say>
+      @if (model().automatic) {
+        <p class="sh-say" data-testid="confirm-say">{{ model().say.before }}<b>{{ model().say.bold }}</b>{{ model().say.after }}</p>
+      } @else {
+        <!-- Por fora, o servidor só anota as cobranças quando o aluguel começa (Marcar como ativo). -->
+        <p class="sh-say" data-testid="confirm-say">Ao criar, nada é enviado para ele. As {{ model().countText }} ficam anotadas quando o aluguel começar (Marcar como ativo), e você marca cada uma quando receber.</p>
+      }
+    </ng-template>
   `,
   styles: `
     ${SHARED_STYLES}
@@ -107,6 +133,20 @@ const SHARED_STYLES = `
     .kv-tx span { font-size: 13px; line-height: 18px; color: var(--color-fg-subtle); }
     .kv-tx b { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--color-fg); }
     .kv-mu { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: var(--color-primary-700); cursor: pointer; }
+    :host-context(.ui-next) .tt-c { border-radius: var(--radius-inner); padding: 16px !important; }
+    :host-context(.ui-next) .tt-k { font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; text-transform: none; }
+    :host-context(.ui-next) .tt-v { font-size: var(--text-xl); line-height: 28px; font-weight: 400; letter-spacing: -0.03em; }
+    /* O valor nunca quebra: sem largura para os dois totais lado a lado, o segundo desce. */
+    :host-context(.ui-next) .tt { display: flex; flex-wrap: wrap; }
+    :host-context(.ui-next) .tt-c { flex: 1 1 0; min-width: min-content; }
+    :host-context(.ui-next) .tt-v { white-space: nowrap; }
+    .kv-tx i { font-style: normal; }
+    :host-context(.ui-next) .kv-tx i { white-space: nowrap; }
+    :host-context(.ui-next) .kv-r { border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+    :host-context(.ui-next) :is(.kv-tx b, .kv-mu, .ln-tx b, .ln-v) { font-weight: 400; }
+    :host-context(.ui-next) .kv-mu { color: var(--color-fg); }
+    :host-context(.ui-next) .kv-tx span { color: var(--color-fg-muted); }
+    :host-context(.ui-next) .kv-tx b { font-size: var(--text-base); }
     .ln { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
     .ln li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
     .ln-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -123,8 +163,15 @@ export class ConfirmSheet {
   readonly closed = output<SheetExit | null>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheet');
+  protected readonly next = inject(UiNext).on;
   protected readonly listOpen = signal(false);
+  protected readonly createLabel = computed(() => (this.model().automatic ? 'Criar aluguel e cobranças' : 'Criar aluguel'));
   protected exit: SheetExit | null = null;
+
+  /** Cada palavra inteira na linha: a placa tem hífen, e era ali que ela quebrava no celular estreito. */
+  protected words(value: string): string[] {
+    return value.split(' ');
+  }
 
   protected leave(exit: SheetExit): void {
     this.exit = exit;
@@ -142,12 +189,12 @@ export class ConfirmSheet {
 @Component({
   selector: 'app-rc-blocked-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, RouterLink],
+  imports: [BottomSheet, Button, RouterLink],
   template: `
     <app-bottom-sheet #sheet title="Não dá para criar ainda" size="lg" (closed)="closed.emit(exit)">
       <div class="sh" data-testid="blocked-sheet">
         @for (r of reasons(); track r.key) {
-          <div class="bad">
+          <div class="bad" [class.enter-up]="next() && playing()" [style.--stagger-i]="next() ? $index : null">
             <p>@if (r.bold) {<b>{{ r.bold }}</b>}{{ r.text }}</p>
             @if (r.link; as link) {
               <a class="sh-lnk" [routerLink]="link.commands" [queryParams]="link.queryParams ?? null"
@@ -155,10 +202,16 @@ export class ConfirmSheet {
             }
           </div>
         }
-        <p class="sh-say">Nada foi criado.</p>
+        <p class="sh-say">{{ unconfirmed() ? 'A tentativa de antes ficou sem resposta. Veja em Aluguéis se ele já foi criado.' : 'Nada foi criado.' }}</p>
       </div>
-      <div sheetFooter class="sh-act">
-        <button type="button" class="sh-btn" data-testid="blocked-back" (click)="back()">Voltar e editar</button>
+      <div sheetFooter class="sh-ft">
+        <div class="sh-act">
+          @if (next()) {
+            <button appButton type="button" class="sh-wd" data-testid="blocked-back" (click)="back()">Voltar e editar</button>
+          } @else {
+          <button type="button" class="sh-btn" data-testid="blocked-back" (click)="back()">Voltar e editar</button>
+          }
+        </div>
       </div>
     </app-bottom-sheet>
   `,
@@ -167,11 +220,17 @@ export class ConfirmSheet {
     .bad { display: flex; flex-direction: column; gap: 4px; background: var(--color-canvas); border-radius: 14px; padding: 14px 16px; }
     .bad p { margin: 0; font-size: 15px; line-height: 22px; color: var(--color-fg-body); }
     .bad b { font-weight: 600; color: var(--color-fg); }
+    .bad { --enter-at: 200ms; }
+    :host-context(.ui-next) .bad { border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
     a.sh-lnk { display: inline-flex; align-items: center; }
   `,
 })
 export class BlockedSheet {
   readonly reasons = input.required<readonly BlockReason[]>();
+  /** Um POST de antes ficou sem resposta: o aluguel pode existir. */
+  readonly unconfirmed = input(false);
+  protected readonly next = inject(UiNext).on;
+  protected readonly playing = playsOnce();
   readonly closed = output<SheetExit | null>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheet');

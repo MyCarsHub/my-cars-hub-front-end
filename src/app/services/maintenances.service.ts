@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -85,16 +85,16 @@ export class MaintenancesService {
     );
   }
 
-  getOne(id: string): Observable<Maintenance> {
-    return this.http.get<Maintenance>(`${BASE}/${id}`);
+  getOne(id: string, context?: HttpContext): Observable<Maintenance> {
+    return this.http.get<Maintenance>(`${BASE}/${id}`, { context });
   }
 
-  create(payload: CreateMaintenanceRequest): Observable<Maintenance> {
-    return this.http.post<Maintenance>(BASE, payload);
+  create(payload: CreateMaintenanceRequest, context?: HttpContext): Observable<Maintenance> {
+    return this.http.post<Maintenance>(BASE, payload, { context });
   }
 
-  update(id: string, payload: UpdateMaintenanceRequest): Observable<Maintenance> {
-    return this.http.put<Maintenance>(`${BASE}/${id}`, payload);
+  update(id: string, payload: UpdateMaintenanceRequest, context?: HttpContext): Observable<Maintenance> {
+    return this.http.put<Maintenance>(`${BASE}/${id}`, payload, { context });
   }
 
   /**
@@ -104,20 +104,20 @@ export class MaintenancesService {
    * `payload.hodometerReading` sobrescreve a leitura gravada; a UI sempre envia
    * a leitura real do veículo (ver {@link ConcludeMaintenanceRequest}).
    */
-  conclude(id: string, payload: ConcludeMaintenanceRequest = {}): Observable<Maintenance> {
-    return this.http.post<Maintenance>(`${BASE}/${id}/conclude`, payload);
+  conclude(id: string, payload: ConcludeMaintenanceRequest = {}, context?: HttpContext): Observable<Maintenance> {
+    return this.http.post<Maintenance>(`${BASE}/${id}/conclude`, payload, { context });
   }
 
   /**
    * Marca a manutenção como `CANCELED`. Sem corpo — válido apenas a partir de
    * `SCHEDULED` / `IN_PROGRESS`.
    */
-  cancel(id: string): Observable<Maintenance> {
-    return this.http.post<Maintenance>(`${BASE}/${id}/cancel`, null);
+  cancel(id: string, context?: HttpContext): Observable<Maintenance> {
+    return this.http.post<Maintenance>(`${BASE}/${id}/cancel`, null, { context });
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete(`${BASE}/${id}`, { responseType: 'text' }).pipe(
+  remove(id: string, context?: HttpContext): Observable<void> {
+    return this.http.delete(`${BASE}/${id}`, { responseType: 'text', context }).pipe(
       map(() => void 0),
       tap(() => this._items.update((list) => list.filter((m) => m.id !== id))),
     );
@@ -139,11 +139,12 @@ export class MaintenancesService {
     maintenanceId: string,
     kind: MaintenanceDocumentKind,
     file: File,
+    context?: HttpContext,
   ): Observable<MaintenanceDocument> {
     const form = new FormData();
     form.append('file', file);
     form.append('kind', kind);
-    return this.http.post<MaintenanceDocument>(`${BASE}/${maintenanceId}/documents`, form);
+    return this.http.post<MaintenanceDocument>(`${BASE}/${maintenanceId}/documents`, form, { context });
   }
 
   /**
@@ -157,9 +158,9 @@ export class MaintenancesService {
     );
   }
 
-  deleteDocument(maintenanceId: string, documentId: string): Observable<void> {
+  deleteDocument(maintenanceId: string, documentId: string, context?: HttpContext): Observable<void> {
     return this.http
-      .delete(`${BASE}/${maintenanceId}/documents/${documentId}`, { responseType: 'text' })
+      .delete(`${BASE}/${maintenanceId}/documents/${documentId}`, { responseType: 'text', context })
       .pipe(map(() => void 0));
   }
 }

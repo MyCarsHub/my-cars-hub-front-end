@@ -67,7 +67,11 @@ export class FakeFinanceSource extends DriverFinanceSource {
     return of({ ...request, id });
   }
 
+  /** Error a delete returns. */
+  removeError: unknown = null;
+
   remove(id: string): Observable<void> {
+    if (this.removeError) return throwError(() => this.removeError);
     this.removed.push(id);
     this.items = this.items.filter((i) => i.id !== id);
     return of(undefined);

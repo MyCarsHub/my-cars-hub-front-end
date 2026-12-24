@@ -30,6 +30,19 @@ describe('ConcludeMaintenanceDialog no visual novo', () => {
     expect(confirmed).toHaveBeenCalledWith(51000);
   });
 
+  it('mostra o hodômetro com ponto e km, e lê o que mostra', () => {
+    const confirmed = vi.fn();
+    fixture.componentInstance.confirmed.subscribe(confirmed);
+    const field = root().querySelector<HTMLInputElement>('#conclude-maint-hodometer')!;
+    expect(field.value).toBe('51.000');
+    expect(root().querySelector('app-field-box')!.textContent).toContain('km');
+    field.value = '52.300';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    main().click();
+    expect(confirmed).toHaveBeenCalledWith(52300);
+  });
+
   it('o Esc fecha uma vez; com a ação em voo, não fecha', () => {
     const cancelled = vi.fn();
     fixture.componentInstance.cancelled.subscribe(cancelled);

@@ -3,13 +3,16 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { UiNext } from '../../services/ui-next.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 
 /**
@@ -23,7 +26,7 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../../components/core/create-card/create-card.css'],
   template: `
-    @if (enabled() !== null) {
+    @if (enabled() !== null || pending()) {
       <section
         class="rc-card"
         aria-labelledby="company-owner-email-title"
@@ -44,6 +47,9 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
                 com o nome do motorista. Quem pediu para não receber fica de fora.
               </p>
             </div>
+            @if (enabled() === null) {
+              <span class="h-6.5 w-13 shrink-0 animate-pulse rounded-full bg-placeholder-fill" aria-hidden="true"></span>
+            } @else {
             <button
               type="button"
               role="switch"
@@ -72,6 +78,7 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
                 ></span>
               </span>
             </button>
+            }
           </div>
         </div>
       </section>
@@ -83,15 +90,22 @@ export class OwnerStatementEmailSetting implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly next = inject(UiNext).on();
 
   /** `null` enquanto não leu (ou se a leitura falhou): o cartão não aparece. */
   protected readonly enabled = signal<boolean | null>(null);
   protected readonly saving = signal(false);
+  private readonly reading = signal(true);
+  /** Visual novo: o cartão guarda o lugar enquanto lê, sem a chave; hoje ele só aparece lido. */
+  protected readonly pending = computed(() => this.next && this.reading());
 
   ngOnInit(): void {
     this.service
       .settings()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.reading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (s) => this.enabled.set(!!s.enabled),
         error: () => this.enabled.set(null),

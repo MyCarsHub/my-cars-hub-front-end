@@ -277,6 +277,8 @@
   --color-sheet: var(--color-white);
   --color-sheet-alert: var(--color-white);
   --color-sheet-edge: transparent;
+  /* O erro dentro do aviso do visual novo, que é o avesso da página: preto no claro, branco no escuro. */
+  --color-toast-danger: var(--color-red-400);
 
   /* Movimento: uma curva e três durações (resposta ao toque, troca de estado, entrada de bloco).
      O que segue o dedo ou pode ser interrompido usa a mola (`utils/spring.ts`), não duração. */
@@ -638,6 +640,7 @@ body {
   --color-sheet: #161618;
   --color-sheet-alert: #262629;
   --color-sheet-edge: rgba(255, 255, 255, 0.12);
+  --color-toast-danger: var(--color-red-700);
 }
 
 /* PAPEL: contrato, prévias, o extrato do proprietário que vira PDF e os cards de plano. As cores
@@ -672,6 +675,7 @@ body {
   --elevation-group: 0 1px 2px rgb(16 16 16 / 0.05);
 
   --color-sheet: var(--color-white);
+  --color-toast-danger: var(--color-red-400);
   --color-sheet-alert: var(--color-white);
   --color-sheet-edge: transparent;
 }
@@ -1222,6 +1226,8 @@ body.has-consent-banner {
  * `.enter-up`: entrada curta de baixo para cima; com `--stagger-i` (índice) vira
  * cascata de 40ms por item, limitada a 8 itens para nunca passar de ~320ms.
  * `prefers-reduced-motion` desliga os dois.
+ * Numa cena com ordem (o fim de uma ação), `--enter-at` diz quando a peça entra, `--enter-y`, de
+ * que distância, e `--enter-opacity: 1` só a move. `--enter-at` também vale para `.pop`, `.stroke-in` e `.drive-in`.
  */
 .press {
   transition: transform 120ms cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -1241,17 +1247,21 @@ body.has-consent-banner {
    * deslocado pela altura do cartão, fora da tela no celular.
    */
   animation: enter-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
-  animation-delay: calc(min(var(--stagger-i, 0), 8) * 40ms);
+  animation-delay: calc(var(--enter-at, 0ms) + min(var(--stagger-i, 0), 8) * 40ms);
 }
 @keyframes enter-up {
   from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    opacity: var(--enter-opacity, 0);
+    transform: translate3d(0, var(--enter-y, 8px), 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+/* Visual novo: depois que a tela entrou (`ScreenEntrance`), a linha que um filtro traz só aparece. */
+.ui-next [data-settled] :is(tr, article, [role='row'], [data-card]).enter-up {
+  animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .press,
@@ -1297,7 +1307,7 @@ body.has-consent-banner {
   }
   60% {
     opacity: 1;
-    transform: scale(1.25);
+    transform: scale(var(--pop-peak, 1.25));
   }
   100% {
     opacity: 1;
@@ -1306,6 +1316,58 @@ body.has-consent-banner {
 }
 .pop {
   animation: pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: var(--enter-at, 0ms);
+}
+/*
+ * O fim de uma ação (pranchas `FolhaSucesso` e `LuxoCriado`), e a espera por ele.
+ * `.stroke-in`: o traço se desenha (o anel fecha, o certo risca). Pede `pathLength="100"`.
+ * `.drive-in`: o carro chega pela direita, de frente.
+ * `.run-bar`: o servidor está trabalhando e não diz quanto falta: a barra corre até ele responder.
+ */
+@keyframes stroke-in {
+  from {
+    stroke-dashoffset: 110;
+  }
+}
+/* O vão é maior que o traço: com ponta redonda, 100 e 100 deixam um pingo antes de começar. */
+.stroke-in {
+  stroke-dasharray: 100 120;
+  animation: stroke-in 300ms var(--ease-ios) var(--enter-at, 0ms) backwards;
+}
+@keyframes drive-in {
+  from {
+    transform: translate3d(110%, 0, 0);
+  }
+}
+.drive-in {
+  animation: drive-in 350ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--enter-at, 0ms) backwards;
+}
+@keyframes run-bar {
+  0% {
+    transform: translate3d(-101%, 0, 0);
+  }
+  62% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.run-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-brand-blue) 34%, transparent);
+}
+.run-bar::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand-blue);
+  animation: run-bar 1900ms cubic-bezier(0.45, 0, 0.3, 1) infinite;
 }
 .collapse-row {
   display: grid;
@@ -1355,7 +1417,10 @@ tr.is-leaving .cell-collapse {
 }
 @media (prefers-reduced-motion: reduce) {
   .bar-fill,
-  .pop {
+  .pop,
+  .stroke-in,
+  .drive-in,
+  .run-bar::before {
     animation: none;
   }
   .collapse-row,

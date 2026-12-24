@@ -265,8 +265,8 @@ export class RentalService {
     return this.http.get<RentalResponseDto>(`${BASE}/${id}`, { context });
   }
 
-  create(payload: CreateRentalRequest): Observable<RentalResponseDto> {
-    return this.http.post<RentalResponseDto>(BASE, payload);
+  create(payload: CreateRentalRequest, context?: HttpContext): Observable<RentalResponseDto> {
+    return this.http.post<RentalResponseDto>(BASE, payload, { context });
   }
 
   /**
@@ -277,9 +277,9 @@ export class RentalService {
    * A resposta passa por {@link normalizeChargePreview} — ÚNICO ponto que conhece
    * o formato cru, de modo que uma mudança de contrato se corrige num lugar só.
    */
-  chargePreview(payload: CreateRentalRequest): Observable<RentalChargePreviewDto> {
+  chargePreview(payload: CreateRentalRequest, context?: HttpContext): Observable<RentalChargePreviewDto> {
     return this.http
-      .post<Partial<RentalChargePreviewDto>>(`${BASE}/charge-preview`, payload)
+      .post<Partial<RentalChargePreviewDto>>(`${BASE}/charge-preview`, payload, { context })
       .pipe(map((raw) => normalizeChargePreview(raw)));
   }
 
@@ -288,8 +288,8 @@ export class RentalService {
    * do {@link create} (+ `rentalId` na edição). Responde 200 mesmo com problemas:
    * eles vêm em `issues`; os avisos que não bloqueiam, em `warnings`.
    */
-  preflight(payload: RentalPreflightRequest): Observable<RentalPreflightResponse> {
-    return this.http.post<RentalPreflightResponse>(`${BASE}/preflight`, payload);
+  preflight(payload: RentalPreflightRequest, context?: HttpContext): Observable<RentalPreflightResponse> {
+    return this.http.post<RentalPreflightResponse>(`${BASE}/preflight`, payload, { context });
   }
 
   /**
@@ -304,8 +304,8 @@ export class RentalService {
     return this.http.get<RentalReadinessResponse>(`${BASE}/readiness`, { params });
   }
 
-  update(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {
-    return this.http.put<RentalResponseDto>(`${BASE}/${id}`, payload);
+  update(id: string, payload: RentalUpdateRequest, context?: HttpContext): Observable<RentalResponseDto> {
+    return this.http.put<RentalResponseDto>(`${BASE}/${id}`, payload, { context });
   }
 
   cancel(id: string, payload?: CancelRentalPayload): Observable<RentalResponseDto> {

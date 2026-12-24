@@ -167,6 +167,7 @@ describe('MaintenanceForm — anexos no cadastro', () => {
         {
           provide: VehiclesService,
           useValue: {
+            getOne: vi.fn(() => of({ id: 'veh-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
             list: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 20, total: 0 })),
           },
         },

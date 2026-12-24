@@ -13,6 +13,14 @@ import { FormsModule } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
+import { ownedErrors } from '../../services/http-errors.context';
+import { RecordWrites } from '../../services/record-write';
+import { UiNext } from '../../services/ui-next.service';
+import { RentalVisit } from '../../services/rental-visit';
+import { IncidentStateCards } from './status/incident-state-cards';
+import { IncidentTransitionSheet } from './status/incident-transition-sheet';
+import { INCIDENT_WRITES, incidentName } from './incident-words';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { parseApiError } from '../../services/api-error';
@@ -78,7 +86,7 @@ export const OPTIMISTIC_LOCK_MESSAGE =
   selector: 'app-incident-status-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [FormsModule, PageCard, AlertBanner],
+  imports: [FormsModule, PageCard, AlertBanner, BannerInView, IncidentStateCards, IncidentTransitionSheet],
   templateUrl: './incident-status-card.html',
   animations: [
     trigger('sheetBackdrop', [
@@ -100,6 +108,11 @@ export class IncidentStatusCard {
   private readonly incidentsService = inject(VehicleIncidentsService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
+
+  protected readonly next = inject(UiNext).on;
+  /** Saiu do sinistro com a resposta no caminho: ela não age no seguinte. */
+  private readonly visit = new RentalVisit();
+  private readonly writes = new RecordWrites(this.visit);
 
   readonly incident = input.required<VehicleIncident>();
   /** Publica o sinistro atualizado (transição concluída OU recarga pós-conflito). */
@@ -210,6 +223,12 @@ export class IncidentStatusCard {
     this.pending.set(option);
   }
 
+  /** O "Marcar resolvido" da página: abre a folha desse passo, se ele ainda existir. */
+  resolve(): void {
+    const option = this.resolutionOptions().find((step) => step.target === 'RESOLVED');
+    if (option && !this.saving()) this.openTransition(option);
+  }
+
   protected closeSheet(): void {
     if (this.saving()) return;
     this.pending.set(null);
@@ -221,7 +240,7 @@ export class IncidentStatusCard {
 
     this.sheetError.set(null);
     this.saving.set(true);
-    const id = this.current().id;
+    const { id, occurredAt } = this.current();
 
     const request$ =
       option.dimension === 'RESOLUTION'
@@ -229,15 +248,15 @@ export class IncidentStatusCard {
             status: option.target as IncidentResolutionStatus,
             actualCostCents: toCents(this.actualCostReais()),
             notes: this.notes().trim() || null,
-          })
+          }, ownedErrors())
         : this.incidentsService.changeInsuranceStatus(id, {
             status: option.target as IncidentInsuranceStatus,
             insuranceClaimNumber: this.claimNumber().trim() || null,
             indemnifiedAmountCents: toCents(this.indemnifiedReais()),
             deductibleCents: toCents(this.deductibleReais()),
-          });
+          }, ownedErrors());
 
-    request$.subscribe({
+    request$.pipe(this.writes.answer(incidentName(occurredAt), INCIDENT_WRITES.status)).subscribe({
       next: (updated) => {
         this.saving.set(false);
         this.pending.set(null);
@@ -269,9 +288,7 @@ export class IncidentStatusCard {
   private handleTransitionError(err: HttpErrorResponse): void {
     const parsed = parseApiError(err);
     if (parsed.status !== 409) {
-      this.sheetError.set(
-        this.apiErrors.messageFor(err, 'Não foi possível atualizar a situação do sinistro.'),
-      );
+      this.sheetError.set(this.writes.failure(err, INCIDENT_WRITES.status));
       return;
     }
 
@@ -284,7 +301,7 @@ export class IncidentStatusCard {
 
   /** Recarrega o sinistro do servidor e republica para o pai. */
   private reload(): void {
-    this.incidentsService.getOne(this.current().id).subscribe({
+    this.incidentsService.getOne(this.current().id).pipe(this.visit.whileOpen()).subscribe({
       next: (fresh) => {
         this.current.set(fresh);
         this.changed.emit(fresh);

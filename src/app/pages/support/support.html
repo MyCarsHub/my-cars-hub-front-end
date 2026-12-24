@@ -1,4 +1,6 @@
 <div
+  appPopupMotion="popup"
+  data-popup-veil
   class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4 sm:p-6"
   role="dialog"
   aria-modal="true"
@@ -6,6 +8,7 @@
   (click)="close()"
 >
   <div
+    data-popup-panel
     class="w-full sm:max-w-md bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto
            max-h-[calc(100dvh-2rem)]"
     (click)="$event.stopPropagation()"

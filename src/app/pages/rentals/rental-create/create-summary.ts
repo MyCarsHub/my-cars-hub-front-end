@@ -1,4 +1,4 @@
-import { RentalBillingFrequency, RentalChargePreviewDto, RentalChargeSyncDto } from '../../../types/rental.types';
+import { CreateRentalRequest, RentalBillingFrequency, RentalChargePreviewDto, RentalChargeSyncDto } from '../../../types/rental.types';
 import { brl, dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
 import { CREATE_CARDS } from './create-progress';
 
@@ -101,7 +101,7 @@ export interface SayParts {
  * Quantas vão ao Asaas e quantas ficam só no app: vencimento antes de hoje nunca vai ao
  * gateway (regra do servidor), então um aluguel que começou no passado tem cobranças locais.
  */
-function gatewaySplit(preview: RentalChargePreviewDto | null): { gw: number; local: number; n: number } {
+export function gatewaySplit(preview: RentalChargePreviewDto | null): { gw: number; local: number; n: number } {
   const n = preview?.charges.length ?? 0;
   // Prévia calculada como "recebo por fora" não diz o destino no Asaas: sem divisão.
   if (!preview?.automaticCharge) return { gw: n, local: 0, n };
@@ -110,7 +110,7 @@ function gatewaySplit(preview: RentalChargePreviewDto | null): { gw: number; loc
   return { gw, local, n };
 }
 
-function localText(local: number): string {
+export function localText(local: number): string {
   return local === 1
     ? '1 cobrança que já venceu fica só anotada no aluguel'
     : `${local} cobranças que já venceram ficam só anotadas no aluguel`;
@@ -154,7 +154,10 @@ export function chargeLines(preview: RentalChargePreviewDto, freq: RentalBilling
   });
 }
 
-export function confirmModel(i: ConfirmInput): ConfirmModel {
+/** O que separa duas informações na mesma linha: vírgula no visual novo. */
+const between = (commas: boolean): string => (commas ? ', ' : ' · ');
+
+export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
   const w = periodWords(i.frequency);
   const rent = i.preview.charges.filter((c) => c.kind === 'RENTAL_PERIOD');
   const caucao = i.preview.charges.filter((c) => c.kind === 'CAUCAO');
@@ -186,12 +189,13 @@ export function confirmModel(i: ConfirmInput): ConfirmModel {
     caucaoTotal,
     caucaoCaption,
     rows: [
-      { label: 'Motorista e carro', value: `${i.driverName} · ${i.plate}`, card: 0 },
+      { label: 'Motorista e carro', value: [i.driverName, i.plate].join(between(commas)), card: 0 },
       {
         label: 'Período',
-        value: i.minimum
-          ? `${dShort(i.startDate)} a ${dShort(i.endDate)} · no mínimo ${periodsText}`
-          : `${dShort(i.startDate)} a ${dShort(i.endDate)} · ${periodsText}`,
+        value: [
+          `${dShort(i.startDate)} a ${dShort(i.endDate)}`,
+          i.minimum ? `no mínimo ${periodsText}` : periodsText,
+        ].join(between(commas)),
         card: 1,
       },
       { label: '1ª cobrança', value: `${cap(weekdayLong(i.firstDue))}, ${dShort(i.firstDue)}`, card: 4 },
@@ -221,8 +225,32 @@ export interface CreatedInput {
   preview: RentalChargePreviewDto | null;
   useContractTemplate: boolean;
   sync: RentalChargeSyncDto | null;
+  /** O dia da retirada (o começo do aluguel, quando não é outro). */
+  pickupDay?: string;
   /** Tempo mínimo: o aviso de renovação perto do fim (RenPerF5). */
   minimum?: boolean;
+}
+
+/** Do corpo enviado, e não do formulário de agora. */
+export function createdInput(
+  body: CreateRentalRequest,
+  preview: RentalChargePreviewDto | null,
+  sync: RentalChargeSyncDto | null,
+  driverName: string,
+  plate: string,
+): CreatedInput {
+  return {
+    driverName,
+    plate,
+    startDate: body.startDate,
+    endDate: body.endDate,
+    automatic: body.automaticCharge === true,
+    preview,
+    useContractTemplate: body.contractSource === 'AUTO',
+    sync,
+    pickupDay: body.pickupDate?.slice(0, 10) || body.startDate,
+    minimum: body.minimumTerm === true,
+  };
 }
 
 export interface CreatedModel {
@@ -232,7 +260,7 @@ export interface CreatedModel {
   syncFailed: number;
 }
 
-export function createdModel(i: CreatedInput): CreatedModel {
+export function createdModel(i: CreatedInput, commas = false): CreatedModel {
   const n = i.preview?.charges.length ?? 0;
   const first = i.preview?.firstDueDate ?? null;
   const when = first ? `A primeira vence ${weekdayLong(first)}, ${dShort(first)}.` : '';
@@ -252,7 +280,7 @@ export function createdModel(i: CreatedInput): CreatedModel {
     past = n > 0 ? `${n === 1 ? 'Ela já venceu' : 'Elas já venceram'}, então não ${n === 1 ? 'vai' : 'vão'} para a sua conta Asaas.` : '';
   }
   return {
-    subtitle: `${i.driverName} · ${i.plate} · ${dShort(i.startDate)} a ${dShort(i.endDate)}`,
+    subtitle: [i.driverName, i.plate, `${dShort(i.startDate)} a ${dShort(i.endDate)}`].join(between(commas)),
     headline,
     caption: [later, past, when, contract, renew].filter(Boolean).join(' '),
     syncFailed: i.sync?.failed ?? 0,

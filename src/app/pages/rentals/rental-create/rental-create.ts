@@ -1,16 +1,7 @@
 import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  OnInit,
-  ViewEncapsulation,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector,
+  OnInit, ViewEncapsulation, afterNextRender,
+  computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -22,6 +13,8 @@ import { DefaultPageLayout } from '../../../components/layout/default-page-layou
 import { SearchSelectOption } from '../../../components/search-select/search-select';
 import { NotificationService } from '../../../services/notification.service';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { ownedErrors } from '../../../services/http-errors.context';
+import { isAnswerLost } from '../../../services/record-write';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../../services/company-contact-gate.service';
 import {
   DRIVER_REGISTRATION_INCOMPLETE_COPY,
@@ -33,7 +26,6 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import {
   ChargePlanDto,
   CreateRentalRequest,
-  RENTAL_CHARGE_SYNC_STATE_KEY,
   RentalBillingFrequency,
   RentalChargePreviewDto,
   RentalChargeSyncDto,
@@ -73,6 +65,7 @@ import {
   BlockReason,
   CARD_OF_CONTROL,
   CONTACT_STILL_INCOMPLETE_COPY,
+  ANSWER_LOST_COPY,
   CREATE_FALLBACK,
   blockerCard,
   controlsOfServerError,
@@ -82,12 +75,19 @@ import {
   CardCompleteness,
   completenessFrom,
   confirmModel,
+  createdInput,
   createdModel,
   missingRows,
 } from './create-summary';
 import { CreateActions } from './end/create-actions';
 import { BlockedSheet, ConfirmSheet, SheetExit } from './end/create-sheets';
 import { CreatedView } from './end/created-view';
+import { RcCreateBar } from './end/create-bar';
+import { CONNECTION_NOTICE, createdSteps, lateNotice, openExtras, savedLines } from './end/created-steps';
+import { CreatedSheet, OfflineSheet } from './end/result-sheets';
+import { StepMark } from '../../../components/core/form-board/step-mark';
+import { BackLink } from '../../../components/core/back-link/back-link';
+import { UiNext } from '../../../services/ui-next.service';
 import { DriverListItem, DriverResponse } from '../../../types/driver.types';
 import { VehicleListItem } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -96,7 +96,7 @@ import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
 import { addDaysIso, splitEvenly } from '../charges-flex/charges-flex';
 import { caucaoDue, minChargeCents, periodCount, periodDue } from '../rental-wizard/wizard-math';
 import { RentalCreateRaw, buildCreateBody, buildPreflightBody } from '../rental-wizard/wizard-payload';
-import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords } from '../rental-wizard/wizard-format';
+import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords, plural } from '../rental-wizard/wizard-format';
 import { CardCaucao } from './cards/card-caucao';
 import { CardCharges, WeekItem } from './cards/card-charges';
 import { CardDriverVehicle, PickerWarning } from './cards/card-driver-vehicle';
@@ -110,6 +110,7 @@ import {
   newPeriodPart,
   resplit,
 } from './create-form';
+import { CreateDraftStore, restoreParts } from './create-draft';
 import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefill';
 import {
   CreatePlanInput,
@@ -144,29 +145,11 @@ import { OnboardingNextStep } from '../../../components/onboarding-path/onboardi
 import { RcBeforeStart } from './cards/before-start';
 import { FIRST_RENTAL_FOLDED, FIRST_RENTAL_PARAM, RcFirstPath, RcMissingBar, RcMoreOptions } from './cards/first-rental';
 
-interface CreateDraft {
-  v: 1;
-  form: Record<string, unknown>;
-  parts: Array<{ amount: string; due: string }>;
-  periodParts?: Array<{ amount: string; offset: number }>;
-  /** O usuário já mexeu no valor de uma parte: ela não se redivide mais sozinha. */
-  caucaoPartsEdited?: boolean;
-  periodPartsEdited?: boolean;
-  selected: number[];
-  selectedFreq: RentalBillingFrequency;
-}
-
-
-/** Chave nova (não lê o rascunho do passo a passo nem o do formulário de hoje). */
-export const CREATE_DRAFT_PREFIX = 'rentalCreateDraft';
-
 /** Erros que aparecem sem esperar o campo ser visitado: as linhas de soma e a escolha de semanas. */
 const ALWAYS_SHOWN = new Set(['caucaoPartsSum', 'periodPartsSum', 'splitSel']);
 
 /** Onde a 2ª parte nasce, em dias depois do vencimento (por semana: terça → sexta, a prancha). */
 const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { DAILY: 1, WEEKLY: 3, MONTHLY: 15 };
-
-
 
 /**
  * Novo aluguel em uma página só, com 8 cards (plano 2026-11-20). Só para quem tem a chave
@@ -175,7 +158,6 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
  *
  * A página é dona do formulário (o formato do passo a passo, para o corpo sair de
  * `buildCreateBody`) e de tudo o que os cards mostram. Os cards só mostram e avisam.
- * Entregas 1 e 2: cards 1 a 4; os outros são o lugar reservado.
  */
 @Component({
   selector: 'app-rental-create',
@@ -193,12 +175,12 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
     CreateActions,
     ConfirmSheet,
     BlockedSheet,
-    CreatedView,
+    CreatedView, CreatedSheet, OfflineSheet, RcCreateBar, BackLink, StepMark,
     StepProgress,
     OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar,
   ],
   templateUrl: './rental-create.html',
-  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css'],
+  styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css', './rental-create.next.css', './rental-create.next-parts.css'],
   // Sem encapsulamento: os cards usam as classes `rc-*` desta folha (uma folha só, no orçamento).
   encapsulation: ViewEncapsulation.None,
 })
@@ -214,6 +196,9 @@ export class RentalCreate implements OnInit {
   private readonly contactGate = inject(CompanyContactGate);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly next = inject(UiNext).on;
+  private readonly draft = new CreateDraftStore(this.session);
 
   protected readonly cardNames = CREATE_CARDS;
   /** 1st rental of the onboarding path (`?ativacao=1`, prancha OnbAluguelCurto): Contrato, Como cobrar and Observações fold into "Mais opções". */
@@ -396,6 +381,7 @@ export class RentalCreate implements OnInit {
   );
 
   // ---- prévias (conta local, na hora)
+  protected readonly caucaoSingleDue = computed(() => this.v().startDate && caucaoDue(this.v().startDate, this.firstDue()));
   protected readonly caucaoPreviewModel = computed(() => {
     const p = this.planInput();
     return caucaoPreview({
@@ -535,8 +521,9 @@ export class RentalCreate implements OnInit {
   }
 
   // ------------------------------------------------------------------ motoristas e carros
-  private readonly drivers = signal<DriverListItem[]>([]);
-  private readonly vehicles = signal<VehicleListItem[]>([]);
+  protected readonly notLoaded: never[] = [];
+  protected readonly drivers = signal<DriverListItem[]>(this.notLoaded);
+  protected readonly vehicles = signal<VehicleListItem[]>(this.notLoaded);
   /** Livres no período escolhido; `null` sem período (ninguém aparece ocupado). */
   private readonly freeDriverIds = signal<ReadonlySet<string> | null>(null);
   private readonly freeVehicleIds = signal<ReadonlySet<string> | null>(null);
@@ -595,6 +582,7 @@ export class RentalCreate implements OnInit {
           id: c.id,
           title: formatPlate(c.plate),
           subtitle: formatVehicleLabel(c.brand, c.model),
+          vehicle: c,
           busy: !!reason || (!!free && !free.has(c.id)),
           busyReason: reason,
         };
@@ -682,7 +670,7 @@ export class RentalCreate implements OnInit {
     }
     const [driverId, vehicleId, start, mode] = key.split('|');
     const contractMode = mode === 'AUTO' ? 'AUTO' : 'MANUAL';
-    this.rentalService.readiness({ driverId, vehicleId, start, contractMode }).subscribe({
+    this.rentalService.readiness({ driverId, vehicleId, start, contractMode }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (seq === this.readinessSeq) this.readiness.set({ key, missing: uniqueMissing(readMissing(res?.missing)) });
       },
@@ -843,7 +831,7 @@ export class RentalCreate implements OnInit {
     this.loadAll();
     // Padrões do passo a passo: com a cobrança por Pix ligada, "Cobranças automáticas"; com
     // modelo de contrato, "gerar pelo modelo". O rascunho vence os dois.
-    this.asaasService.load().subscribe({
+    this.asaasService.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () =>
         this.whenIdle(() => {
           const automatic = this.form.controls.automaticCharge;
@@ -853,7 +841,7 @@ export class RentalCreate implements OnInit {
         }),
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });
-    this.contractTemplateService.get().subscribe({
+    this.contractTemplateService.get().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () =>
         this.whenIdle(() => {
           this.hasContractTemplate.set(true);
@@ -917,7 +905,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).subscribe({
+    this.vehiclesService.list({ size: 500, sort: 'plate_asc', ...(this.next() && { includePhoto: true }) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         this.vehicles.set(res.content ?? []);
@@ -925,7 +913,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
+    this.driverService.list({ size: 500, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.allRequest) return;
         // Suspensos ficam na lista, apagados com o motivo (trava, 08/12).
@@ -957,7 +945,7 @@ export class RentalCreate implements OnInit {
       this.apiErrors.claim(err);
       this.pickersFailed.set(true);
     };
-    this.vehiclesService.list({ ...free, sort: 'plate_asc' }).subscribe({
+    this.vehiclesService.list({ ...free, sort: 'plate_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).map((c) => c.id));
@@ -971,7 +959,7 @@ export class RentalCreate implements OnInit {
       },
       error: fail,
     });
-    this.driverService.list({ ...free, sort: 'name_asc' }).subscribe({
+    this.driverService.list({ ...free, sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (id !== this.freeRequest) return;
         const ids = new Set((res.content ?? []).filter((d) => d.status !== 'SUSPENDED').map((d) => d.id));
@@ -1230,25 +1218,32 @@ export class RentalCreate implements OnInit {
       caucaoGrossCents: body.caucaoAmount ?? 0,
       useContractTemplate: body.contractSource === 'AUTO',
       minimum: body.minimumTerm === true,
-    });
+    }, this.next());
   });
 
-  protected readonly done = computed(() => {
+  private readonly createdInput = computed(() => {
     const c = this.created();
     const body = this.previewedBody();
-    if (!c || !body) return null;
-    return createdModel({
-      driverName: this.driverNameOf(body.driverId),
-      plate: this.plateOf(body.vehicleId),
-      startDate: body.startDate,
-      endDate: body.endDate,
-      automatic: body.automaticCharge === true,
-      preview: this.serverPreview(),
-      useContractTemplate: body.contractSource === 'AUTO',
-      sync: c.sync,
-      minimum: body.minimumTerm === true,
-    });
+    return c && body && createdInput(body, this.serverPreview(), c.sync, this.driverNameOf(body.driverId), this.plateOf(body.vehicleId));
   });
+  protected readonly done = computed(() => {
+    const i = this.createdInput();
+    return i && createdModel(i, this.next());
+  });
+  protected readonly doneSteps = computed(() => {
+    const i = this.createdInput();
+    return i && createdSteps(i);
+  });
+  protected readonly pickedVehicle = computed(() => this.vehicles().find((c) => c.id === this.v().vehicleId) ?? null);
+  protected readonly periodsText = computed(() => plural(this.periods(), this.words().lower, this.words().lowerMany));
+
+  /** Visual novo: a internet caiu ao conferir ou ao criar, e o que já está preenchido. */
+  protected readonly offline = signal(false);
+  /** O POST ficou sem resposta: o aluguel pode existir, até uma criação ser confirmada. */
+  protected readonly unconfirmed = signal(false);
+  protected readonly savedLines = computed(() =>
+    savedLines(this.pickedDriver()?.name ?? '', this.plateOf(this.v().vehicleId), this.periodsText(), this.chargesPreviewModel()?.total ?? '', this.caucao().net),
+  );
 
   /** O corpo mudou: a conferência em voo é descartada e a prévia na tela deixa de valer. */
   private invalidateIfChanged(key: string): void {
@@ -1271,6 +1266,8 @@ export class RentalCreate implements OnInit {
   /** "Criar aluguel": com algo faltando, mostra o que falta; senão, confere com o servidor. */
   protected create(): void {
     if (this.checking() || this.saving()) return;
+    // Já criado, a tela do aluguel ainda carregando: o botão abre o aluguel, nunca cria outro.
+    if (this.created()) return this.openRental();
     this.submitted.set(true);
     if (this.missing().length > 0) {
       this.showMissing.set(true);
@@ -1289,15 +1286,14 @@ export class RentalCreate implements OnInit {
   private check(): void {
     const seq = ++this.checkSeq;
     const body = this.body();
-    const key = this.bodyKey();
-    this.requestedKey = key;
+    const key = (this.requestedKey = this.bodyKey());
     this.checking.set(true);
     this.checkFailed.set(false);
     this.serverPreview.set(null);
     this.previewedBody.set(null);
     this.previewedKey.set(null);
     this.rentalService
-      .preflight(this.preflightBody())
+      .preflight(this.preflightBody(), this.next() ? ownedErrors() : undefined)
       .pipe(
         switchMap((res) => {
           if (seq !== this.checkSeq) return of(null);
@@ -1312,17 +1308,21 @@ export class RentalCreate implements OnInit {
             this.applyServerIssues(issues);
             return of(null);
           }
-          return this.rentalService.chargePreview(body);
+          return this.rentalService.chargePreview(body, this.next() ? ownedErrors() : undefined);
         }),
         catchError((err: unknown) => {
           this.apiErrors.claim(err);
           const refusal = refusalFromError(err);
           if (seq === this.checkSeq) {
             if (refusal) this.openMissingSheet(refusal.missing, refusal.issues);
-            else this.checkFailed.set(true);
+            else {
+              this.checkFailed.set(true);
+              if (this.next() && (err as HttpErrorResponse)?.status === 0) this.showOffline();
+            }
           }
           return of(null);
         }),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((preview) => {
         if (seq !== this.checkSeq) return;
@@ -1380,10 +1380,10 @@ export class RentalCreate implements OnInit {
 
   /** "Criar aluguel e cobranças" no Confira: dados da locadora completos, e o corpo da prévia. */
   protected confirmCreate(): void {
-    if (this.saving() || !this.previewedBody() || this.bodyKey() !== this.previewedKey()) return;
+    if (this.created() || this.saving() || !this.previewedBody() || this.bodyKey() !== this.previewedKey()) return;
     this.contactRetried = false;
     this.saving.set(true);
-    this.contactGate.ensureComplete().subscribe((ok) => {
+    this.contactGate.ensureComplete().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
       if (ok) this.send();
       else this.saving.set(false);
     });
@@ -1391,7 +1391,7 @@ export class RentalCreate implements OnInit {
 
   private send(): void {
     const body = this.previewedBody();
-    if (!body) {
+    if (!body || this.created()) {
       this.saving.set(false);
       return;
     }
@@ -1403,16 +1403,23 @@ export class RentalCreate implements OnInit {
         this.sending = false;
         this.saving.set(false);
         this.dropDraft();
+        // A tela já saiu: o aluguel existe e o rascunho dele some, mas ninguém é levado a lugar nenhum.
+        if (this.destroyRef.destroyed) {
+          if (this.draft.sameSession()) this.notifications.success(lateNotice(r.chargeSync ?? null));
+          return;
+        }
         this.confirmOpen.set(false);
+        this.unconfirmed.set(false);
         this.created.set({ id: r.id, sync: r.chargeSync ?? null });
         // Como antes (dono, 22/11): o aviso "Aluguel criado." e direto para o detalhe do aluguel,
-        // com o aviso de falha do Asaas junto quando houver.
+        // com o aviso de falha do Asaas junto quando houver. No visual novo, a folha "Aluguel criado".
+        if (this.next()) return;
         this.notifications.success('Aluguel criado.');
         this.openRental();
       },
       error: (err: HttpErrorResponse) => {
         this.sending = false;
-        this.fail(err);
+        if (!this.destroyRef.destroyed) this.fail(err);
       },
     });
   }
@@ -1436,7 +1443,7 @@ export class RentalCreate implements OnInit {
         return;
       }
       this.contactRetried = true;
-      this.contactGate.promptAfterServerRefusal().subscribe((ok) => {
+      this.contactGate.promptAfterServerRefusal().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
         if (ok) {
           this.send();
         } else {
@@ -1447,23 +1454,28 @@ export class RentalCreate implements OnInit {
       return;
     }
     this.saving.set(false);
+    this.apiErrors.claim(err);
+    // Sem resposta, o aluguel pode existir: "Tentar agora" refaz a conferência antes de criar.
+    if (isAnswerLost(err)) this.unconfirmed.set(true);
+    if (this.next() && err.status === 0) {
+      this.confirmOpen.set(false);
+      this.showOffline();
+      return;
+    }
     // Trava no aluguel: the create 409 says what is missing; same sheet, each with "Completar".
     const refusal = refusalFromError(err);
     if (refusal) {
-      this.apiErrors.claim(err);
       this.openMissingSheet(refusal.missing, refusal.issues);
       return;
     }
     const parsed = readPreflightError(err);
     if (parsed && parsed.issues.length) {
-      this.apiErrors.claim(err);
       this.applyServerIssues(parsed.issues);
       return;
     }
     // "Bloquear sempre": o 409 do motorista/carro preso vai ao campo, com a mensagem do servidor.
     const open = openRentalConflicts(err);
     if (open.length) {
-      this.apiErrors.claim(err);
       this.applyServerIssues(
         open.map((o) => ({ field: o.field, code: o.code, message: o.message, acceptedValue: null, severity: 'BLOCKING' as const })),
       );
@@ -1472,7 +1484,6 @@ export class RentalCreate implements OnInit {
       return;
     }
     const code = apiErrorCode(err);
-    this.apiErrors.claim(err);
     if (code && PLAN_ERROR_MESSAGES[code]) {
       this.block(planBlockerMessage({ code, message: (err.error as { message?: string } | null)?.message ?? null }));
       return;
@@ -1480,7 +1491,7 @@ export class RentalCreate implements OnInit {
     this.block(
       isDriverRegistrationIncomplete(err)
         ? DRIVER_REGISTRATION_INCOMPLETE_COPY
-        : companySafe(this.apiErrors.messageFor(err, CREATE_FALLBACK), CREATE_FALLBACK),
+        : isAnswerLost(err) ? ANSWER_LOST_COPY : companySafe(this.apiErrors.messageFor(err, CREATE_FALLBACK), CREATE_FALLBACK),
     );
   }
 
@@ -1514,6 +1525,17 @@ export class RentalCreate implements OnInit {
     );
   }
 
+  /** A folha já diz o que houve: o aviso solto de "sem conexão" sai de cima dos botões dela. */
+  private showOffline(): void {
+    for (const n of this.notifications.notifications()) if (n.message === CONNECTION_NOTICE) this.notifications.dismiss(n.id);
+    this.offline.set(true);
+  }
+
+  protected retryOffline(): void {
+    this.offline.set(false);
+    this.create();
+  }
+
   /** "Cancelar": volta à lista e o rascunho fica (dá para continuar depois). */
   protected cancel(): void {
     this.router.navigate(['/alugueis']);
@@ -1521,12 +1543,7 @@ export class RentalCreate implements OnInit {
 
   protected openRental(): void {
     const c = this.created();
-    if (!c) return;
-    if (c.sync && c.sync.failed > 0) {
-      this.router.navigate(['/alugueis', c.id], { state: { [RENTAL_CHARGE_SYNC_STATE_KEY]: c.sync } });
-    } else {
-      this.router.navigate(['/alugueis', c.id]);
-    }
+    if (c) this.router.navigate(['/alugueis', c.id], ...openExtras(c.sync, this.next()));
   }
 
   protected restart(): void {
@@ -1543,15 +1560,9 @@ export class RentalCreate implements OnInit {
   /** Só grava depois de restaurar: senão o formulário vazio apagaria o rascunho. */
   private draftReady = false;
 
-  private draftKey(): string | null {
-    const userId = this.session.getItem('id');
-    const companyId = this.session.getItem('selectedCompanyId');
-    return userId && companyId ? `${CREATE_DRAFT_PREFIX}:${userId}:${companyId}` : null;
-  }
-
   private readonly draftAutosave = effect(() => {
-    const data: CreateDraft = {
-      v: 1,
+    const data = {
+      v: 1 as const,
       form: this.v(),
       parts: this.partsValue(),
       periodParts: this.periodPartsValue(),
@@ -1564,51 +1575,36 @@ export class RentalCreate implements OnInit {
     // página do carro) sozinhos não são rascunho, e a próxima visita não diria "continuamos".
     const edited = this.userEdited();
     untracked(() => {
-      const key = this.draftKey();
-      if (!key || !this.draftReady || this.draftOff || !edited) return;
-      this.session.setItem(key, JSON.stringify(data));
+      if (this.draftReady && !this.draftOff && edited) this.draft.write(data);
     });
   });
 
   private restoreDraft(): boolean {
-    const key = this.draftKey();
-    const raw = key ? this.session.getItem(key) : null;
-    if (!raw) return false;
-    try {
-      const d = JSON.parse(raw) as CreateDraft;
-      if (d?.v !== 1 || !d.form) return false;
-      this.programmatic(() => {
-        this.form.patchValue(d.form);
-        (d.parts ?? []).forEach((p) => this.caucaoParts.push(newCaucaoPart(p.amount ?? '', p.due ?? '')));
-        (d.periodParts ?? []).forEach((p) =>
-          this.periodParts.push(newPeriodPart(p.amount ?? '', Number(p.offset) || 0)),
-        );
-      });
-      // Um rascunho já é do usuário: continua sendo guardado.
-      this.userEdited.set(true);
-      this.caucaoPartsEdited.set(d.caucaoPartsEdited === true);
-      this.periodPartsEdited.set(d.periodPartsEdited === true);
-      this.selected.set(d.selected ?? []);
-      this.selectedFreq.set(d.selectedFreq ?? 'WEEKLY');
-      this.draftRestored.set(true);
-      return true;
-    } catch {
-      return false;
-    }
+    const d = this.draft.read();
+    if (!d) return false;
+    this.programmatic(() => {
+      this.form.patchValue(d.form);
+      restoreParts(d, this.caucaoParts, this.periodParts);
+    });
+    // Um rascunho já é do usuário: continua sendo guardado.
+    this.userEdited.set(true);
+    this.caucaoPartsEdited.set(d.caucaoPartsEdited === true);
+    this.periodPartsEdited.set(d.periodPartsEdited === true);
+    this.selected.set(d.selected ?? []);
+    this.selectedFreq.set(d.selectedFreq ?? 'WEEKLY');
+    this.draftRestored.set(true);
+    return true;
   }
 
   /** Apaga o rascunho (ao criar e no "Começar do zero"). */
   protected dropDraft(): void {
     this.draftOff = true;
-    const key = this.draftKey();
-    if (key) this.session.removeItem(key);
+    this.draft.drop();
   }
 
   /** "Começar do zero": apaga o rascunho e recomeça a tela. */
   protected discardDraft(): void {
     this.dropDraft();
-    this.router
-      .navigateByUrl('/alugueis', { skipLocationChange: true })
-      .then(() => this.router.navigate(['/alugueis', 'novo']));
+    this.restart();
   }
 }

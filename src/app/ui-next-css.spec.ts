@@ -137,6 +137,7 @@ const POPUP: readonly (readonly [utility: string, token: string, light: string, 
   ['bg-sheet', '--color-sheet', 'var(--color-white)', '#161618'],
   ['bg-sheet-alert', '--color-sheet-alert', 'var(--color-white)', '#262629'],
   ['ring-sheet-edge', '--color-sheet-edge', 'transparent', 'rgba(255, 255, 255, 0.12)'],
+  ['text-toast-danger', '--color-toast-danger', 'var(--color-red-400)', 'var(--color-red-700)'],
 ];
 
 const isNext = (name: string) => name.startsWith('next:');
@@ -315,7 +316,7 @@ describe('visual novo na folha gerada', () => {
     expect(declared(sheet, '.ui-next', token)).toBeDefined();
   });
 
-  it.each(POPUP)('%s: branco no claro, a cor da prancha no escuro', (name, token, light, dark) => {
+  it.each(POPUP)('%s: um valor no claro, o da prancha no escuro', (name, token, light, dark) => {
     expect(utility(name).toString()).toContain(`var(${token}`);
     expect(declared(sheet, ':root', token)).toBe(light);
     expect(declared(sheet, '.ui-next.dark', token)).toBe(dark);

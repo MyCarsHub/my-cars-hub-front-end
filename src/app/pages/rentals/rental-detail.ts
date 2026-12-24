@@ -58,7 +58,7 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { NotificationService } from '../../services/notification.service';
 import { RentalProgressChecklist } from './documents/rental-progress-checklist';
 import { RentalService } from './rental.service';
-import { RentalVisit } from './rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { RentalAsaasAccount } from '../company-settings/integrations/asaas-integration.types';
@@ -393,7 +393,7 @@ export class RentalDetail implements OnInit {
     return this.next() && name !== '—' ? formatPersonName(name) : 'Detalhes do aluguel';
   });
   protected readonly pageLine = computed(() =>
-    this.next() ? this.vehicleLine() : this.pageDescription,
+    this.next() ? this.vehicleLine() || '\u00a0' : this.pageDescription,
   );
   /** Os passos e as anotações da página, para o menu de 3 pontos abrir os dois. */
   protected readonly checklist = viewChild(RentalProgressChecklist);

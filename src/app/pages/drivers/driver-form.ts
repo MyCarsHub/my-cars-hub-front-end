@@ -72,6 +72,7 @@ import {
 } from '../../types/driver.types';
 import { BR_UFS } from '../../utils/br-ufs';
 import { formatDocumentSize } from '../../components/documents/document-file-rules';
+import { UploadHold } from '../../components/documents/upload-hold';
 import {
   PendingDocumentsBlock,
   PendingSlotView,
@@ -148,11 +149,8 @@ interface PendingDriverFile {
     ReactiveFormsModule,
     DefaultPageLayout,
     NgTemplateOutlet, AddressFields, BackLink, FormLoading, FieldBox, FormDate,
-    PrimaryInput,
-    AlertBanner,
-    LoadFailed,
-    FormField,
-    FieldControl,
+    PrimaryInput, AlertBanner, LoadFailed,
+    FormField, FieldControl,
     DriverContactsFields, DriverDocumentsCard, DriverFormBoard, DriverInvitePanels,
     PendingDocumentsBlock,
     StepProgress, DriverFirstPath, DriverMoreData, DriverStatusCard, DriverFormActions,
@@ -184,6 +182,7 @@ export class DriverForm implements OnInit {
   protected readonly isEdit = computed(() => this.editingId() !== null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly upload = new UploadHold();
   protected readonly error = signal<string | null>(null);
   /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
   protected readonly loadError = signal<string | null>(null);
@@ -672,7 +671,7 @@ export class DriverForm implements OnInit {
   }
 
   protected submit(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.upload.holds()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Verifique os campos destacados e tente novamente.');

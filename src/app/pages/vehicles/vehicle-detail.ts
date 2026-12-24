@@ -42,7 +42,7 @@ import { Vehicle, VehiclePhotoSource } from '../../types/vehicle.types';
 import { GerenciaSummary } from '../../types/gerencia-summary.types';
 import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
 import { vehicleStatusMeta } from '../../utils/status-maps';
-import { RentalVisit } from '../rentals/rental-visit';
+import { RentalVisit } from '../../services/rental-visit';
 import { VehicleCurrentRental } from './vehicle-current-rental';
 import {
   formatSaleDate,

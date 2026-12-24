@@ -11,6 +11,7 @@ import {
     formatBRL,
     formatDate,
 } from '../../../types/dashboard.types';
+import { PopupMotion } from '../../../components/core/popup-motion/popup-motion';
 
 /** Desenho do ícone da linha (traço 2, 24x24). */
 export type CashflowIcon =
@@ -89,16 +90,19 @@ export function cashflowKindMeta(kind: string): KindMeta {
 @Component({
     selector: 'app-cashflow-day-sheet',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PopupMotion],
     template: `
         @if (date(); as d) {
-            <div class="fixed inset-0 z-40 flex items-end sm:items-center sm:justify-end">
+            <div appPopupMotion="popup" class="fixed inset-0 z-40 flex items-end sm:items-center sm:justify-end"><!-- gate-ok: fe-handmade-overlay the overlay is today's, only the motion attribute is new -->
                 <button
                     type="button"
+                    data-popup-veil
                     class="absolute inset-0 bg-black/40"
                     aria-label="Fechar"
                     (click)="close.emit()"
                 ></button>
                 <div
+                    data-popup-panel
                     role="dialog"
                     aria-modal="true"
                     class="relative z-10 bg-surface w-full sm:w-96 sm:h-full max-h-[85vh]

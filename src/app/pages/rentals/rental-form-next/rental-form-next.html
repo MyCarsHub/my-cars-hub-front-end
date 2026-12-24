@@ -1,0 +1,358 @@
+<app-default-page-layout [title]="isEdit() ? 'Editar aluguel' : 'Novo aluguel'" [description]="subtitle()">
+  @if (isEdit()) {
+    <app-back-link pageBack placement="top" [link]="['/alugueis', editingId()]" label="Aluguel" />
+  } @else {
+    <app-back-link pageBack placement="top" link="/alugueis" label="Aluguéis" />
+  }
+  @if (status(); as meta) {
+    <app-status-chip pageBadge [colorClass]="meta.chip" data-testid="rental-status">{{ meta.label }}</app-status-chip>
+  }
+
+  @if (loading()) {
+    <app-form-loading class="grid-cols-1!" label="Abrindo os dados do aluguel." [cards]="skeleton" />
+  } @else if (loadError(); as reason) {
+    <app-load-failed [message]="reason" (retry)="loadRental()" (back)="cancel()" />
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-stack [--field-fill:var(--color-surface-muted)]" novalidate>
+      @if (draftRestored()) {
+        <app-alert-banner variant="info" data-testid="draft-restored">
+          <div class="flex flex-wrap items-center justify-between gap-x-4">
+            <p class="text-base">Continuamos de onde você parou.</p>
+            <button
+              type="button"
+              class="min-h-11 rounded-field text-base underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              (click)="discardDraft()"
+            >
+              Começar do zero
+            </button>
+          </div>
+        </app-alert-banner>
+      }
+      @if (readOnly()) {
+        <app-alert-banner variant="info" data-testid="rental-read-only" [message]="readOnlyMessage()" />
+      }
+
+      <app-rf-notices
+        [missing]="missingLines()"
+        [refused]="preflightSummary()"
+        [unavailable]="preflightUnavailable()"
+        [warnings]="preflightWarnings()"
+      />
+      @if (error(); as formError) {
+        <!-- tabindex=-1: alvo de foco de `revealError`. -->
+        <div #formErrorBanner tabindex="-1" class="scroll-mt-24 rounded-inner focus:outline-none">
+          <app-alert-banner variant="error" [message]="formError" />
+        </div>
+      }
+
+      <app-page-card title="Motorista e veículo">
+        <app-step-mark cardIcon [step]="1" [done]="done()[0]" />
+        @if (!readOnly()) {
+          <p cardActions class="text-sm text-fg-muted" aria-hidden="true">
+            <span class="text-primary-700 dark:text-primary-400">*</span> obrigatório
+          </p>
+        }
+        <div class="@container space-y-4 p-4 sm:p-6">
+          @if (pickersFailed() && !readOnly()) {
+            <app-alert-banner variant="warning" data-testid="pickers-failed">
+              <div class="flex flex-wrap items-center justify-between gap-x-4">
+                <p class="text-base">Não deu para atualizar os motoristas e os carros.</p>
+                <button
+                  type="button"
+                  class="min-h-11 rounded-field text-base underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                  (click)="loadPickers()"
+                >
+                  Tentar de novo
+                </button>
+              </div>
+            </app-alert-banner>
+          }
+          <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
+            @if (pairLocked()) {
+              @for (row of lockedPair(); track row.testId) {
+                <div>
+                  <app-icon-row icon="lock" [title]="row.title" [detail]="pairReason()" [attr.data-testid]="row.testId" />
+                  @if (row.error; as message) {
+                    <!-- `data-preflight-summary` + tabindex=-1: alvo de foco de `revealFirstProblem`. -->
+                    <p
+                      data-preflight-summary
+                      tabindex="-1"
+                      role="alert"
+                      class="mt-1 text-sm text-pretty text-rose-600 focus:outline-none dark:text-rose-300"
+                      [attr.data-testid]="row.testId + '-error'"
+                    >
+                      {{ message }}
+                    </p>
+                  }
+                </div>
+              }
+            } @else {
+              <app-search-select
+                label="Motorista"
+                testId="driver"
+                searchPlaceholder="Buscar pelo nome"
+                [required]="true"
+                [options]="driverOptions()"
+                [value]="formValue().driverId"
+                [error]="driverError()"
+                [foundWords]="['motorista encontrado', 'motoristas encontrados']"
+                [emptyText]="drivers().length ? 'Nenhum motorista encontrado.' : emptyDriversMessage()"
+                (valueChange)="choose('driverId', $event)"
+                (closed)="form.controls.driverId.markAsTouched()"
+              />
+              <app-search-select
+                label="Veículo"
+                testId="vehicle"
+                searchPlaceholder="Buscar pela placa ou modelo"
+                [required]="true"
+                [options]="vehicleOptions()"
+                [value]="formValue().vehicleId"
+                [error]="vehicleError()"
+                [foundWords]="['veículo encontrado', 'veículos encontrados']"
+                [emptyText]="vehicles().length ? 'Nenhum veículo encontrado.' : emptyVehiclesMessage()"
+                (valueChange)="choose('vehicleId', $event)"
+                (closed)="form.controls.vehicleId.markAsTouched()"
+              />
+            }
+          </div>
+        </div>
+      </app-page-card>
+
+      <!-- Parcelas emitidas: datas, valor e frequência travados, com o texto que o servidor daria. -->
+      @if (scheduleEmitted()) {
+        <app-alert-banner variant="info" data-testid="schedule-frozen-note" [message]="scheduleFrozenMessage" />
+      }
+
+      <app-page-card title="Período">
+        <app-step-mark cardIcon [step]="2" [done]="done()[1]" />
+        <app-rf-period
+          class="p-4 sm:p-6"
+          [group]="group"
+          [start]="formValue().startDate"
+          [end]="formValue().endDate"
+          [pickup]="formValue().pickupDate"
+          [locked]="readOnly()"
+          [length]="length()"
+          [endBeforeStart]="endBeforeStart()"
+          [pickupHint]="pickupPeriodHint()"
+          [pickupError]="pickupError()"
+          [startMessages]="startDateMessages"
+          [endMessages]="endDateMessages"
+        />
+      </app-page-card>
+
+      <app-page-card title="Caução">
+        <app-step-mark cardIcon [step]="3" [done]="done()[2]" />
+        <div class="@container space-y-4 p-4 sm:p-6">
+          <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
+            <app-form-field
+              label="Valor da caução"
+              controlId="rental-caucao"
+              tip="Dinheiro que fica com você como garantia. Volta para ele no fim do aluguel, se estiver tudo certo. Deixe vazio para não cobrar."
+              [control]="form.controls.caucaoReais"
+              [messages]="caucaoMessages"
+            >
+              <app-field-box prefix="R$">
+                <input
+                  appFieldControl
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0,00"
+                  formControlName="caucaoReais"
+                  (input)="onMoneyInput($event, 'caucaoReais')"
+                  class="w-full border bg-surface-muted px-4 text-fg-body tabular-nums disabled:opacity-60"
+                />
+              </app-field-box>
+            </app-form-field>
+            @if (caucaoAmountPositive()) {
+              <app-switch-row
+                class="self-start @lg:mt-6"
+                label="Recebi por fora"
+                hint="Ele já te pagou a caução."
+                tip="O valor fica anotado e nenhuma cobrança de caução é enviada."
+                [checked]="caucaoPaidOn()"
+                [disabled]="readOnly()"
+                (checkedChange)="setSwitch('caucaoPaid', $event)"
+              />
+            }
+          </div>
+          @if (caucaoAmountPositive() && caucaoPaidOn() && isEdit() && !readOnly()) {
+            <p class="flex gap-3 text-sm text-fg-muted" data-testid="caucao-paid-edit-note">
+              <app-icon name="info" [size]="20" class="flex-none text-brand-blue-strong" />
+              Se já houver uma cobrança de caução em aberto no Asaas, ela será cancelada.
+            </p>
+          }
+        </div>
+      </app-page-card>
+
+      <app-page-card title="Cobranças">
+        <app-step-mark cardIcon [step]="4" [done]="done()[3]" />
+        <div class="@container space-y-6 p-4 sm:p-6">
+          <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
+            <app-rf-choice
+              label="Frequência"
+              controlId="rental-billing-frequency"
+              tip="Por semana conta semanas cheias. Por mês, meses cheios de 30 dias."
+              [required]="true"
+              [options]="frequencies"
+              [value]="billingFrequency()"
+              [locked]="planLocked()"
+              (picked)="setFrequency($event)"
+            />
+            <app-form-field
+              controlId="rental-daily"
+              [label]="rateText()"
+              [hint]="rateTip()"
+              [required]="true"
+              [control]="form.controls.periodRateReais"
+              [messages]="rateMessages"
+            >
+              <app-field-box prefix="R$">
+                <input
+                  appFieldControl
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0,00"
+                  formControlName="periodRateReais"
+                  (input)="onMoneyInput($event, 'periodRateReais')"
+                  class="w-full border bg-surface-muted px-4 text-fg-body tabular-nums disabled:opacity-60"
+                />
+              </app-field-box>
+            </app-form-field>
+          </div>
+          @if (scheduleSummary(); as summary) {
+            <app-rf-schedule [summary]="summary" [rows]="chargeSchedule()" [expanded]="scheduleExpanded()" (toggled)="toggleSchedule()" />
+          }
+        </div>
+      </app-page-card>
+
+      <app-page-card title="Condições de pagamento">
+        <app-step-mark cardIcon [step]="5" [done]="done()[4]" />
+        <app-rf-terms
+          class="p-4 sm:p-6"
+          [group]="group"
+          [fineType]="formValue().lateFineType"
+          [hasLimit]="hasKmLimit()"
+          [limitRefused]="limitRefused()"
+          [fuel]="formValue().returnFuelPolicy"
+          [texts]="termsTexts()"
+          [messages]="termsMessages"
+          [locked]="readOnly()"
+          (fineTypeChange)="setFineType($event)"
+        />
+      </app-page-card>
+
+      <app-page-card title="Contrato">
+        <app-step-mark cardIcon [step]="6" [done]="done()[5]" />
+        <app-rf-contract
+          class="p-4 sm:p-6"
+          [editing]="isEdit()"
+          [on]="useContractTemplateOn()"
+          [hasTemplate]="hasContractTemplate()"
+          [isOwner]="isOwner"
+          (switched)="setSwitch('useContractTemplate', $event)"
+        />
+      </app-page-card>
+
+      <app-page-card title="Como cobrar">
+        <app-step-mark cardIcon [step]="7" [done]="done()[6]" />
+        <app-rf-billing
+          class="p-4 sm:p-6"
+          [editing]="isEdit()"
+          [on]="automaticChargeOn()"
+          [known]="asaasStatus() !== null"
+          [connected]="asaasConnected()"
+          [isOwner]="isOwner"
+          (switched)="setSwitch('automaticCharge', $event)"
+        />
+      </app-page-card>
+
+      <app-page-card title="Observações">
+        <app-step-mark cardIcon [step]="8" [done]="done()[7]" />
+        <div class="p-4 sm:p-6">
+          <app-form-field
+            label="Observações"
+            controlId="rental-notes"
+            tip="Só você e sua equipe veem. O motorista não vê."
+            describedByExtra="rental-notes-count"
+            [control]="form.controls.notes"
+          >
+            <textarea
+              appFieldControl
+              rows="4"
+              formControlName="notes"
+              placeholder="Ex.: combinado de entrega, estado do carro, recado para a equipe"
+              [attr.maxlength]="notesMax"
+              class="w-full resize-none border bg-surface-muted px-4 py-3 text-fg-body disabled:opacity-60"
+            ></textarea>
+          </app-form-field>
+          <p id="rental-notes-count" class="mt-1 flex justify-between gap-4 text-sm text-fg-subtle">
+            <span>Só para você e sua equipe.</span>
+            <span class="flex-none tabular-nums">{{ notes().text }}</span>
+          </p>
+        </div>
+      </app-page-card>
+
+      <app-rf-end
+        [editing]="isEdit()"
+        [readOnly]="readOnly()"
+        [busy]="saving() || previewing()"
+        [problems]="preflightBlockingCount()"
+        [missing]="missing()"
+        [wrong]="wrong()"
+        [toFix]="toFix()"
+        [refused]="refused()"
+        [caption]="totalCaption()"
+        [periods]="barCaption()"
+        [total]="totalAmountLabel()"
+        (save)="submit()"
+        (back)="cancel()"
+      />
+    </form>
+  }
+
+  <app-confirm-dialog
+    title="Criar aluguel e cobranças"
+    cancelLabel="Voltar e editar"
+    [open]="chargeConfirmOpen()"
+    [message]="chargeConfirmMessage()"
+    [confirmLabel]="chargeConfirmLabel()"
+    [variant]="chargePreview()?.blocker ? 'warning' : 'info'"
+    [busy]="saving()"
+    (confirmed)="confirmCharges()"
+    (cancelled)="cancelCharges()"
+  >
+    @if (chargePreview(); as summary) {
+      <div class="space-y-3 px-4 pb-2 sm:px-6" data-testid="charge-confirm-body">
+        @if (summary.blocker; as blocker) {
+          <app-alert-banner variant="error" [message]="blocker.message" />
+        } @else {
+          <dl class="space-y-3 text-base" data-testid="charge-confirm-summary">
+            @for (row of chargeSummaryRows(); track row.label) {
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-fg-muted">{{ row.label }}</dt>
+                <dd class="min-w-0 text-right text-fg tabular-nums">{{ row.value }}</dd>
+              </div>
+            }
+          </dl>
+          @if (localChargesNote(); as note) {
+            <app-alert-banner variant="warning" [message]="note" />
+          }
+        }
+      </div>
+    }
+  </app-confirm-dialog>
+
+  <app-confirm-dialog
+    variant="warning"
+    [open]="missingIntegrationTarget() !== null"
+    [title]="missingIntegrationTitle()"
+    [message]="missingIntegrationMessage()"
+    [confirmLabel]="missingIntegrationConfirmLabel()"
+    [cancelLabel]="missingIntegrationCancelLabel()"
+    (confirmed)="confirmMissingIntegration()"
+    (cancelled)="cancelMissingIntegration()"
+  />
+</app-default-page-layout>

@@ -1,4 +1,10 @@
-<app-default-page-layout title="Detalhes da manutenção">
+<app-default-page-layout [title]="next() ? (item()?.description ?? 'Manutenção') : 'Detalhes da manutenção'" [description]="next() ? (vehicleLine() ?? '') : ''" [class]="titleSize()">
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/manutencoes" label="Manutenções" />
+  }
+  @if (next() && statusInfo(); as s) {
+    <app-status-chip pageBadge size="sm" [colorClass]="s.chip" data-status>{{ s.label }}</app-status-chip>
+  }
   @if (!loading() && !error() && item(); as m) {
     <app-detail-actions
       pageActions
@@ -21,7 +27,18 @@
       }
     </app-detail-actions>
   }
-  @if (loading()) {
+  @if (loading() && next()) {
+    <app-detail-loading label="Abrindo a manutenção." />
+  } @else if (next() && error(); as loadError) {
+    <app-load-failed [message]="loadError" (retry)="retry()" (back)="leave()" />
+  } @else if (next() && item(); as m) {
+    <div class="space-y-stack">
+      @if (actionError(); as actionMessage) {
+        <app-alert-banner appInView variant="error" [message]="actionMessage" />
+      }
+      <app-maintenance-detail-board [item]="m" [vehicle]="car()" [nextBadge]="nextBadge()" />
+    </div>
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
     </div>
@@ -35,7 +52,7 @@
   } @else if (item(); as m) {
     <div class="space-y-4 sm:space-y-6">
       <!-- Desktop actions (top-right) -->
-      <div class="hidden lg:flex next:hidden justify-end gap-3">
+      <div class="hidden lg:flex justify-end gap-3">
         @if (canTransition()) {
           <button
             type="button"
@@ -73,7 +90,7 @@
       }
 
       @if (actionError(); as actionMessage) {
-        <app-alert-banner variant="error" [message]="actionMessage" />
+        <app-alert-banner appInView variant="error" [message]="actionMessage" />
       }
 
       <app-page-card title="Resumo">
@@ -237,7 +254,7 @@
       <app-maintenance-documents-card [maintenanceId]="m.id" />
 
       <!-- Mobile actions (bottom) -->
-      <div class="lg:hidden next:hidden flex flex-col gap-3 w-full">
+      <div class="lg:hidden flex flex-col gap-3 w-full">
         @if (canTransition()) {
           <button
             type="button"
@@ -280,6 +297,7 @@
   title="Excluir manutenção"
   message="Tem certeza que deseja excluir esta manutenção? Esta ação não pode ser desfeita."
   confirmLabel="Excluir"
+  [busy]="next() && deleting()"
   variant="danger"
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
@@ -302,6 +320,7 @@
   message="Tem certeza que deseja cancelar esta manutenção? Ela deixa de contar como agendada."
   confirmLabel="Cancelar manutenção"
   cancelLabel="Voltar"
+  [busy]="next() && actionBusy()"
   variant="danger"
   (confirmed)="confirmCancel()"
   (cancelled)="closeActionDialog()"

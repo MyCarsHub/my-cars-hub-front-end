@@ -15,8 +15,8 @@ export interface DayBar {
 }
 
 /**
- * Seven days as thick round bars, with the goal as a dashed line. Two users: "Minha semana"
- * (each bar opens its day) and "Seus melhores dias" (only read). `app-month-bars` draws two bars
+ * Seven days, or the last five weeks, as thick round bars, with the goal as a dashed line. Users:
+ * "Minha semana" (each bar opens its day), "Seus melhores dias" and the weeks of Metas (only read). `app-month-bars` draws two bars
  * per month, with its own legend, so it cannot show this.
  */
 @Component({
@@ -25,7 +25,11 @@ export interface DayBar {
   host: { class: 'block min-w-0' },
   template: `
     <!-- The space between the bars belongs to the buttons: 44px of touch on a 360px phone. -->
-    <div class="relative -mx-2.5 grid h-40 grid-cols-7 @lg:-mx-2" data-day-bars>
+    <div
+      class="relative -mx-2.5 grid h-40 @lg:-mx-2"
+      [class]="bars().length > 5 ? 'grid-cols-7' : 'grid-flow-col auto-cols-fr'"
+      data-day-bars
+    >
       @if (goalPct(); as goal) {
         <!-- The label of the day (28px) is under the axis; the value (24px) is over the tallest bar. -->
         <span
@@ -52,7 +56,7 @@ export interface DayBar {
           <span class="h-6 whitespace-nowrap text-xs text-fg-muted tabular-nums">{{
             bar.value
           }}</span>
-          <span class="flex w-full min-h-0 flex-1 items-end">
+          <span class="flex w-full min-h-0 flex-1 items-end" [class.max-w-11]="bars().length <= 5">
             <i
               class="bar-rise block min-h-1 w-full rounded-xl"
               [class]="

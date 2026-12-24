@@ -16,3 +16,25 @@ export function injectStillHere(): () => () => boolean {
     return () => !destroyRef.destroyed && session.getItem('selectedCompanyId') === company;
   };
 }
+
+/**
+ * For the rest of a save that goes on after its page is gone (the files still in the queue): `same()`
+ * is false once the person signed out or changed company, even if somebody signed in again. What
+ * was waiting must not go out with another session.
+ */
+export function injectSameSession(): () => SameSession {
+  const session = inject(SessionService);
+  return () => {
+    const clears = session.clears;
+    const company = session.getItem('selectedCompanyId');
+    const signedIn = () => session.clears === clears;
+    const moved = () => session.getItem('selectedCompanyId') !== company;
+    return Object.assign(() => signedIn() && !moved(), { companyChanged: () => signedIn() && moved() });
+  };
+}
+
+/** `same()`, and why not: only who is still signed in, in another company, can be told about it. */
+export interface SameSession {
+  (): boolean;
+  companyChanged(): boolean;
+}

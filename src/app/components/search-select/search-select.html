@@ -30,7 +30,7 @@
         <span class="ss-av sm" aria-hidden="true">{{ s.initials }}</span>
         <span class="ss-tx">{{ s.title }}</span>
       } @else {
-        <span class="ss-tx">{{ s.title }}{{ s.subtitle ? ' · ' + s.subtitle : '' }}</span>
+        <span class="ss-tx">{{ s.title }}{{ s.subtitle ? (next() ? ', ' : ' · ') + s.subtitle : '' }}</span>
       }
     } @else {
       <span class="ss-tx">{{ placeholder() }}</span>

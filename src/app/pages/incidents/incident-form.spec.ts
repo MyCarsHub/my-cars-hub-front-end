@@ -91,6 +91,7 @@ describe('IncidentForm — registro de sinistro', () => {
         {
           provide: VehiclesService,
           useValue: {
+            getOne: vi.fn(() => of({ id: 'v-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' })),
             list: vi.fn(() =>
               of({ content: [{ id: 'v-1', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' }] }),
             ),

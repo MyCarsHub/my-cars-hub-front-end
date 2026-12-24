@@ -13,7 +13,7 @@
       <b>Por semana:</b> uma cobrança a cada 7 dias, sempre no dia da semana em que ele pega o carro.
       <b>Por dia</b> cobra todo dia; <b>por mês</b>, a cada 30 dias.
     </p>
-    <app-segmented-toggle class="rc-seg" data-testid="frequency" [options]="freqOptions" [value]="frequency()"
+    <app-segmented-toggle field class="rc-seg" data-testid="frequency" [options]="freqOptions" [value]="frequency()"
       ariaLabelledby="rc-freq-lb" containerClass="border border-edge-field" activeClass="text-white"
       inactiveClass="text-fg-muted hover:text-fg" textClass="text-base"
       (selectionChange)="frequencyChange.emit($event)" />
@@ -114,7 +114,7 @@
   <div class="rc-g2">
     <div class="rc-fld">
       <span class="rc-lb" id="rc-scope-lb">{{ scopeLabel() }}</span>
-      <app-segmented-toggle class="rc-seg two" data-testid="split-scope" [options]="scopeOptions()" [value]="scope()"
+      <app-segmented-toggle field class="rc-seg two" data-testid="split-scope" [options]="scopeOptions()" [value]="scope()"
         ariaLabelledby="rc-scope-lb" containerClass="border border-edge-field" activeClass="text-white"
         inactiveClass="text-fg-muted hover:text-fg" textClass="text-base"
         (selectionChange)="scopeChange.emit($event)" />

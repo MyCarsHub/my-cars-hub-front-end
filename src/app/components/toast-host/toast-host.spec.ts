@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { afterEach, describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ToastHost } from './toast-host';
 import { NotificationService } from '../../services/notification.service';
@@ -52,6 +52,18 @@ describe('ToastHost', () => {
     expect(toasts[3].className).toContain('bg-red-50');
   });
 
+  it('no visual novo é a pílula da prancha, opaca: branca no escuro e preta no claro, em todos os tipos', () => {
+    for (const kind of ['info', 'success', 'warning', 'error'] as const) {
+      notifications.push(kind, kind, 0);
+    }
+    fixture.detectChanges();
+    for (const toast of renderedToasts()) {
+      expect([...toast.classList]).toEqual(
+        expect.arrayContaining(['next:bg-black', 'next:text-white', 'next:dark:bg-white', 'next:dark:text-black']),
+      );
+    }
+  });
+
   it('o botão do aviso faz a ação e fecha o aviso; sem ação não há botão', () => {
     let undone = 0;
     notifications.push('success', 'Sem ação', 0);
@@ -99,6 +111,8 @@ describe('ToastHost', () => {
     afterEach(() => {
       delete proto['showPopover'];
       delete proto['hidePopover'];
+      Reflect.deleteProperty(Element.prototype, 'animate');
+      vi.unstubAllGlobals();
       document.documentElement.classList.remove('ui-next');
     });
 
@@ -121,6 +135,37 @@ describe('ToastHost', () => {
       const before = calls.length;
       sheetOpens();
       expect(calls.length).toBeGreaterThan(before);
+    });
+
+    it.each([
+      { name: 'visual novo: sobe e sai para baixo', next: true, reduced: false, move: 'next' },
+      { name: 'visual novo com movimento reduzido: parado', next: true, reduced: true, move: 'still' },
+      { name: 'visual de hoje: como sempre', next: false, reduced: false, move: null },
+    ])('$name', ({ next, reduced, move }) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+      document.documentElement.classList.toggle('ui-next', next);
+      notifications.push('info', 'Salvo', 0);
+      fixture.detectChanges();
+      expect(fixture.componentInstance['toasts']()[0].move).toBe(move);
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      { name: 'com movimento reduzido entra e sai parado', reduced: true },
+      { name: 'sem ele, os dois se movem', reduced: false },
+    ])('$name', async ({ reduced }) => {
+      const animate = vi.fn(() => ({ play: vi.fn(), pause: vi.fn(), cancel: vi.fn(), finish: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      Object.assign(Element.prototype, { animate });
+      vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+      document.documentElement.classList.add('ui-next');
+      notifications.push('info', 'Salvo', 0);
+      fixture.detectChanges();
+      expect(animate.mock.calls.length > 0).toBe(!reduced);
+      notifications.dismiss(notifications.notifications()[0].id);
+      fixture.detectChanges();
+      await new Promise((done) => setTimeout(done));
+      // Quem sai animado ainda está na página; parado, some na hora.
+      expect(renderedToasts()).toHaveLength(reduced ? 0 : 1);
     });
 
     it('sem aviso na tela, folha nenhuma mexe nele', () => {

@@ -16,6 +16,7 @@ import { StepMark } from '../../../components/core/form-board/step-mark';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
+import { UPLOAD_NOTE } from '../../../components/documents/upload-hold';
 import type { DriverResponse, DriverStatus } from '../../../types/driver.types';
 import { formatPhoneDisplay } from '../../../utils/phone-mask';
 import { fullDate } from '../../../utils/owners-view';
@@ -96,6 +97,8 @@ export class DriverFormBoard {
   /** Quantos documentos foram escolhidos, de quantos tipos. */
   readonly files = input<{ readonly done: number; readonly total: number }>({ done: 0, total: 0 });
   readonly saving = input(false);
+  /** Um documento subindo segura o salvar, porque sair da tela o interrompe. */
+  readonly uploading = input(false);
 
   readonly save = output<void>();
   readonly cancelled = output<void>();
@@ -149,7 +152,8 @@ export class DriverFormBoard {
       rg: !!this.text('rg'),
       address: ADDRESS_KEYS.every((key) => this.text(`address.${key}`)),
     });
-    return items.length ? [{ label: 'Falta para alugar', text: sentence(items) }] : [];
+    const missing = items.length ? [{ label: 'Falta para alugar', text: sentence(items) }] : [];
+    return this.uploading() ? [UPLOAD_NOTE, ...missing] : missing;
   });
 
   protected readonly name = computed(() => this.text('name'));
@@ -160,9 +164,10 @@ export class DriverFormBoard {
   protected readonly expiry = computed(() => fullDate(this.text('licenseExpiry')));
   protected readonly since = computed(() => fullDate(this.stored()?.createdDate ?? null));
 
-  protected readonly ready = computed<FormNote>(() =>
-    this.creating()
+  protected readonly ready = computed<FormNote>(() => {
+    if (this.uploading()) return UPLOAD_NOTE;
+    return this.creating()
       ? { label: 'Novo motorista', text: this.name() }
-      : { label: 'Motorista', text: this.name().split(/\s+/)[0] },
-  );
+      : { label: 'Motorista', text: this.name().split(/\s+/)[0] };
+  });
 }

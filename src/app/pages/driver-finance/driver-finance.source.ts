@@ -1,9 +1,10 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { EMPTY, Observable, catchError, expand, map, of, reduce, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isOpenChargeStatus } from '../../utils/rental-charges';
 import { DriverProfileService } from '../../services/driver-profile.service';
+import { ownedErrors } from '../../services/http-errors.context';
 import { RentalChargeDto } from '../../types/rental.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { RIDE_APPS, addDays, daysBetween } from './driver-finance.calc';
@@ -50,20 +51,20 @@ export const DRIVER_FINANCE_LINKS = new InjectionToken<{
  */
 @Injectable({ providedIn: 'root', useFactory: () => inject(HttpDriverFinanceSource) })
 export abstract class DriverFinanceSource {
-  abstract list(filter: LedgerFilter): Observable<LedgerItem[]>;
+  abstract list(filter: LedgerFilter, context?: HttpContext): Observable<LedgerItem[]>;
   /** `true` when the driver has at least one entry of `type`, at any date. */
-  abstract hasAny(type: LedgerType): Observable<boolean>;
+  abstract hasAny(type: LedgerType, context?: HttpContext): Observable<boolean>;
   abstract create(request: LedgerItemRequest): Observable<LedgerItem>;
   abstract update(id: string, request: LedgerItemRequest): Observable<LedgerItem>;
   abstract remove(id: string): Observable<void>;
   /** The goal (null = never configured) and the server's progress against it. */
-  abstract goals(): Observable<DriverGoalsState>;
+  abstract goals(context?: HttpContext): Observable<DriverGoalsState>;
   abstract saveGoals(goals: DriverGoals): Observable<DriverGoalsState>;
   /** The server's aggregates of `from..to` (plus today, goals and the weekdays). */
-  abstract dashboard(from: string, to: string): Observable<DriverDashboardData>;
+  abstract dashboard(from: string, to: string, context?: HttpContext): Observable<DriverDashboardData>;
   /** `month` = `YYYY-MM`. */
   abstract calendar(month: string): Observable<DriverCalendarData>;
-  abstract context(): Observable<DriverFinanceContext>;
+  abstract context(errors?: HttpContext): Observable<DriverFinanceContext>;
 }
 
 const LEDGER = `${environment.apiUrl}/driver/ledger`;
@@ -103,10 +104,10 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
    * `LEDGER_PAGE_SIZE` and lists newest first, so one page would silently drop the oldest
    * days of a long period. Stops at the last page (or `MAX_PAGES`, a guard-rail).
    */
-  list(filter: LedgerFilter): Observable<LedgerItem[]> {
+  list(filter: LedgerFilter, context?: HttpContext): Observable<LedgerItem[]> {
     const page = (index: number) =>
       this.http
-        .get<unknown>(LEDGER, { params: ledgerParams(filter, index, LEDGER_PAGE_SIZE) })
+        .get<unknown>(LEDGER, { params: ledgerParams(filter, index, LEDGER_PAGE_SIZE), context })
         .pipe(map((res) => ({ index, ...toPage(res) })));
     return page(0).pipe(
       expand((p) =>
@@ -121,39 +122,43 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
     );
   }
 
-  hasAny(type: LedgerType): Observable<boolean> {
+  hasAny(type: LedgerType, context?: HttpContext): Observable<boolean> {
     return this.http
-      .get<unknown>(LEDGER, { params: ledgerParams({ type }, 0, 1) })
+      .get<unknown>(LEDGER, { params: ledgerParams({ type }, 0, 1), context })
       .pipe(map((res) => toPage(res).items.length > 0));
   }
 
   create(request: LedgerItemRequest): Observable<LedgerItem> {
-    return this.http.post<unknown>(LEDGER, toWire(request)).pipe(map(itemOrFail));
+    return this.http
+      .post<unknown>(LEDGER, toWire(request), { context: ownedErrors() })
+      .pipe(map(itemOrFail));
   }
 
   update(id: string, request: LedgerItemRequest): Observable<LedgerItem> {
     return this.http
-      .put<unknown>(`${LEDGER}/${encodeURIComponent(id)}`, toWire(request))
+      .put<unknown>(`${LEDGER}/${encodeURIComponent(id)}`, toWire(request), { context: ownedErrors() })
       .pipe(map(itemOrFail));
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${LEDGER}/${encodeURIComponent(id)}`);
+    return this.http.delete<void>(`${LEDGER}/${encodeURIComponent(id)}`, { context: ownedErrors() });
   }
 
-  goals(): Observable<DriverGoalsState> {
-    return this.http.get<unknown>(GOALS).pipe(map(toGoalsState));
+  goals(context?: HttpContext): Observable<DriverGoalsState> {
+    return this.http.get<unknown>(GOALS, { context }).pipe(map(toGoalsState));
   }
 
   saveGoals(goals: DriverGoals): Observable<DriverGoalsState> {
     const body = { dailyGoalCents: goals.dailyGoal, workDaysPerWeek: goals.workDaysPerWeek };
-    return this.http.put<unknown>(GOALS, body).pipe(map(toGoalsState));
+    return this.http
+      .put<unknown>(GOALS, body, { context: ownedErrors() })
+      .pipe(map(toGoalsState));
   }
 
-  dashboard(from: string, to: string): Observable<DriverDashboardData> {
+  dashboard(from: string, to: string, context?: HttpContext): Observable<DriverDashboardData> {
     const params = new HttpParams().set('from', from).set('to', to);
     return this.http
-      .get<unknown>(DASHBOARD, { params })
+      .get<unknown>(DASHBOARD, { params, context })
       .pipe(map((res) => toDashboard(res, from, to)));
   }
 
@@ -166,8 +171,8 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
    * Profile (name, CNH, active rental) + the rental's charges. A failure of the charges
    * read never breaks the dashboard: the rental card just has no "próxima cobrança".
    */
-  context(): Observable<DriverFinanceContext> {
-    return this.profile.get().pipe(
+  context(errors?: HttpContext): Observable<DriverFinanceContext> {
+    return this.profile.get(errors).pipe(
       switchMap((profile) => {
         const base: DriverFinanceContext = {
           firstName: profile.name ? profile.name.trim().split(/\s+/)[0] : null,
@@ -180,6 +185,7 @@ export class HttpDriverFinanceSource extends DriverFinanceSource {
         return this.http
           .get<RentalChargeDto[] | { content?: RentalChargeDto[] }>(
             `${RENTALS}/${encodeURIComponent(rental.rentalId)}/charges`,
+            { context: errors },
           )
           .pipe(
             map((res) => (Array.isArray(res) ? res : (res?.content ?? []))),

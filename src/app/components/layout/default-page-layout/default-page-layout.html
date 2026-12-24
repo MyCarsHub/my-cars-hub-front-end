@@ -28,7 +28,7 @@
 <section class="w-full h-full next:h-auto next:min-h-full px-4 sm:px-6 lg:px-10 next:lg:px-8 pt-[var(--page-top,calc(4.5rem+env(safe-area-inset-top)))] lg:pt-[var(--page-top-lg,2.5rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 lg:pb-10 max-w-8xl mx-auto space-y-6 sm:space-y-8 lg:space-y-10 next:lg:space-y-6 bg-canvas"
     [class.space-y-2!]="dock.head() === 'place' && !greeting()" [class.space-y-4!]="dock.head() && title && (dock.head() !== 'place' || greeting())" [class.space-y-0!]="dock.head() === 'detail' && !title">
     <!-- `--page-header-end`: folga à direita que o shell pede quando o sino divide a linha do título (motorista no celular). Sem ela, 0. -->
-    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4 has-[[data-page-menu]]:flex-row has-[[data-page-menu]]:items-start pr-[var(--page-header-end,0px)] next:md:items-start next:has-[app-back-link]:items-end next:has-[app-back-link]:pr-0">
+    <header appEaseHeight class="flex flex-col md:flex-row md:items-end justify-between gap-4 has-[[data-page-menu]]:flex-row has-[[data-page-menu]]:items-start pr-[var(--page-header-end,0px)] next:md:items-start next:has-[app-back-link]:items-end next:has-[app-back-link]:pr-0">
         <div class="min-w-0" [class.w-full]="dock.head()">
             <!-- Slot opcional ACIMA do titulo (ex.: "‹ Vistorias" na tela de detalhes). Vazio nao ocupa nada. -->
             <ng-content select="[pageBack]"></ng-content>
@@ -66,7 +66,7 @@
              O menu de 3 pontos do detalhe (`data-page-menu`, visual novo) fica na linha do título também no celular. -->
         <ng-content select="[pageActions]"></ng-content>
     </header>
-    <div class="w-full">
+    <div class="w-full" appScreenEntrance>
         <!-- Cobrança da assinatura recusada: aviso com prazo, abaixo do título de toda página (mockup 03). -->
         <app-past-due-banner />
         <ng-content></ng-content>

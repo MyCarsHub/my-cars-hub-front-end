@@ -12,6 +12,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
+import { UiNext } from '../../services/ui-next.service';
 import { AsaasIntegrationService } from './integrations/asaas-integration.service';
 import {
   ASAAS_OPEN_KEY_PARAM,
@@ -150,6 +151,7 @@ export class CompanySettings implements OnInit {
   private readonly layoutStore = inject(LayoutStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly next = inject(UiNext).on;
 
   /**
    * OWNER-only blocks. `PUT /v1/companies/me` exige OWNER no backend, então mostrar o
@@ -183,6 +185,9 @@ export class CompanySettings implements OnInit {
   protected readonly companyInfo = signal<CompanyFullResponse | null>(null);
   /** Failure of the initial GET. */
   protected readonly error = signal<string | null>(null);
+  /** Visual novo: as linhas guardam o lugar enquanto os dados não chegam, para não empurrar os cartões. */
+  protected readonly infoPending = computed(() => this.next() && !this.companyInfo() && !this.error());
+  protected readonly infoLegends = ['Nome da empresa', 'Documento', 'Status da conta'] as const;
   /** Failure of the save that has no single field to attach to. */
   protected readonly saveError = signal<string | null>(null);
   protected readonly saving = signal(false);

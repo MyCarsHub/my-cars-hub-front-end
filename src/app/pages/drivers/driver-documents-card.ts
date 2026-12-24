@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   DocumentsCard,
   DocumentsCardOps,
@@ -27,6 +27,7 @@ import { DRIVER_DOCUMENT_KIND_META, DriverDocumentKind } from '../../types/drive
       [slotDefs]="slotDefs()"
       [ops]="ops"
       description="Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até 10MB cada."
+      (uploadingChange)="uploadingChange.emit($event)"
     />
   `,
 })
@@ -34,6 +35,7 @@ export class DriverDocumentsCard {
   private readonly driverService = inject(DriverService);
 
   readonly driverId = input.required<string>();
+  readonly uploadingChange = output<boolean>();
 
   /**
    * Vem de `DriverResponse.isAppDriver` (FEAT-0034, migration V69).

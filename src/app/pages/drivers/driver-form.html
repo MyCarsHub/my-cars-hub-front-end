@@ -266,7 +266,7 @@
           @if (canAttachDocuments) {
             <ng-container [ngTemplateOutlet]="pendingDocuments" />
           } @else {
-            <app-driver-documents-card id="motorista-card-documentos" [driverId]="editingId()!" [isAppDriver]="stored()?.isAppDriver" />
+            <app-driver-documents-card id="motorista-card-documentos" [driverId]="editingId()!" [isAppDriver]="stored()?.isAppDriver" [inert]="saving()" (uploadingChange)="upload.going.set($event)" />
           }
         </ng-template>
         <ng-template #status><app-driver-status-card [control]="form.controls.status" /></ng-template>
@@ -274,7 +274,7 @@
         <app-driver-form-board
           [parts]="{ name, docType, docValue, rg, nationality, marital, phone, email, cnhNumber, cnhCategory, cnhExpiry, cnhExpired, address, contacts, documents, status, returnLine }"
           [form]="form" [creating]="creating" [saved]="isEdit()" [stored]="stored()" [first]="firstDriver()" [compact]="compact()"
-          [cnhExpired]="licenseExpiredText() !== null" [returnTo]="returnTo" [files]="filesCount()" [saving]="saving()"
+          [cnhExpired]="licenseExpiredText() !== null" [returnTo]="returnTo" [files]="filesCount()" [saving]="saving()" [uploading]="upload.going()"
           (save)="submit()" (cancelled)="firstDriver() ? skipFirst() : cancel()" (moreOpened)="moreDetails.set(true)" />
       } @else {
       @if (creating) {

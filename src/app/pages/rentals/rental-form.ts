@@ -64,6 +64,18 @@ import {
   summarizeChargeSchedule,
   syncServerMarks,
 } from './rental-preflight';
+import {
+  asDay,
+  basisPointsToPercent,
+  endAfterStartValidator,
+  FIRST_PAYMENT_PERIOD_UNIT,
+  firstPaymentNotAfterEndValidator,
+  isPickupOutsidePeriod,
+  isRealDay,
+  percentToBasisPoints,
+  pickupWithinPeriodValidator,
+  toBrDate,
+} from './rental-form-rules';
 import { fromDateTimeLocalInput, toDateTimeLocalInput } from './rental-datetime-input';
 import { isLiveRentalCharge } from './rental-live-charge';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from './open-rental';
@@ -82,6 +94,7 @@ import {
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
 import { RentalService } from './rental.service';
 import { SessionService } from '../../services/session.service';
+import { injectStillHere } from '../../services/still-here';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
@@ -99,6 +112,7 @@ import type { RentalMissing } from '../../types/rental.types';
 import {
   BILLING_FREQUENCY_OPTIONS,
   CreateRentalRequest,
+  RentalResponseDto,
   RENTAL_CHARGE_SYNC_STATE_KEY,
   RentalBillingFrequency,
   RentalLateFineType,
@@ -111,6 +125,7 @@ import {
 import { VehicleListItem } from '../../types/vehicle.types';
 import { DriverListItem } from '../../types/driver.types';
 import { formatPlate } from '../../utils/display-format';
+import { brlFromCents } from '../../utils/fine-display';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
@@ -147,7 +162,7 @@ export class RentalForm implements OnInit {
   private readonly contactGate = inject(CompanyContactGate);
   /** FEAT-0563: o reenvio após o 400 de contato incompleto acontece no máximo uma vez por clique. */
   private contactRetried = false;
-  private readonly draftService = inject(RentalDraftService);
+  protected readonly draftService = inject(RentalDraftService);
   private readonly sessionService = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -155,6 +170,7 @@ export class RentalForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly stillHere = injectStillHere();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** V29: true se a company tem template de contrato — controla default do toggle. */
@@ -275,6 +291,8 @@ export class RentalForm implements OnInit {
    * a nova — e ainda limparia uma seleção que era válida.
    */
   private pickerRequestId = 0;
+  /** A última busca das listas falhou: o visual novo avisa e oferece tentar de novo. */
+  protected readonly pickersFailed = signal(false);
 
   /** Última chave de período efetivamente buscada — evita refetch redundante. */
   private loadedPeriodKey = '';
@@ -344,7 +362,7 @@ export class RentalForm implements OnInit {
    */
   // Valor CRU (com os campos travados): um campo desabilitado na edição continua valendo para
   // as contas da tela (N12 trava período/valor/frequência com o cronograma emitido).
-  private readonly formValue = toSignal(
+  protected readonly formValue = toSignal(
     this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
     { initialValue: this.form.getRawValue() },
   );
@@ -455,7 +473,7 @@ export class RentalForm implements OnInit {
     const cents = this.legacyDailyInterestCents();
     if (!this.isEdit() || cents <= 0) return null;
     if (ptBrMoneyCents(this.formValue()?.lateInterestPercent) !== null) return null;
-    return `Este aluguel foi criado com juros de ${formatBrl(cents)} por dia de atraso, um formato que não é mais aceito. Defina o juros ao mês (%) para substituí-lo.`;
+    return `Este aluguel foi criado com juros de ${brlFromCents(cents)} por dia de atraso, um formato que não é mais aceito. Defina o juros ao mês (%) para substituí-lo.`;
   });
 
   protected readonly scheduleSummary = computed(() => summarizeChargeSchedule(this.chargeSchedule()));
@@ -1073,7 +1091,7 @@ export class RentalForm implements OnInit {
     this.loadError.set(null);
     if (id) {
       this.loading.set(true);
-      this.rentalService.getById(id).pipe(finalize(() => this.loading.set(false))).subscribe({
+      this.fetchRental(id).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: (r) => {
           const lateFineType: RentalLateFineType = r.lateFineType ?? 'PERCENT';
           const lateFineValueInput =
@@ -1165,14 +1183,18 @@ export class RentalForm implements OnInit {
    * volta a aparecer para uma reserva futura. Sem período, o backend mantém o
    * comportamento antigo (qualquer aluguel aberto esconde o registro).
    */
-  private loadPickers(): void {
+  protected loadPickers(): void {
     const currentRentalId = this.editingId();
     const requestId = ++this.pickerRequestId;
     this.loadedPeriodKey = this.periodKey();
+    this.pickersFailed.set(false);
     const availability = {
       availableForRental: true,
       ...(currentRentalId ? { includeCurrentRentalId: currentRentalId } : {}),
       ...this.periodParams(),
+    };
+    const failed = (): void => {
+      if (requestId === this.pickerRequestId) this.pickersFailed.set(true);
     };
     this.vehiclesService
       .list({ size: 500, sort: 'plate_asc', ...availability })
@@ -1183,7 +1205,7 @@ export class RentalForm implements OnInit {
         },
         // Falha de rede não é "frota vazia": zerar a lista aqui apagaria as
         // opções (e a escolha renderizável) por causa de um blip.
-        error: () => {},
+        error: failed,
       });
     this.driverService
       .list({ size: 500, sort: 'name_asc', ...availability })
@@ -1192,7 +1214,7 @@ export class RentalForm implements OnInit {
           if (requestId !== this.pickerRequestId) return;
           this.applyDrivers((res.content ?? []).filter((d) => d.status !== 'SUSPENDED'));
         },
-        error: () => {},
+        error: failed,
       });
   }
 
@@ -1291,8 +1313,7 @@ export class RentalForm implements OnInit {
     }
     this.error.set(null);
     this.revealFirstProblem();
-    // As listas voltam com o `openRental` novo: a opção recusada fica desabilitada, com o motivo, e o
-    // validador do campo mantém a mensagem depois de qualquer revalidação.
+    // As listas voltam com o `openRental` novo e desabilitam a opção; o validador mantém a mensagem.
     this.loadPickers();
     return true;
   }
@@ -1342,9 +1363,9 @@ export class RentalForm implements OnInit {
   }
 
   /** Saída intencional do fluxo — o rascunho não deve sobreviver. */
-  private dropDraft(): void {
+  protected dropDraft(clear = this.draftService.clearer()): void {
     this.draftSuspended.set(true);
-    this.draftService.clear();
+    clear();
     this.draftRestored.set(false);
   }
 
@@ -1446,7 +1467,9 @@ export class RentalForm implements OnInit {
     // FEAT-0563: antes de qualquer prévia/cobrança, a locadora precisa ter o contato completo.
     // O aviso deixa o usuário completar SEM sair da tela; o formulário (e o rascunho) ficam intactos.
     this.saving.set(true);
+    const here = this.stillHere();
     this.contactGate.ensureComplete().subscribe((ok) => {
+      if (!here()) return;
       this.saving.set(false);
       if (ok) this.continueCreate();
     });
@@ -1469,25 +1492,45 @@ export class RentalForm implements OnInit {
 
   private updateRental(editingId: string): void {
     this.saving.set(true);
-    const updatePayload = this.buildUpdatePayload();
-    this.rentalService.update(editingId, updatePayload).subscribe({
+    const here = this.stillHere();
+    this.sendUpdate(editingId, this.buildUpdatePayload()).subscribe({
       next: (r) => {
+        if (!here()) return;
         this.notifications.success('Alterações salvas.');
         this.router.navigate(['/alugueis', r.id]);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.saving.set(false);
+        if (this.claimLostAnswer(err)) return;
         if (this.claimPreflightError(err)) return;
         if (this.claimOpenRentalConflict(err)) return;
         if (this.claimFeeBelowChargeError(err)) return;
-        const { formMessage } = this.apiErrors.handleForm(
-          err,
-          this.form,
-          'Não foi possível salvar as alterações.',
-        );
+        const fallback = 'Não foi possível salvar as alterações.';
+        const { formMessage, applied } = this.apiErrors.handleForm(err, this.form, fallback);
+        // Campo travado não muda de valor, então a recusa não sai sozinha: a próxima conferência limpa.
+        const locked = applied.filter((name) => this.form.get(name)?.disabled);
+        this.preflightMarked = new Set([...this.preflightMarked, ...locked]);
         this.error.set(formMessage);
       },
     });
+  }
+
+  /** A leitura, os envios e a resposta que se perdeu: o visual novo troca só estes. */
+  protected fetchRental(id: string): Observable<RentalResponseDto> {
+    return this.rentalService.getById(id);
+  }
+
+  protected sendUpdate(id: string, payload: RentalUpdateRequest): Observable<RentalResponseDto> {
+    return this.rentalService.update(id, payload);
+  }
+
+  protected sendCreate(payload: CreateRentalRequest): Observable<RentalResponseDto> {
+    return this.rentalService.create(payload);
+  }
+
+  protected claimLostAnswer(_err: HttpErrorResponse): boolean {
+    return false;
   }
 
   /** Corpo do PUT a partir do formulário. */
@@ -1665,13 +1708,13 @@ export class RentalForm implements OnInit {
         value:
           summary.uniformPeriodCents === null
             ? 'Valores variam'
-            : formatBrl(summary.uniformPeriodCents),
+            : brlFromCents(summary.uniformPeriodCents),
       });
     }
     const plan = this.pendingCreate?.chargePlan ?? null;
     if (plan?.discount) {
       const d = plan.discount;
-      const each = d.type === 'AMOUNT' ? formatBrl(d.value) : `${(d.value / 100).toLocaleString('pt-BR')}%`;
+      const each = d.type === 'AMOUNT' ? brlFromCents(d.value) : `${(d.value / 100).toLocaleString('pt-BR')}%`;
       rows.push({
         label: 'Desconto',
         // Concordância: a semana é feminina; o dia e o mês, masculinos.
@@ -1700,7 +1743,7 @@ export class RentalForm implements OnInit {
       const total = caucaoSplit.instalments.reduce((acc, i) => acc + i.amountCents, 0);
       rows.push({
         label: 'Caução',
-        value: `${formatBrl(total)} em ${caucaoSplit.instalments.length} partes · ${caucaoSplit.instalments
+        value: `${brlFromCents(total)} em ${caucaoSplit.instalments.length} partes · ${caucaoSplit.instalments
           .map((i) => (toBrDate(i.dueDate) ?? '').slice(0, 5))
           .join(' e ')}`,
       });
@@ -1708,10 +1751,10 @@ export class RentalForm implements OnInit {
       const due = toBrDate(summary.caucao.dueDate) ?? '—';
       rows.push({
         label: 'Caução',
-        value: `${formatBrl(summary.caucao.amountCents)} · vence em ${due}`,
+        value: `${brlFromCents(summary.caucao.amountCents)} · vence em ${due}`,
       });
     }
-    rows.push({ label: 'Total', value: formatBrl(summary.totalCents) });
+    rows.push({ label: 'Total', value: brlFromCents(summary.totalCents) });
     return rows;
   });
 
@@ -1726,14 +1769,17 @@ export class RentalForm implements OnInit {
 
   private requestChargePreview(payload: CreateRentalRequest): void {
     this.previewing.set(true);
+    const here = this.stillHere();
     this.rentalService.chargePreview(payload).subscribe({
       next: (preview) => {
+        if (!here()) return;
         this.previewing.set(false);
         this.pendingCreate = payload;
         this.chargePreview.set(summarizeChargePreview(preview));
         this.chargeConfirmOpen.set(true);
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.previewing.set(false);
         this.failCreate(err, 'Não foi possível conferir as cobranças. Tente novamente.');
       },
@@ -1759,17 +1805,18 @@ export class RentalForm implements OnInit {
   private createRental(payload: CreateRentalRequest): void {
     this.saving.set(true);
     this.error.set(null);
-    this.rentalService.create(payload).subscribe({
+    const here = this.stillHere();
+    // Aluguel criado: o rascunho cumpriu sua função e some, mesmo com a página já fechada.
+    const clearDraft = this.draftService.clearer();
+    this.sendCreate(payload).subscribe({
       next: (r) => {
-        // Aluguel criado: o rascunho cumpriu sua função e some.
-        this.dropDraft();
+        this.dropDraft(clearDraft);
+        if (!here()) return;
         this.chargeConfirmOpen.set(false);
         this.notifications.success('Aluguel criado.');
-        // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe,
-        // então o usuário vai ao detalhe e o aviso viaja junto. Sem falha, a
-        // navegação é a de sempre.
-        // O `state` do onboarding v2 vai sempre: no 1º aluguel da empresa o detalhe mostra o
-        // cartão de caminho completo (OnbUnProxAluguel); nos outros, nada.
+        // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe, então o
+        // usuário vai ao detalhe e o aviso viaja junto. Sem falha, a navegação é a de sempre.
+        // O `state` do onboarding v2 vai sempre: só no 1º aluguel o detalhe mostra o cartão dele.
         const sync = r.chargeSync;
         if (sync && sync.failed > 0) {
           this.router.navigate(['/alugueis', r.id], {
@@ -1780,7 +1827,9 @@ export class RentalForm implements OnInit {
         }
       },
       error: (err: HttpErrorResponse) => {
+        if (!here()) return;
         this.saving.set(false);
+        if (this.claimLostAnswer(err)) return;
         this.failCreate(err, 'Não foi possível criar o aluguel.');
       },
     });
@@ -1805,7 +1854,9 @@ export class RentalForm implements OnInit {
         return;
       }
       this.contactRetried = true;
+      const here = this.stillHere();
       this.contactGate.promptAfterServerRefusal().subscribe((ok) => {
+        if (!here()) return;
         if (ok) this.continueCreate();
         else this.contactRetried = false;
       });
@@ -1839,7 +1890,7 @@ export class RentalForm implements OnInit {
   }
 
   /** Leva o banner ao campo de visão — só se ele estiver fora da tela. */
-  private revealError(): void {
+  protected revealError(): void {
     afterNextRender(
       () => {
         const el = this.formErrorBanner()?.nativeElement;
@@ -1907,50 +1958,6 @@ export class RentalForm implements OnInit {
   }
 }
 
-/** Unidade do período na ajuda da 1ª cobrança ("a cada dia / semana / mês"). */
-const FIRST_PAYMENT_PERIOD_UNIT: Record<RentalBillingFrequency, string> = {
-  DAILY: 'dia',
-  WEEKLY: 'semana',
-  MONTHLY: 'mês',
-};
-
-function formatBrl(cents: number): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
-}
-
-/**
- * A 1ª cobrança não pode vencer depois do fim do aluguel — nenhum período chegaria
- * a ser cobrado. Compara DIA com DIA (strings `yyyy-MM-dd`, sem fuso). Sem uma das
- * duas datas não há o que comparar: quem acusa o vazio é o `required`.
- */
-function firstPaymentNotAfterEndValidator(control: AbstractControl): ValidationErrors | null {
-  const first = asDay(control.value);
-  const end = asDay(control.parent?.get('endDate')?.value);
-  if (!first || !end) return null;
-  return first > end ? { firstPaymentAfterEnd: true } : null;
-}
-
-function endAfterStartValidator(group: AbstractControl): ValidationErrors | null {
-  const start = group.get('startDate')?.value as string;
-  const end = group.get('endDate')?.value as string;
-  if (!start || !end) return null;
-  if (end < start) return { endBeforeStart: true };
-  return null;
-}
-
-/**
- * Espelha a regra do backend: `pickupDate` tem que cair dentro do período do
- * aluguel. Fica no grupo (e não no controle) porque depende de três controles;
- * qualquer `setValue`/`patchValue` em um deles reexecuta o grupo, então a
- * restauração do rascunho — que aplica controle a controle — também é coberta.
- */
-function pickupWithinPeriodValidator(group: AbstractControl): ValidationErrors | null {
-  const start = group.get('startDate')?.value as unknown;
-  const end = group.get('endDate')?.value as unknown;
-  const pickup = group.get('pickupDate')?.value as unknown;
-  return isPickupOutsidePeriod(start, end, pickup) ? { pickupOutsidePeriod: true } : null;
-}
-
 /**
  * Janela pra colapsar a rajada de emissões do `<input type="date">` antes de
  * refazer as buscas dos pickers. Mesmo valor da busca da `rentals-list`.
@@ -1964,61 +1971,4 @@ interface PreflightRun {
   response: RentalPreflightResponse;
   /** `null` = a prévia ainda vem aí: mantém a lista que já estava na tela. */
   schedule: ChargeScheduleRow[] | null;
-}
-
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** `yyyy-MM-dd` normalizado, ou `null` se o valor não for uma data utilizável. */
-function asDay(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length < 10) return null;
-  const day = value.slice(0, 10);
-  return DAY_PATTERN.test(day) ? day : null;
-}
-
-/**
- * Data que existe no calendário, e não só no formato: `DAY_PATTERN` aprova
- * `2026-13-45`, que o backend rejeitaria com 400 no parse. Comparação em UTC
- * pra não deixar o fuso deslocar o dia no round-trip.
- */
-function isRealDay(day: string): boolean {
-  const parsed = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
-}
-
-/** `dd/MM/yyyy` a partir de `yyyy-MM-dd` — sem `Date`, sem surpresa de fuso. */
-function toBrDate(value: unknown): string | null {
-  const day = asDay(value);
-  if (!day) return null;
-  return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
-}
-
-/**
- * Comparação por DIA (a hora da retirada é livre) e INCLUSIVA nas duas pontas:
- * retirada no primeiro e no último dia do período é válida. Cada ponta só
- * restringe se estiver preenchida — período em branco não inventa limite.
- */
-function isPickupOutsidePeriod(start: unknown, end: unknown, pickup: unknown): boolean {
-  const pickupDay = asDay(pickup);
-  if (!pickupDay) return false;
-  const startDay = asDay(start);
-  if (startDay && pickupDay < startDay) return true;
-  const endDay = asDay(end);
-  return !!endDay && pickupDay > endDay;
-}
-
-/**
- * V29 helpers para multa de atraso, agora SÓ do modo percentual.
- * PERCENT no BD é basis-points (200 = 2%); no form pede-se percentagem (2 = 2%).
- * O modo FIXED deixou de passar por aqui: ele é dinheiro mascarado e converte
- * pelo mesmo caminho dos outros campos de valor (`ptBrMoneyCents` /
- * `formatPtBrMoney`), sem multiplicação própria.
- */
-function percentToBasisPoints(input: number): number {
-  if (!Number.isFinite(input) || input <= 0) return 0;
-  return Math.round(input * 100); // 2 → 200
-}
-
-function basisPointsToPercent(stored: number | null): number {
-  if (stored == null || stored === 0) return 0;
-  return stored / 100; // 200 → 2
 }

@@ -34,3 +34,14 @@ describe('OnboardingPathBar (variant onboarding)', () => {
     expect(segments.filter((s) => s.className.includes('bg-primary-500'))).toHaveLength(2);
   });
 });
+
+describe('OnboardingPathBar (variant card)', () => {
+  /* jsdom keeps the rules but does not resolve the cascade of `:host`, so this pins the rule itself. */
+  it('the card never writes the segment colour: it would beat the done and current ones', () => {
+    TestBed.createComponent(OnboardingPathBar);
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent ?? '').join('\n');
+    const card = css.match(/[^}]*ob-bar--card[^{]*\bi\b[^{]*\{[^}]*\}/g) ?? [];
+    expect(card).toHaveLength(1);
+    expect(card[0]).not.toContain('background');
+  });
+});

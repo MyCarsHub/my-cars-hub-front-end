@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import {
   DocumentsCard,
   DocumentsCardOps,
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
+import { ownedErrors } from '../../services/http-errors.context';
 import { MaintenancesService } from '../../services/maintenances.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   MAINTENANCE_DOCUMENT_KIND_META,
   MaintenanceDocumentKind,
@@ -30,43 +32,54 @@ import {
   imports: [DocumentsCard],
   template: `
     <app-documents-card
-      title="Documentos anexados"
+      [title]="next() ? title() : 'Documentos anexados'"
       [slotDefs]="slotDefs"
       [ops]="ops"
-      description="Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada."
+      [showProgress]="!next()"
+      (uploadingChange)="uploadingChange.emit($event)"
+      [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada.'"
     />
   `,
 })
 export class MaintenanceDocumentsCard {
+  protected readonly next = inject(UiNext).on;
   private readonly maintenancesService = inject(MaintenancesService);
 
   readonly maintenanceId = input.required<string>();
+  /** O título no visual novo: "Documentos" no detalhe, "Comprovantes" na edição. */
+  readonly title = input('Documentos');
+  readonly uploadingChange = output<boolean>();
 
   /** Dois tipos, SEM PORTÃO — lista constante. */
   protected readonly slotDefs: DocumentSlotDef[] = [
     {
       kind: 'NOTA_FISCAL',
       label: MAINTENANCE_DOCUMENT_KIND_META['NOTA_FISCAL'],
-      hint: 'Uma por manutenção. Para mais notas, registre manutenções por evento.',
+      hint: this.next()
+        ? 'Uma por manutenção.'
+        : 'Uma por manutenção. Para mais notas, registre manutenções por evento.',
       required: true,
+      missingNote: 'Falta anexar',
     },
     {
       kind: 'OTHER',
       label: MAINTENANCE_DOCUMENT_KIND_META['OTHER'],
-      hint: 'Qualquer outro arquivo da manutenção.',
+      hint: this.next() ? '' : 'Qualquer outro arquivo da manutenção.',
       required: false,
     },
   ];
 
   protected readonly ops: DocumentsCardOps = {
+    ownsErrors: true,
     list: () => this.maintenancesService.listDocuments(this.maintenanceId()),
     upload: (kind, file) =>
       this.maintenancesService.uploadDocument(
         this.maintenanceId(),
         kind as MaintenanceDocumentKind,
         file,
+        ownedErrors(),
       ),
-    remove: (doc) => this.maintenancesService.deleteDocument(this.maintenanceId(), doc.id),
+    remove: (doc) => this.maintenancesService.deleteDocument(this.maintenanceId(), doc.id, ownedErrors()),
     signedUrl: (doc) => this.maintenancesService.documentSignedUrl(this.maintenanceId(), doc.id),
   };
 }

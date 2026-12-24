@@ -165,7 +165,7 @@ describe('MaintenanceDetail — concluir e cancelar', () => {
     fixture.detectChanges();
 
     expect(concludeSpy).toHaveBeenCalledTimes(1);
-    expect(concludeSpy).toHaveBeenCalledWith('mnt-1', { hodometerReading: 78000 });
+    expect(concludeSpy).toHaveBeenCalledWith('mnt-1', { hodometerReading: 78000 }, expect.anything());
     expect(successSpy).toHaveBeenCalledWith('Manutenção concluída.');
     // Permanece na tela, agora sem as ações de transição.
     expect(buttonByText(fixture, 'Concluir')).toHaveLength(0);
@@ -255,7 +255,7 @@ describe('MaintenanceDetail — concluir e cancelar', () => {
     fixture.detectChanges();
 
     expect(cancelSpy).toHaveBeenCalledTimes(1);
-    expect(cancelSpy).toHaveBeenCalledWith('mnt-1');
+    expect(cancelSpy).toHaveBeenCalledWith('mnt-1', expect.anything());
     expect(successSpy).toHaveBeenCalledWith('Manutenção cancelada.');
   });
 });

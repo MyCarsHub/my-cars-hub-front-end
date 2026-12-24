@@ -85,8 +85,18 @@ export class RentalDraftService {
   }
 
   clear(): void {
+    this.clearer()();
+  }
+
+  /**
+   * Para um envio: apaga o rascunho de quem enviou, e não o de quem está na tela quando a resposta
+   * chega. Trocar de empresa ou de conta no meio não custa o rascunho da outra.
+   */
+  clearer(): () => void {
     const scope = this.scope();
-    if (!scope) return;
-    this.session.removeItem(scope.key);
+    const { clears } = this.session;
+    return () => {
+      if (scope && this.session.clears === clears) this.session.removeItem(scope.key);
+    };
   }
 }

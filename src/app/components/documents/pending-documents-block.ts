@@ -40,6 +40,8 @@ export interface PendingSlotView {
   files: PendingFileView[];
   /** Algum arquivo do tipo já subiu — o slot não aceita nem substituição. */
   sent: boolean;
+  /** Ninguém deve este tipo, e o que dizer no lugar de "Falta enviar" (visual novo). */
+  optionalNote?: string;
 }
 
 /**
@@ -134,13 +136,13 @@ export class PendingDocumentsBlock {
   protected tileState(slot: PendingSlotView): AttachmentState {
     if (slot.sent) return 'sent';
     if (slot.files.length > 0) return 'filled';
-    return slot.kind === 'OTHER' ? 'optional' : 'missing';
+    return slot.kind === 'OTHER' || slot.optionalNote ? 'optional' : 'missing';
   }
 
   protected tileNote(slot: PendingSlotView): string {
     if (slot.sent) return 'Enviado';
     if (slot.files.length > 0) return slot.files[0].name;
-    return slot.kind === 'OTHER' ? 'Opcional' : 'Falta enviar';
+    return slot.optionalNote ?? (slot.kind === 'OTHER' ? 'Opcional' : 'Falta enviar');
   }
 
   protected slotAriaLabel(slot: PendingSlotView): string {
