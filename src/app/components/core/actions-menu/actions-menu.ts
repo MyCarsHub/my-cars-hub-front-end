@@ -17,6 +17,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import { ClickOutsideDirective } from '../../../utils/directives/click-outside.directive';
 import { BottomSheet } from '../bottom-sheet/bottom-sheet';
 import { DockStore } from '../dock/dock.store';
+import { PopupMotion } from '../popup-motion/popup-motion';
 import { MENU_BESIDE, MENU_IN_SHEET, MENU_TODAY } from './menu-look';
 import { MENU_START, placeMenu } from './menu-position';
 
@@ -66,9 +67,10 @@ const ITEM = '[role="menuitem"]';
 @Component({
   selector: 'app-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, ClickOutsideDirective, NgTemplateOutlet],
+  imports: [BottomSheet, ClickOutsideDirective, NgTemplateOutlet, PopupMotion],
   templateUrl: './actions-menu.html',
   // `pop` (opt-in): o painel cresce a partir do canto do gatilho, estilo iOS. Só transform/opacity.
+  // No visual novo quem move é o `appPopupMotion`: nasce do botão, também virado para cima, e volta.
   styles: `
     .menu-pop {
       transform-origin: top right;
