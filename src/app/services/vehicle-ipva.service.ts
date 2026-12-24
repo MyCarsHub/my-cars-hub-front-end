@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -32,10 +32,12 @@ export class VehicleIpvaService {
     vehicleId: string,
     year: number,
     payload: GenerateIpvaInstallmentsRequest,
+    context?: HttpContext,
   ): Observable<IpvaYear> {
     return this.http.post<IpvaYear>(
       `${this.base(vehicleId)}/${year}/installments/generate`,
       payload,
+      { context },
     );
   }
 

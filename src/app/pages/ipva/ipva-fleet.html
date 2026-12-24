@@ -1,3 +1,6 @@
+@if (newLook()) {
+<app-fleet-ipva />
+} @else {
 <app-default-page-layout
   title="IPVA"
   description="O IPVA da frota por ano: quanto custa, quanto já foi pago e o que vence."
@@ -287,74 +290,6 @@
 </app-default-page-layout>
 
 @if (sheetOpen()) {
-  <app-bottom-sheet
-    [title]="sheetTitle()"
-    [subtitle]="sheetSubtitle()"
-    [busy]="saving()"
-    (closed)="onSheetClosed()"
-  >
-    <div class="pb-2" [attr.data-sheet-step]="step()">
-      @if (step() === 'pick') {
-        <app-vehicle-picker
-          [filter]="pickerFilter()"
-          [emptyText]="'Todos os veículos já têm IPVA em ' + year() + '.'"
-          (picked)="pick($event)"
-        />
-      } @else {
-        <div class="space-y-4 enter-up">
-          @if (sheetError(); as failure) {
-            <app-alert-banner variant="error" [message]="failure" />
-          }
-          <form [formGroup]="generateForm" (ngSubmit)="submitGenerate()" id="ipva-fleet-form" class="space-y-4" novalidate>
-            <app-form-field label="Valor total do IPVA (R$)" controlId="ipva-fleet-total" [required]="true"
-                            [control]="generateForm.controls.totalReais" [messages]="moneyMessages">
-              <input appFieldControl type="text" inputmode="decimal" autocomplete="off" placeholder="1.200,00"
-                     formControlName="totalReais" (input)="onMoneyInput($event)"
-                     class="w-full px-4 py-3 rounded-xl border border-edge-field bg-surface text-fg
-                            placeholder:text-fg-faint text-base tabular-nums min-h-[48px]
-                            focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-            </app-form-field>
-            <div class="grid grid-cols-2 gap-3">
-              <app-form-field label="Parcelas" controlId="ipva-fleet-count" [required]="true"
-                              [control]="generateForm.controls.installments" [messages]="countMessages"
-                              [hint]="'De 1 a ' + maxInstallments">
-                <input appFieldControl type="number" inputmode="numeric" min="1" [max]="maxInstallments" step="1"
-                       formControlName="installments"
-                       class="w-full px-4 py-3 rounded-xl border border-edge-field bg-surface text-fg
-                              placeholder:text-fg-faint text-base tabular-nums min-h-[48px]
-                              focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-              </app-form-field>
-              <app-form-field label="1º vencimento" controlId="ipva-fleet-first-due" [required]="true"
-                              [control]="generateForm.controls.firstDueDate" [messages]="dateMessages">
-                <input appFieldControl type="date" formControlName="firstDueDate"
-                       class="w-full px-3 py-3 rounded-xl border border-edge-field bg-surface text-fg
-                              placeholder:text-fg-faint text-base min-h-[48px]
-                              focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-              </app-form-field>
-            </div>
-            @if (generatePreview(); as preview) {
-              <p class="m-0 rounded-xl bg-surface-sunken px-4 py-3 text-sm text-fg-soft tabular-nums"
-                 aria-live="polite" data-testid="ipva-preview">{{ preview }}</p>
-            }
-          </form>
-        </div>
-      }
-    </div>
-
-    @if (step() === 'generate') {
-      <div sheetFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-        <button type="button" (click)="backToPick()" [disabled]="saving()" data-testid="sheet-back"
-                class="press w-full sm:w-auto px-5 py-2.5 rounded-xl text-base font-semibold text-fg-soft
-                       hover:bg-surface-sunken min-h-[48px] disabled:opacity-60">
-          Trocar veículo
-        </button>
-        <button type="submit" form="ipva-fleet-form" data-testid="sheet-submit" [disabled]="saving()"
-                class="press w-full sm:w-auto px-6 py-2.5 rounded-xl text-white text-base font-semibold
-                       bg-primary-500 hover:bg-primary-700 shadow-sm min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2">
-          {{ saving() ? 'Salvando…' : 'Gerar parcelas' }}
-        </button>
-      </div>
-    }
-  </app-bottom-sheet>
+  <app-add-ipva-sheet [year]="year()" (added)="reloadAll()" (closed)="sheetOpen.set(false)" />
+}
 }

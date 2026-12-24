@@ -1,0 +1,61 @@
+<app-default-page-layout title="IPVA" [description]="subtitle()">
+  @if (dock.head() === 'place') {
+    <p pageSubtitle class="mt-1 text-base text-fg-muted">{{ subtitle() }}</p>
+  }
+  <app-list-create pageActions label="Novo IPVA" (pressed)="adding.set(true)" />
+
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-list-toolbar
+      searchLabel="Buscar por placa, marca ou modelo"
+      searchPlaceholder="Placa ou modelo"
+      [searchDebounce]="300"
+      [query]="query()"
+      (queryChange)="onQuery($event)"
+      [statusOptions]="tabs()"
+      [status]="status()"
+      (statusChange)="onTab($event)"
+      [filtersActive]="filtered()"
+      (clearFilters)="clearFilters()"
+      [resultCount]="filtered() && !loading() && !error() ? total() : null"
+      [resultNoun]="noun"
+    >
+      <app-period-stepper
+        listPeriod
+        pill
+        [title]="'' + year()"
+        [swapKey]="'' + year()"
+        [canPrev]="canPrev()"
+        [canNext]="canNext()"
+        [canGoCurrent]="false"
+        [direction]="direction()"
+        (prev)="step(-1)"
+        (next)="step(1)"
+      />
+      <app-list-kpis
+        listSummary
+        ariaLabel="Resumo do IPVA do ano"
+        [cards]="cards()"
+        [loading]="totals.loading()"
+      />
+    </app-list-toolbar>
+
+    <app-ipva-records
+      [rows]="rows()"
+      [emptyText]="'Nenhum IPVA lançado em ' + year() + '.'"
+      [loading]="loading()"
+      [error]="error()"
+      [filtered]="filtered()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="total()"
+      (create)="adding.set(true)"
+      (pageChange)="reload($event)"
+      (retry)="retry()"
+      (clearFilters)="clearFilters()"
+    />
+  </div>
+</app-default-page-layout>
+
+@if (adding()) {
+  <app-add-ipva-sheet [year]="year()" (added)="added()" (closed)="adding.set(false)" />
+}

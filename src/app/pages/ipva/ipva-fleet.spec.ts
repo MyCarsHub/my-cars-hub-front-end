@@ -190,7 +190,7 @@ describe('IpvaFleet', () => {
       totalCents: 100_000,
       installments: 3,
       firstDueDate: `${YEAR}-12-10`,
-    });
+    }, expect.anything());
     // Depois de gerar, topo e lista são relidos.
     expect(fleet.ipvaSummary).toHaveBeenCalledTimes(2);
   });
