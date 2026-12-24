@@ -241,7 +241,7 @@
       <div #accountMenu appPopupMotion="popup" [popupFrom]="accountKebab" role="menu" aria-label="Conta" appClickOutside (appClickOutside)="onAccountMenuOutside($event)"
         (keydown)="onAccountMenuKeydown($event)"
         class="account-menu absolute right-0 bottom-full z-10 mb-1 w-[210px] rounded-2xl bg-surface-sunken p-1.5 shadow-xl flex flex-col
-               dark:border dark:border-edge">
+               dark:border dark:border-edge next:dark:bg-sheet next:dark:border-sheet-edge">
         @for (item of accountItems(); track trackByKey($index, item)) {
         <a role="menuitem" [routerLink]="item.route" (click)="onAccountItem()"
           class="min-h-11 flex items-center gap-3 px-3 rounded-xl text-[15px] text-fg-body hover:bg-surface-strong dark:hover:bg-transparent dark:hover:text-fg-strong
