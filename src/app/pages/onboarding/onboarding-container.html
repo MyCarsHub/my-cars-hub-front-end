@@ -1,5 +1,6 @@
 <!-- Full-screen backdrop -->
-<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4 next:items-stretch next:bg-canvas next:p-0 next:backdrop-blur-none" @backdropFade role="presentation"> <!-- gate-ok: fe-handmade-overlay existing onboarding window, not a new overlay -->
+<div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4" @backdropFade
+  role="presentation">
   <!-- Card -->
   <div class="onboarding-card bg-surface rounded-2xl w-full max-w-[500px] max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col shadow-2xl next:h-full next:max-h-full next:max-w-none next:rounded-none next:bg-canvas next:shadow-none"
     @cardEnter role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
