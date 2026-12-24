@@ -46,6 +46,11 @@ describe('RentalCreate no visual novo', () => {
     chargePreview: vi.fn(() => of(PREVIEW)),
     create: vi.fn(() => answer()),
   };
+  /** Com a resposta dada, um toque na cena leva ao resultado. */
+  async function skipScene(): Promise<void> {
+    find('sending-skip')?.click();
+    await settle();
+  }
   const page = (): Page => fixture.componentInstance as unknown as Page;
   const find = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
   const button = (text: string): HTMLButtonElement =>
@@ -125,8 +130,8 @@ describe('RentalCreate no visual novo', () => {
     expect(find('caucao-full')?.textContent).toContain('Tudo em uma cobrança só.');
   });
 
-  it('criando, a barra corre; antes não existe', async () => {
-    answer = () => NEVER;
+  it('enquanto a pergunta da locadora não responde, a barra corre no Confira; antes não existe', async () => {
+    gate = () => NEVER;
     await open(true);
     page().create();
     await settle();
@@ -167,6 +172,7 @@ describe('RentalCreate no visual novo', () => {
     await settle();
     page().confirmCreate();
     await settle();
+    await skipScene();
     const text = find('created-sheet')?.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(text).toContain('Joana retira o TST');
     expect(text).toContain('A cobrança sai sozinha');
@@ -183,6 +189,7 @@ describe('RentalCreate no visual novo', () => {
     await settle();
     page().confirmCreate();
     await settle();
+    await skipScene();
     expect(find('created-sheet')?.textContent).toContain('1 cobrança não saiu');
     expect(find('created-sheet')?.textContent).not.toContain('sai sozinha');
   });
@@ -230,6 +237,7 @@ describe('RentalCreate no visual novo', () => {
     await open(true);
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await createIt();
+    await skipScene();
     button('Abrir o aluguel').click(); // a tela do aluguel ainda está carregando
     await settle();
     expect(words('create-submit')).toBe('Abrir o aluguel');
@@ -355,6 +363,7 @@ describe('RentalCreate no visual novo', () => {
     await open(true);
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await createIt();
+    await skipScene();
     button('Abrir o aluguel').click();
     expect(go).toHaveBeenCalledWith(['/alugueis', 'ren-1'], { state: { onboardingNextStep: true } });
   });
@@ -403,5 +412,79 @@ describe('RentalCreate no visual novo', () => {
     await settle();
     expect(find('confirm-say')!.closest('footer')).not.toBeNull();
     expect(find('confirm-create')!.hasAttribute('appButton')).toBe(true);
+  });
+
+  describe('a cena "Criando o aluguel"', () => {
+    const checks = (): number => document.querySelectorAll('[data-testid="sending-step"][data-done="true"]').length;
+    const percent = (): number => Number(find('sending-percent')?.textContent ?? '-1');
+    const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+    it('substitui o Confira enquanto o POST está em voo, com o que a pessoa escolheu', async () => {
+      answer = () => NEVER;
+      await open(true);
+      await createIt();
+      expect(find('confirm-sheet')).toBeNull();
+      expect(words('sending-scene')).toContain('Criando o aluguel de Joana');
+      expect(words('sending-scene')).toContain('Separar o carro');
+      expect(words('sending-scene')).toContain('Preparar as cobranças');
+      // `contractSource` MANUAL: este aluguel não gera contrato.
+      expect(words('sending-scene')).not.toContain('Montar o contrato');
+      expect(rentals.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem resposta não há 100, nem o último certo, nem pular, nem fechar', async () => {
+      answer = () => NEVER;
+      await open(true);
+      await createIt();
+      await wait(1800);
+      await settle();
+      expect(percent()).toBeGreaterThan(40);
+      expect(percent()).toBeLessThan(100);
+      expect(checks()).toBe(1);
+      expect(find('sending-skip')).toBeNull();
+      expect(find('bottom-sheet-close')).toBeNull();
+      expect(document.body.textContent).not.toContain('Aluguel criado');
+    });
+
+    it('a resposta chega: a cena termina sozinha no resultado', async () => {
+      const server = new Subject<{ id: string; chargeSync: null }>();
+      answer = () => server;
+      await open(true);
+      await createIt();
+      server.next({ id: 'ren-1', chargeSync: null });
+      await settle();
+      expect(words('created-sheet')).not.toContain('Abrir o aluguel');
+      await wait(2900);
+      await settle();
+      expect(words('created-sheet')).toContain('Abrir o aluguel');
+      expect(words('created-sheet')).toContain('Joana retira o TST');
+      expect(rentals.create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[0, 'offline-sheet'], [500, 'blocked-sheet'], [422, 'blocked-sheet']])(
+      'erro %s: a cena some sem certo e sem sucesso, e o aviso é o de hoje',
+      async (status, sheet) => {
+        const server = new Subject<never>();
+        answer = () => server;
+        await open(true);
+        await createIt();
+        await wait(900);
+        server.error(new HttpErrorResponse({ status }));
+        await settle();
+        expect(find('sending-scene')).toBeNull();
+        expect(checks()).toBe(0);
+        expect(find(sheet)).not.toBeNull();
+        expect(find('created-sheet')).toBeNull();
+        expect(document.body.textContent).not.toContain('Aluguel criado');
+      },
+    );
+
+    it('com a chave desligada a cena não existe', async () => {
+      answer = () => NEVER;
+      await open(false);
+      await createIt();
+      expect(find('sending-scene')).toBeNull();
+      expect(find('confirm-sheet')).not.toBeNull();
+    });
   });
 });

@@ -13,8 +13,16 @@ const HEIGHT = 600;
 /** Mais que qualquer mola daqui. */
 const SETTLED_MS = 2000;
 
+/** A folha dentro de outro componente, que sai junto com ela. */
 @Component({
+  selector: 'app-wrapped-sheet',
   imports: [BottomSheet],
+  template: `<app-bottom-sheet title="Embrulhada"><button type="button">x</button></app-bottom-sheet>`,
+})
+class WrappedSheet {}
+
+@Component({
+  imports: [BottomSheet, WrappedSheet],
   // O `app-shell` aqui é só a moldura que recua; o componente inteiro traria o app junto.
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
@@ -40,11 +48,15 @@ const SETTLED_MS = 2000;
         <button type="button" id="b">b</button>
       </app-bottom-sheet>
     }
+    @if (loose()) { <app-wrapped-sheet /> }
+    <div data-sheet-home>@if (homed()) { <app-wrapped-sheet /> }</div>
   `,
 })
 class Host {
   readonly first = signal(false);
   readonly second = signal(false);
+  readonly loose = signal(false);
+  readonly homed = signal(false);
   readonly busy = signal(false);
   readonly refuses = signal(false);
   readonly shape = signal<SheetShape>('sheet');
@@ -72,11 +84,11 @@ describe('BottomSheet no visual novo', () => {
     vi.advanceTimersByTime(ms);
     fixture.detectChanges();
   };
-  const show = (which: 'first' | 'second'): void => {
+  const show = (which: 'first' | 'second' | 'loose' | 'homed'): void => {
     host[which].set(true);
     fixture.detectChanges();
   };
-  const open = (which: 'first' | 'second' = 'first'): void => {
+  const open = (which: 'first' | 'second' | 'loose' | 'homed' = 'first'): void => {
     show(which);
     wait(SETTLED_MS);
   };
@@ -337,6 +349,21 @@ describe('BottomSheet no visual novo', () => {
     wait(SETTLED_MS);
     expect($('[inert]')).toBeNull();
     expect(host.closed).toBe(0);
+  });
+
+  it('dentro de outro componente, só sai como fantasma quem marcou `data-sheet-home`', () => {
+    open('loose');
+    host.loose.set(false);
+    fixture.detectChanges();
+    expect($('[inert]')).toBeNull();
+
+    open('homed');
+    host.homed.set(false);
+    fixture.detectChanges();
+    // Volta dentro de uma cópia vazia do pai: é nele que o estilo de `:host` se prende.
+    expect($('[data-sheet-home] > app-wrapped-sheet > [inert]').textContent).toContain('Embrulhada');
+    wait(SETTLED_MS);
+    expect($('[data-sheet-home]').children).toHaveLength(0);
   });
 
   it('dispensada, a folha não aceita mais toque; recusado o fechamento, volta a aceitar', () => {

@@ -59,6 +59,11 @@ const TONE: Record<ResultTone, Record<'top' | 'text' | 'disc' | 'ring' | 'check'
   imports: [CarImage, Icon, Initials, VehicleThumb],
   // O cartão que sobe não aumenta o que a folha rola, e só some atrás das ações.
   host: { class: 'flex grow flex-col overflow-clip' },
+  styles: `
+    /* Um quadro: o carro de antes está parado em cima deste, igual, até sair. */
+    .park-in { animation: park-in 1ms linear 450ms backwards; }
+    @keyframes park-in { from { opacity: 0; } }
+  `,
   template: `
     <header
       [class]="look().text"
@@ -68,7 +73,7 @@ const TONE: Record<ResultTone, Record<'top' | 'text' | 'disc' | 'ring' | 'check'
       <span
         class="absolute inset-0 -z-10"
         [class]="look().top"
-        [class.drop-in]="playing()"
+        [class.drop-in]="playing() && !carParked()"
         aria-hidden="true"
         data-testid="result-colour"
       ></span>
@@ -173,7 +178,8 @@ const TONE: Record<ResultTone, Record<'top' | 'text' | 'disc' | 'ring' | 'check'
           tone="light"
           sizes="448px"
           class="pointer-events-none absolute -right-6 bottom-0 hidden w-md [--enter-at:260ms] md:block lg:w-139"
-          [class.drive-in]="playing()"
+          [class.drive-in]="playing() && !carParked()"
+          [class.park-in]="playing() && carParked()"
         />
       }
     </header>
@@ -235,6 +241,8 @@ export class ResultSuccess {
   /** De quem é o acontecimento: as iniciais no retrato. */
   readonly person = input('');
   readonly car = input(false, { transform: booleanAttribute });
+  /** O carro já estava neste lugar: só aparece, quando o de antes sai. */
+  readonly carParked = input(false);
   readonly stepsTitle = input('');
   readonly steps = input<readonly ResultStep[]>([]);
 
