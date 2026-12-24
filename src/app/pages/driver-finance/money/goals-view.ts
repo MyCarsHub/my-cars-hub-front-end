@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
 import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
@@ -25,7 +26,9 @@ export interface GoalsViewData {
   readonly days: number;
   readonly dailyError: string | null;
   readonly saving: boolean;
-  readonly saveError: boolean;
+  readonly saveError: string | null;
+  /** The save got no answer: offer to check. */
+  readonly lost: boolean;
   readonly preview: { readonly week: string; readonly month: string };
 }
 
@@ -35,6 +38,7 @@ export interface GoalsViewData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AlertBanner,
+    BannerInView,
     Button,
     DayBars,
     DefaultPageLayout,
@@ -61,6 +65,7 @@ export class GoalsView {
   readonly daily = output<Event>();
   readonly days = output<number>();
   readonly save = output<void>();
+  readonly check = output<void>();
   readonly retry = output<void>();
 
   protected readonly dayOptions = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
@@ -72,9 +77,16 @@ export class GoalsView {
   /** The seven days in equal parts on one line; under 380px, two lines keep 44px of touch. */
   protected readonly dayGrid =
     'block [&>[role=radiogroup]]:grid! max-sm:-mx-2 [&>[role=radiogroup]]:max-w-120 [&>[role=radiogroup]]:gap-1! ' +
-    '[&>[role=radiogroup]]:grid-cols-4! min-[380px]:[&>[role=radiogroup]]:grid-cols-7! [&_button]:justify-center [&_button]:px-0!';
+    '[&>[role=radiogroup]]:grid-cols-4! min-[380px]:[&>[role=radiogroup]]:grid-cols-7! [&_button]:justify-center [&_button]:px-0! ' +
+    '[&_[aria-checked=false]]:bg-surface-strong! [&_[aria-checked=false]]:text-fg!';
 
   protected readonly hero = computed(() => goalHero(this.view().goals));
+  /** 44px, as drawn, where the amount fits beside the ring; it never breaks nor leaves the card. */
+  protected readonly heroSize = computed(() =>
+    this.hero().value.length <= 8
+      ? 'text-4xl/11 @[19.5rem]:text-[2.75rem]/13'
+      : 'text-3xl/10 @[18rem]:text-4xl/11 @[25rem]:text-[2.75rem]/13',
+  );
   protected readonly cards = computed(() => goalCards(this.view().goals));
   protected readonly weeks = computed(() => goalWeekBars(this.view().goals));
   protected readonly closed = computed(() => goalWeeks(this.view().goals));

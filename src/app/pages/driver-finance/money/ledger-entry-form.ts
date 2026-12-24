@@ -51,7 +51,7 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
     SegmentedTabs,
   ],
   template: `
-    @if (mounted()) {
+    @for (opening of sheets(); track opening) {
       <app-bottom-sheet size="lg" [title]="title()" [busy]="entry.busy()" (closed)="gone()">
         @if (entry.editing()) {
           <div sheetTools class="contents">
@@ -244,11 +244,14 @@ import { type DetailField, LedgerEntryState, odometerHint } from '../ledger-entr
 })
 export class LedgerEntryForm {
   protected readonly entry = inject(LedgerEntryState);
-  readonly lastOdometer = input<number | null>(null);
+  readonly lastOdometer = input<number | null | undefined>(null);
 
   protected readonly sheet = viewChild(BottomSheet);
-  /** The sheet outlives `entry.open` by its way out. */
-  protected readonly mounted = signal(false);
+  /**
+   * None or one: the opening on screen. It outlives `entry.open` by its way out, and an opening
+   * asked for meanwhile takes its place with a sheet of its own.
+   */
+  protected readonly sheets = signal<readonly number[]>([]);
 
   protected readonly types: readonly { value: LedgerType; label: string; testId: string }[] = [
     { value: 'INCOME', label: 'Ganho', testId: 'entry-INCOME' },
@@ -288,8 +291,9 @@ export class LedgerEntryForm {
   constructor() {
     effect(() => {
       const open = this.entry.open();
+      const opening = this.entry.opening();
       untracked(() => {
-        if (open) this.mounted.set(true);
+        if (open) this.sheets.set([opening]);
         else this.sheet()?.requestClose(true);
       });
     });
@@ -301,7 +305,7 @@ export class LedgerEntryForm {
   }
 
   protected gone(): void {
-    this.mounted.set(false);
-    this.entry.open.set(false);
+    this.sheets.set([]);
+    this.entry.close();
   }
 }

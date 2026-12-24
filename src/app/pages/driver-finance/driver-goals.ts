@@ -11,23 +11,30 @@ import {
 import { DockStore } from '../../components/core/dock/dock.store';
 import { PageTop } from '../../components/layout/page-top/page-top';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../components/alert-banner/banner-in-view';
+import { ownedErrors } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
+import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
 import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { brl, brl0, ddmm, goalTargets } from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import { DriverFinanceSource } from './driver-finance.source';
-import { DriverGoalsState, GoalProgress, LoadState } from './driver-finance.types';
+import { DriverGoals, DriverGoalsState, GoalProgress, LoadState } from './driver-finance.types';
 import * as ui from './driver-finance.ui';
 import { ArrowSelect } from './arrow-select';
 import { GoalsView, type GoalsViewData } from './money/goals-view';
 import { UiNext } from '../../services/ui-next.service';
-import { injectStillHere } from '../../services/still-here';
 
 /** The server's ceiling (`DriverGoalsRequestDto`): R$ 99.999,00 per day. */
 const MAX_DAILY_GOAL_CENTS = 9_999_900;
+
+const GOALS_WORDS: WriteWords = {
+  maybe: 'As metas podem ter sido salvas.',
+  refused: 'Não foi possível salvar. Tente novamente.',
+};
 
 /**
  * Metas — progress of today, the week and the month against the goal, the form that
@@ -38,7 +45,7 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
 @Component({
   selector: 'app-driver-goals',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, ArrowSelect, GoalsView, PageTop],
+  imports: [AlertBanner, ArrowSelect, BannerInView, GoalsView, PageTop],
   providers: [DriverFinanceClock],
   host: { class: 'block' },
   template: `
@@ -48,6 +55,7 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
         (daily)="onDaily($event)"
         (days)="selectDays($event)"
         (save)="save()"
+        (check)="check()"
         (retry)="load()"
       />
     } @else {
@@ -137,8 +145,12 @@ const MAX_DAILY_GOAL_CENTS = 9_999_900;
                       <dd class="m-0 text-lg font-semibold tabular-nums text-fg" data-month-goal>{{ preview().month }}</dd>
                     </div>
                   </dl>
-                  @if (saveError()) {
-                    <app-alert-banner variant="error" message="Não foi possível salvar. Tente novamente." />
+                  @if (saveError(); as message) {
+                    <app-alert-banner [appInView]="lost()" variant="error" [message]="message">
+                      @if (lost()) {
+                        <button type="button" data-action="check" (click)="check()" [class]="ui.RETRY">Conferir as metas</button>
+                      }
+                    </app-alert-banner>
                   }
                   <button type="submit" data-action="save" [disabled]="saving()"
                     [class]="ui.BTN_PRIMARY + ' w-full min-h-12 disabled:opacity-60'">Salvar metas</button>
@@ -180,7 +192,7 @@ export class DriverGoalsPage {
   private readonly notify = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly since = injectStillHere();
+  private readonly writes = new RecordWrites();
   protected readonly next = inject(UiNext).on;
 
   protected readonly ui = ui;
@@ -194,7 +206,9 @@ export class DriverGoalsPage {
   protected readonly days = signal(6);
   protected readonly dailyError = signal<string | null>(null);
   protected readonly saving = signal(false);
-  protected readonly saveError = signal(false);
+  protected readonly saveError = signal<string | null>(null);
+  /** The save got no answer: it may have been done, so the page offers to check first. */
+  protected readonly lost = signal(false);
 
   private readonly dailyCents = computed(() => parsePtBrMoneyCents(this.daily().trim()).scaled ?? 0);
 
@@ -212,6 +226,7 @@ export class DriverGoalsPage {
     dailyError: this.dailyError(),
     saving: this.saving(),
     saveError: this.saveError(),
+    lost: this.lost(),
     preview: this.preview(),
   }));
 
@@ -263,12 +278,17 @@ export class DriverGoalsPage {
   /** The read on its way: a newer read or a save takes its place, whatever the order of the answers. */
   private reading?: Subscription;
 
+  /** The day turned over during a save, or the save cut a read: the progress is read after it. */
+  private owed = false;
+
   /** Re-reads the progress; the form follows only if the driver has not touched it. */
   private refreshProgress(): void {
-    if (this.state() !== 'ready' || this.saving()) return;
+    if (this.state() !== 'ready') return;
+    this.owed = this.saving();
+    if (this.owed) return;
     this.reading?.unsubscribe();
     this.reading = this.source
-      .goals()
+      .goals(this.quietRead())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
@@ -292,12 +312,15 @@ export class DriverGoalsPage {
     this.dirty = true;
   }
 
+  /** The new look says a failed read on the page itself, and only there. */
+  private readonly quietRead = () => (this.next() ? ownedErrors() : undefined);
+
   load(): void {
     this.dirty = false;
     this.state.set('loading');
     this.reading?.unsubscribe();
     this.reading = this.source
-      .goals()
+      .goals(this.quietRead())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
@@ -326,25 +349,64 @@ export class DriverGoalsPage {
       this.dailyError.set('Meta acima de R$ 99.999,00 por dia. Confira os zeros.');
       return;
     }
-    const here = this.since();
+    const cut = !!this.reading && !this.reading.closed;
     this.reading?.unsubscribe();
     this.saving.set(true);
-    this.saveError.set(false);
+    this.tell(null);
+    this.sent = { dailyGoal: cents, workDaysPerWeek: this.days() };
     this.source
-      .saveGoals({ dailyGoal: this.dailyCents(), workDaysPerWeek: this.days() })
+      .saveGoals(this.sent)
+      .pipe(
+        this.writes.answer('Metas', GOALS_WORDS),
+        finalize(() => {
+          this.saving.set(false);
+          if (this.owed && !this.destroyRef.destroyed) this.refreshProgress();
+        }),
+      )
+      .subscribe({
+        next: (state) => this.saved(state),
+        error: (err: unknown) => {
+          this.owed ||= cut;
+          this.tell(this.writes.failure(err, GOALS_WORDS, 'Confira antes de repetir.'), isAnswerLost(err));
+        },
+      });
+  }
+
+  /** What the last save asked for: `check()` looks for it in the server. */
+  private sent: DriverGoals | null = null;
+
+  /** The answer of the save got lost: does the server have the goal that was sent? */
+  protected check(): void {
+    if (this.saving()) return;
+    this.reading?.unsubscribe();
+    this.reading = this.source
+      .goals(ownedErrors())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
-          this.saving.set(false);
-          if (!here()) return;
+          const { goal } = state;
+          const same =
+            goal?.dailyGoal === this.sent?.dailyGoal &&
+            goal?.workDaysPerWeek === this.sent?.workDaysPerWeek;
+          if (same) return this.saved(state);
           this.goals.set(state);
-          this.dirty = false;
-          this.notify.success('Metas salvas.');
+          this.tell('As metas não foram salvas. Salve de novo.');
         },
-        error: () => {
-          this.saving.set(false);
-          this.saveError.set(here());
-        },
+        error: () => this.tell(`Não foi possível conferir agora. ${GOALS_WORDS.maybe}`, true),
       });
+  }
+
+  /** What is typed after the save went out stays, still to be saved. */
+  private saved(state: DriverGoalsState): void {
+    this.goals.set(state);
+    this.dirty =
+      this.dailyCents() !== this.sent?.dailyGoal || this.days() !== this.sent?.workDaysPerWeek;
+    this.tell(null);
+    this.notify.success('Metas salvas.');
+  }
+
+  private tell(message: string | null, lost = false): void {
+    this.saveError.set(message);
+    this.lost.set(lost);
   }
 }
