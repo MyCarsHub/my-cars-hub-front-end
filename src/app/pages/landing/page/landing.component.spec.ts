@@ -1,24 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach } from 'vitest';
-import { provideRouter } from '@angular/router';
+import { afterEach, vi } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
 import { LandingComponent } from './landing.component';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
+import { stubIntersectionObserver } from '../intersection-observer.testing';
 
 describe('LandingComponent', () => {
   let fixture: ComponentFixture<LandingComponent>;
+  stubIntersectionObserver();
 
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     await TestBed.configureTestingModule({
       imports: [LandingComponent],
       providers: [provideRouter([])],
@@ -88,6 +78,8 @@ describe('LandingComponent', () => {
     });
 
     it('guarda versão e seção do clique que leva ao login', () => {
+      // Aqui não há rota de login: a navegação de verdade falharia depois do teste acabar.
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       fixture.detectChanges();
       const host: HTMLElement = fixture.nativeElement;
       host.querySelector<HTMLElement>('.lp-b [data-cta="final"] a')!.click();

@@ -1,21 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { LandingSimulatorComponent } from './landing-simulator.component';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
+import { stubIntersectionObserver } from '../../intersection-observer.testing';
 
 describe('LandingSimulatorComponent', () => {
+  stubIntersectionObserver();
+
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     await TestBed.configureTestingModule({
       imports: [LandingSimulatorComponent],
       providers: [provideRouter([])],
