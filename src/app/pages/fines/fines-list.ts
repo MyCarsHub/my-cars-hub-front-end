@@ -11,12 +11,14 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, filter, skip } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, map, skip } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { DockCreate } from '../../components/core/dock/dock.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { everyCar } from '../../components/lists/every-car';
+import { EVERY_PAGE_SIZE, everyPage } from '../../components/lists/every-page';
 import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { ListLoad } from '../../components/lists/list-load';
@@ -362,11 +364,11 @@ export class FinesList implements OnInit {
     // Preload vehicles for denormalization + filter dropdown.
     // No visual novo, com a foto, e sem trocar a lista da página Veículos.
     const cars = this.ui.on()
-      ? this.vehiclesService.list({ size: 500, sort: 'plate_asc', includePhoto: true }, { apart: true })
-      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' });
+      ? everyCar(this.vehiclesService, true)
+      : this.vehiclesService.list({ size: 500, sort: 'plate_asc' }).pipe(map((res) => res.content ?? []));
     cars.pipe(takeUntilDestroyed(this.life)).subscribe({
-      next: (res) => this.vehicles.set(res.content ?? []),
-      error: () => this.vehicles.set([]),
+      next: (more) => this.vehicles.update((all) => [...all, ...more]),
+      error: () => undefined,
     });
     this.list.start();
   }
@@ -487,8 +489,11 @@ export class FinesList implements OnInit {
   private loadDriverNames(): void {
     if (this.driversRequested || !this.items().some((f) => fineDriverId(f))) return;
     this.driversRequested = true;
-    this.driverService.list({ size: 500, sort: 'name_asc' }).subscribe({
-      next: (res) => this.driverNames.set(new Map((res.content ?? []).map((d) => [d.id, d.name]))),
+    const drivers = this.ui.on()
+      ? everyPage((page) => this.driverService.list({ page, size: EVERY_PAGE_SIZE, sort: 'name_asc' }, { apart: true }))
+      : this.driverService.list({ size: 500, sort: 'name_asc' }).pipe(map((res) => res.content ?? []));
+    drivers.pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: (more) => this.driverNames.update((all) => new Map([...all, ...more.map((d) => [d.id, d.name] as const)])),
       // Sem os nomes a coluna mostra "—": não trava nada.
       error: () => (this.driversRequested = false),
     });

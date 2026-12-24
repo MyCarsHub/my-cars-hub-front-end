@@ -3,7 +3,7 @@ import { FineDriverCharge, FineListItem } from '../../types/fine.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/display-format';
 import { FINE_STATUS_META } from '../../utils/status-maps';
-import { isDriverChargeLive } from './responsibility/fine-responsibility';
+import { fineDriverId, isDriverChargeLive } from './responsibility/fine-responsibility';
 
 /**
  * O ⋮ da lista leva ao detalhe já na ação: `/multas/:id?acao=cobrar` abre a cobrança ao
@@ -96,8 +96,11 @@ export function fineRowNote(
   driverName: string | null,
   dueDate: string | null | undefined,
   today: string,
+  hasDriver = false,
 ): string {
-  const who = driverName ? `com ${formatPersonName(driverName).split(' ', 1)[0]}` : 'sem motorista';
+  // Um nome que ainda não chegou não é uma multa sem motorista.
+  const unnamed = hasDriver ? 'com motorista' : 'sem motorista';
+  const who = driverName ? `com ${formatPersonName(driverName).split(' ', 1)[0]}` : unnamed;
   if (!dueDate || dueDate.length < 10) return `Sem vencimento, ${who}`;
   return `${dueDate < today ? 'Venceu' : 'Vence'} em ${shortDate(dueDate)}, ${who}`;
 }
@@ -116,7 +119,7 @@ export function fineRowView(
     driver: driverName ? formatPersonName(driverName) : '—',
     due: shortDate(fine.dueDate),
     meta: fineRowMeta(driverName, fine.dueDate),
-    note: fineRowNote(driverName, fine.dueDate, today),
+    note: fineRowNote(driverName, fine.dueDate, today, !!fineDriverId(fine)),
     amount: fine.amountCents == null ? '—' : BRL.format(fine.amountCents / 100),
     status: fineRowStatus(fine, today),
     ariaLabel: `Multa ${plate}, ${fine.description}`,
