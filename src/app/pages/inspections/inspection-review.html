@@ -34,7 +34,10 @@
   celular. Uma coluna, alvos de 44px, o primario ACIMA no celular. O cabecalho usa os dois
   slots do `app-default-page-layout`: o voltar acima do titulo e o chip ao lado dele.
 -->
-<app-default-page-layout title="Detalhes da vistoria" [description]="subtitle()">
+<app-default-page-layout [title]="next() ? (plate() ?? 'Detalhes da vistoria') : 'Detalhes da vistoria'" [description]="next() ? vehicleLine() : subtitle()">
+  @if (next()) {
+    <app-back-link pageBack placement="top" link="/vistorias" label="Vistorias" />
+  } @else {
   <a
     pageBack
     [routerLink]="root"
@@ -50,8 +53,17 @@
     </svg>
     Vistorias
   </a>
+  }
 
-  @if (inspection()) {
+  @if (next() && inspection()) {
+    <app-status-chip pageBadge size="sm" [colorClass]="statusMeta().chip" data-status-chip>{{ statusMeta().label }}</app-status-chip>
+  }
+  @if (next() && canDecide()) {
+    <app-actions-menu pageActions page data-page-menu label="Ações da vistoria">
+      <button type="button" dataListMenuItem="danger" (click)="startReject()"><app-icon name="close" [size]="24" /> Recusar</button>
+    </app-actions-menu>
+  }
+  @if (!next() && inspection()) {
     <span
       pageBadge
       data-status-chip
@@ -86,7 +98,17 @@
       <p class="sr-only" role="status">Carregando a vistoria…</p>
     }
 
-    @if (inspection(); as current) {
+    @if (next() && inspection(); as current) {
+      <app-inspection-review-board [inspection]="current" [status]="status()" [frames]="frames()" [unavailable]="unavailable()"
+        [loadingPhotos]="loadingPhotos()" [photosError]="photosError()" [photoSummary]="photoSummary()"
+        [photoLocationEnabled]="photoLocationEnabled()" [canRetryPhotos]="canRetryPhotos()" [expired]="expired()"
+        [expectedTotal]="expectedTotal()" [galleryTitle]="galleryTitle()" [canDecide]="canDecide()" [rejecting]="rejecting()"
+        [deciding]="deciding()" [approveBlocked]="approveBlocked()" [decisionError]="decisionError()" [reasonControl]="reasonControl"
+        [reasonMessages]="reasonMessages" [rejectedReason]="rejectedReason()" [pendingMessage]="pendingMessage()" [pdfName]="pdfName()"
+        [captureLink]="captureLink()" [plate]="plate()" [vehicle]="vehicle()" [colorYear]="colorYear()" [phone]="phone()"
+        (openPhoto)="openViewer($event)" (openReport)="viewReport()" (retryPhotos)="loadPhotos()" (imageError)="onImageError()"
+        (approve)="approve()" (startReject)="startReject()" (cancelReject)="cancelReject()" (reject)="askRejectConfirmation()" />
+    } @else if (inspection(); as current) {
       @if (status() === 'REJECTED') {
         <div
           data-rejected-strip
@@ -134,98 +156,8 @@
         </div>
       }
 
-      <app-page-card title="Resumo">
-        <dl
-          data-summary
-          class="px-4 sm:px-6 pb-5 sm:pb-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]
-                 gap-x-6 gap-y-5"
-        >
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">Veículo</dt>
-            <dd data-field="vehicle" class="text-sm font-medium text-fg break-words">
-              @if (plate(); as p) {
-                <span class="font-mono font-semibold tracking-wide">{{ p }}</span>
-                @if (vehicle(); as v) {
-                  · {{ v }}
-                }
-              } @else {
-                {{ vehicle() ?? '—' }}
-              }
-            </dd>
-          </div>
-
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">Cor e ano</dt>
-            <dd data-field="color-year" class="text-sm font-medium text-fg break-words">
-              {{ colorYear() ?? '—' }}
-            </dd>
-          </div>
-
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">Motorista</dt>
-            <dd data-field="driver" class="text-sm font-medium text-fg break-words">
-              {{ (driverName() | personName) || '—' }}
-            </dd>
-          </div>
-
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">Contato</dt>
-            <dd data-field="phone" class="text-sm font-medium text-fg break-words">
-              {{ phone() ?? '—' }}
-            </dd>
-          </div>
-
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">ID do aluguel</dt>
-            @if (current.rentalId; as rentalId) {
-              <dd data-field="rental" class="flex flex-col gap-0.5 min-w-0">
-                <span class="font-mono text-sm font-medium text-fg break-all">
-                  {{ rentalId }}
-                </span>
-                <a
-                  data-rental-link
-                  [routerLink]="['/alugueis', rentalId]"
-                  class="-my-3 self-start inline-flex items-center min-h-[44px] text-[13px]
-                         font-semibold text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400 rounded-lg
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                >
-                  Ver aluguel
-                </a>
-              </dd>
-            } @else {
-              <dd data-field="rental" class="flex flex-col gap-0.5">
-                <span class="text-sm font-medium text-fg">—</span>
-                <span class="text-[13px] text-fg-subtle">Vistoria de frota, sem aluguel.</span>
-              </dd>
-            }
-          </div>
-
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <dt class="text-xs uppercase tracking-wide text-fg-subtle">Hodômetro informado</dt>
-            @if (odometer(); as odo) {
-              <dd data-field="odometer" class="flex flex-col gap-0.5">
-                @if (odo.value; as value) {
-                  <span
-                    data-odometer-value
-                    class="font-mono text-base font-semibold text-fg"
-                  >
-                    {{ value }}
-                  </span>
-                } @else {
-                  <span data-odometer-value class="text-sm font-medium text-fg-subtle">
-                    Aguardando o motorista
-                  </span>
-                }
-                @if (odo.hint) {
-                  <span data-odometer-hint class="text-[13px] text-fg-subtle leading-snug">
-                    {{ odo.hint }}
-                  </span>
-                }
-              </dd>
-            }
-          </div>
-        </dl>
-      </app-page-card>
+      <app-inspection-summary-card [plate]="plate()" [vehicle]="vehicle()" [colorYear]="colorYear()" [driverName]="driverName()"
+        [phone]="phone()" [rentalId]="current.rentalId ?? null" [odometer]="odometer()" />
 
       <app-page-card [title]="galleryTitle()">
         <div class="px-4 sm:px-6 pb-5 sm:pb-6 space-y-4">
@@ -534,7 +466,7 @@
         </section>
       }
     }
-    @if (inspection(); as insp) { @if (!isDriver) { <app-notes-panel class="mt-6" linkType="INSPECTION" defaultKind="COMPLAINT" [linkId]="insp.id" [linkLabel]="plate() ?? ''" /> } }
+    @if (!next() && inspection(); as insp) { @if (!isDriver) { <app-notes-panel class="mt-6" linkType="INSPECTION" defaultKind="COMPLAINT" [linkId]="insp.id" [linkLabel]="plate() ?? ''" /> } }
   </div>
 </app-default-page-layout>
 

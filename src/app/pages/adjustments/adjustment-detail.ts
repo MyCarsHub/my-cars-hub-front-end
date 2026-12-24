@@ -7,9 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { DockBack } from '../../components/core/dock/dock.store';
+import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { UiNext } from '../../services/ui-next.service';
+import { AdjustmentDetailBoard } from './components/adjustment-detail-board';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -37,7 +41,10 @@ type HeroTone = 'orange' | 'green' | 'plain';
 @Component({
   selector: 'app-adjustment-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DockBack, RouterLink, DefaultPageLayout, PaintedCard, StatusChip],
+  imports: [
+    DockBack, RouterLink, DefaultPageLayout, PaintedCard, StatusChip, DetailLoading, LoadFailed,
+    AdjustmentDetailBoard,
+  ],
   templateUrl: './adjustment-detail.html',
 })
 export class AdjustmentDetail implements OnInit {
@@ -46,7 +53,20 @@ export class AdjustmentDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
 
+  private readonly router = inject(Router);
+  protected readonly next = inject(UiNext).on;
   private readonly today = todayInBusinessTz();
+
+  /** No visual novo o motivo é o título e o motorista vem na linha de baixo. */
+  protected readonly title = computed(() => {
+    const a = this.adjustment();
+    return (this.next() ? a?.description : a?.driverName) ?? 'Detalhes do ajuste';
+  });
+  protected readonly description = computed(() => {
+    const a = this.adjustment();
+    if (!a) return '';
+    return this.next() ? `Cobrança avulsa de ${a.driverName}` : `Ajuste · ${a.description}`;
+  });
 
   protected readonly adjustment = signal<Adjustment | null>(null);
   protected readonly loading = signal(false);
@@ -134,6 +154,10 @@ export class AdjustmentDetail implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  protected leave(): void {
+    void this.router.navigateByUrl('/ajustes');
   }
 
   protected money(cents: number): string {

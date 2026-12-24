@@ -1,7 +1,4 @@
-<app-default-page-layout
-  [title]="adjustment()?.driverName ?? 'Detalhes do ajuste'"
-  [description]="adjustment() ? 'Ajuste · ' + adjustment()!.description : ''"
->
+<app-default-page-layout [title]="title()" [description]="description()">
   <a
     pageBack
     appDockBack="Ajustes"
@@ -15,7 +12,14 @@
     <app-status-chip pageBadge [tone]="m.tone" data-adjustment-status>{{ m.label }}</app-status-chip>
   }
 
-  @if (loading()) {
+  @if (next() && loading()) {
+    <app-detail-loading label="Abrindo o ajuste." />
+  } @else if (next() && error(); as loadError) {
+    <app-load-failed [message]="loadError" (retry)="load()" (back)="leave()" />
+  } @else if (next() && adjustment(); as a) {
+    <app-adjustment-detail-board [adjustment]="a" [hero]="hero()" [history]="history()" [canCopyPix]="canCopyPix()"
+      [copying]="copying()" (copy)="copyPix()" (refresh)="load()" />
+  } @else if (loading()) {
     <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
       Carregando…
     </div>

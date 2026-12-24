@@ -208,7 +208,7 @@ interface DrawnSeries {
       @if (!empty()) {
       <div
         data-y-axis
-        class="flex flex-col justify-between text-right text-[10px] sm:text-[11px] text-fg-muted tabular-nums min-w-9 pb-5"
+        class="flex flex-col justify-between text-right text-axis-sm sm:text-axis text-fg-muted tabular-nums min-w-9 pb-5"
         [class]="'next:-my-2 next:text-left next:text-sm/4 next:pb-6'"
         aria-hidden="true"
       >
@@ -331,7 +331,7 @@ interface DrawnSeries {
         }
         @if (!empty()) {
         @if (positionedTicks(); as ticks) {
-          <div data-x-axis class="relative text-[11px] text-fg-muted h-5 pt-1" aria-hidden="true">
+          <div data-x-axis class="relative text-axis text-fg-muted h-5 pt-1" aria-hidden="true">
             @for (t of ticks; track t.index) {
               <span
                 class="absolute whitespace-nowrap"
@@ -342,7 +342,7 @@ interface DrawnSeries {
             }
           </div>
         } @else {
-        <div data-x-axis class="flex justify-between text-[11px] text-fg-muted h-5 pt-1" aria-hidden="true">
+        <div data-x-axis class="flex justify-between text-axis text-fg-muted h-5 pt-1" aria-hidden="true">
           @for (label of xTicks(); track $index) {
             <span>{{ label }}</span>
           }

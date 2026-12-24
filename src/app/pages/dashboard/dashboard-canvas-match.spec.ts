@@ -170,9 +170,9 @@ describe('DashboardHome — canvas match', () => {
     const host = render();
     const rings = Array.from(host.querySelectorAll('app-ring-legend-card')).slice(0, 2);
     expect(rings[1].querySelector('[data-subtitle]')).toBeNull();
-    expect(rings[0].innerHTML.toLowerCase()).toMatch(/rgb\(59, 130, 246\)|#3b82f6/); // Reservados: blue
-    expect(rings[0].innerHTML.toLowerCase()).toMatch(/rgb\(251, 113, 133\)|#fb7185/); // Cancelados: rose
-    expect(rings[1].innerHTML.toLowerCase()).toMatch(/rgb\(246, 59, 4\)|#f63b04/); // Alugados: orange
+    expect(rings[0].innerHTML.toLowerCase()).toMatch(/var\(--color-chart-blue\)/); // Reservados: blue
+    expect(rings[0].innerHTML.toLowerCase()).toMatch(/var\(--color-chart-rose\)/); // Cancelados: rose
+    expect(rings[1].innerHTML.toLowerCase()).toMatch(/var\(--color-primary-500\)/); // Alugados: orange
   });
 
   it('the vehicles ring names the Sinistro slice and paints it rose, not as a raw status', () => {
@@ -180,7 +180,7 @@ describe('DashboardHome — canvas match', () => {
     const vehicles = Array.from(host.querySelectorAll('app-ring-legend-card'))[1];
     expect(norm(vehicles)).toContain('Sinistro');
     expect(norm(vehicles)).not.toContain('SINISTRO');
-    expect(vehicles.innerHTML.toLowerCase()).toMatch(/rgb\(251, 113, 133\)|#fb7185/);
+    expect(vehicles.innerHTML.toLowerCase()).toMatch(/var\(--color-chart-rose\)/);
   });
 
   it('"Para onde vai" is sorted by value, biggest first, with cents', () => {
