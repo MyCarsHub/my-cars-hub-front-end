@@ -50,7 +50,7 @@ export const MENU_PAINTED = {
     'shadow-2xl ring-[0.5px] ring-white/12 pointer-events-auto',
   head: 'flex shrink-0 items-center gap-3.5 px-4 pt-3.5 pb-3',
   wash: 'linear-gradient(to bottom, var(--tin), var(--tin2) 60%, transparent)',
-  photo: 'size-16.5 shrink-0 overflow-hidden rounded-2xl [&>*]:!size-full [&>*]:!rounded-none',
+  photo: 'size-16.5 shrink-0 overflow-hidden rounded-inner [&>*]:!size-full [&>*]:!rounded-none',
   menu:
     `${COVERED} shrink-0 px-2 pt-1.5 pb-2.5 [&_[data-round]]:mb-1.5 ` +
     '[&_[role=menuitem]:not([data-round])]:min-h-11 [&_[role=menuitem]:not([data-round])]:gap-3.5 ' +
