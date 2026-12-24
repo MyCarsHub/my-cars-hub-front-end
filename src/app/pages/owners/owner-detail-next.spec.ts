@@ -123,6 +123,16 @@ describe('OwnerDetail no visual novo', () => {
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], { queryParams: { periodo: '2026-12' } });
   });
 
+  it('Endereço e Administradora só aparecem quando há algo gravado', () => {
+    const empty = setup([]).el;
+    expect(empty.querySelector('[data-owner-address-line]')).toBeNull();
+    expect(empty.querySelector('[data-owner-administrator-line]')).toBeNull();
+    const address = { cep: null, street: 'Rua A', number: '12', complement: null, district: null, city: 'Itapevi', uf: 'SP' };
+    const { el } = setup([], { ...DETAIL, owner: { ...DETAIL.owner, address, administratorName: 'Lima Frotas' } });
+    expect(el.querySelector('[data-owner-address-line]')!.textContent).toContain('Rua A, 12');
+    expect(el.querySelector('[data-owner-administrator-line]')!.textContent).toContain('Lima Frotas');
+  });
+
   it('o cartão de acesso diz só as entradas que este proprietário tem', () => {
     const scope = (cpfMasked: string | null) =>
       setup([], { ...DETAIL, owner: { ...DETAIL.owner, cpfMasked, cnpjMasked: '**.***.***/****-81' } }).text('[data-owner-access-scope]');

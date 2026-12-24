@@ -92,7 +92,7 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
     (el.querySelector('input[data-owner-consent], [data-owner-consent] input') as HTMLInputElement).click();
   }
 
-  it('valor fixo quinzenal envia FIXED_PER_CAR_PER_PERIOD, BIWEEKLY e a administradora', () => {
+  it('valor fixo quinzenal envia FIXED_PER_CAR_PER_PERIOD, BIWEEKLY', () => {
     const { fixture, el } = setup();
     fill(el);
     (el.querySelector(next ? '[data-testid=fee-FIXED] input' : '[data-fee-fixed]') as HTMLElement).click();
@@ -102,19 +102,17 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Por carro, por quinzena');
     type(el, '[data-owner-fee]', '150,00');
-    type(el, '[data-owner-administrator]', 'Lima Frotas');
     (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         feeType: 'FIXED_PER_CAR_PER_PERIOD',
         feeValue: 15000,
         payoutFrequency: 'BIWEEKLY',
-        administratorName: 'Lima Frotas',
       }),
     );
   });
 
-  it('padrão: mensal, porcentagem e sem administradora', () => {
+  it('padrão: mensal, porcentagem e sem administradora gravada', () => {
     const { fixture, el } = setup();
     fill(el);
     type(el, '[data-owner-fee]', '10');

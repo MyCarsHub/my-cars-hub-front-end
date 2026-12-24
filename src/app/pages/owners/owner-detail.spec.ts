@@ -182,6 +182,16 @@ describe('OwnerDetail', () => {
     );
   });
 
+  it('Endereço e Administradora só aparecem quando há algo gravado', () => {
+    const empty = setup().el;
+    expect(empty.querySelector('[data-owner-address-line]')).toBeNull();
+    expect(empty.querySelector('[data-owner-administrator-line]')).toBeNull();
+    const address = { cep: null, street: 'Rua A', number: '12', complement: null, district: null, city: 'Itapevi', uf: 'SP' };
+    const { el } = setup({ ...DETAIL, owner: { ...DETAIL.owner, address, administratorName: 'Lima Frotas' } });
+    expect(el.querySelector('[data-owner-address-line]')!.textContent).toContain('Rua A, 12');
+    expect(el.querySelector('[data-owner-administrator-line]')!.textContent).toContain('Lima Frotas');
+  });
+
   it('mostra os dados mascarados e os carros', () => {
     const { el } = setup();
     expect(text(el)).toContain('CPF ***.***.**X-56');
