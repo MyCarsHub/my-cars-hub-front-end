@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import {
+  NotificationCountdown,
   NotificationKind,
   NotificationService,
 } from '../../services/notification.service';
@@ -143,6 +144,16 @@ export class ToastHost {
         this.toasts().length > 0 ? this.layer().nativeElement : null,
       ),
     );
+  }
+
+  protected secondsLeft(time: NotificationCountdown): number {
+    return Math.ceil(time.left() / 1000);
+  }
+
+  /** De 0 a 100. Com movimento reduzido, de segundo em segundo. */
+  protected spent(time: NotificationCountdown): number {
+    const left = this.move() === 'next' ? time.left() : this.secondsLeft(time) * 1000;
+    return 100 * (1 - left / time.total);
   }
 
   protected dismiss(id: number): void {

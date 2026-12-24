@@ -79,6 +79,8 @@ export class RentalRecords {
   readonly vehicles = input<ReadonlyMap<string, VehicleListItem>>(new Map());
   readonly drivers = input<ReadonlyMap<string, DriverListItem>>(new Map());
 
+  /** Excluídos que ainda dá para desfazer (visual novo): fora da vista. */
+  readonly gone = input<ReadonlySet<string>>(new Set());
   readonly loading = input(false);
   readonly error = input<string | null>(null);
   readonly filtered = input(false);

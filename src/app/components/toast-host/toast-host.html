@@ -10,9 +10,25 @@
       [@toast]="toast.move"
       role="status"
       [attr.aria-live]="ariaLive(toast.kind)"
+      (pointerdown)="toast.countdown?.hold(true)"
+      (pointerup)="toast.countdown?.hold(false)"
+      (pointercancel)="toast.countdown?.hold(false)"
+      (pointerleave)="toast.countdown?.hold(false)"
+      (focusin)="toast.countdown?.hold(true)"
+      (focusout)="toast.countdown?.hold(false)"
       class="pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-lg backdrop-blur-sm sm:p-4 next:min-h-15 next:items-center next:rounded-[1.875rem] next:border-0 next:bg-black next:py-1.5 next:pr-1.5 next:pl-4.5 next:text-white next:shadow-[0_14px_50px_rgb(0_0_0/0.6)] next:backdrop-blur-none next:dark:bg-white next:dark:text-black"
       [class]="toast.styles.container + (toast.stacked ? ' next:flex-wrap' : '')"
     >
+      @if (toast.countdown; as time) {
+      <!-- O leitor de tela ouve o aviso uma vez, não a contagem. -->
+      <span data-countdown class="relative -ml-2.5 grid size-11 flex-none place-items-center" aria-hidden="true">
+        <svg class="absolute inset-0 -rotate-90" viewBox="0 0 44 44" fill="none" stroke-width="3">
+          <circle cx="22" cy="22" r="18" stroke="currentColor" class="opacity-15" />
+          <circle cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="100" stroke-linecap="round" class="text-primary-500 transition-[stroke-dashoffset] duration-100 ease-linear motion-reduce:transition-none" stroke="currentColor" [style.stroke-dashoffset]="spent(time)" />
+        </svg>
+        <span class="text-base font-semibold tabular-nums">{{ secondsLeft(time) }}</span>
+      </span>
+      } @else {
       <span
         class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center next:mt-0"
         [class]="toast.styles.icon + ' ' + toast.styles.iconNext"
@@ -31,6 +47,7 @@
           <path [attr.d]="toast.styles.iconPath" />
         </svg>
       </span>
+      }
 
       <p class="flex-1 min-w-0 text-sm leading-snug break-words next:py-1.5 next:text-base next:leading-snug next:font-medium">{{ toast.message }}</p>
 
@@ -46,6 +63,8 @@
         </button>
       }
 
+      <!-- Com a contagem, fechar seria ambíguo: vale já ou desiste? O aviso sai sozinho no fim. -->
+      @if (!toast.countdown) {
       <button
         type="button"
         (click)="dismiss(toast.id)"
@@ -66,6 +85,7 @@
           <path d="M6 6l12 12M6 18L18 6" />
         </svg>
       </button>
+      }
     </div>
   }
 </div>
