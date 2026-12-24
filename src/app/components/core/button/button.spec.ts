@@ -1,9 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterLink } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Icon } from '../icon/icon';
+import { componentCss } from '../component-css.testing';
 import { Button, ButtonKind, ButtonPhase } from './button';
 
 @Component({
@@ -182,6 +183,39 @@ describe('Button', () => {
     expect(button.hasAttribute('aria-busy')).toBe(false);
     button.click();
     expect(host.clicked).not.toHaveBeenCalled();
+  });
+
+  describe('the circle (boards Luxo)', () => {
+    afterEach(() => document.documentElement.classList.remove('ui-next'));
+
+    it.each(['busy', 'done'] as const)('new look, %s: the button shrinks to a circle', (phase) => {
+      document.documentElement.classList.add('ui-next');
+      const { fixture, button, host } = render((h) => h.full.set(true));
+      const rest = componentCss(button);
+      expect(rest).toContain('--cut: inset(-1rem); clip-path: var(--cut)');
+      host.phase.set(phase);
+      fixture.detectChanges();
+      expect(button.hasAttribute('data-circle')).toBe(true);
+      expect(componentCss(button)).toMatch(/--cut: inset\(calc\(50% - /);
+      expect(button.classList).toContain('w-full');
+      host.phase.set('idle');
+      fixture.detectChanges();
+      expect(componentCss(button)).toBe(rest);
+    });
+
+    it("today's look: nothing is cut", () => {
+      const { button } = render((h) => h.phase.set('busy'));
+      expect(componentCss(button)).not.toContain('clip-path');
+    });
+
+    it('the outline kind gets a fill, or the circle would be two loose dashes', () => {
+      const { button } = render((h) => {
+        h.kind.set('outline');
+        h.phase.set('busy');
+      });
+      expect(button.classList).toContain('next:ring-0');
+      expect(button.classList).toContain('next:bg-fg/[0.12]');
+    });
   });
 
   it('disabled: the real attribute on a button, aria on a link, and neither acts', () => {
