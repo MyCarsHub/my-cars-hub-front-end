@@ -1,5 +1,7 @@
 import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input, untracked } from '@angular/core';
 
+import { Router } from '@angular/router';
+
 import { UiNext } from '../../../services/ui-next.service';
 import { prefersReducedMotion } from '../../../utils/spring';
 import { leaveAsGhost, putBack } from '../bottom-sheet/sheet-ghost';
@@ -75,6 +77,7 @@ export class PopupMotion {
 
   private readonly layer = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly on = untracked(inject(UiNext).on);
+  private readonly router = inject(Router, { optional: true });
   private homes: readonly HTMLElement[] = [];
   private parts: readonly (readonly [HTMLElement, Move])[] = [];
   /** O que rolou por último: voltar ao DOM zera a rolagem. */
@@ -132,13 +135,20 @@ export class PopupMotion {
 
   private leave(): void {
     const { layer } = this;
-    const home = this.home();
+    // A página inteira está saindo (sair da conta, trocar de empresa): a cópia sai junto com ela, em
+    // vez de subir para a tela seguinte.
+    const homes = this.router?.currentNavigation() ? this.homes.slice(0, 1) : this.homes;
+    const home = homes.find((one) => one.isConnected);
     if (!home) return;
     // O Angular ainda vai tirar `layer` da página, no fim desta renderização: sai o conteúdo dele,
-    // com a mesma casca. Sem o id: aberto de novo antes de este sair, o popup teria dois.
+    // com a mesma casca. Sem os ids: aberto de novo antes de este sair, o popup teria dois. Os de um
+    // desenho ficam: é por eles que ele acha as próprias cores.
     const ghost = layer.cloneNode() as HTMLElement;
     ghost.append(...Array.from(layer.childNodes));
     ghost.removeAttribute('id');
+    for (const el of Array.from(ghost.querySelectorAll('[id]'))) {
+      if (!el.closest('svg')) el.removeAttribute('id');
+    }
     ghost.removeAttribute('role');
     const own = (el: HTMLElement): HTMLElement => (el === layer ? ghost : el);
     const scrolled = { element: own(this.scrolled.element), scrollTop: this.scrolled.scrollTop };
@@ -150,13 +160,9 @@ export class PopupMotion {
     });
     // Saiu junto o componente que o embrulhava: volta para quem ficou, antes do próximo quadro.
     queueMicrotask(() => {
-      const left = ghost.isConnected ? undefined : this.home();
+      const left = ghost.isConnected ? undefined : homes.find((one) => one.isConnected);
       if (left) putBack(ghost, left, scrolled);
     });
-  }
-
-  private home(): HTMLElement | undefined {
-    return this.homes.find((one) => one.isConnected);
   }
 
   private readonly onScroll = (event: Event): void => {

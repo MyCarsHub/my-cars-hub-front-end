@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideUiNextOn } from '../../../services/ui-next.testing';
@@ -10,6 +11,7 @@ import {
   stubSheetHeight,
   stubTopLayer,
 } from '../bottom-sheet/sheet.testing';
+import { PopupMotion } from '../popup-motion/popup-motion';
 import { ActionsMenu } from './actions-menu';
 
 const SETTLED_MS = 2000;
@@ -183,6 +185,7 @@ describe('ActionsMenu no visual novo', () => {
     click(trigger());
     expect(dialog()).toBeNull();
     expect(menu()!.className).toContain('fixed');
+    expect(fixture.debugElement.query(By.directive(PopupMotion))?.nativeElement).toBe(menu());
     expect(document.activeElement).toBe($('#edit'));
     press('Escape');
     expect(menu()).toBeNull();
