@@ -40,7 +40,7 @@ import { fullDate } from '../../../utils/owners-view';
 
       <div class="min-w-0 space-y-stack">
         <app-list-group heading="Gasto" headInside flushTop data-card="expense">
-          <dl appKvList dense class="[&_dt]:flex-none!">
+          <dl appKvList dense>
             <div><dt>Categoria</dt><dd>{{ e.categoryLabel }}</dd></div>
             <div><dt>Data</dt><dd class="tabular-nums">{{ date() }}</dd></div>
             <div><dt>Descrição</dt><dd class="wrap-anywhere">{{ e.description }}</dd></div>
