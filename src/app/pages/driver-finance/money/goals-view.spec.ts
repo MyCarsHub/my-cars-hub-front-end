@@ -105,7 +105,7 @@ describe.each(LOOKS)('Metas, $look', ({ next }) => {
   it('as barras crescem e os cartões da semana e do mês sobem', () => {
     source.items = [income()];
     mount();
-    const cards = [...document.body.querySelectorAll('[data-progress]')];
+    const cards = [...document.body.querySelectorAll('section[data-progress]')];
     expect(cards.map((c) => c.classList.contains('enter-up'))).toEqual([true, true]);
     expect(cards.map((c) => !!c.querySelector('[role="progressbar"] .bar-fill'))).toEqual([true, true]);
   });

@@ -14,6 +14,7 @@ import { LedgerItem, LedgerItemRequest } from './driver-finance.types';
 /** Writes and reads that answer only when the spec says so. */
 class SlowSource extends FakeFinanceSource {
   readonly writes: Subject<LedgerItem>[] = [];
+  readonly removals: Subject<void>[] = [];
   readonly reads: Subject<LedgerItem[]>[] = [];
   slowReads = false;
 
@@ -21,6 +22,13 @@ class SlowSource extends FakeFinanceSource {
     this.created.push(request);
     const answer = new Subject<LedgerItem>();
     this.writes.push(answer);
+    return answer;
+  }
+
+  override remove(id: string): Observable<void> {
+    this.removed.push(id);
+    const answer = new Subject<void>();
+    this.removals.push(answer);
     return answer;
   }
 
@@ -109,6 +117,40 @@ describe('lançamentos do motorista: nada se perde nem chega na tela errada', ()
     startSaving(fixture);
     fixture.destroy();
     expect(() => source.writes[0].next({ ...source.created[0], id: 'n1' })).not.toThrow();
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('dois envios do lançamento mandam um só', () => {
+    const fixture = mount(DriverEarnings);
+    press(fixture, '[data-action="new"]');
+    const amount = q<HTMLInputElement>('[data-field="amount"]')!;
+    amount.value = '50,00';
+    amount.dispatchEvent(new Event('input'));
+    const form = q('#ledger-entry-form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(source.created).toHaveLength(1);
+  });
+
+  function startRemoving(fixture: ComponentFixture<unknown>, taps = 1): void {
+    press(fixture, '[data-row]');
+    press(fixture, '[data-action="remove"]');
+    const yes = button('Excluir')!;
+    for (let i = 0; i < taps; i++) yes.click();
+    fixture.detectChanges();
+  }
+
+  it('dois toques em Excluir apagam uma vez só', () => {
+    startRemoving(mount(DriverEarnings), 2);
+    expect(source.removed).toEqual(['g1']);
+  });
+
+  it('a exclusão que responde depois de sair da página não fala com ninguém', () => {
+    const fixture = mount(DriverEarnings);
+    const success = vi.spyOn(TestBed.inject(NotificationService), 'success');
+    startRemoving(fixture);
+    fixture.destroy();
+    expect(() => source.removals[0].next()).not.toThrow();
     expect(success).not.toHaveBeenCalled();
   });
 
