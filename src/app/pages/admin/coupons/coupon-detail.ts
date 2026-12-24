@@ -23,7 +23,7 @@ import {
   couponErrorMessage,
   couponValidity,
   createdLabel,
-  couponPlanName,
+  couponScope,
   couponStatus,
   discountLabel,
   durationNote,
@@ -100,14 +100,14 @@ export class CouponDetail implements OnInit {
   protected readonly kind = computed(() => kindLabel(this.live().mode));
   protected readonly discount = computed(() => discountLabel(this.live()));
   protected readonly duration = computed(() => durationText(this.live()));
-  protected readonly plan = computed(() => couponPlanName(this.live().planCode));
+  protected readonly plan = computed(() => couponScope(this.live()));
   protected readonly allPlans = computed(() => isAllPlans(this.live()));
   /** Só código que ainda serve: compartilhar um código vencido ou esgotado não ajuda ninguém. */
   protected readonly shareable = computed(
     () => this.canShare() && this.isCode() && !!this.code() && this.status().live,
   );
   protected readonly priceRows = computed(() => (this.allPlans() ? couponPriceRows(this.live(), this.plans()) : []));
-  protected readonly priceNote = computed(() => durationNote(this.live()));
+  protected readonly priceNote = computed(() => durationNote(this.live(), this.live().plansPeriod ?? 'BOTH'));
   /** Planos à venda que o cupom não cobre (Product novo na Stripe): avisar e pedir outro cupom. */
   protected readonly uncovered = computed(() =>
     this.allPlans() ? uncoveredNote(this.live().uncoveredPlanCodes, false) : null,

@@ -401,7 +401,7 @@ describe.each(LOOKS)('VehicleForm — financiamento na edição ($look)', ({ nex
       policyNumber: 'AP-99887',
       coverageType: 'COMPREHENSIVE',
       premiumAmount: '2.400,50',
-      deductibleAmount: 3000,
+      deductibleAmount: '3.000,00',
       startDate: '2026-01-01',
       endDate: '2027-01-01',
       paymentMethod: 'CREDIT_CARD',

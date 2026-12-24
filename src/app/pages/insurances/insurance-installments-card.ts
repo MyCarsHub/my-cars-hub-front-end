@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Button } from '../../components/core/button/button';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { MarkPaidDialog } from '../../components/core/mark-paid-dialog/mark-paid-dialog';
@@ -19,7 +20,10 @@ import { NotificationService } from '../../services/notification.service';
 import { InsurancesService } from '../../services/insurances.service';
 import { InsuranceInstallment } from '../../types/insurance.types';
 import { todayIso } from '../../components/vehicles/insurance-form-fields/insurance-utils';
+import { UiNext } from '../../services/ui-next.service';
+import { InsuranceInstallmentsBoard } from './components/insurance-installments-board';
 import { InsuranceFirstDue } from './insurance-first-due';
+import { installmentChip, paidAmountDiverges, paidAmountOf } from './insurance-installments.view';
 
 /** Limite do backend para `installments` no POST do cronograma. */
 const MAX_INSTALLMENTS = 120;
@@ -39,8 +43,15 @@ const MAX_INSTALLMENTS = 120;
   selector: 'app-insurance-installments-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue],
+  imports: [ReactiveFormsModule, Button, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue, InsuranceInstallmentsBoard],
   template: `
+    @if (next() && hasSchedule()) {
+      <div class="space-y-stack">
+        @if (error(); as cardError) { <app-alert-banner variant="error" [message]="cardError" /> }
+        <app-insurance-installments-board [rows]="installments()" [premium]="premiumAmount()" [busyId]="busyId()"
+          [deleting]="deletingSchedule()" (pay)="askPay($event)" (unpay)="askUnpay($event)" (erase)="askDeleteSchedule()" />
+      </div>
+    } @else {
     <app-page-card title="Parcelamento do prêmio">
       <div class="p-4 sm:p-6 space-y-4">
         @if (error(); as cardError) {
@@ -110,12 +121,9 @@ const MAX_INSTALLMENTS = 120;
 
             <button
               type="submit"
+              appButton
+              class="w-full sm:w-auto"
               [disabled]="generating()"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-5 rounded-xl
-                     bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold shadow-sm
-                     transition-colors min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                     focus-visible:ring-offset-2"
             >
               @if (generating()) {
                 Gerando…
@@ -367,6 +375,7 @@ const MAX_INSTALLMENTS = 120;
         }
       </div>
     </app-page-card>
+    }
 
     <app-mark-paid-dialog
       [open]="payTarget() !== null"
@@ -408,6 +417,7 @@ export class InsuranceInstallmentsCard {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
+  protected readonly next = inject(UiNext).on;
 
   readonly insuranceId = input.required<string>();
   /** Prêmio da apólice em centavos — base da conferência do total. */
@@ -673,28 +683,15 @@ export class InsuranceInstallmentsCard {
     this.changed.emit(schedule);
   }
 
-  /**
-   * Valor efetivamente pago de uma parcela. `paidAmountCents` pode vir nulo numa
-   * parcela paga sem valor informado — mesma regra de `paidCents()`, para que a
-   * linha e o total nunca contem coisas diferentes.
-   */
-  protected paidAmountOf(row: InsuranceInstallment): number {
-    return row.paidAmountCents ?? row.amountCents;
-  }
-
-  /** Parcela quitada com valor diferente do devido — precisa saltar aos olhos. */
-  protected paidAmountDiverges(row: InsuranceInstallment): boolean {
-    return row.paid && this.paidAmountOf(row) !== row.amountCents;
-  }
+  protected readonly paidAmountOf = paidAmountOf;
+  protected readonly paidAmountDiverges = paidAmountDiverges;
 
   protected paidAmountClass(row: InsuranceInstallment): string {
     return this.paidAmountDiverges(row) ? 'text-amber-800 dark:text-amber-200 font-semibold' : 'text-fg-muted';
   }
 
   protected chipFor(row: InsuranceInstallment): { label: string; chip: string } {
-    if (row.paid) return { label: 'Paga', chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' };
-    if (row.dueDate < this.today) return { label: 'Atrasada', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' };
-    return { label: 'Prevista', chip: 'bg-chip-neutral text-fg-soft' };
+    return installmentChip(row, this.today);
   }
 
   protected formatDate(iso: string | null | undefined): string {

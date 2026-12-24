@@ -5,6 +5,8 @@
     description="Aguardando confirmação do provedor de pagamento. Isso pode levar alguns segundos."
     [fullScreen]="false"
   />
+} @else if (moment(); as sub) {
+  <app-subscription-moment [subscription]="sub" [added]="addedCompany()" />
 } @else {
 <app-default-page-layout
   title="Confirmando pagamento"

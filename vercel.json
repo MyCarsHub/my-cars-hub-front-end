@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
+  "redirects": [
+    {
+      "source": "/driver",
+      "destination": "/?utm_source=adesivo-driver",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/v1/:path*",

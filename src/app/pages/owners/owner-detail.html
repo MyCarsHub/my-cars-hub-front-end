@@ -32,6 +32,16 @@
           <app-icon name="calendar" [size]="24" /> Mudar datas do repasse
         </button>
       }
+      @if (address()) {
+        <button type="button" dataListMenuItem="danger" (click)="removeStored()?.ask('address')" data-owner-menu-remove="address">
+          <app-icon name="trash" [size]="24" /> Remover endereço
+        </button>
+      }
+      @if (d.owner.administratorName) {
+        <button type="button" dataListMenuItem="danger" (click)="removeStored()?.ask('administrator')" data-owner-menu-remove="administrator">
+          <app-icon name="trash" [size]="24" /> Remover administradora
+        </button>
+      }
     </app-detail-actions>
   }
 
@@ -210,6 +220,10 @@
     }
   }
 </app-default-page-layout>
+
+@if (detail(); as d) {
+  <app-owner-remove-stored [owner]="d.owner" (removed)="stored($event)" />
+}
 
 <app-confirm-dialog
   [open]="confirming()"

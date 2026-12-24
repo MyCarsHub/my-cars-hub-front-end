@@ -1,0 +1,86 @@
+<dialog
+  #dialog
+  class="moment"
+  aria-labelledby="subscription-moment-title"
+  data-subscription-moment
+  (cancel)="$event.preventDefault()"
+>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="inside">
+    <img class="rise logo" src="svg/logo-my-cars-hub-complete-dark.svg" alt="MyCarsHub" />
+
+    <div class="columns">
+      <div>
+        <h1 id="subscription-moment-title" class="rise" style="--i: 1">Seu {{ plan() }} está ativo.</h1>
+        <p class="rise lead" style="--i: 2">
+          @if (added(); as note) {
+            <span data-testid="added-company-now-in">
+              Agora você está na {{ note.companyName }}.
+              @if (note.previousCompanyName) {
+                Para voltar à {{ note.previousCompanyName }}, abra Suas empresas no menu.
+              }
+            </span>
+          } @else {
+            {{ justStarted() ? 'Sua assinatura foi ativada com sucesso.' : 'Sua assinatura está ativa.' }}
+          }
+        </p>
+        <a routerLink="/dashboard" class="rise go wide" style="--i: 6">
+          <span>Ir para o Dashboard</span>
+          <i><app-icon name="arrow-right" [size]="28" /></i>
+        </a>
+      </div>
+
+      <div class="facts">
+        <section class="rise card" style="--i: 3" aria-label="Plano">
+          <div class="row">
+            <span class="min-w-0 truncate">{{ company() }}</span>
+            @if (initial()) {
+              <span class="mark" aria-hidden="true">{{ initial() }}</span>
+            }
+          </div>
+          <div class="row end">
+            <b class="name" [class.long]="plan().length > 4">{{ plan() }}</b>
+            <span class="status">
+              <b>Ativa</b>
+              @if (since(); as day) {
+                desde {{ day }}
+              }
+            </span>
+          </div>
+        </section>
+
+        @if (slots(); as s) {
+          <section class="rise" style="--i: 1" data-moment-slots>
+            <p class="row slots">
+              <span>{{ s.total }} {{ s.total === 1 ? 'vaga para carro' : 'vagas para carros' }}</span>
+              <span class="soft">{{ s.free }}</span>
+            </p>
+            @if (s.dots.length) {
+              <div class="dots" aria-hidden="true">
+                @for (free of s.dots; track $index) {
+                  <i [style.--i]="$index" [class.used]="!free"></i>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        @if (paid() || next()) {
+          <dl class="rise" style="--i: 2">
+            @if (paid(); as p) {
+              <div data-moment-paid><dt>{{ p.label }}</dt><dd>{{ p.value }}</dd></div>
+            }
+            @if (next(); as n) {
+              <div data-moment-next><dt>Próxima cobrança</dt><dd>{{ n }}</dd></div>
+            }
+          </dl>
+        }
+      </div>
+    </div>
+
+    <a routerLink="/dashboard" class="rise go narrow" style="--i: 6">
+      <span>Ir para o Dashboard</span>
+      <i><app-icon name="arrow-right" [size]="28" /></i>
+    </a>
+  </div>
+</dialog>
