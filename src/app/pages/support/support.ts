@@ -11,6 +11,7 @@ import { SupportTicketService } from '../../services/support-ticket.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { clearServerErrors } from '../../services/api-error';
+import { PopupMotion } from '../../components/core/popup-motion/popup-motion';
 import { formatDate } from '../../types/dashboard.types';
 import {
   MySupportTicket,
@@ -34,7 +35,7 @@ const STATUS_LABELS: Readonly<Record<SupportTicketStatus, string>> = {
 @Component({
   selector: 'app-support',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl],
+  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl, PopupMotion],
   templateUrl: './support.html',
   host: {
     '(document:keydown.escape)': 'close()',

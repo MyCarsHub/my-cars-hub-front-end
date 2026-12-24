@@ -14,6 +14,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { FieldControl, FormField } from '../form-field/form-field';
 import { LayoutStore } from '../core/layouts/layout.store';
+import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { AddCompanyService } from '../../services/add-company.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { BillingAccessService } from '../../services/billing-access.service';
@@ -39,18 +40,20 @@ const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamen
 @Component({
   selector: 'app-added-company-block-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl],
+  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl, PopupMotion],
   template: `
     <div
+      appPopupMotion="popup"
       class="fixed inset-0 z-[70] flex items-end md:items-center justify-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="added-block-title"
       data-testid="added-company-block"
     >
-      <div class="absolute inset-0 bg-neutral-900/45 dark:bg-black/45 backdrop-blur-sm" aria-hidden="true"></div>
+      <div data-popup-veil class="absolute inset-0 bg-neutral-900/45 dark:bg-black/45 backdrop-blur-sm" aria-hidden="true"></div>
 
       <div
+        data-popup-panel
         class="relative w-full md:max-w-md md:w-[92%] bg-surface rounded-t-3xl md:rounded-2xl shadow-2xl
                max-h-[85vh] md:max-h-[90vh] overflow-y-auto flex flex-col"
       >

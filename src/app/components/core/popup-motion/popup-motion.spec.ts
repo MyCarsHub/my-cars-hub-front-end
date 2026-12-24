@@ -1,0 +1,161 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
+import { stubMedia } from '../bottom-sheet/sheet.testing';
+import { PopupMotion } from './popup-motion';
+
+@Component({
+  imports: [PopupMotion],
+  template: `
+    <button #from id="from" (click)="open.set(true)">Abrir</button>
+    @if (open()) {
+      <div
+        appPopupMotion="popup"
+        [popupFrom]="fromButton() ? from : null"
+        id="layer"
+        role="dialog"
+        class="layer"
+        style="position: fixed"
+      >
+        <div data-popup-veil></div>
+        <div data-popup-panel aria-modal="true" role="dialog">Conteúdo</div>
+      </div>
+    }
+  `,
+})
+class Host {
+  readonly open = signal(true);
+  readonly fromButton = signal(false);
+}
+
+interface Played {
+  readonly part: string;
+  readonly frames: Keyframe[];
+  readonly options: KeyframeAnimationOptions;
+}
+
+let played: Played[];
+let release: (() => void)[];
+
+/** O jsdom não anima: anota o que foi pedido e só termina quando o teste manda. */
+function stubAnimate(): void {
+  played = [];
+  release = [];
+  Object.assign(HTMLElement.prototype, {
+    animate(this: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+      played.push({ part: Object.keys(this.dataset)[0] ?? 'layer', frames, options });
+      return { finished: new Promise<void>((done) => release.push(done)) };
+    },
+  });
+}
+
+/** Onde cada peça está: o jsdom não mede. */
+function place(panel: Partial<DOMRect>, button: Partial<DOMRect> = {}): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const base = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    return { ...base, ...(this.id === 'from' ? button : panel) } as DOMRect;
+  });
+}
+
+function mount(next = true, fromButton = false): ComponentFixture<Host> {
+  TestBed.configureTestingModule({ providers: [...lookProviders(next)] });
+  const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.fromButton.set(fromButton);
+  document.body.append(fixture.nativeElement);
+  fixture.detectChanges();
+  return fixture;
+}
+
+const layers = (): NodeListOf<Element> => document.querySelectorAll('.layer');
+
+describe('PopupMotion', () => {
+  beforeEach(() => {
+    stubAnimate();
+    stubMedia();
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    place({ left: 500, top: 200, right: 940, bottom: 700, width: 440, height: 500 });
+  });
+  afterEach(async () => {
+    // Antes de o `animate` de mentira sair: destruir a tela ainda pede a saída, e o que sai volta
+    // para a página numa microtarefa.
+    TestBed.resetTestingModule();
+    await Promise.resolve();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    layers().forEach((one) => one.remove());
+  });
+
+  it('no computador cresce do centro, e nada fica preso no painel', () => {
+    mount();
+    const [veil, panel] = played;
+    expect(veil).toMatchObject({ part: 'popupVeil', frames: [{ opacity: 0 }, {}] });
+    expect(panel.part).toBe('popupPanel');
+    expect(panel.frames[0]['transform']).toContain('scale(0.94)');
+    expect(panel.options.fill).toBeUndefined();
+    expect(document.querySelector<HTMLElement>('[data-popup-panel]')!.style.transform).toBe('');
+  });
+
+  it('encostado embaixo e largo, sobe como folha', () => {
+    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('innerHeight', 844);
+    place({ left: 0, top: 300, right: 390, bottom: 844, width: 390, height: 544 });
+    mount();
+    expect(played[1].frames[0]).toEqual({ transform: 'translateY(calc(100% + 24px))' });
+  });
+
+  it('com o botão, nasce dele: em cima ou embaixo', () => {
+    const panel = { left: 1000, top: 60, right: 1440, bottom: 560, width: 420, height: 500 };
+    place(panel, { left: 1380, top: 10, width: 40, height: 40 });
+    mount(true, true);
+    const el = document.querySelector<HTMLElement>('[data-popup-panel]')!;
+    expect(el.style.transformOrigin).toBe('400px 0px');
+    expect(played[1].frames[0]['transform']).toBe('scale(0.88)');
+  });
+
+  it('fechado, sai como fantasma: sem id, sem papel e inerte, e some no fim', async () => {
+    const fixture = mount();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    const [ghost] = layers();
+    expect(ghost.hasAttribute('inert')).toBe(true);
+    expect(ghost.id).toBe('');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(played.slice(2).map((one) => one.options.fill)).toEqual(['forwards', 'forwards']);
+    release.forEach((done) => done());
+    await new Promise((done) => setTimeout(done));
+    expect(layers()).toHaveLength(0);
+  });
+
+  it('aberto de novo antes de o outro sair, o novo é o único diálogo', () => {
+    const fixture = mount();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    expect(layers()).toHaveLength(2);
+    expect(document.querySelectorAll('#layer')).toHaveLength(1);
+  });
+
+  it('com movimento reduzido não anima e sai na hora', () => {
+    stubMedia('reduced-motion');
+    const fixture = mount();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(played).toHaveLength(0);
+    expect(layers()).toHaveLength(0);
+  });
+
+  it.each(LOOKS)('$look: só o visual novo se mexe', ({ next }) => {
+    const fixture = mount(next);
+    expect(played.length > 0).toBe(next);
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(layers()).toHaveLength(next ? 1 : 0);
+  });
+});
