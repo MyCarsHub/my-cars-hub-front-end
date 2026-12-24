@@ -1,15 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  type OnInit,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
@@ -30,15 +29,8 @@ import {
   ListSummary,
   ListToolbar,
 } from '../../../components/lists/list-toolbar/list-toolbar';
-import {
-  EXPENSE_CATEGORIES,
-  FOOD_CATEGORY,
-  RIDE_APPS,
-  RIDE_APP_LABEL,
-  appLabel,
-  brl,
-  expenseLabel,
-} from '../driver-finance.calc';
+import { RIDE_APP_LABEL, appLabel, brl, expenseLabel } from '../driver-finance.calc';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { DriverFinanceSource } from '../driver-finance.source';
 import type { DriverRentalContext, LedgerType } from '../driver-finance.types';
 import { LedgerEntrySheet } from '../ledger-entry-sheet';
@@ -55,7 +47,8 @@ import {
   costSplit,
   earningKpis,
   efficiencyRows,
-  groupOf,
+  groupsOf,
+  odometerIn,
   rentRow,
 } from './money.model';
 import { MoneyBars } from './money-bars';
@@ -131,11 +124,10 @@ const COPY: Record<LedgerType, MoneyCopy> = {
   host: { class: 'block' },
   templateUrl: './money-page.html',
 })
-export class MoneyPage implements OnInit {
+export class MoneyPage {
   readonly type = input.required<LedgerType>();
 
   private readonly source = inject(DriverFinanceSource);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly dock = inject(DockStore);
   protected readonly ledger = new LedgerPeriod(this.type);
   protected readonly sheet = viewChild.required(LedgerEntrySheet);
@@ -149,17 +141,9 @@ export class MoneyPage implements OnInit {
   /** Optional: without it the page only loses the line of the rent. */
   private readonly rental = signal<DriverRentalContext | null>(null);
 
-  /** The usual names, plus any other the entries of the period carry. */
+  /** The names with entries in the period first, then the usual ones without any. */
   protected readonly options = computed(() => {
     const income = this.type() === 'INCOME';
-    const usual: string[] = income
-      ? RIDE_APPS.filter((a) => a !== 'OUTRO')
-      : [
-          ...EXPENSE_CATEGORIES.filter((c) => c !== 'OTHER_EXPENSE'),
-          FOOD_CATEGORY,
-          'OTHER_EXPENSE',
-        ];
-    const others = [...new Set(this.ledger.items().map(groupOf))].filter((g) => !usual.includes(g));
     const labelOf = (value: string) => {
       if (!income) return expenseLabel(value);
       return value in RIDE_APP_LABEL
@@ -168,7 +152,10 @@ export class MoneyPage implements OnInit {
     };
     return [
       { value: ALL, label: income ? 'Todos' : 'Todas' },
-      ...[...usual, ...others].map((value) => ({ value, label: labelOf(value) })),
+      ...groupsOf(this.type(), this.ledger.items()).map((value) => ({
+        value,
+        label: labelOf(value),
+      })),
     ];
   });
   protected readonly tabs = computed(() =>
@@ -213,9 +200,11 @@ export class MoneyPage implements OnInit {
     return dash && this.type() === 'INCOME' ? efficiencyRows(dash) : null;
   });
   protected readonly rent = computed(() => rentRow(this.rental(), this.ledger.today()));
-  protected readonly lastOdometer = computed(
-    () => this.ledger.dash()?.expenseStats.lastOdometerKm ?? null,
-  );
+  /** The server's; without its numbers, the newest one on the list. */
+  protected readonly lastOdometer = computed(() => {
+    const dash = this.ledger.dash();
+    return dash ? dash.expenseStats.lastOdometerKm : odometerIn(this.ledger.items());
+  });
 
   constructor() {
     offerDockAction(
@@ -223,14 +212,18 @@ export class MoneyPage implements OnInit {
       () => this.ready(),
       () => this.add(),
     );
-  }
-
-  ngOnInit(): void {
-    if (this.type() !== 'INCOME') return;
-    this.source
-      .context()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (c) => this.rental.set(c.rental), error: () => undefined });
+    // The next charge of the rent, again when the day turns over. Without an answer, the row says
+    // what it knows: a charge of yesterday is past due, not "hoje".
+    effect((onCleanup) => {
+      this.ledger.today();
+      if (this.type() !== 'INCOME') return;
+      const read = untracked(() =>
+        this.source
+          .context(ownedErrors())
+          .subscribe({ next: (c) => this.rental.set(c.rental), error: () => undefined }),
+      );
+      onCleanup(() => read.unsubscribe());
+    });
   }
 
   protected add(): void {

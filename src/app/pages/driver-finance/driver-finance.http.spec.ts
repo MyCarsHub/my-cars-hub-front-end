@@ -1,9 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpContext, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
-import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
+import { OWNED_HTTP_ERRORS, ownedErrors } from '../../services/http-errors.context';
 import { expenseLabel } from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import {
@@ -189,6 +189,19 @@ describe('HttpDriverFinanceSource — wire contract', () => {
       source.remove('abc').subscribe();
       const sent = http.match((r) => r.method !== 'GET');
       expect(sent.map((one) => one.request.context.get(OWNED_HTTP_ERRORS))).toEqual([true, true, true]);
+    });
+
+    it('the save of the goals and the reads of Ganhos and Custos too, when the page asks', () => {
+      source.saveGoals({ dailyGoal: 25000, workDaysPerWeek: 6 }).subscribe();
+      const own = ownedErrors();
+      source.list({ type: 'INCOME' }, own).subscribe();
+      source.hasAny('INCOME', own).subscribe();
+      source.dashboard('2026-10-01', '2026-10-31', own).subscribe();
+      source.goals(own).subscribe();
+      const context = (r: { request: { context: HttpContext } }) => r.request.context.get(OWNED_HTTP_ERRORS);
+      expect(http.match(() => true).map(context)).toEqual([true, true, true, true, true]);
+      source.dashboard('2026-10-01', '2026-10-31').subscribe();
+      expect(http.match(() => true).map(context)).toEqual([false]);
     });
 
     it('deletes by id', () => {

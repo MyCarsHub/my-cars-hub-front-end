@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   inject,
   input,
   signal,
 } from '@angular/core';
 
 import { UiNext } from '../../services/ui-next.service';
+import { prefersReducedMotion } from '../../utils/spring';
 import { Icon } from '../core/icon/icon';
 
 let nextId = 0;
@@ -35,7 +38,7 @@ let nextId = 0;
       [attr.aria-label]="label()"
       [attr.aria-expanded]="open()"
       [attr.aria-controls]="controls() ?? id"
-      (click)="open.set(!open())"
+      (click)="toggle()"
     >
       @if (next()) {
         <app-icon name="info" [size]="20" />
@@ -69,6 +72,7 @@ let nextId = 0;
     }
     .it-bub[hidden] { display: none; }
     @keyframes it-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    :host-context(.ui-next) .it-bub { animation: none; }
     @media (prefers-reduced-motion: reduce) { .it-bub { animation: none; } }
   `,
 })
@@ -83,12 +87,30 @@ export class InfoTip {
    */
   readonly controls = input<string | null>(null);
 
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly id = `it-${++nextId}`;
   protected readonly next = inject(UiNext).on;
   protected readonly open = signal(false);
   /** Aberto? (para o balão desenhado pelo chamador). */
   readonly expanded = this.open.asReadonly();
+
+  protected toggle(): void {
+    this.open.update((open) => !open);
+    if (this.open() && this.next()) afterNextRender(() => this.grow(), { injector: this.injector });
+  }
+
+  /** Visual novo (`balao`, das pranchas Luxo): a explicação nasce do botão, esteja onde estiver. */
+  private grow(): void {
+    const tip = this.host.nativeElement.ownerDocument.getElementById(this.controls() ?? this.id);
+    if (!tip?.animate || prefersReducedMotion()) return;
+    const from = this.host.nativeElement.getBoundingClientRect();
+    const transformOrigin = `${from.left + from.width / 2 - tip.getBoundingClientRect().left}px 0`;
+    tip.animate([{ opacity: 0, transform: 'scale(0.88)', transformOrigin }, { transformOrigin }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+    });
+  }
 
   close(): void {
     this.open.set(false);

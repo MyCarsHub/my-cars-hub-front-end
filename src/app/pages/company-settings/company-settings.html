@@ -138,6 +138,14 @@
 
                         <!-- Leitura: legenda em caixa alta miúda + valor. Sem valor não há
                              linha, senão sobra uma legenda órfã enquanto o GET não voltou. -->
+                        @if (infoPending()) {
+                        @for (legend of infoLegends; track legend) {
+                        <div class="last:md:col-span-2" aria-hidden="true" data-company-pending>
+                            <p class="text-xs font-semibold text-fg-subtle uppercase tracking-wider">{{ legend }}</p>
+                            <p class="mt-1 h-6 w-44 max-w-full rounded-lg bg-placeholder-fill animate-pulse"></p>
+                        </div>
+                        }
+                        }
                         @if (companyInfo()?.name; as companyName) {
                         <div>
                             <p class="text-xs font-semibold text-fg-subtle uppercase tracking-wider">

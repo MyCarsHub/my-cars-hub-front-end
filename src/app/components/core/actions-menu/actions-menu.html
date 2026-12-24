@@ -49,6 +49,8 @@
   } @else if (open()) {
     <div
       #menu
+      appPopupMotion="popup"
+      [popupFrom]="trigger"
       [id]="menuId"
       role="menu"
       [attr.aria-labelledby]="triggerId"

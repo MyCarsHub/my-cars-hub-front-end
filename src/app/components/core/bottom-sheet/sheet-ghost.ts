@@ -21,18 +21,28 @@ export function leaveAsGhost(
   layer.removeAttribute('data-testid');
   layer.querySelector('[aria-modal]')?.removeAttribute('role');
 
-  home.append(layer);
-  raise(layer);
-  // Voltar ao DOM zera a rolagem e recomeça as entradas em CSS do conteúdo.
-  body.element.scrollTop = body.scrollTop;
-  for (const animation of layer.getAnimations?.({ subtree: true }) ?? []) {
-    if (Number(animation.effect?.getComputedTiming().endTime) < Infinity) animation.finish();
-  }
+  putBack(layer, home, body);
 
   leave(() => {
     layer.remove();
     styles.release();
   });
+}
+
+/** Voltar ao DOM zera a rolagem e recomeça as entradas em CSS do conteúdo. */
+export function putBack(
+  layer: HTMLElement,
+  home: HTMLElement,
+  body: { readonly element: HTMLElement; readonly scrollTop: number },
+): void {
+  home.append(layer);
+  raise(layer);
+  body.element.scrollTop = body.scrollTop;
+  for (const animation of layer.getAnimations?.({ subtree: true }) ?? []) {
+    // Só as de CSS recomeçam; a que leva o popup embora não pode ser terminada aqui.
+    if (!('animationName' in animation)) continue;
+    if (Number(animation.effect?.getComputedTiming().endTime) < Infinity) animation.finish();
+  }
 }
 
 /** O estilo de um componente sai da página com a última cópia dele; o fantasma ainda o usa. */

@@ -2,20 +2,20 @@
   #layer
   aria-live="polite"
   aria-atomic="false"
-  class="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:inset-x-auto sm:right-4 sm:bottom-auto sm:max-w-sm sm:w-full sm:px-0 sm:pb-0 next:pb-[calc(var(--dock-h,env(safe-area-inset-bottom))+var(--consent-banner-h,0px)+12px)] next:sm:pb-0"
+  class="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:inset-x-auto sm:right-4 sm:bottom-auto sm:max-w-sm sm:w-full sm:px-0 sm:pb-0 next:pb-[calc(var(--dock-h,env(safe-area-inset-bottom))+var(--consent-banner-h,0px)+12px)] next:sm:inset-x-0 next:sm:top-auto next:sm:bottom-0 next:sm:mx-auto next:sm:max-w-110 next:lg:mr-8 next:lg:max-w-100 next:lg:pb-[calc(var(--consent-banner-h,0px)+2rem)]"
   [class]="topOffsetClass()"
 >
   @for (toast of toasts(); track toast.id) {
     <div
-      @toast
+      [@toast]="toast.move"
       role="status"
       [attr.aria-live]="ariaLive(toast.kind)"
-      class="pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-lg backdrop-blur-sm sm:p-4"
+      class="pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-lg backdrop-blur-sm sm:p-4 next:min-h-15 next:items-center next:rounded-[1.875rem] next:border-0 next:bg-black next:py-1.5 next:pr-1.5 next:pl-4.5 next:text-white next:shadow-[0_14px_50px_rgb(0_0_0/0.6)] next:backdrop-blur-none next:dark:bg-white next:dark:text-black"
       [class]="toast.styles.container"
     >
       <span
-        class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center"
-        [class]="toast.styles.icon"
+        class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center next:mt-0"
+        [class]="toast.styles.icon + ' ' + toast.styles.iconNext"
         aria-hidden="true"
       >
         <svg
@@ -32,14 +32,14 @@
         </svg>
       </span>
 
-      <p class="flex-1 text-sm leading-snug break-words">{{ toast.message }}</p>
+      <p class="flex-1 min-w-0 text-sm leading-snug break-words next:py-1.5 next:text-base next:leading-snug next:font-medium">{{ toast.message }}</p>
 
       @if (toast.action; as action) {
         <button
           type="button"
           data-toast-action
           (click)="dismiss(toast.id); action.run()"
-          class="flex-none min-h-11 px-2 -my-2 rounded-md text-sm font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
+          class="flex-none min-h-11 px-2 -my-2 rounded-md text-sm font-semibold underline next:my-0 next:min-h-12 next:rounded-3xl next:bg-white next:px-5 next:text-base next:font-medium next:text-black next:no-underline next:dark:bg-black next:dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
         >
           {{ action.label }}
         </button>
@@ -48,7 +48,7 @@
       <button
         type="button"
         (click)="dismiss(toast.id)"
-        class="flex-none flex items-center justify-center min-h-11 min-w-11 -m-2 rounded-md text-current/70 hover:text-current focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
+        class="flex-none flex items-center justify-center min-h-11 min-w-11 -m-2 rounded-md next:m-0 next:rounded-full text-current/70 hover:text-current focus:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
         [attr.aria-label]="'Fechar notificação: ' + toast.message"
       >
         <svg

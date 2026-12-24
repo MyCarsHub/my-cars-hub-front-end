@@ -11,6 +11,7 @@ import {
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { PopupMotion } from '../../../components/core/popup-motion/popup-motion';
 import { ApiErrorService } from '../../../services/api-error.service';
 import {
   AdminTrialService,
@@ -38,20 +39,23 @@ const QUICK_PICKS = [7, 14, 30] as const;
 @Component({
   selector: 'app-trial-extension-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner],
+  imports: [ReactiveFormsModule, AlertBanner, PopupMotion],
   template: `
     <div
+      appPopupMotion="veil"
       class="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm"
       (click)="cancel()"
       aria-hidden="true"
     ></div>
     <div
+      appPopupMotion="popup"
       role="dialog"
       aria-modal="true"
       aria-labelledby="trial-extension-title"
       class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-4 pointer-events-none"
     >
       <form
+        data-popup-panel
         class="bg-surface rounded-t-2xl sm:rounded-2xl shadow-2xl border border-edge-soft w-full sm:max-w-md
                pointer-events-auto max-h-[90dvh] overflow-y-auto"
         (submit)="$event.preventDefault(); submit()"

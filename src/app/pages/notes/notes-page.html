@@ -251,5 +251,5 @@
   <app-note-resolve-sheet [note]="n" (resolved)="onResolved($event)" (closed)="onResolveClosed()" />
 }
 @if (actions.undo(); as u) {
-  <app-note-undo-toast [message]="u.message" (undo)="actions.runUndo()" />
+  <app-note-undo-toast appPopupMotion="toast" [message]="u.message" (undo)="actions.runUndo()" />
 }

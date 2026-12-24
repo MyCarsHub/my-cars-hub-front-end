@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { InfoTip } from './info-tip';
 
 @Component({
@@ -50,6 +51,19 @@ describe('InfoTip — botão (i) com explicação', () => {
     button().click();
     await render();
     expect(bubble().hidden).toBe(true);
+  });
+
+  it.each(LOOKS)('$look: só no visual novo a explicação nasce do botão, e só ao abrir', async ({ next }) => {
+    const animate = vi.fn();
+    Object.assign(HTMLElement.prototype, { animate });
+    TestBed.configureTestingModule({ providers: [...lookProviders(next)] });
+    await mount();
+    button().click();
+    await render();
+    button().click();
+    await render();
+    expect(animate).toHaveBeenCalledTimes(next ? 1 : 0);
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   });
 
   it('Esc e um toque fora fecham', async () => {

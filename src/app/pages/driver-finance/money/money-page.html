@@ -9,6 +9,17 @@
   <div class="space-y-stack">
     <app-money-nav [current]="copy().screen" />
 
+    @if (ledger.stale()) {
+      <div class="grid justify-items-start gap-3" data-stale>
+        <app-alert-banner
+          class="w-full"
+          variant="error"
+          message="Não foi possível atualizar a página. O que aparece aqui é de antes."
+        />
+        <button type="button" appButton="neutral" (click)="ledger.refresh()">Tentar de novo</button>
+      </div>
+    }
+
     @if (ledger.firstUse()) {
       <div dataListState="empty" [text]="copy().empty" data-state="empty">
         <button
@@ -139,6 +150,7 @@
                 [slices]="s.slices"
                 valueFormat="brl-cents"
                 layout="bar"
+                plain
                 data-split
               />
             }
@@ -159,7 +171,7 @@
                     <a appListRow [routerLink]="r.link" data-rent>
                       <app-icon name="key" [size]="24" class="shrink-0" />
                       <span class="t"
-                        ><b>Próxima cobrança</b><small>{{ r.text }}</small></span
+                        ><b>{{ r.label }}</b><small>{{ r.text }}</small></span
                       >
                       <span class="v">{{ r.value }}</span>
                       <app-list-chevron />

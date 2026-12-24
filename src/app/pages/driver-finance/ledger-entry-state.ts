@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, finalize } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
@@ -62,7 +62,9 @@ export function saveErrorMessage(error: unknown, action: 'salvar' | 'excluir'): 
 }
 
 /** The "Último registro" under the odometer field. */
-export function odometerHint(last: number | null): string {
+export function odometerHint(last: number | null | undefined): string {
+  // `undefined`: nobody knows, so it does not say "nenhum".
+  if (last === undefined) return '';
   return last ? `Último registro: ${integer(last)} km.` : 'Último registro: nenhum.';
 }
 
@@ -106,6 +108,8 @@ export class LedgerEntryState {
   readonly done = new Subject<LedgerEntryDone>();
 
   readonly open = signal(false);
+  /** Goes up with every opening, so one asked for while the popup still slides out is seen. */
+  readonly opening = signal(0);
   readonly showTabs = signal(false);
   readonly editing = signal<LedgerItem | null>(null);
   readonly type = signal<LedgerType>('INCOME');
@@ -128,6 +132,8 @@ export class LedgerEntryState {
   readonly serverError = signal<string | null>(null);
   /** The last write got no answer: it may have been done, so the popup offers to check first. */
   readonly lost = signal(false);
+  /** The entries on the page are from before a write that got no answer. */
+  private unread = false;
   readonly busy = signal(false);
   /** "Excluir?" is on screen, waiting for the answer. */
   readonly confirming = signal(false);
@@ -167,10 +173,13 @@ export class LedgerEntryState {
     this.confirming.set(true);
   }
 
-  /** "Voltar", which is "Conferir" once the answer of the delete got lost. */
+  /**
+   * "Voltar", which is "Conferir" once the answer of the delete got lost. Without a popup under the
+   * question nothing else closes, so an earlier lost answer is checked here too.
+   */
   keep(): void {
     if (this.busy()) return;
-    if (this.lost()) this.check();
+    if (this.lost() || !this.open()) this.check();
     else this.confirming.set(false);
   }
 
@@ -197,9 +206,11 @@ export class LedgerEntryState {
     this.picked.set(item.date);
   }
 
+  /** Closing without "Conferir" checks too: the entry may be saved, and the list does not have it. */
   close(): void {
     if (this.busy()) return;
     this.open.set(false);
+    this.reread();
   }
 
   setType(type: LedgerType): void {
@@ -246,37 +257,60 @@ export class LedgerEntryState {
     const editing = this.editing();
     this.sending();
     const call = editing ? this.source.update(editing.id, request) : this.source.create(request);
-    call.pipe(this.writes.answer(entryName(request), SAVE_WORDS)).subscribe({
-      next: (item) => {
-        this.busy.set(false);
-        this.open.set(false);
-        this.done.next({ kind: 'saved', item, created: !editing });
-        this.notify.success(this.savedText(item, !editing));
-      },
-      error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
-    });
+    call
+      .pipe(
+        this.writes.answer(entryName(request), SAVE_WORDS),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: (item) => {
+          this.busy.set(false);
+          this.open.set(false);
+          this.written({ kind: 'saved', item, created: !editing });
+          this.notify.success(this.savedText(item, !editing));
+        },
+        error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
+      });
   }
 
   remove(): void {
     const editing = this.editing();
     if (!editing || this.busy()) return;
     this.sending();
-    this.source.remove(editing.id).pipe(this.writes.answer(entryName(editing), REMOVE_WORDS)).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.confirming.set(false);
-        this.open.set(false);
-        this.done.next({ kind: 'removed', id: editing.id });
-        this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
-      },
-      error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
-    });
+    this.source
+      .remove(editing.id)
+      .pipe(
+        this.writes.answer(entryName(editing), REMOVE_WORDS),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.confirming.set(false);
+          this.open.set(false);
+          this.written({ kind: 'removed', id: editing.id });
+          this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
+        },
+        error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
+      });
   }
 
   /** The answer got lost: closes the popup, and the page reads its entries again. */
   check(): void {
     this.confirming.set(false);
     this.open.set(false);
+    this.reread();
+  }
+
+  /** After a lost answer the page misses more than this write: it reads everything instead. */
+  private written(done: LedgerEntryDone): void {
+    if (this.unread) this.reread();
+    else this.done.next(done);
+  }
+
+  private reread(): void {
+    if (!this.unread) return;
+    this.unread = false;
     this.done.next({ kind: 'check' });
   }
 
@@ -289,6 +323,7 @@ export class LedgerEntryState {
   private failed(error: unknown, words: WriteWords, action: 'salvar' | 'excluir'): void {
     this.busy.set(false);
     this.lost.set(isAnswerLost(error));
+    this.unread ||= this.lost();
     this.serverError.set(
       this.lost()
         ? this.writes.failure(error, words, 'Confira antes de repetir.')
@@ -365,6 +400,7 @@ export class LedgerEntryState {
   }
 
   private reset(): void {
+    this.reread();
     this.editing.set(null);
     this.confirming.set(false);
     this.picked.set('');
@@ -384,6 +420,7 @@ export class LedgerEntryState {
   }
 
   private show(): void {
+    this.opening.update((n) => n + 1);
     this.open.set(true);
     this.focus('ledger-amount');
   }
@@ -392,10 +429,11 @@ export class LedgerEntryState {
   private focus(id: string): void {
     if (!this.isBrowser) return;
     setTimeout(() => {
-      const amount = id === 'ledger-amount' ? '[data-entry] [data-amount-box]' : null;
+      const boxes = this.document.querySelectorAll<HTMLElement>('[data-entry] [data-amount-box]');
       const el =
         this.document.getElementById(id) ??
-        (amount && this.document.querySelector<HTMLElement>(amount));
+        // The popup on its way out is still in the page, inert.
+        (id === 'ledger-amount' ? [...boxes].find((box) => !box.closest('[inert]')) : null);
       el?.focus({ preventScroll: true });
     });
   }
