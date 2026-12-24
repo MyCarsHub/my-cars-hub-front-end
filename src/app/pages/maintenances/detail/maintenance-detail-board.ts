@@ -13,6 +13,7 @@ import type { Maintenance } from '../../../types/maintenance.types';
 import type { Vehicle } from '../../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { fullDate } from '../../../utils/owners-view';
+import { titleMayCut } from '../../../utils/title-size';
 import { formatKm } from '../../inspections/inspection-view';
 import { formatQuantity } from '../maintenance-cost';
 import { MaintenanceDocumentsCard } from '../maintenance-documents-card';
@@ -109,6 +110,7 @@ export class MaintenanceDetailBoard {
   protected readonly facts = computed(() => {
     const m = this.item();
     return [
+      ...(titleMayCut(m.description) ? [{ label: 'Descrição', value: m.description }] : []),
       { label: 'Tipo', value: maintenanceTypeName(m.type) },
       { label: 'Data', value: fullDate(m.serviceDate) },
       { label: 'Hodômetro', value: formatKm(m.hodometerReading) ?? 'Não informado' },

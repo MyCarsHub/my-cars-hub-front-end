@@ -69,8 +69,23 @@
           }
           <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
             @if (pairLocked()) {
-              <app-icon-row icon="lock" [title]="driver()?.title ?? 'Motorista deste aluguel'" [detail]="pairReason()" data-testid="driver-locked" />
-              <app-icon-row icon="lock" [title]="vehicleText()" [detail]="pairReason()" data-testid="vehicle-locked" />
+              @for (row of lockedPair(); track row.testId) {
+                <div>
+                  <app-icon-row icon="lock" [title]="row.title" [detail]="pairReason()" [attr.data-testid]="row.testId" />
+                  @if (row.error; as message) {
+                    <!-- `data-preflight-summary` + tabindex=-1: alvo de foco de `revealFirstProblem`. -->
+                    <p
+                      data-preflight-summary
+                      tabindex="-1"
+                      role="alert"
+                      class="mt-1 text-sm text-pretty text-rose-600 focus:outline-none dark:text-rose-300"
+                      [attr.data-testid]="row.testId + '-error'"
+                    >
+                      {{ message }}
+                    </p>
+                  }
+                </div>
+              }
             } @else {
               <app-search-select
                 label="Motorista"
@@ -270,7 +285,7 @@
               formControlName="notes"
               placeholder="Ex.: combinado de entrega, estado do carro, recado para a equipe"
               [attr.maxlength]="notesMax"
-              class="w-full border bg-surface-muted px-4 py-3 text-fg-body disabled:opacity-60"
+              class="w-full resize-none border bg-surface-muted px-4 py-3 text-fg-body disabled:opacity-60"
             ></textarea>
           </app-form-field>
           <p id="rental-notes-count" class="mt-1 flex justify-between gap-4 text-sm text-fg-subtle">

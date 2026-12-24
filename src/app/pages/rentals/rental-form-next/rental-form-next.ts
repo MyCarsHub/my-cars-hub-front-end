@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable, tap } from 'rxjs';
 
 import { SwitchRow } from '../../../components/access-row/switch-row';
@@ -23,7 +23,7 @@ import { SearchSelect, SearchSelectOption } from '../../../components/search-sel
 import type { SegmentedToggleOption } from '../../../components/segmented-toggle/segmented-toggle';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { RecordWrites, WriteWords, isAnswerLost } from '../../../services/record-write';
-import { resolveValidationMessage } from '../../../services/validation-messages';
+import { SERVER_ERROR_KEY, resolveValidationMessage } from '../../../services/validation-messages';
 import type {
   CreateRentalRequest,
   RentalBillingFrequency,
@@ -34,9 +34,18 @@ import type {
 } from '../../../types/rental.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { rentalStatusMeta } from '../../../utils/status-maps';
-import { NOTES_MAX, firstDueHint, notesCounter } from '../rental-create/cards/terms-rules';
+import { unbrokenMoney } from '../../../utils/unbroken-money';
+import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
+import {
+  NOTES_MAX,
+  dueStep,
+  firstDueHint,
+  interestPerDayCents,
+  notesCounter,
+} from '../rental-create/cards/terms-rules';
 import { initialsOf } from '../rental-create/create-rules';
 import { RentalForm } from '../rental-form';
+import { formatBrl } from '../rental-preflight';
 import { dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
 import { RentalService } from '../rental.service';
 import { ChoiceField } from './choice-field';
@@ -55,6 +64,11 @@ const CREATE_WORDS: WriteWords = {
   maybe: 'O aluguel pode ter sido criado.',
   refused: 'Não foi possível criar o aluguel.',
 };
+
+/** Um campo travado nunca é `invalid`, mas o servidor pode recusar o que está nele. */
+function isWrong(control: AbstractControl): boolean {
+  return control.invalid || !!control.errors?.[SERVER_ERROR_KEY];
+}
 
 /** Os campos do formulário, para os cartões. */
 export type RentalGroup = RentalFormNext['group'];
@@ -209,10 +223,20 @@ export class RentalFormNext extends RentalForm {
 
   protected readonly termsTexts = computed<TermsTexts>(() => ({
     firstPayment: firstDueHint(this.formValue().firstPaymentDate, this.billingFrequency()),
-    fine: this.lateFineHint(),
-    interest: this.lateInterestHint(),
+    firstPaymentTip: `A primeira cobrança vence nessa data. As outras vêm ${dueStep(this.billingFrequency())} a partir dela.`,
+    fine:
+      this.formValue().lateFineType === 'FIXED'
+        ? unbrokenMoney(this.lateFineHint())
+        : 'Percentual sobre o valor de cada cobrança atrasada.',
+    interest: this.interestText(),
     legacyInterest: this.legacyInterestNotice(),
   }));
+  /** Quanto custa cada dia de atraso; sem juros ou sem valor, a faixa que o servidor aceita. */
+  private readonly interestText = computed(() => {
+    const { lateInterestPercent, periodRateReais } = this.formValue();
+    const day = interestPerDayCents(lateInterestPercent, ptBrMoneyCents(periodRateReais) ?? 0);
+    return unbrokenMoney(day === null ? this.lateInterestHint() : `Cerca de ${formatBrl(day)} por dia de atraso.`);
+  });
   protected readonly termsMessages: TermsMessages = {
     firstPayment: this.firstPaymentMessages,
     fine: this.lateFineValueMessages,
@@ -225,10 +249,16 @@ export class RentalFormNext extends RentalForm {
   // ------------------------------------------------------------------ erros e etapas
   protected readonly driverError = computed(() => this.choiceError('driverId'));
   protected readonly vehicleError = computed(() => this.choiceError('vehicleId'));
+  /** Travados, não têm campo: a recusa do servidor (outro aluguel no período) aparece na linha. */
+  protected readonly lockedPair = computed(() => [
+    { testId: 'driver-locked', title: this.driver()?.title ?? 'Motorista deste aluguel', error: this.driverError() },
+    { testId: 'vehicle-locked', title: this.vehicleText(), error: this.vehicleError() },
+  ]);
   protected readonly pickupError = computed(() => {
     this.formEvent();
-    if (this.pickupRequiredMissing()) return 'Informe a data e hora da retirada.';
-    return this.pickupOutsidePeriod() ? this.pickupPeriodError() : this.pickupPreflightMessage();
+    if (this.pickupOutsidePeriod()) return this.pickupPeriodError();
+    const { errors, touched } = this.group.controls.pickupDate;
+    return touched ? resolveValidationMessage(errors, { required: 'Informe a data e hora da retirada.' }) : null;
   });
   protected readonly endBeforeStart = computed(() => {
     this.formEvent();
@@ -239,7 +269,7 @@ export class RentalFormNext extends RentalForm {
   protected readonly done = computed<readonly boolean[]>(() => {
     this.formEvent();
     const c = this.group.controls;
-    const ok = (...names: (keyof typeof c)[]): boolean => names.every((n) => !c[n].invalid);
+    const ok = (...names: (keyof typeof c)[]): boolean => names.every((n) => !isWrong(c[n]));
     return [
       ok('driverId', 'vehicleId'),
       ok('startDate', 'endDate', 'pickupDate') && !this.group.errors,
@@ -298,7 +328,7 @@ export class RentalFormNext extends RentalForm {
     const c = this.group.controls;
     const out = Object.keys(names).filter((key) => {
       const control = c[key as keyof typeof c];
-      return control.invalid && !!control.errors?.['required'] === empty;
+      return isWrong(control) && !!control.errors?.['required'] === empty;
     });
     if (!empty && this.group.errors?.['endBeforeStart']) out.push('endDate');
     if (!empty && this.group.errors?.['pickupOutsidePeriod']) out.push('pickupDate');
@@ -333,8 +363,9 @@ export class RentalFormNext extends RentalForm {
   }
 
   protected override sendCreate(payload: CreateRentalRequest): Observable<RentalResponseDto> {
+    const clearDraft = this.draftService.clearer();
     return this.rentals.create(payload, ownedErrors()).pipe(
-      tap(() => this.dropDraft()),
+      tap(() => this.dropDraft(clearDraft)),
       this.writes.answer('Novo aluguel', CREATE_WORDS),
     );
   }

@@ -162,7 +162,7 @@ export class RentalForm implements OnInit {
   private readonly contactGate = inject(CompanyContactGate);
   /** FEAT-0563: o reenvio após o 400 de contato incompleto acontece no máximo uma vez por clique. */
   private contactRetried = false;
-  private readonly draftService = inject(RentalDraftService);
+  protected readonly draftService = inject(RentalDraftService);
   private readonly sessionService = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -1310,11 +1310,12 @@ export class RentalForm implements OnInit {
       const control = this.form.controls[o.field];
       control.setErrors({ ...(control.errors ?? {}), [SERVER_ERROR_KEY]: { message: o.message } });
       control.markAsTouched();
+      // Travado, ele não revalida: a próxima conferência limpa.
+      if (control.disabled) this.preflightMarked = new Set([...this.preflightMarked, o.field]);
     }
     this.error.set(null);
     this.revealFirstProblem();
-    // As listas voltam com o `openRental` novo: a opção recusada fica desabilitada, com o motivo, e o
-    // validador do campo mantém a mensagem depois de qualquer revalidação.
+    // As listas voltam com o `openRental` novo e desabilitam a opção; o validador mantém a mensagem.
     this.loadPickers();
     return true;
   }
@@ -1364,9 +1365,9 @@ export class RentalForm implements OnInit {
   }
 
   /** Saída intencional do fluxo — o rascunho não deve sobreviver. */
-  protected dropDraft(): void {
+  protected dropDraft(clear = this.draftService.clearer()): void {
     this.draftSuspended.set(true);
-    this.draftService.clear();
+    clear();
     this.draftRestored.set(false);
   }
 
@@ -1808,17 +1809,16 @@ export class RentalForm implements OnInit {
     this.error.set(null);
     const here = this.stillHere();
     // Aluguel criado: o rascunho cumpriu sua função e some, mesmo com a página já fechada.
+    const clearDraft = this.draftService.clearer();
     this.sendCreate(payload).subscribe({
       next: (r) => {
-        this.dropDraft();
+        this.dropDraft(clearDraft);
         if (!here()) return;
         this.chargeConfirmOpen.set(false);
         this.notifications.success('Aluguel criado.');
-        // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe,
-        // então o usuário vai ao detalhe e o aviso viaja junto. Sem falha, a
-        // navegação é a de sempre.
-        // O `state` do onboarding v2 vai sempre: no 1º aluguel da empresa o detalhe mostra o
-        // cartão de caminho completo (OnbUnProxAluguel); nos outros, nada.
+        // Parte das cobranças pode não ter sido criada no Asaas: o aluguel existe, então o
+        // usuário vai ao detalhe e o aviso viaja junto. Sem falha, a navegação é a de sempre.
+        // O `state` do onboarding v2 vai sempre: só no 1º aluguel o detalhe mostra o cartão dele.
         const sync = r.chargeSync;
         if (sync && sync.failed > 0) {
           this.router.navigate(['/alugueis', r.id], {

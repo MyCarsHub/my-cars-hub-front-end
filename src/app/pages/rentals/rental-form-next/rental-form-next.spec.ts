@@ -4,8 +4,8 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationService } from '../../../services/notification.service';
@@ -26,11 +26,13 @@ const RENTAL = {
 describe('RentalFormNext', () => {
   let fixture: ComponentFixture<RentalFormPage>;
   let http: HttpTestingController;
+  let route: BehaviorSubject<ParamMap>;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const test = (id: string) => el().querySelector<HTMLElement>(`[data-testid="${id}"]`);
   const field = <T extends HTMLElement = HTMLInputElement>(id: string) => el().querySelector<T>(`#${id}`)!;
 
   beforeEach(() => {
+    route = new BehaviorSubject(convertToParamMap({ id: 'r-1' }));
     sessionStorage.clear();
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: /min-width/.test(media), media, addEventListener: () => undefined, removeEventListener: () => undefined,
@@ -43,6 +45,7 @@ describe('RentalFormNext', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       for (const req of http.match(() => true)) {
+        if (req.cancelled) continue;
         const path = new URL(req.request.url, 'http://x.test').pathname.replace(/^\/v1/, '');
         const own = answers[`${req.request.method} ${path}`];
         if (own) own(req);
@@ -59,7 +62,7 @@ describe('RentalFormNext', () => {
       imports: [RentalFormPage],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(), provideRouter([{ path: '**', children: [] }]),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'r-1' })), snapshot: { paramMap: convertToParamMap({ id: 'r-1' }) } } },
+        { provide: ActivatedRoute, useValue: { paramMap: route, snapshot: { get paramMap() { return route.value; } } } },
         look as never,
       ],
     });
@@ -73,6 +76,24 @@ describe('RentalFormNext', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('blur'));
     await settle();
+  }
+
+  /** O espaço da conferência entre uma mudança e o pedido. */
+  async function checked(answers: Record<string, (req: TestRequest) => void> = {}): Promise<void> {
+    await new Promise((done) => setTimeout(done, 450));
+    await settle(answers);
+  }
+  function refusal(name: string, message: string) {
+    const issues = [{ field: name, code: 'REFUSED', message, acceptedValue: null, severity: 'BLOCKING' }];
+    return {
+      'POST /rentals/preflight': (r: TestRequest) => r.flush({ ok: false, issues, warnings: [], missing: [], limits: null }),
+    };
+  }
+  async function savedPickup(): Promise<string> {
+    let body: { pickupDate?: string } = {};
+    test('rental-save')!.click();
+    await settle({ 'PUT /rentals/r-1': (r) => void (body = r.request.body) });
+    return body.pickupDate ?? '';
   }
 
   it('abre com o nome, a placa, a situação e o total', async () => {
@@ -103,6 +124,30 @@ describe('RentalFormNext', () => {
     expect([...el().querySelectorAll<HTMLButtonElement>('form button[role="switch"]')].every((b) => b.disabled)).toBe(true);
     expect(test('rental-save')).toBeNull();
     expect(test('rental-bar')!.querySelector('[data-action]')).toBeNull();
+  });
+
+  it('as dicas do atraso são as do desenho, e o valor não se separa do R$', async () => {
+    await open({ lateFineType: 'PERCENT', lateFineValue: 200, lateInterestPercent: 100 } as never);
+    const hints = () => el().querySelector('app-rf-terms')!.textContent!;
+    expect(hints()).toContain('Percentual sobre o valor de cada cobrança atrasada.');
+    expect(hints()).toContain('Cerca de R$\u00a00,20 por dia de atraso.');
+    expect(hints()).not.toMatch(/Equivale|Faixa aceita|R\$ \d/);
+    // Sem juros não há conta a mostrar: fica quanto dá para digitar.
+    await type('rental-late-interest', '');
+    expect(hints()).toContain('Deixe vazio ou 0 para não cobrar.');
+  });
+
+  it('"Primeira cobrança vence em" explica a data no (i)', async () => {
+    await open();
+    const field = el().querySelector('app-form-date:has(#rental-first-payment), app-rf-terms app-form-date')!;
+    const info = field.querySelector<HTMLButtonElement>('app-info-tip button')!;
+    const tip = document.getElementById(info.getAttribute('aria-controls')!) ?? field.querySelector('[role="note"]')!;
+    expect(info.getAttribute('aria-label')).toBe('Explicar Primeira cobrança vence em');
+    expect((tip as HTMLElement).hidden).toBe(true);
+    info.click();
+    await settle();
+    expect((tip as HTMLElement).hidden).toBe(false);
+    expect(tip.textContent!.trim()).toBe('A primeira cobrança vence nessa data. As outras vêm a cada 7 dias a partir dela.');
   });
 
   it('a barra e a frase dizem o nome de tudo o que falta', async () => {
@@ -156,6 +201,60 @@ describe('RentalFormNext', () => {
     expect(field('rental-pickup-day').value).toBe('2026-12-28');
     await type('rental-pickup-day', '2026-12-20');
     expect(el().textContent).toContain('A retirada deve estar entre 28/12/2026 e 15/07/2027.');
+  });
+
+  it('o primeiro dia muda: a retirada gravada vai junto, na mesma hora', async () => {
+    await open();
+    await type('rental-start', '2026-12-28');
+    expect(await savedPickup()).toMatch(/^2026-12-28T09:00/);
+  });
+
+  it('apagar o primeiro dia e digitar outro não apaga a hora da retirada', async () => {
+    await open();
+    await type('rental-start', '');
+    expect(field('rental-pickup-time').value).toBe('09:00');
+    await type('rental-start', '2026-12-28');
+    expect(field('rental-pickup-time').value).toBe('09:00');
+    expect(await savedPickup()).toMatch(/^2026-12-28T09:00/);
+  });
+
+  it('o servidor recusa a retirada: aparece o motivo dele', async () => {
+    await open({}, refusal('pickupDate', 'O carro volta de outro aluguel nesse dia, às 14:00.'));
+    await checked(refusal('pickupDate', 'O carro volta de outro aluguel nesse dia, às 14:00.'));
+    expect(el().textContent).toContain('O carro volta de outro aluguel nesse dia, às 14:00.');
+    expect(el().textContent).not.toContain('Informe a data e hora da retirada.');
+  });
+
+  it('ativo: o que o servidor recusa no carro travado aparece na linha dele, e some quando sara', async () => {
+    const busy = refusal('vehicleId', 'Este carro já está reservado de 10/01 a 07/02.');
+    await open({ status: 'ACTIVE' }, busy);
+    await checked(busy);
+    expect(test('vehicle-locked-error')!.textContent).toContain('Este carro já está reservado de 10/01 a 07/02.');
+    expect(test('driver-locked-error')).toBeNull();
+    expect(test('rental-bar')!.textContent).toContain('Veículo');
+    await type('rental-end', '2027-01-06');
+    await checked();
+    expect(test('vehicle-locked-error')).toBeNull();
+  });
+
+  it('ativo: o 409 do salvar aparece na linha do carro travado, e a próxima conferência limpa', async () => {
+    await open({ status: 'ACTIVE' });
+    test('rental-save')!.click();
+    const body = { code: 'VEHICLE_HAS_OPEN_RENTAL', message: 'Este carro já está em outro aluguel.' };
+    await settle({ 'PUT /rentals/r-1': (r) => r.flush(body, { status: 409, statusText: 'x' }) });
+    expect(test('vehicle-locked-error')!.textContent).toContain('Este carro já está em outro aluguel.');
+    expect(test('rental-save')!.getAttribute('aria-busy')).toBeNull();
+    await type('rental-end', '2027-01-06');
+    await checked();
+    expect(test('vehicle-locked-error')).toBeNull();
+  });
+
+  it('outro aluguel no endereço é outra tela: nada do primeiro fica', async () => {
+    await open();
+    await type('rental-notes', 'Só do primeiro');
+    route.next(convertToParamMap({ id: 'r-2' }));
+    await settle({ 'GET /rentals/r-2': (r) => r.flush({ ...RENTAL, id: 'r-2', notes: 'Do segundo' }) });
+    expect(field('rental-notes').value).toBe('Do segundo');
   });
 
   it('salvando e depois de salvar, um segundo toque não envia de novo', async () => {

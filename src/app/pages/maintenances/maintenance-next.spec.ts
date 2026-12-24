@@ -45,6 +45,29 @@ describe('Manutenção no visual novo', () => {
     expect(text).not.toContain('Falta enviar');
   });
 
+  it('a descrição comprida para em 3 linhas no título e fica inteira em Serviço', () => {
+    const open = (description: string) => {
+      const http = setup('a');
+      const f = TestBed.createComponent(MaintenanceDetail);
+      f.detectChanges();
+      http.expectOne((r) => r.url.endsWith('/maintenances/a')).flush({ ...ITEM, description });
+      f.detectChanges();
+      const dom = f.nativeElement as HTMLElement;
+      return {
+        layout: dom.querySelector('app-default-page-layout')!.className,
+        service: dom.querySelector('[data-card="service"]')!.textContent!,
+      };
+    };
+    const long = 'Troca de óleo, filtros de ar, de combustível e de cabine, pastilhas dianteiras e revisão dos freios traseiros';
+    const cut = open(long);
+    expect(cut.layout).toContain('[&_h1]:line-clamp-3');
+    expect(cut.service).toContain(long);
+    TestBed.resetTestingModule();
+    const short = open('Troca de óleo');
+    expect(short.layout).not.toContain('line-clamp');
+    expect(short.service).not.toContain('Troca de óleo');
+  });
+
   it('o cadastro que só tem arquivo por enviar diz Salvar, e não Cadastrar', () => {
     const http = setup(null);
     const f = TestBed.createComponent(MaintenanceForm);

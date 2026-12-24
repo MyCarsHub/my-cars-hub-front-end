@@ -6,6 +6,7 @@ import { map, startWith, switchMap } from 'rxjs';
 import { UiNext } from '../../services/ui-next.service';
 import { resolveValidationMessage } from '../../services/validation-messages';
 import { DateField } from '../core/date-field/date-field';
+import { InfoTip } from '../info-tip/info-tip';
 import { FieldControl, FormField } from './form-field';
 
 /**
@@ -19,7 +20,7 @@ import { FieldControl, FormField } from './form-field';
 @Component({
   selector: 'app-form-date',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DateField, FieldControl, FormField, ReactiveFormsModule],
+  imports: [DateField, FieldControl, FormField, InfoTip, ReactiveFormsModule],
   // `ng-invalid` como num controle ligado: é por ela que o formulário acha o primeiro campo errado.
   host: {
     // O fundo dos outros campos de formulário (`bg-surface-muted`).
@@ -28,7 +29,16 @@ import { FieldControl, FormField } from './form-field';
   },
   template: `
     @if (next()) {
+      @if (tip(); as text) {
+        <!-- O rótulo do campo fica só para o leitor de tela: um botão não cabe dentro do <label>. -->
+        <span class="mb-1.5 inline-block align-top text-sm text-fg-soft" aria-hidden="true"
+          >{{ label() }}@if (required()) {<span class="text-primary-700 dark:text-primary-400">&nbsp;*</span>}</span
+        >
+        <app-info-tip #info class="ml-3 align-top!" [label]="'Explicar ' + label()" [controls]="tipId()" />
+        <p class="mb-2 text-sm text-brand-blue-strong" [id]="tipId()" [hidden]="!info.expanded()">{{ text }}</p>
+      }
       <app-date-field
+        [class]="tip() ? hiddenLabel : ''"
         [label]="label()"
         [hint]="hint()"
         [controlId]="controlId()"
@@ -45,6 +55,7 @@ import { FieldControl, FormField } from './form-field';
       <app-form-field
         [label]="label()"
         [hint]="hint()"
+        [tip]="tip()"
         [controlId]="controlId()"
         [required]="required()"
         [control]="control()"
@@ -58,6 +69,8 @@ import { FieldControl, FormField } from './form-field';
 export class FormDate {
   readonly label = input.required<string>();
   readonly hint = input('');
+  /** O texto do (i) ao lado do rótulo, como em `app-form-field`. */
+  readonly tip = input('');
   readonly controlId = input.required<string>();
   readonly control = input.required<AbstractControl | null>();
   readonly required = input(false);
@@ -68,6 +81,9 @@ export class FormDate {
   readonly narrow = input(false);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly tipId = computed(() => `${this.controlId()}-tip`);
+  /** O rótulo do campo digitado e o do calendário. */
+  protected readonly hiddenLabel = '[&_label>span:first-child]:sr-only! [&_.cf-anchor>.cf-lb]:sr-only!';
   protected readonly date = computed(() => this.control() as FormControl<string>);
 
   protected readonly state = toSignal(

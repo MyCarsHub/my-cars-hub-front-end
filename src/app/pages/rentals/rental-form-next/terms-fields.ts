@@ -15,6 +15,7 @@ import type { RentalGroup } from './rental-form-next';
 /** Os textos que a página calcula para o cartão (as regras e as faixas são do servidor). */
 export interface TermsTexts {
   readonly firstPayment: string;
+  readonly firstPaymentTip: string;
   readonly fine: string;
   readonly interest: string;
   readonly legacyInterest: string | null;
@@ -40,6 +41,7 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
           controlId="rental-first-payment"
           [required]="true"
           [hint]="texts().firstPayment"
+          [tip]="texts().firstPaymentTip"
           [control]="group().controls.firstPaymentDate"
           [messages]="messages().firstPayment"
         />

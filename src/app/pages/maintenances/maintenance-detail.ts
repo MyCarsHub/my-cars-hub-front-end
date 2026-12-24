@@ -51,6 +51,7 @@ import {
 import type { Vehicle } from '../../types/vehicle.types';
 import { licensingBadge } from '../../utils/status-maps';
 import { RentalVisit } from '../../services/rental-visit';
+import { titleSize } from '../../utils/title-size';
 import { MaintenanceDetailBoard } from './detail/maintenance-detail-board';
 import { formatQuantity } from './maintenance-cost';
 import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
@@ -101,6 +102,8 @@ export class MaintenanceDetail implements OnInit {
   protected readonly vehicle = computed<VehicleSummary | null>(() => this.car());
   /** O carro, embaixo do título do menu de ações. */
   protected readonly vehicleLine = computed(() => vehicleLine(this.vehicle()));
+  /** A descrição comprida para em 3 linhas no título; inteira, ela fica em "Serviço". */
+  protected readonly titleSize = computed(() => (this.next() ? titleSize(this.item()?.description ?? '') : ''));
   protected readonly loading = signal(false);
   /** Load failure — replaces the page body. */
   protected readonly error = signal<string | null>(null);

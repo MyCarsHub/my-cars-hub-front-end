@@ -154,7 +154,10 @@ export function chargeLines(preview: RentalChargePreviewDto, freq: RentalBilling
   });
 }
 
-export function confirmModel(i: ConfirmInput): ConfirmModel {
+/** O que separa duas informações na mesma linha: vírgula no visual novo. */
+const between = (commas: boolean): string => (commas ? ', ' : ' · ');
+
+export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
   const w = periodWords(i.frequency);
   const rent = i.preview.charges.filter((c) => c.kind === 'RENTAL_PERIOD');
   const caucao = i.preview.charges.filter((c) => c.kind === 'CAUCAO');
@@ -186,12 +189,13 @@ export function confirmModel(i: ConfirmInput): ConfirmModel {
     caucaoTotal,
     caucaoCaption,
     rows: [
-      { label: 'Motorista e carro', value: `${i.driverName} · ${i.plate}`, card: 0 },
+      { label: 'Motorista e carro', value: [i.driverName, i.plate].join(between(commas)), card: 0 },
       {
         label: 'Período',
-        value: i.minimum
-          ? `${dShort(i.startDate)} a ${dShort(i.endDate)} · no mínimo ${periodsText}`
-          : `${dShort(i.startDate)} a ${dShort(i.endDate)} · ${periodsText}`,
+        value: [
+          `${dShort(i.startDate)} a ${dShort(i.endDate)}`,
+          i.minimum ? `no mínimo ${periodsText}` : periodsText,
+        ].join(between(commas)),
         card: 1,
       },
       { label: '1ª cobrança', value: `${cap(weekdayLong(i.firstDue))}, ${dShort(i.firstDue)}`, card: 4 },
@@ -256,7 +260,7 @@ export interface CreatedModel {
   syncFailed: number;
 }
 
-export function createdModel(i: CreatedInput): CreatedModel {
+export function createdModel(i: CreatedInput, commas = false): CreatedModel {
   const n = i.preview?.charges.length ?? 0;
   const first = i.preview?.firstDueDate ?? null;
   const when = first ? `A primeira vence ${weekdayLong(first)}, ${dShort(first)}.` : '';
@@ -276,7 +280,7 @@ export function createdModel(i: CreatedInput): CreatedModel {
     past = n > 0 ? `${n === 1 ? 'Ela já venceu' : 'Elas já venceram'}, então não ${n === 1 ? 'vai' : 'vão'} para a sua conta Asaas.` : '';
   }
   return {
-    subtitle: `${i.driverName} · ${i.plate} · ${dShort(i.startDate)} a ${dShort(i.endDate)}`,
+    subtitle: [i.driverName, i.plate, `${dShort(i.startDate)} a ${dShort(i.endDate)}`].join(between(commas)),
     headline,
     caption: [later, past, when, contract, renew].filter(Boolean).join(' '),
     syncFailed: i.sync?.failed ?? 0,
