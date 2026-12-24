@@ -101,7 +101,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
     f.detectChanges();
     save(f);
@@ -116,7 +116,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     page.onDocFilePicked({ kind: 'NOTA_FISCAL', file: new File(['x'], 'nota.pdf', { type: 'application/pdf' }) });
     f.detectChanges();
     save(f);
@@ -135,7 +135,7 @@ describe.each(LOOKS)('Manutenção, o que vai ao servidor ($look)', ({ next }) =
     const f = TestBed.createComponent(MaintenanceForm);
     f.detectChanges();
     const page = f.componentInstance as unknown as FormPage;
-    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão' });
+    page.form.patchValue({ vehicleId: 'v1', serviceDate: '2026-12-10', description: 'Revisão', labourReais: '10,00' });
     for (const kind of kinds) page.onDocFilePicked({ kind, file: new File(['x'], `${kind}.pdf`, { type: 'application/pdf' }) });
     f.detectChanges();
     return { http, f, page };

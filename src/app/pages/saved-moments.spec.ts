@@ -149,7 +149,7 @@ const FORMS: { name: string; form: Type<unknown>; service: unknown; answer: { id
   { name: 'proprietário', form: OwnerForm, service: OwnersService, answer: OWNER, url: '/proprietarios', says: 'Helena Exemplo',
     values: { fullName: 'Digitado', cpf: '529.982.247-25', phone: '(11) 98412-3377', pixKey: 'x@exemplo.test', fee: '10', consent: true } },
   { name: 'manutenção', form: MaintenanceForm, service: MaintenancesService, answer: MAINTENANCE, url: '/manutencoes', says: 'Troca de óleo do servidor',
-    values: { vehicleId: 'v1', type: 'OIL', description: 'Digitado', serviceDate: '2027-01-05', status: 'SCHEDULED' } },
+    values: { vehicleId: 'v1', type: 'OIL', description: 'Digitado', serviceDate: '2027-01-05', status: 'SCHEDULED', labourReais: '10,00' } },
   { name: 'sinistro', form: IncidentForm, service: VehicleIncidentsService, answer: INCIDENT, url: '/sinistros', says: 'Colisão',
     values: { vehicleId: 'v1', incidentType: 'THEFT', occurredAt: '2026-12-01T09:30', description: 'Digitado' } },
 ];
