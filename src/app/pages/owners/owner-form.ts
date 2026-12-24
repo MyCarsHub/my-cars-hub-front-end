@@ -5,7 +5,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { AddressFields, addressFormGroup } from '../../components/address-fields/address-fields';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { FormLoading } from '../../components/core/form-board/form-loading';
 import { CheckRow } from '../../components/check-row/check-row';
@@ -19,7 +18,6 @@ import { SegmentedToggle } from '../../components/segmented-toggle/segmented-tog
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { DockStore } from '../../components/core/dock/dock.store';
-import { LayoutStore } from '../../components/core/layouts/layout.store';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -35,8 +33,6 @@ import {
   maskCpf,
   normalizeDocument,
 } from '../../utils/document-mask';
-import { maskCep } from '../../utils/cep-mask';
-import { toAddressFormValue, toOwnerAddressPayload } from '../../utils/owner-address';
 import { applyMaskedPhoneInput, formatPhoneDisplay, nationalPhone, phoneToSave } from '../../utils/phone-mask';
 import {
   PAYOUT_FREQUENCY_OPTIONS,
@@ -73,7 +69,6 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     FormField,
     FieldControl,
     SegmentedToggle,
-    AddressFields,
     BackLink,
     CheckRow,
     FieldBox,
@@ -96,8 +91,6 @@ export class OwnerForm implements OnInit {
   private readonly celebrate = injectSavedMoment();
 
   protected readonly next = inject(UiNext).on;
-  /** A locadora aberta: é o nome que sai no relatório quando a Administradora fica em branco. */
-  protected readonly company = inject(LayoutStore).selectedTenant;
 
   private readonly dock = inject(DockStore);
   /** No celular, antes de a edição abrir, o título divide a linha com o voltar e a conta: o curto cabe. */
@@ -145,11 +138,8 @@ export class OwnerForm implements OnInit {
     /** Só porcentagem ou valor fixo; o tipo enviado é decidido ao salvar. */
     feeKind: ['PERCENT' as 'PERCENT' | 'FIXED'],
     payoutFrequency: ['MONTHLY' as PayoutFrequency],
-    administratorName: ['', [Validators.maxLength(120)]],
     fee: [''],
     consent: [false],
-    /** Opcional: vai no contrato de terceiro (LOCADOR). Vazio no cadastro = sem endereço. */
-    address: addressFormGroup(),
   });
 
   private readonly feeKindValue = toSignal(this.form.controls.feeKind.valueChanges, {
@@ -184,7 +174,6 @@ export class OwnerForm implements OnInit {
     cnpj: 'CNPJ inválido. Confira os 14 números.',
   };
   protected readonly phoneMessages = { required: 'Informe o telefone.', phone: 'Telefone com DDD, só números.' };
-  protected readonly adminMessages = { maxlength: 'Use até 120 caracteres.' };
   protected readonly emailMessages = { email: 'E-mail inválido.' };
   protected readonly pixMessages = { required: 'Informe a chave Pix.' };
   protected readonly feeMessages = {
@@ -203,14 +192,12 @@ export class OwnerForm implements OnInit {
     this.ownersService.get(id, this.next() ? ownedErrors() : undefined).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
-        const address = toAddressFormValue(owner.address);
         this.form.patchValue({
           fullName: owner.fullName,
           phone: formatPhoneDisplay(owner.phone),
           email: owner.email ?? '',
           feeKind: isFixedFee(owner.feeType) ? 'FIXED' : 'PERCENT',
           payoutFrequency: owner.payoutFrequency ?? 'MONTHLY',
-          administratorName: owner.administratorName ?? '',
           fee:
             owner.feeValue == null
               ? ''
@@ -218,7 +205,6 @@ export class OwnerForm implements OnInit {
                 ? formatPtBrMoney(owner.feeValue)
                 : percentText(owner.feeValue),
           consent: owner.consentAt != null,
-          address: this.next() ? { ...address, cep: maskCep(address.cep) } : address,
         });
         this.loading.set(false);
       },
@@ -322,13 +308,11 @@ export class OwnerForm implements OnInit {
       feeType: feeTypeForSave(raw.feeKind === 'FIXED'),
       feeValue: checked.feeValue,
       payoutFrequency: raw.payoutFrequency,
-      administratorName: raw.administratorName.trim() || null,
       consent: true,
-      // Endereço intocado vai `null` (o backend mantém o gravado): reenviar o que veio da leitura
-      // pode gravar por cima um endereço que o servidor só conseguiu abrir em parte (cidade/UF).
-      address: this.form.controls.address.pristine
-        ? null
-        : toOwnerAddressPayload(raw.address, this.stored()?.address),
+      // O cadastro não pede endereço nem administradora, mas o gravado fica: endereço `null`
+      // mantém no backend; administradora `null` apaga, por isso a gravada volta no envio.
+      address: null,
+      administratorName: this.stored()?.administratorName ?? null,
     };
     this.saving.set(true);
     this.error.set(null);

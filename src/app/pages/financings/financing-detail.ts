@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
@@ -14,6 +14,12 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { MarkPaidDialog } from '../../components/core/mark-paid-dialog/mark-paid-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
+import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { UiNext } from '../../services/ui-next.service';
+import { formatVehicleLabel } from '../../utils/display-format';
+import { FinancingDetailBoard } from './components/financing-detail-board';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -36,6 +42,10 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
     ConfirmDialog,
     MarkPaidDialog,
     AlertBanner,
+    DetailLoading,
+    LoadFailed,
+    StatusChip,
+    FinancingDetailBoard,
   ],
   templateUrl: './financing-detail.html',
 })
@@ -44,6 +54,20 @@ export class FinancingDetail implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  protected readonly next = inject(UiNext).on;
+
+  /** No visual novo a placa é o título, e o carro a linha de baixo. */
+  protected readonly title = computed(() => {
+    const f = this.financing();
+    return this.next() && f ? formatPlate(f.vehiclePlate) : 'Detalhes do financiamento';
+  });
+  protected readonly carLine = computed(() => {
+    const f = this.financing();
+    if (!f) return '';
+    const car = formatVehicleLabel(f.vehicleBrand, f.vehicleModel);
+    return f.vehicleYearModel ? `${car}, ${f.vehicleYearModel}` : car;
+  });
 
   protected readonly financing = signal<FinancingDetailDto | null>(null);
   protected readonly loading = signal(false);
@@ -134,6 +158,14 @@ export class FinancingDetail implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) this.load(id);
+  }
+
+  protected retry(): void {
+    this.ngOnInit();
+  }
+
+  protected leave(): void {
+    void this.router.navigateByUrl('/financiamentos');
   }
 
   private load(id: string): void {

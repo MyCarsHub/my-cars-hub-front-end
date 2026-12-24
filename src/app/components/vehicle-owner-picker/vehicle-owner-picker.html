@@ -39,7 +39,7 @@
       }
     </select>
     @if (showRequired()) {
-      <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
+      <p class="text-hint text-rose-600 dark:text-rose-300" role="alert">Escolha o proprietário ou cadastre um novo.</p>
     }
   }
   @if (listError(); as reason) {
@@ -157,9 +157,9 @@
           <input type="checkbox" data-quick-consent [formControl]="quickConsent" class="mt-0.5 size-5 shrink-0 accent-primary-500" />
           <span class="text-sm text-fg-body">{{ consentText }}</span>
         </label>
-        <p class="text-[13px] text-fg-subtle">Telefone, Pix e taxa você completa depois em Proprietários.</p>
+        <p class="text-hint text-fg-subtle">Telefone, Pix e taxa você completa depois em Proprietários.</p>
         @if (quickError(); as message) {
-          <p class="text-[13px] text-rose-600 dark:text-rose-300" role="alert">{{ message }}</p>
+          <p class="text-hint text-rose-600 dark:text-rose-300" role="alert">{{ message }}</p>
         }
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" data-quick-cancel (click)="cancelQuick()"

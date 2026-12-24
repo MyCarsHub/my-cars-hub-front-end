@@ -75,9 +75,6 @@
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
       </ng-template>
-      <ng-template #address>
-          <app-address-fields data-owner-address idPrefix="owner-address" [group]="form.controls.address" />
-      </ng-template>
       <ng-template #pix>
           <app-form-field [class]="next() ? '' : 'md:col-span-2'" label="Chave Pix" controlId="owner-pix" [required]="!stored()?.pixKeyMasked"
             [hint]="stored()?.pixKeyMasked ? 'Gravada. Preencha só para trocar.' + (next() ? ' O Pix é feito por você, no seu banco.' : '') : next() ? 'Você faz o Pix pelo seu banco. O MyCarsHub só mostra a chave e o valor.' : 'CPF, CNPJ, e-mail, telefone ou chave aleatória.'"
@@ -133,16 +130,6 @@
             </app-field-box>
           </app-form-field>
       </ng-template>
-      <ng-template #administrator>
-          <app-form-field [label]="next() ? 'Administradora' : 'Administradora (opcional)'" controlId="owner-administrator"
-            hint="Aparece no relatório e no contrato. Em branco, usamos o nome da sua locadora."
-            [control]="form.controls.administratorName" [messages]="adminMessages">
-            <input appFieldControl data-owner-administrator type="text" autocomplete="organization" maxlength="120"
-              formControlName="administratorName" [attr.placeholder]="next() ? company().name || null : null"
-              class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
-                     focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
-          </app-form-field>
-      </ng-template>
       <ng-template #consent>
         <app-check-row data-owner-consent required [checked]="form.controls.consent.value" (checkedChange)="form.controls.consent.setValue($event)"
           [error]="consentError() ? 'Declare que tem autorização do proprietário para continuar.' : null">{{ consentText }}</app-check-row>
@@ -150,7 +137,7 @@
 
       @if (next()) {
         <app-owner-form-board [form]="form" [stored]="stored()" [removingCnpj]="removingCnpj()" [saving]="saving()"
-          [parts]="{ name, cpf, cnpj, phone, email, address, pix, frequency: freq, feeKind, fee, administrator, consent }"
+          [parts]="{ name, cpf, cnpj, phone, email, pix, frequency: freq, feeKind, fee, consent }"
           (save)="submit()" (cancelled)="cancel()" />
       } @else {
       <app-page-card title="Dados do proprietário">
@@ -167,13 +154,6 @@
         </div>
       </app-page-card>
 
-      <app-page-card title="Endereço (opcional)">
-        <div class="p-4 sm:p-6">
-          <p class="mb-4 text-sm text-fg-subtle">Aparece no contrato quando o carro dele for alugado.</p>
-          <ng-container [ngTemplateOutlet]="address" />
-        </div>
-      </app-page-card>
-
       <app-page-card title="Repasse">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <ng-container [ngTemplateOutlet]="pix" />
@@ -182,12 +162,6 @@
 
           <ng-container [ngTemplateOutlet]="feeKind" />
           <ng-container [ngTemplateOutlet]="fee" />
-        </div>
-      </app-page-card>
-
-      <app-page-card title="Relatório e contrato">
-        <div class="p-4 sm:p-6">
-          <ng-container [ngTemplateOutlet]="administrator" />
         </div>
       </app-page-card>
 

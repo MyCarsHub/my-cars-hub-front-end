@@ -30,6 +30,11 @@ import {
   FilterChipOption,
 } from '../../components/filter-chip-group/filter-chip-group';
 import { formatPersonName, formatPlate } from '../../utils/display-format';
+import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
+import { Button } from '../../components/core/button/button';
+import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
+import { UiNext } from '../../services/ui-next.service';
+import { ReportsBoard } from './components/reports-board';
 
 /** Presets de período. `'custom'` não é um chip: é o estado das datas manuais. */
 type ReportPreset = 'thisMonth' | 'lastMonth' | 'last30' | 'thisYear';
@@ -39,6 +44,12 @@ const PRESET_CHIPS: readonly FilterChipOption<ReportPreset | 'custom'>[] = [
   { value: 'lastMonth', label: 'Mês passado' },
   { value: 'last30', label: 'Últimos 30 dias' },
   { value: 'thisYear', label: 'Este ano' },
+];
+
+/** Visual novo: o intervalo manual é um chip, e as datas só aparecem nele. */
+const NEXT_CHIPS: readonly FilterChipOption<ReportPreset | 'custom'>[] = [
+  ...PRESET_CHIPS,
+  { value: 'custom', label: 'Personalizado' },
 ];
 
 function toIso(d: Date): string {
@@ -61,6 +72,10 @@ function toIso(d: Date): string {
     FilterChipGroup,
     KpiCard,
     ExpenseBreakdown,
+    ActionsMenu,
+    Button,
+    DetailLoading,
+    ReportsBoard,
   ],
   templateUrl: './relatorios.html',
 })
@@ -89,6 +104,8 @@ export class Relatorios implements OnInit {
   protected readonly to = signal<string>('');
   protected readonly exporting = signal<'pdf' | 'excel' | 'md' | null>(null);
   protected readonly presetChips = PRESET_CHIPS;
+  protected readonly nextChips = NEXT_CHIPS;
+  protected readonly next = inject(UiNext).on;
   protected readonly activePreset = signal<ReportPreset | 'custom'>('lastMonth');
 
   protected readonly formatBRL = (cents: number): string =>
@@ -196,7 +213,10 @@ export class Relatorios implements OnInit {
   }
 
   protected setPreset(preset: ReportPreset | 'custom'): void {
-    if (preset === 'custom') return;
+    if (preset === 'custom') {
+      if (this.next()) this.activePreset.set('custom');
+      return;
+    }
     const now = new Date();
     let f: Date;
     let t: Date;

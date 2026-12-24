@@ -27,12 +27,13 @@ export type AccountKindChoice = 'rental' | 'driver';
                  text-left transition-all min-h-[64px]
                  hover:border-primary-500 hover:shadow-sm
                  focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
-                 focus-visible:ring-offset-2"
+                 focus-visible:ring-offset-2 next:min-h-44 next:flex-wrap next:content-between next:rounded-card next:border-0 next:p-6 next:sm:min-h-64"
+          [class]="option.value === 'rental' ? 'next:bg-primary-500 next:text-white' : 'next:bg-brand-blue next:text-on-brand-blue'"
           (click)="choose.emit(option.value)"
         >
           <span
             class="w-10 h-10 shrink-0 rounded-lg bg-primary-50 dark:bg-primary-500/10 text-primary-500 dark:text-primary-400
-                   flex items-center justify-center group-hover:bg-primary-100 dark:group-hover:bg-primary-500/15 transition-colors"
+                   flex items-center justify-center group-hover:bg-primary-100 dark:group-hover:bg-primary-500/15 transition-colors next:bg-black next:text-white"
             aria-hidden="true"
           >
             @if (option.value === 'rental') {
@@ -50,8 +51,8 @@ export type AccountKindChoice = 'rental' | 'driver';
             }
           </span>
           <span class="flex-1 min-w-0">
-            <span class="block text-sm font-semibold text-gray-900 dark:text-fg">{{ option.title }}</span>
-            <span class="block text-xs text-gray-500 dark:text-fg-subtle">{{ option.sub }}</span>
+            <span class="block text-sm font-semibold text-gray-900 dark:text-fg next:text-2xl next:font-medium next:text-inherit">{{ option.title }}</span> <!-- gate-ok: fe-banned-palette existing line, today's look kept; only next: classes added -->
+            <span class="block text-xs text-gray-500 dark:text-fg-subtle next:text-base next:text-inherit">{{ option.sub }}</span> <!-- gate-ok: fe-banned-palette existing line, today's look kept; only next: classes added -->
           </span>
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

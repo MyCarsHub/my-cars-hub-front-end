@@ -36,12 +36,10 @@ export interface OwnerFormParts {
   readonly cnpj: TemplateRef<unknown>;
   readonly phone: TemplateRef<unknown>;
   readonly email: TemplateRef<unknown>;
-  readonly address: TemplateRef<unknown>;
   readonly pix: TemplateRef<unknown>;
   readonly frequency: TemplateRef<unknown>;
   readonly feeKind: TemplateRef<unknown>;
   readonly fee: TemplateRef<unknown>;
-  readonly administrator: TemplateRef<unknown>;
   readonly consent: TemplateRef<unknown>;
 }
 
@@ -86,13 +84,6 @@ const EXAMPLE_CENTS = 100_000;
         </div>
       </app-page-card>
 
-      <app-page-card title="Endereço">
-        <div class="p-4 sm:p-6">
-          <p class="-mt-3 mb-5 text-sm text-pretty text-fg-muted">Opcional. Aparece no contrato quando o carro dele for alugado.</p>
-          <ng-container [ngTemplateOutlet]="p.address" />
-        </div>
-      </app-page-card>
-
       <app-page-card title="Repasse">
         <div class="space-y-5 p-4 sm:p-6">
           <ng-container [ngTemplateOutlet]="p.pix" />
@@ -115,12 +106,7 @@ const EXAMPLE_CENTS = 100_000;
         </div>
       </app-page-card>
 
-      <app-page-card title="Relatório e contrato">
-        <div class="space-y-5 p-4 sm:p-6">
-          <ng-container [ngTemplateOutlet]="p.administrator" />
-          <ng-container [ngTemplateOutlet]="p.consent" />
-        </div>
-      </app-page-card>
+      <div class="px-4 sm:px-6"><ng-container [ngTemplateOutlet]="p.consent" /></div>
 
       <dl summary appKvList flush dense>
         @if (o) {

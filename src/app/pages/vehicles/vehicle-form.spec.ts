@@ -1437,10 +1437,12 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     const withBar = render(true);
     const bar = withBar.fixture.nativeElement.querySelector('[data-activation-notice]') as HTMLElement;
     expect(bar).not.toBeNull();
-    expect(bar.textContent).toContain('Passo 2 de 4');
+    // Visual novo: o caminho tem 2 passos (conta e 1º carro).
+    const step = next ? 'Passo 2 de 2' : 'Passo 2 de 4';
+    expect(bar.textContent).toContain(step);
     expect(bar.textContent).toContain('Cadastrar o 1º carro');
     expect(bar.getAttribute('role')).toBe('progressbar');
-    expect(bar.getAttribute('aria-valuetext')).toBe('Passo 2 de 4: Cadastrar o 1º carro');
+    expect(bar.getAttribute('aria-valuetext')).toBe(`${step}: Cadastrar o 1º carro`);
     expect(bar.querySelectorAll('i.done').length).toBe(1);
     expect(bar.querySelectorAll('i.current').length).toBe(1);
     // A faixa azul antiga saiu.

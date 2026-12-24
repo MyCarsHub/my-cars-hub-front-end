@@ -225,6 +225,12 @@
   /* Número grande do cartão: `text-figure` traz altura de linha e espaçamento. Num `clamp()` use
      `var(--text-figure)` com `leading-figure tracking-figure`. `text-unit` é o "R$" e os centavos,
      DENTRO do número: hoje do mesmo tamanho, no novo menores. */
+  /* Tamanhos fora da escala que as telas de hoje já usam, com o valor de sempre. */
+  --text-hint: 0.8125rem;
+  --text-chip: 0.78125rem;
+  --text-axis: 0.6875rem;
+  --text-axis-sm: 0.625rem;
+
   --text-figure: 1.25rem;
   --text-figure--line-height: var(--leading-figure);
   --text-figure--letter-spacing: var(--tracking-figure);
@@ -1515,4 +1521,19 @@ tr.is-leaving .cell-collapse {
     animation: fade-in 200ms ease-out backwards;
     animation-delay: 0ms;
   }
+}
+
+/* Cores das séries e fatias dos gráficos, lidas por `var()` (os valores de sempre). */
+:root {
+  --color-chart-blue: #3b82f6;
+  --color-chart-green: #0a9b62;
+  --color-chart-slate: #9aa3b2;
+  --color-chart-rose: #fb7185;
+  --color-chart-mint: #34d399;
+  --color-chart-pink: #ec4899;
+  --color-chart-amber: #f59e0b;
+  --color-chart-violet: #8b5cf6;
+  --color-chart-teal: #14b8a6;
+  --color-chart-muted: #a3a3a3;
+  --color-chart-other: #9ca3af;
 }

@@ -1,3 +1,6 @@
+@if (newLook()) {
+<app-add-company-board [vm]="self" />
+} @else {
 <!-- Same window as the onboarding (canvas v2): backdrop, card, logo, bar "Passo X de N". -->
 <div class="fixed inset-0 z-[100] flex items-start sm:items-center justify-center overflow-y-auto bg-black/40 dark:bg-canvas backdrop-blur-md p-4"
   role="presentation">
@@ -330,6 +333,7 @@
     </div>
   </div>
 </div>
+}
 
 <!-- Os 3 planos, com os 10% já aplicados pelo servidor e o preço cheio em "era". -->
 <ng-template #plans>

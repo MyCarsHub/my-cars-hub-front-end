@@ -84,12 +84,16 @@
               }
               <div><dt>Telefone</dt><dd>{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
               <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
-              <div><dt class="flex-none!">Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
+              @if (address(); as line) {
+                <div><dt class="flex-none!">Endereço</dt><dd data-owner-address-line>{{ line }}</dd></div>
+              }
               <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
               <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
               <div><dt>Taxa</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
               <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? fullDate(d.owner.consentAt) : '—' }}</dd></div>
-              <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
+              @if (d.owner.administratorName; as administrator) {
+                <div><dt>Administradora</dt><dd data-owner-administrator-line>{{ administrator }}</dd></div>
+              }
             </dl>
             </div>
           </app-page-card>
@@ -152,11 +156,15 @@
             }
             <div><dt>Telefone</dt><dd class="tabular-nums">{{ d.owner.phone ? phone(d.owner.phone) : 'Falta completar' }}</dd></div>
             <div><dt>E-mail</dt><dd>{{ d.owner.email || '—' }}</dd></div>
-            <div><dt>Endereço</dt><dd data-owner-address-line>{{ address() ?? '—' }}</dd></div>
+            @if (address(); as line) {
+              <div><dt>Endereço</dt><dd data-owner-address-line>{{ line }}</dd></div>
+            }
             <div><dt>Chave Pix</dt><dd>{{ d.owner.pixKeyMasked || 'Falta completar' }}</dd></div>
             <div><dt>Repasse</dt><dd>{{ frequencyLabel(d.owner.payoutFrequency) }}</dd></div>
             <div><dt>Taxa de administração</dt><dd>{{ feeLabel(d.owner.feeType, d.owner.feeValue, d.owner.payoutFrequency) }}</dd></div>
-            <div><dt>Administradora</dt><dd>{{ d.owner.administratorName || 'Nome da sua locadora' }}</dd></div>
+            @if (d.owner.administratorName; as administrator) {
+              <div><dt>Administradora</dt><dd data-owner-administrator-line>{{ administrator }}</dd></div>
+            }
             <div><dt>Autorização LGPD</dt><dd>{{ d.owner.consentAt ? 'Declarada em ' + fullDate(d.owner.consentAt) : '—' }}</dd></div>
           </dl>
         </app-list-group>
@@ -196,7 +204,7 @@
         />
       </div>
       @if (deleteReason(); as reason) {
-        <p class="text-[13px] text-fg-subtle lg:text-right">{{ reason }}</p>
+        <p class="text-hint text-fg-subtle lg:text-right">{{ reason }}</p>
       }
     </div>
     }

@@ -48,3 +48,10 @@
     border-radius: 0;
   }
 }
+/* Visual novo: a janela existente ocupa a tela inteira. */
+:host-context(.ui-next) [role='presentation'] {
+  align-items: stretch;
+  background: var(--color-canvas);
+  padding: 0;
+  backdrop-filter: none;
+}
