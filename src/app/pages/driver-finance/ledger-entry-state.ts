@@ -173,10 +173,13 @@ export class LedgerEntryState {
     this.confirming.set(true);
   }
 
-  /** "Voltar", which is "Conferir" once the answer of the delete got lost. */
+  /**
+   * "Voltar", which is "Conferir" once the answer of the delete got lost. Without a popup under the
+   * question nothing else closes, so an earlier lost answer is checked here too.
+   */
   keep(): void {
     if (this.busy()) return;
-    if (this.lost()) this.check();
+    if (this.lost() || !this.open()) this.check();
     else this.confirming.set(false);
   }
 
@@ -263,8 +266,7 @@ export class LedgerEntryState {
         next: (item) => {
           this.busy.set(false);
           this.open.set(false);
-          this.unread = false;
-          this.done.next({ kind: 'saved', item, created: !editing });
+          this.written({ kind: 'saved', item, created: !editing });
           this.notify.success(this.savedText(item, !editing));
         },
         error: (error: unknown) => this.failed(error, SAVE_WORDS, 'salvar'),
@@ -286,8 +288,7 @@ export class LedgerEntryState {
           this.busy.set(false);
           this.confirming.set(false);
           this.open.set(false);
-          this.unread = false;
-          this.done.next({ kind: 'removed', id: editing.id });
+          this.written({ kind: 'removed', id: editing.id });
           this.notify.success(editing.type === 'INCOME' ? 'Ganho removido.' : 'Custo removido.');
         },
         error: (error: unknown) => this.failed(error, REMOVE_WORDS, 'excluir'),
@@ -299,6 +300,12 @@ export class LedgerEntryState {
     this.confirming.set(false);
     this.open.set(false);
     this.reread();
+  }
+
+  /** After a lost answer the page misses more than this write: it reads everything instead. */
+  private written(done: LedgerEntryDone): void {
+    if (this.unread) this.reread();
+    else this.done.next(done);
   }
 
   private reread(): void {

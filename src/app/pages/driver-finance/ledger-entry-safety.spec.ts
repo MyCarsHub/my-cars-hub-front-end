@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
@@ -10,6 +11,7 @@ import { DriverEarnings } from './driver-earnings';
 import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from './driver-finance.source';
 import { FakeFinanceSource, TODAY, income } from './driver-finance.testing';
 import { LedgerItem, LedgerItemRequest } from './driver-finance.types';
+import { LedgerEntrySheet } from './ledger-entry-sheet';
 
 /** Writes and reads that answer only when the spec says so. */
 class SlowSource extends FakeFinanceSource {
@@ -156,6 +158,32 @@ describe('lançamentos do motorista: nada se perde nem chega na tela errada', ()
     fixture.destroy();
     expect(() => source.removals[0].next()).not.toThrow();
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it('a exclusão descartada ao trocar de empresa solta a pergunta', async () => {
+    const fixture = mount(DriverEarnings);
+    startRemoving(fixture);
+    TestBed.inject(SessionService).setItem('selectedCompanyId', 'outra');
+    source.removals[0].next();
+    source.removals[0].complete();
+    fixture.detectChanges();
+    button('Voltar')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(button('Voltar')).toBeUndefined();
+    });
+    TestBed.inject(SessionService).removeItem('selectedCompanyId');
+  });
+
+  it('pedir para excluir outro durante um envio não troca o que está sendo enviado', () => {
+    const fixture = mount(DriverEarnings);
+    startSaving(fixture);
+    fixture.debugElement
+      .query(By.directive(LedgerEntrySheet))
+      .componentInstance.askRemove(source.items[0]);
+    fixture.detectChanges();
+    expect(q<HTMLInputElement>('[data-field="amount"]')!.value).toBe('50,00');
+    expect(q<HTMLButtonElement>('[data-action="save"]')!.disabled).toBe(true);
   });
 
   it('duas leituras ao mesmo tempo: a primeira a sair não apaga a última', () => {
