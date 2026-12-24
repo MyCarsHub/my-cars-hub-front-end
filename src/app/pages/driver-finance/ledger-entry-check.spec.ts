@@ -91,15 +91,18 @@ describe.each(LOOKS)('a resposta do lançamento se perdeu, $look', ({ next }) =>
     expect(source.listCalls).toHaveLength(before + 1);
   });
 
-  it.each(PAGES)('%s: salvar de novo dá certo, e a página lê o que já estava salvo', (_, page, opener) => {
-    const before = lose(page, opener);
-    // The first try was saved after all: only a new read shows it.
-    source.items = [income({ id: 'perdido', amount: 5000 }), ...source.items];
-    source.writeError = null;
-    press(q('[data-action="save"]'));
-    expect(source.created).toHaveLength(1);
-    expect(source.listCalls).toHaveLength(before + 1);
-  });
+  it.each(PAGES)(
+    '%s: salvar de novo dá certo, e a página lê o que já estava salvo',
+    (_, page, opener) => {
+      const before = lose(page, opener);
+      // The first try was saved after all: only a new read shows it.
+      source.items = [income({ id: 'perdido', amount: 5000 }), ...source.items];
+      source.writeError = null;
+      press(q('[data-action="save"]'));
+      expect(source.created).toHaveLength(1);
+      expect(source.listCalls).toHaveLength(before + 1);
+    },
+  );
 
   it('Ganhos: o lançamento repetido aparece duas vezes na lista', () => {
     lose(DriverEarnings, '[data-action="new"]');
