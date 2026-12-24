@@ -17,10 +17,12 @@
 /**
  * Teto do cliente: o `file_size_limit` do bucket, o menor limite do caminho.
  * A guarda existe para falhar ANTES de gastar a franquia de dados de quem está
- * fotografando o documento pelo celular.
+ * fotografando o documento pelo celular. Vale para todo anexo (documentos, apólice, contrato,
+ * recurso de multa, comprovante e reembolso do proprietário), como o `DocumentSizeLimit` do back.
  */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_DOCUMENT_LABEL = '10MB';
+/** O texto da tela sai do número acima: nunca escrito à mão. */
+export const MAX_DOCUMENT_LABEL = `${MAX_DOCUMENT_BYTES / (1024 * 1024)} MB`;
 
 /** Allowlist espelhada do backend — o que não está aqui seria recusado lá. */
 export const ALLOWED_DOCUMENT_MIME_TYPES = [
@@ -72,8 +74,8 @@ export function isAllowedDocumentFile(file: File): boolean {
  * pelo backend e cairia no storage como 500). Vale para o arquivo JÁ comprimido:
  * foto de câmera acima do teto entra, reduz e sobe.
  */
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-export const MAX_PHOTO_LABEL = '10MB';
+export const MAX_PHOTO_BYTES = MAX_DOCUMENT_BYTES;
+export const MAX_PHOTO_LABEL = MAX_DOCUMENT_LABEL;
 
 export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 export const PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];

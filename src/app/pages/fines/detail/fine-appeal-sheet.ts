@@ -21,6 +21,8 @@ import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet'
 import { AttachmentTile } from '../../../components/documents/attachment-tile';
 import {
   DOCUMENT_ACCEPT,
+  MAX_DOCUMENT_BYTES,
+  MAX_DOCUMENT_LABEL,
   formatDocumentSize,
   isAllowedDocumentFile,
 } from '../../../components/documents/document-file-rules';
@@ -46,8 +48,6 @@ import { fineName } from '../fine-write';
 import { FineSubject } from './fine-subject';
 import {
   APPEAL_FIELD_CLASS,
-  APPEAL_MAX_BYTES,
-  APPEAL_MAX_LABEL,
   FINE_APPEAL_IN_PROGRESS,
   pendingAppeal,
   withAppealDocument,
@@ -229,7 +229,7 @@ export class FineAppealSheet implements OnInit {
   protected readonly instances = FINE_APPEAL_INSTANCES;
   protected readonly instanceLabels = FINE_APPEAL_INSTANCE_LABELS;
   protected readonly accept = DOCUMENT_ACCEPT;
-  protected readonly maxLabel = APPEAL_MAX_LABEL;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly today = todayInBusinessTz();
 
   protected readonly form = new FormGroup({
@@ -270,8 +270,8 @@ export class FineAppealSheet implements OnInit {
       this.error.set('Formato inválido. Aceitos: PDF, JPG, PNG, WebP, HEIC.');
       return;
     }
-    if (chosen.size > APPEAL_MAX_BYTES) {
-      this.error.set(`Arquivo excede ${APPEAL_MAX_LABEL}.`);
+    if (chosen.size > MAX_DOCUMENT_BYTES) {
+      this.error.set(`Arquivo excede ${MAX_DOCUMENT_LABEL}.`);
       return;
     }
     this.error.set(null);

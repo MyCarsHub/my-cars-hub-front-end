@@ -340,7 +340,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
     pick('CNH', big);
     expect(component().pendingFiles()).toHaveLength(0);
-    expect(component().error()).toContain('limite é 10MB');
+    expect(component().error()).toContain('limite é 10 MB');
   });
 
   /**

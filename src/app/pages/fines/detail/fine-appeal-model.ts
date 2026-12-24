@@ -6,10 +6,6 @@ import {
 } from '../../../types/fine-appeal.types';
 import { shortDate } from '../../../utils/fine-display';
 
-/** O teto do servidor para um arquivo do recurso (`FineAppealFileValidator.MAX_BYTES`). */
-export const APPEAL_MAX_BYTES = 20 * 1024 * 1024;
-export const APPEAL_MAX_LABEL = '20MB';
-
 /** 409 ao registrar: já existe um recurso aguardando a resposta do órgão. */
 export const FINE_APPEAL_IN_PROGRESS = 'Já existe um recurso em andamento.';
 

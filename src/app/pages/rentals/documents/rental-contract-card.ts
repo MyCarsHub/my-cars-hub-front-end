@@ -41,12 +41,11 @@ import {
   SIGNATURE_REQUEST_EMAIL_NOTICE,
 } from './signature-notice';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { UiNext } from '../../../services/ui-next.service';
 import {
   CONTRACT_ACCEPT,
   DOCX_MIME,
-  MAX_CONTRACT_BYTES,
-  MAX_CONTRACT_LABEL,
   PDF_MAGIC,
   SignatureBadge,
   contractMimeOf,
@@ -586,9 +585,9 @@ export class RentalContractCard implements OnInit, OnDestroy {
       this.error.set('Contrato em assinatura ou já assinado não pode ser substituído.');
       return;
     }
-    if (file.size > MAX_CONTRACT_BYTES) {
+    if (file.size > MAX_DOCUMENT_BYTES) {
       this.error.set(
-        `O arquivo tem ${this.formatSize(file.size)} e o limite é ${MAX_CONTRACT_LABEL}. ` +
+        `O arquivo tem ${this.formatSize(file.size)} e o limite é ${MAX_DOCUMENT_LABEL}. ` +
           'Comprima o arquivo (ou reduza a qualidade do scan) e envie de novo.',
       );
       return;
@@ -635,7 +634,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
       return null;
     }
     if (err.status === 413) {
-      return `O arquivo passou do limite de ${MAX_CONTRACT_LABEL}. Comprima o arquivo e envie de novo.`;
+      return `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}. Comprima o arquivo e envie de novo.`;
     }
     return this.apiErrors.messageFor(err, 'Não foi possível enviar o contrato.');
   }

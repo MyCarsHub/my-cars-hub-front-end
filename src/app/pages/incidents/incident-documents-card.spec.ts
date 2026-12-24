@@ -220,7 +220,7 @@ describe('IncidentDocumentsCard', () => {
     attach('DAMAGE_PHOTO', photo('enorme.jpg', 21 * 1024 * 1024));
 
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(state().error()).toContain('10MB');
+    expect(state().error()).toContain('10 MB');
   });
 
   /** Alguns Android entregam `type` vazio para HEIC — o nome salva o envio. */
@@ -277,7 +277,7 @@ describe('IncidentDocumentsCard', () => {
 
     attach('DAMAGE_PHOTO', photo());
 
-    expect(state().error()).toContain('10MB');
+    expect(state().error()).toContain('10 MB');
   });
 
   it('abre o anexo no visualizador do app, sem aba nova', async () => {

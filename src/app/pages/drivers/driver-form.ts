@@ -73,7 +73,7 @@ import {
   UpdateDriverRequest,
 } from '../../types/driver.types';
 import { BR_UFS } from '../../utils/br-ufs';
-import { formatDocumentSize } from '../../components/documents/document-file-rules';
+import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { UploadHold } from '../../components/documents/upload-hold';
 import {
   PendingDocumentsBlock,
@@ -967,7 +967,7 @@ export class DriverForm implements OnInit {
     const head = 'O motorista foi salvo, mas nem todos os documentos foram enviados.';
     const detail =
       err.status === 413
-        ? 'O arquivo passou do limite de 10MB. Reduza a qualidade e envie de novo.'
+        ? `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}. Reduza a qualidade e envie de novo.`
         : this.apiErrors.messageFor(err, CHILD_RETRY_HINT);
     const tail =
       remaining === 1

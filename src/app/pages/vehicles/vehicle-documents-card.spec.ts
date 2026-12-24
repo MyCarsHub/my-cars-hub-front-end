@@ -255,7 +255,7 @@ describe('VehicleDocumentsCard', () => {
     const texto = (host().textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain(
       'Toque em um tipo para anexar os documentos do veículo. ' +
-        'São aceitos PDF, JPG ou PNG até 10MB cada.',
+        'São aceitos PDF, JPG ou PNG até 10 MB cada.',
     );
     expect(texto).toContain('Sempre o mais recente; anexar de novo substitui.');
     expect(texto).not.toContain('anos diferentes convivem');
@@ -366,7 +366,7 @@ describe('VehicleDocumentsCard', () => {
     attach('CRLV', photo('enorme.jpg', 21 * 1024 * 1024, 'image/jpeg'));
 
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(host().textContent).toContain('10MB');
+    expect(host().textContent).toContain('o limite é 10 MB');
   });
 
   /**
@@ -387,7 +387,7 @@ describe('VehicleDocumentsCard', () => {
       compress.mockResolvedValue(light);
       await setup();
 
-      expect(slotText('PHOTO')).toContain('até 10MB');
+      expect(slotText('PHOTO')).toContain('até 10 MB');
       await attachAndSettle('PHOTO', photo('camera.jpg', 6 * MB, 'image/jpeg'));
 
       expect(compress).toHaveBeenCalledTimes(1);
@@ -420,7 +420,7 @@ describe('VehicleDocumentsCard', () => {
       await attachAndSettle('PHOTO', photo('nao-reduz.png', 11 * MB, 'image/png'));
 
       expect(uploadDocument).not.toHaveBeenCalled();
-      expect(state().error()).toContain('o limite é 10MB');
+      expect(state().error()).toContain('o limite é 10 MB');
       expect(slotText('PHOTO')).not.toContain('Enviando');
     });
 
@@ -430,7 +430,7 @@ describe('VehicleDocumentsCard', () => {
       await attachAndSettle('CRLV', photo('crlv.pdf', 11 * MB));
 
       expect(uploadDocument).not.toHaveBeenCalled();
-      expect(state().error()).toContain('o limite é 10MB');
+      expect(state().error()).toContain('o limite é 10 MB');
     });
 
     it('«Cancelar envio» durante a compressão não sobe nada ao terminar', async () => {
@@ -459,7 +459,7 @@ describe('VehicleDocumentsCard', () => {
 
       await attachAndSettle('PHOTO', photo('foto.jpg', MB, 'image/jpeg'));
 
-      expect(state().error()).toContain('limite de 10MB');
+      expect(state().error()).toContain('limite de 10 MB');
     });
   });
 
@@ -550,7 +550,7 @@ describe('VehicleDocumentsCard', () => {
 
     attach('CRLV', photo());
 
-    expect(host().textContent).toContain('10MB');
+    expect(host().textContent).toContain('limite de 10 MB');
     expect(slotText('CRLV')).not.toContain('Enviando o documento…');
   });
 

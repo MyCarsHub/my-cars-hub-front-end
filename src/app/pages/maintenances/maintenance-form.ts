@@ -57,7 +57,7 @@ import {
   UpdateMaintenanceRequest,
 } from '../../types/maintenance.types';
 import { PendingMaintenanceDoc } from './maintenance-document-upload';
-import { formatDocumentSize } from '../../components/documents/document-file-rules';
+import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
 import { formatBRL } from '../../types/dashboard.types';
 import type { Vehicle, VehicleListItem } from '../../types/vehicle.types';
@@ -701,7 +701,7 @@ export class MaintenanceForm implements OnInit {
 
   private documentError(err: HttpErrorResponse, check?: string): string {
     this.apiErrors.claim(err);
-    if (err.status === 413) return 'O arquivo passou do limite de 10MB.';
+    if (err.status === 413) return `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}.`;
     return this.writes.failure(err, MAINTENANCE_WRITES.file, check);
   }
 

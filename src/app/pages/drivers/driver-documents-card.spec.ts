@@ -397,7 +397,7 @@ describe('DriverDocumentsCard', () => {
     attach('CNH', photo('enorme.jpg', 21 * 1024 * 1024));
 
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(host().textContent).toContain('10MB');
+    expect(host().textContent).toContain('o limite é 10 MB');
   });
 
   /** Alguns Android entregam `type` vazio para HEIC — o nome salva o envio. */
@@ -490,7 +490,7 @@ describe('DriverDocumentsCard', () => {
 
     attach('CNH', photo());
 
-    expect(host().textContent).toContain('10MB');
+    expect(host().textContent).toContain('limite de 10 MB');
     expect(slotText('CNH')).not.toContain('Enviando o documento…');
   });
 

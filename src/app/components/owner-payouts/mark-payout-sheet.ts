@@ -24,6 +24,7 @@ import { markPayoutErrors } from '../../utils/mark-payout-errors';
 import { cannotMark, isOtherMark, payoutTitle } from '../../utils/payout-edit-view';
 import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
+import { ATTACHMENT_HINT } from '../../utils/reimbursements';
 import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -114,7 +115,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
           </app-icon-row>
           <app-attachment-picker
             label="Comprovante do Pix"
-            hint="Opcional. PDF ou foto, até 20 MB"
+            [hint]="'Opcional. ' + attachmentHint"
             (picked)="file.set($event)"
           />
         </div>
@@ -197,7 +198,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
 
         <app-attachment-picker
           label="Comprovante do Pix (opcional)"
-          hint="Fica no extrato do proprietário. PDF ou foto, até 20 MB."
+          [hint]="'Fica no extrato do proprietário. ' + attachmentHint + '.'"
           (picked)="file.set($event)"
         />
 
@@ -235,6 +236,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
 })
 export class MarkPayoutSheet {
   protected readonly next = inject(UiNext).on;
+  protected readonly attachmentHint = ATTACHMENT_HINT;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);

@@ -11,6 +11,7 @@ import {
 import {
   DOCUMENT_ACCEPT,
   MAX_DOCUMENT_BYTES,
+  MAX_DOCUMENT_LABEL,
   formatDocumentSize,
   isAllowedDocumentFile,
 } from './document-file-rules';
@@ -117,7 +118,7 @@ export class PendingDocumentsBlock {
     }
     if (file.size > MAX_DOCUMENT_BYTES) {
       this.fileRejected.emit(
-        `O arquivo tem ${formatDocumentSize(file.size)} e o limite é 10MB. ` +
+        `O arquivo tem ${formatDocumentSize(file.size)} e o limite é ${MAX_DOCUMENT_LABEL}. ` +
           'Fotografe o documento com menos resolução e escolha de novo.',
       );
       return;
