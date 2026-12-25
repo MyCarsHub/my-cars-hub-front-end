@@ -1,0 +1,72 @@
+@let v = view();
+<section
+  class="stage"
+  aria-labelledby="stage-title"
+  data-testid="billing-hero"
+  [attr.data-tone]="v.tone"
+  [attr.data-state]="v.state"
+>
+  <div class="card" data-testid="stage-card">
+    <span class="company">{{ company }}</span>
+    @if (initial) {
+      <span class="mark" aria-hidden="true">{{ initial }}</span>
+    }
+    <strong [attr.data-size]="size()" data-testid="stage-plan">{{ v.plan }}</strong>
+    @if (v.status[0]) {
+      <span class="status" data-testid="billing-chip"
+        >{{ v.status[0] }}<br />{{ v.status[1] }}</span
+      >
+    }
+  </div>
+
+  <div class="side">
+    <h2 id="stage-title" data-testid="stage-title">{{ v.title }}</h2>
+    @if (v.amount; as a) {
+      <p class="price" data-testid="stage-amount">
+        <small>R$</small> {{ a.reais }}<small>,{{ a.cents }}</small>
+      </p>
+    }
+    <p class="text" data-testid="stage-text">{{ v.text }}</p>
+
+    @if (v.seats; as s) {
+      <div class="seats" data-testid="stage-seats">
+        <p>
+          <span>{{ s.used }}</span><span class="soft">{{ s.free }}</span>
+        </p>
+        @if (s.dots.length) {
+          <div class="dots" [class.dense]="s.dense" aria-hidden="true">
+            @for (dot of s.dots; track $index) {
+              <i [class]="dot" [style.--i]="$index"></i>
+            }
+          </div>
+        }
+        @if (s.until) {
+          <p class="soft" data-testid="plan-bonus-until">{{ s.until }}</p>
+        }
+      </div>
+    }
+
+    @if (v.actions.length) {
+      <div class="actions" [class.pair]="v.actions.length > 1">
+        @for (a of v.actions; track a.kind; let first = $first) {
+          <button
+            type="button"
+            [class]="first ? 'go' : 'more'"
+            [disabled]="a.disabled"
+            [attr.aria-describedby]="v.note ? 'stage-note' : null"
+            [attr.data-testid]="a.testId"
+            (click)="act.emit(a.kind)"
+          >
+            <span>{{ a.label }}</span>
+            @if (first) {
+              <i><app-icon name="chevron-right" [size]="20" /></i>
+            }
+          </button>
+        }
+      </div>
+    }
+    @if (v.note) {
+      <p class="note" id="stage-note" data-testid="billing-readonly">{{ v.note }}</p>
+    }
+  </div>
+</section>

@@ -1,6 +1,6 @@
 <app-default-page-layout
   title="Assinatura"
-  [description]="showsInlinePicker() ? 'Seu teste e os planos.' : 'Plano, pagamento e faturas.'">
+  [description]="showsInlinePicker() && !next() ? 'Seu teste e os planos.' : 'Plano, pagamento e faturas.'">
 
   <!-- Pagamento em curso no checkout (outra aba) / voltando do gateway. -->
   @if (awaitingPayment()) {
@@ -78,40 +78,6 @@
             }
           </div>
         }
-        @case ('PAST_DUE') {
-          <ng-container *ngTemplateOutlet="owingBody" />
-        }
-        @case ('BLOCKED') {
-          <ng-container *ngTemplateOutlet="owingBody" />
-        }
-        @case ('ACTIVE') {
-          @if (heroAmount(); as amount) {
-            <div class="price"><span class="big">R$ {{ amount.reais }}</span><span class="cents">,{{ amount.cents }}</span><span class="per">{{ heroPer() }}</span></div>
-          }
-          <div class="meta">
-            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-              @if (heroChip().cls === 'warn') { Acesso até {{ periodEndLabel() }} } @else { Renova em {{ periodEndLabel() }} }
-            </span>
-            @if (card(); as c) {
-              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>{{ c.label }}</span>
-            }
-          </div>
-          @if (usage(); as u) {
-            <div class="usage">
-              <div class="u-h"><b>Veículos</b><span class="mono" data-testid="hero-usage">{{ u.vehicles }} de {{ u.limit }}@if (u.bonus) {<i class="bonus-tag"> + {{ u.bonus }} bônus</i>}</span></div>
-              <div class="bar drain" [class.split]="u.bonus > 0" role="progressbar" aria-label="Veículos cadastrados" [attr.aria-valuenow]="u.vehicles"
-                aria-valuemin="0" [attr.aria-valuemax]="u.total" data-testid="hero-usage-bar"><i [style.width.%]="u.pct"></i>@if (u.bonus) {<i class="bonus" [style.width.%]="u.bonusPct"></i>}</div>
-              @if (u.bonus) {
-                <p class="bonus-line" data-testid="hero-bonus-line">Bônus de {{ u.bonus }} {{ u.bonus === 1 ? 'veículo' : 'veículos' }}{{ u.bonusUntil ? ', até ' + u.bonusUntil : '' }}</p>
-              }
-            </div>
-          }
-          @if (canReactivate()) {
-            <div class="actions">
-              <button type="button" class="btn primary" [disabled]="accountActionBusy()" (click)="reactivate()" data-testid="hero-reactivate">Reativar assinatura</button>
-            </div>
-          }
-        }
         @default {
           <div class="price"><span class="big idle">Escolha um plano</span></div>
           <p class="idle-copy">
@@ -126,40 +92,6 @@
         }
       }
     </section>
-  </ng-template>
-
-  <ng-template #owingBody>
-    @if (heroAmount(); as amount) {
-      <div class="price"><span class="big">R$ {{ amount.reais }}</span><span class="cents">,{{ amount.cents }}</span><span class="per">em aberto</span></div>
-    }
-    <div class="reason">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-      <span data-testid="billing-failure">{{ failureLine() }}</span>
-    </div>
-    @if (state() === 'PAST_DUE' && graceEnd()) {
-      <div class="deadline" data-testid="billing-deadline">
-        <div class="d-top"><b>{{ deadlineLabel() }}</b><span>até {{ deadlineAt() }}</span></div>
-        <div class="bar drain" aria-hidden="true"><i [style.width.%]="deadlinePct()"></i></div>
-        <p>Depois disso o acesso fica pausado até o pagamento.</p>
-      </div>
-    } @else if (state() === 'BLOCKED') {
-      <div class="deadline">
-        <div class="d-top"><b>Acesso pausado</b><span>desde {{ deadlineAt() }}</span></div>
-        <p>Seus carros, motoristas e cobranças continuam salvos. Pague e liberamos na hora.</p>
-      </div>
-    }
-    @if (canManage()) {
-      <div class="actions">
-        @if (canPayInvoice()) {
-          <button type="button" class="btn primary block" (click)="openPay()" data-testid="hero-pay">Pagar agora</button>
-        }
-        @if (has('UPDATE_CARD')) {
-          <button type="button" class="btn tonal block" [disabled]="cardBusy()" (click)="openCardUpdate()" data-testid="hero-card">
-            {{ cardBusy() ? 'Abrindo…' : 'Trocar cartão' }}
-          </button>
-        }
-      </div>
-    }
   </ng-template>
 
   <!-- ====================================================== cartão de status v2 -->
@@ -389,7 +321,7 @@
   <!-- Indicação de parceiro (08/12/2026): os 30% do 1º mês já estão nos preços mensais abaixo. -->
   <ng-template #referralTpl>
     @if (referralCard(); as r) {
-      <div class="mb-4"><app-painted-card tone="orange" data-testid="referral-card">
+      <div class="mb-4 next:mb-0"><app-painted-card tone="orange" data-testid="referral-card">
         <span class="text-sm font-semibold text-white/90">{{ r.kicker }}</span>
         <span class="text-2xl font-bold leading-tight">{{ r.headline }}</span>
         <span class="text-sm text-white/90">Já está nos preços abaixo. Vale no primeiro pagamento; depois, o preço normal do plano.</span>
@@ -413,6 +345,40 @@
       <div class="card sk-hero"></div>
       <div class="card sk-row"></div>
       <div class="card sk-row"></div>
+    </div>
+  } @else if (next()) {
+    <!-- Visual novo (prancha AssinaturaTela): uma página só para todas as situações. -->
+    <div class="@container grid grid-cols-1 gap-4 xl:gap-5" data-testid="billing-next">
+      <app-billing-stage [view]="stage()" (act)="onStage($event)" />
+      @if (accountActionError(); as accErr) {
+        <app-alert-banner variant="error" [message]="accErr" />
+      }
+      @if (!partner() && !showsInlinePicker()) {
+        <app-billing-facts [summary]="summary()" [loaded]="summaryLoaded()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
+          [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() ? failureLine() : null"
+          [canUpdateCard]="has('UPDATE_CARD')" [cardBusy]="cardBusy()" (updateCard)="openCardUpdate()" />
+      }
+      <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta. -->
+      @if ((!partner() || partnerEnds()) && !owing()) {
+        <div class="mt-3.5 grid grid-cols-1 gap-4" id="planos">
+          <ng-container *ngTemplateOutlet="planDataRetry" />
+          <ng-container *ngTemplateOutlet="referralTpl" />
+          @let choosing = showsInlinePicker() || partnerEnds() !== null;
+          <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
+            [heading]="choosing ? 'Escolha seu plano' : 'Planos'"
+            [note]="choosing ? 'Pague com cartão. Cancele quando quiser.' : 'Subir de plano libera as vagas na hora. O valor novo entra na próxima cobrança.'"
+            (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
+          @if (choosing) { <ng-container *ngTemplateOutlet="helpLine" /> }
+        </div>
+      }
+      @if (!partner() && !showsInlinePicker()) {
+        <div class="mt-1.5 grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[1.35fr_1fr]">
+          <ng-container *ngTemplateOutlet="invoicesGroup" />
+          <app-billing-account [scheduled]="scheduledChangeLine()" [canUndo]="canUndoPlanChange()" [canCancel]="canCancel()"
+            [plansRow]="owing()" [busy]="accountActionBusy()" (plans)="openPlans()" (help)="openHelp()" (undo)="undoPlanChange()"
+            (leave)="openCancel()" />
+        </div>
+      }
     </div>
   } @else if (partner(); as p) {
     <!-- Plano parceiro (canvas Parceiros 8): só o plano e o uso. Sem pagar nem trocar: quem muda é o
@@ -599,9 +565,15 @@
         (closed)="closeSheet()">
         <ng-container *ngTemplateOutlet="planDataRetry" />
         <ng-container *ngTemplateOutlet="referralTpl" />
-        <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
-          (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-        <p class="foot-note">Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.</p>
+        @let foot = 'Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.';
+        @if (next()) {
+          <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()" [heading]="null"
+            [note]="foot" (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
+        } @else {
+          <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
+            (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
+          <p class="foot-note">{{ foot }}</p>
+        }
       </app-bottom-sheet>
     }
     @case ('upgrade') {

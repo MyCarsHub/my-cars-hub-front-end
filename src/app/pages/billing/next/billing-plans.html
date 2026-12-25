@@ -1,0 +1,77 @@
+<section [attr.aria-label]="heading() ?? 'Planos'" data-testid="billing-plans">
+  <header>
+    @if (heading(); as text) {
+      <h2 #title tabindex="-1">{{ text }}</h2>
+    }
+    <app-segmented-toggle
+      ariaLabel="Ciclo de cobrança"
+      containerClass="[&_button]:px-4"
+      textClass="text-base"
+      [options]="cycles"
+      [value]="cycle()"
+      (selectionChange)="cycleChange.emit($event)"
+    />
+  </header>
+
+  <ul>
+    @for (p of cards(); track p.col.tier) {
+      <li
+        [class.on]="p.col.current"
+        [attr.data-tier]="p.col.tier"
+        [attr.aria-current]="p.col.current ? 'true' : null"
+      >
+        <h3>{{ p.col.name }}</h3>
+        @if (p.price; as a) {
+          <p class="value">
+            <small>R$</small> {{ a.reais }}<small>,{{ a.cents }}</small>
+          </p>
+          @if (p.col.was) {
+            <s data-testid="plan-was-price"><span class="sr-only">de </span>{{ p.col.was }}</s>
+          }
+        } @else {
+          <p class="value words">{{ p.col.price }}</p>
+        }
+        <p class="line">{{ p.cars }}</p>
+        @if (p.extra) {
+          <p class="line" data-testid="plan-extra">{{ p.extra }}</p>
+        }
+        @if (p.col.error) {
+          <p class="line error" role="alert" data-testid="plan-error">{{ p.col.error }}</p>
+        } @else if (p.col.note) {
+          <p class="line" data-testid="plan-note">{{ p.col.note }}</p>
+        }
+        @if (p.col.current) {
+          <em>{{ p.cta }}</em>
+        } @else {
+          <button
+            type="button"
+            [disabled]="p.col.ctaDisabled"
+            [attr.aria-label]="p.cta + ', plano ' + p.col.name"
+            [attr.data-testid]="'plan-cta-' + p.col.tier"
+            (click)="choose.emit(p.col)"
+          >
+            {{ p.cta }}
+          </button>
+        }
+      </li>
+    }
+  </ul>
+
+  <p class="foot">{{ foot() }}</p>
+  @if (free(); as col) {
+    <p class="foot">
+      <button
+        type="button"
+        class="back"
+        [disabled]="col.ctaDisabled"
+        (click)="choose.emit(col)"
+        data-testid="plan-cta-TRIAL"
+      >
+        {{ col.ctaLabel }}
+      </button>
+    </p>
+    @if (col.error) {
+      <p class="foot error" role="alert">{{ col.error }}</p>
+    }
+  }
+</section>

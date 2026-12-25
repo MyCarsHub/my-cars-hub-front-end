@@ -4,8 +4,10 @@ import {
   chargeRows,
   chargeTotal,
   couponSub,
+  finesFact,
   heroBreakdown,
   invoiceItemsSummary,
+  listAddsToCards,
   quantityOf,
   totalPending,
 } from './billing-charges';
@@ -57,6 +59,46 @@ const summary = (
   }) as unknown as BillingSummary;
 
 const PLAN_ONLY = CANVAS_LINES.slice(0, 2);
+
+describe('cartão "Buscas de multas" (FEAT-0844)', () => {
+  const [PLAN, BONUS, BIWEEKLY, MANUAL, DISCOUNT] = CANVAS_LINES;
+
+  it('soma as linhas do servidor e diz se já está na próxima cobrança', () => {
+    expect(finesFact(summary([PLAN, MANUAL], 11170))).toEqual({
+      cents: 1170,
+      text: '3 buscas de R$ 3,90, já na próxima cobrança',
+    });
+    expect(finesFact(summary([PLAN, BIWEEKLY, MANUAL], 26650))).toEqual({
+      cents: 16650,
+      text: '15 buscas, já na próxima cobrança',
+    });
+  });
+
+  it('sem total, ou devendo, a busca é cobrada à parte', () => {
+    const one = { ...MANUAL, quantity: 1, amountCents: 390 };
+    expect(finesFact(summary([PLAN, one], null))?.text).toBe('1 busca de R$ 3,90, cobrada à parte');
+    expect(finesFact(summary([PLAN, MANUAL], 11170, { state: 'PAST_DUE' }))?.text).toContain(
+      'cobradas à parte',
+    );
+  });
+
+  it('nenhuma busca é zero; sem detalhe do servidor não inventa valor', () => {
+    expect(finesFact(summary([PLAN], 10000))).toEqual({
+      cents: 0,
+      text: 'Nenhuma busca para cobrar',
+    });
+    expect(finesFact({ state: 'ACTIVE' } as unknown as BillingSummary)).toBeNull();
+    expect(finesFact(null)).toBeNull();
+  });
+
+  it('a lista completa entra quando há algo além de plano e um tipo de busca', () => {
+    expect(listAddsToCards(summary([PLAN, MANUAL], 11170))).toBe(false);
+    expect(listAddsToCards(summary([PLAN, BIWEEKLY, MANUAL], 26650))).toBe(true);
+    expect(listAddsToCards(summary([PLAN, BONUS], 10000))).toBe(true);
+    expect(listAddsToCards(summary([PLAN, DISCOUNT], 9000))).toBe(true);
+    expect(listAddsToCards(null)).toBe(false);
+  });
+});
 
 describe('billing-charges (FEAT-0598)', () => {
   it('turns every server line into the canvas copy, in order', () => {

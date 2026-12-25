@@ -63,6 +63,7 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { LoggerService } from '../../services/logger.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   BillingCycle,
   BillingState,
@@ -79,7 +80,13 @@ import {
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
-import { brandName, displayPlanName, formatCents } from './billing-format';
+import { brandName, brandShort, displayPlanName, formatCents, formatPlanPrice } from './billing-format';
+import type { HeroView } from './hero-view';
+import { BillingAccount } from './next/billing-account';
+import { BillingFacts } from './next/billing-facts';
+import { BillingPlans } from './next/billing-plans';
+import { BillingStage } from './next/billing-stage';
+import { StageActionKind, isEnding, stageView } from './next/stage-view';
 import { heroBreakdown, noNextCharge, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
@@ -186,36 +193,6 @@ const PIX_URGENT_MS = 5 * 60_000;
 /** Quanto tempo o "Código Pix copiado" fica à vista. */
 const PIX_TOAST_MS = 2400;
 
-/** Tom do cartão de status v2. */
-type HeroTone = 'ok' | 'owe' | 'blk' | 'paid';
-
-interface HeroStop {
-  cls: 'done' | 'now' | '';
-  date: string;
-  label: string;
-}
-
-/** Tudo o que o cartão de status v2 desenha, menos as ações. */
-interface HeroView {
-  tone: HeroTone;
-  chip: { cls: 'g' | 'o' | 'w'; label: string };
-  amount: { reais: string; cents: string } | null;
-  per: string;
-  reasonIcon: 'check' | 'alert' | 'lock';
-  reason: string;
-  ring: {
-    /** 0–100: o quanto do anel está desenhado. */
-    pct: number;
-    value: string | null;
-    unit: string | null;
-    icon: 'lock' | 'check' | null;
-    caption: string;
-    sub: string;
-    label: string;
-  };
-  timeline: { fill: number; stops: HeroStop[] };
-}
-
 const DAY_MS = 86_400_000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
 
@@ -223,31 +200,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
 const INVOICE_POLL_MS = 4000;
 /** …por no máximo este tempo (3-D Secure e app do banco levam minutos). */
 const INVOICE_WATCH_MS = 15 * 60 * 1000;
-
-
-function brandShort(brand: string | null | undefined): string {
-  switch ((brand ?? '').toLowerCase()) {
-    case 'mastercard':
-      return 'MC';
-    case 'amex':
-      return 'AMEX';
-    case '':
-      return '••';
-    default:
-      return (brand ?? '').slice(0, 4).toUpperCase();
-  }
-}
-
-/** "79,90", "299", "1.599" — sem o "R$" (a grade o desenha menor). */
-function formatPlanPrice(value: number, forceCents = false): string {
-  const whole = Math.abs(value - Math.round(value)) < 0.005;
-  const out = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: whole && !forceCents ? 0 : 2,
-    maximumFractionDigits: whole && !forceCents ? 0 : 2,
-  }).format(value);
-  return forceCents ? `R$ ${out}` : out;
-}
-
 
 @Component({
   selector: 'app-billing',
@@ -268,6 +220,10 @@ function formatPlanPrice(value: number, forceCents = false): string {
     BillingChipTonePipe,
     BillingInvoices,
     BillingWhatYouPay,
+    BillingStage,
+    BillingFacts,
+    BillingPlans,
+    BillingAccount,
   ],
   templateUrl: './billing.html',
   styleUrls: ['./billing-kit.css', './billing.css', './billing-pix.css'],
@@ -285,7 +241,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-
+  protected readonly next = inject(UiNext).on;
 
   protected readonly plans = this.billingService.plans;
   protected readonly subscription = this.billingService.subscription;
@@ -1661,7 +1617,7 @@ export class Billing implements OnInit, OnDestroy {
         this.accountActionError.set(providerDown ?? message);
         this.billingService.clearError();
         // A assinatura segue viva: os planos seriam um convite a pagar de novo.
-        if (!providerDown) this.sheet.set('plans');
+        if (!providerDown) this.openPlans();
       },
     });
   }
@@ -1874,17 +1830,6 @@ export class Billing implements OnInit, OnDestroy {
 
   protected readonly graceEnd = computed(() => parseServerTime(this.summary()?.graceEndsAt ?? null));
   protected readonly deadlineLabel = computed(() => remainingLabel(this.graceEnd(), this.now()));
-  protected readonly deadlineAt = computed(() => formatDayMonthTime(this.graceEnd()));
-  /** Barra que esvazia: tempo que resta da carência. */
-  protected readonly deadlinePct = computed(() => {
-    const end = this.graceEnd();
-    const start = parseServerTime(this.summary()?.pastDueSince ?? null);
-    if (!end || !start) return 0;
-    const total = end.getTime() - start.getTime();
-    const left = end.getTime() - this.now().getTime();
-    if (total <= 0) return 0;
-    return Math.max(0, Math.min(100, (left / total) * 100));
-  });
 
   /**
    * Uso de veículos. `limit` é o teto do PLANO; `bonus` são os veículos bônus que o admin deu e
@@ -2210,6 +2155,56 @@ export class Billing implements OnInit, OnDestroy {
         ],
       },
     };
+  }
+
+  // ===================================================== visual novo (prancha AssinaturaTela)
+
+  private readonly inlinePlans = viewChild(BillingPlans);
+
+  protected readonly stage = computed(() => {
+    const p = this.partner();
+    return stageView({
+      state: this.state(),
+      summary: this.summary(),
+      subscription: this.subscription(),
+      plan: this.planName(),
+      card: this.card()?.label ?? null,
+      amount: this.hero()?.amount ?? null,
+      usage: this.usage(),
+      periodEnd: this.periodEnd(),
+      graceEnd: this.graceEnd(),
+      trialEnd: this.trialEnd(),
+      trialDays: this.trialDaysLeft(),
+      scheduled: this.scheduledChangeCode() ? (this.hero()?.reason ?? null) : null,
+      paid: this.showsPaidHero() ? this.paidReceipt() : null,
+      partner: p && { planName: p.planName, ends: this.partnerEnds(), usage: this.partnerUsage() },
+      canManage: this.canManage(),
+      canPay: this.canPayNow(),
+      canUpdateCard: this.has('UPDATE_CARD'),
+      canReactivate: this.canReactivate(),
+      hasLastInvoice: this.lastPaidInvoice() !== null,
+      cardBusy: this.cardBusy(),
+      busy: this.accountActionBusy(),
+    });
+  });
+
+  /** O dia da próxima cobrança; nulo devendo, com o fim marcado ou sem valor a cobrar. */
+  protected readonly chargeAt = computed(() => {
+    const none = this.owing() || isEnding(this.summary(), this.subscription()) || noNextCharge(this.summary());
+    return !none && (this.heroAmount() || this.heroPending()) ? this.periodEnd() : null;
+  });
+
+  protected onStage(kind: StageActionKind): void {
+    const run: Record<StageActionKind, () => void> = {
+      plans: () => this.openPlans(),
+      invoice: () => this.openLastInvoice(),
+      pay: () => this.payNow(),
+      card: () => this.openCardUpdate(),
+      reactivate: () => this.reactivate(),
+      receipt: () => this.openPaidReceipt(),
+      help: () => this.openHelp(),
+    };
+    run[kind]();
   }
 
   /** `stroke-dasharray` do anel: o arco desenhado e o resto. */
@@ -2668,8 +2663,11 @@ export class Billing implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------- sheets
 
+  /** Com os planos na página, leva até eles; senão, abre a folha. */
   protected openPlans(): void {
-    this.sheet.set('plans');
+    const inline = this.inlinePlans();
+    if (inline) inline.show();
+    else this.sheet.set('plans');
   }
 
   protected openPay(): void {

@@ -11,13 +11,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { Icon } from '../../../components/core/icon/icon';
 import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { BillingService } from '../../../services/billing.service';
 import { ExternalNavigationService } from '../../../services/external-navigation.service';
+import { UiNext } from '../../../services/ui-next.service';
 import { BillingInvoice } from '../../../types/billing.types';
 import { formatFullDate, parseServerTime } from '../../../utils/server-time';
 import { BillingChipTonePipe } from '../billing-chip-tone.pipe';
@@ -33,7 +36,9 @@ import { brandName, formatCents } from '../billing-format';
   selector: 'app-billing-invoices',
   imports: [
     NgTemplateOutlet,
+    ActionsMenu,
     BottomSheet,
+    Icon,
     ListGroup,
     ListRow,
     KvList,
@@ -41,13 +46,15 @@ import { brandName, formatCents } from '../billing-format';
     BillingChipTonePipe,
   ],
   templateUrl: './billing-invoices.html',
-  styleUrls: ['../billing-kit.css', './billing-invoices.css'],
+  styleUrls: ['../billing-kit.css', './billing-invoices.css', '../next/billing-rows.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BillingInvoices {
   private readonly externalNav = inject(ExternalNavigationService);
   private readonly documentPreview = inject(DocumentPreviewService);
   private readonly billingService = inject(BillingService);
+  /** Visual novo: uma lista só, com as ações de cada fatura nos três pontos. */
+  protected readonly next = inject(UiNext).on;
 
   readonly invoices = input<BillingInvoice[]>([]);
   readonly loaded = input(false, { transform: booleanAttribute });
@@ -103,6 +110,13 @@ export class BillingInvoices {
     }
   }
 
+  /** "Paga no Visa 4242", a linha curta do visual novo. */
+  protected invoicePaidWith(inv: BillingInvoice): string {
+    return inv.status === 'PAID' && inv.cardLast4
+      ? `Paga no ${this.invoiceMethod(inv)}`
+      : this.invoiceStatus(inv);
+  }
+
   protected invoiceMethod(inv: BillingInvoice): string {
     return inv.cardLast4 ? `${brandName(inv.cardBrand)} ${inv.cardLast4}` : '—';
   }
@@ -137,7 +151,7 @@ export class BillingInvoices {
    * Fatura em aberto: a página de pagamento do Stripe primeiro (é onde se paga); paga: o PDF
    * primeiro. Com os dois links, os dois botões.
    */
-  private documentsOf(inv: BillingInvoice): { label: string; url: string; id: string }[] {
+  protected documentsOf(inv: BillingInvoice): { label: string; url: string; id: string }[] {
     const pdf = inv.pdfUrl ? { label: 'Baixar PDF', url: inv.pdfUrl, id: 'inv-pdf' } : null;
     const page = inv.hostedUrl
       ? { label: 'Ver fatura', url: inv.hostedUrl, id: 'inv-hosted' }

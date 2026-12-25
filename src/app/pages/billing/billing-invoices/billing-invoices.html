@@ -13,6 +13,46 @@
   }
 </ng-template>
 
+@if (next()) {
+<section class="block" aria-labelledby="invoices-title" data-testid="invoices">
+  <header>
+    <h2 id="invoices-title">Faturas</h2>
+    @if (invoices().length > recent().length) {
+      <button #allButton type="button" class="all" (click)="showAll.set(true)" data-testid="invoices-all">Ver todas</button>
+    }
+  </header>
+  <ul class="rows" data-testid="invoices-list">
+    @for (inv of recent(); track inv.ref) {
+      <li>
+        <button type="button" class="go-row" (click)="openDetail(inv)" data-testid="inv-row"
+          [attr.aria-label]="'Fatura de ' + invoiceDate(inv) + ', ' + invoiceAmount(inv) + ', ' + invoiceStatus(inv)">
+          <i><app-icon name="receipt" /></i>
+          <span><b>{{ invoiceDate(inv) }}</b>
+            @if (inv.status === 'OPEN') { <app-status-chip tone="orange" size="sm">Em aberto</app-status-chip> }
+            @else { <small>{{ invoicePaidWith(inv) }}</small> }
+          </span>
+          <strong>{{ invoiceAmount(inv) }}</strong>
+        </button>
+        <app-actions-menu [label]="'Ações da fatura de ' + invoiceDate(inv)" [heading]="'Fatura de ' + invoiceDate(inv)" [subtitle]="invoiceAmount(inv)">
+          @let item = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left';
+          @if (canPay(inv)) {
+            <button type="button" role="menuitem" [class]="item" (click)="pay.emit()" data-testid="inv-pay"><app-icon name="card" [size]="24" />Pagar</button>
+          }
+          <button type="button" role="menuitem" [class]="item" (click)="openDetail(inv)" data-testid="inv-items"><app-icon name="eye" [size]="24" />Ver itens</button>
+          @for (doc of documentsOf(inv); track doc.id) {
+            <button type="button" role="menuitem" [class]="item" (click)="openDocument(doc.url)"><app-icon [name]="doc.id === 'inv-pdf' ? 'download' : 'receipt'" [size]="24" />{{ doc.id === 'inv-pdf' ? 'Baixar recibo' : 'Ver fatura' }}</button>
+          }
+          @if (inv.serviceInvoiceAvailable) {
+            <button type="button" role="menuitem" [class]="item" (click)="openServiceInvoice(inv)" data-testid="inv-note-desk"><app-icon name="file" [size]="24" />Nota fiscal</button>
+          }
+        </app-actions-menu>
+      </li>
+    } @empty {
+      <li class="empty">{{ loaded() ? 'Nenhuma fatura ainda.' : 'Carregando faturas…' }}</li>
+    }
+  </ul>
+</section>
+} @else {
 <app-list-group heading="Faturas" data-testid="invoices">
   @if (invoices().length > recent().length) {
     <button #allButton groupNote type="button" class="link gh-link" (click)="showAll.set(true)" data-testid="invoices-all">Ver todas</button>
@@ -57,6 +97,7 @@
     <div appListRow class="row"><span class="t"><small>{{ loaded() ? 'Nenhuma fatura ainda.' : 'Carregando faturas…' }}</small></span></div>
   }
 </app-list-group>
+}
 
 @if (showAll()) {
   <app-bottom-sheet title="Faturas" [subtitle]="'Últimas ' + invoices().length" size="lg" (closed)="showAll.set(false)">

@@ -3,6 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { BillingService } from '../../../services/billing.service';
 import { ExternalNavigationService } from '../../../services/external-navigation.service';
+import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { BillingInvoice } from '../../../types/billing.types';
 import { BillingInvoices } from './billing-invoices';
 
@@ -214,5 +215,63 @@ describe('BillingInvoices (FEAT-0598)', () => {
     r.fixture.detectChanges();
     expect(r.q('inv-pdf')).toBeNull();
     expect(r.q('inv-hosted')?.textContent?.trim()).toBe('Ver fatura');
+  });
+
+  describe('visual novo (FEAT-0844)', () => {
+    beforeEach(() => TestBed.configureTestingModule({ providers: [provideUiNextOn()] }));
+
+    const openMenu = (r: ReturnType<typeof render>, index = 0): HTMLElement[] => {
+      r.el.querySelectorAll<HTMLElement>('app-actions-menu button')[index].click();
+      r.fixture.detectChanges();
+      return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    };
+
+    it('uma lista só, com a data, como foi paga e o valor; a tabela sai', () => {
+      const { q, all } = render([invoice(), invoice({ ref: 'in_0', status: 'OPEN' })]);
+      expect(q('invoices-table')).toBeNull();
+      const rows = all('inv-row').map((row) => row.textContent?.replace(/\s+/g, ' ').trim());
+      expect(rows[0]).toContain('10/12/2026');
+      expect(rows[0]).toContain('Paga no Visa 4242');
+      expect(rows[0]).toContain('R$ 131,90');
+      expect(rows[1]).toContain('Em aberto');
+    });
+
+    it('os três pontos guardam Ver itens, recibo, fatura e nota fiscal', () => {
+      const r = render([invoice()], true);
+      const items = openMenu(r);
+      expect(items.map((item) => item.textContent?.trim())).toEqual([
+        'Ver itens',
+        'Baixar recibo',
+        'Ver fatura',
+        'Nota fiscal',
+      ]);
+      items[1].click();
+      expect(openExternal).toHaveBeenLastCalledWith('https://stripe.example/in_1.pdf');
+    });
+
+    it('a nota fiscal abre no visualizador de documentos', () => {
+      const items = openMenu(render([invoice()]));
+      items.at(-1)!.click();
+      expect(previewOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('fatura em aberto: Pagar vem primeiro e só quando dá para pagar', () => {
+      const open = invoice({ status: 'OPEN', serviceInvoiceAvailable: false });
+      const r = render([open], true);
+      const pay = vi.fn();
+      r.fixture.componentInstance.pay.subscribe(pay);
+      const items = openMenu(r);
+      expect(items[0].textContent?.trim()).toBe('Pagar');
+      items[0].click();
+      expect(pay).toHaveBeenCalledTimes(1);
+      r.fixture.destroy();
+      expect(openMenu(render([open], false))[0].textContent?.trim()).toBe('Ver itens');
+    });
+
+    it('sem fatura: diz que não há, e "Ver todas" não aparece', () => {
+      const { q } = render([]);
+      expect(q('invoices-list')?.textContent?.trim()).toBe('Nenhuma fatura ainda.');
+      expect(q('invoices-all')).toBeNull();
+    });
   });
 });

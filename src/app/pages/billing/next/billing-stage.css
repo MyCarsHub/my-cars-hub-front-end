@@ -1,0 +1,396 @@
+/* Prancha AssinaturaTela. Escuro nos dois temas, como a tela "Seu Pro está ativo". */
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.stage {
+  --orange: var(--color-primary-500);
+  --glow: color-mix(in srgb, var(--color-primary-300) 45%, var(--orange));
+  --blue: var(--color-brand-blue);
+  --base: color-mix(in srgb, white 5.5%, black);
+  --ash: color-mix(in srgb, white 29%, black);
+  overflow: hidden;
+  padding: 1.25rem;
+  border-radius: 2rem;
+  color: white;
+  color-scheme: dark;
+  font-size: 1rem;
+  line-height: 1.35;
+  background:
+    radial-gradient(90% 260px at 10% 40px, var(--glow) 0%, var(--orange) 40%, transparent 100%),
+    radial-gradient(
+      78% 230px at 100% 110px,
+      var(--blue) 0%,
+      color-mix(in srgb, var(--blue) 72%, transparent) 40%,
+      transparent 100%
+    ),
+    var(--base);
+}
+.stage[data-tone='owe'] {
+  background:
+    radial-gradient(100% 330px at 40% 80px, var(--glow) 0%, var(--orange) 45%, transparent 100%),
+    var(--base);
+}
+.stage[data-tone='paused'] {
+  background:
+    radial-gradient(
+      100% 330px at 50% 80px,
+      var(--ash) 0%,
+      color-mix(in srgb, var(--ash) 58%, black) 45%,
+      transparent 100%
+    ),
+    var(--base);
+}
+.stage[data-tone='ending'] {
+  background:
+    radial-gradient(
+      110% 340px at 60% 80px,
+      var(--blue) 0%,
+      color-mix(in srgb, var(--blue) 75%, transparent) 45%,
+      transparent 100%
+    ),
+    var(--base);
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.62;
+  border-radius: 1.625rem;
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, white 14%, black),
+    color-mix(in srgb, white 2.4%, black) 62%
+  );
+  box-shadow:
+    0 24px 50px color-mix(in srgb, black 45%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 16%, transparent);
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% 66%;
+  width: 15%;
+  transform: skewX(-16deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, white 17%, transparent),
+    transparent
+  );
+}
+.company {
+  position: absolute;
+  left: 1.25rem;
+  right: 4.5rem;
+  top: 1.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark {
+  position: absolute;
+  right: 1.25rem;
+  top: 1.125rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: white;
+  color: black;
+  font-weight: 600;
+}
+.card strong {
+  position: absolute;
+  left: 1.125rem;
+  bottom: 1rem;
+  font-size: 4.375rem;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.card strong[data-size='mid'] {
+  font-size: 3.375rem;
+}
+/* Nome comprido divide a linha com a situação: encolhe com o cartão para não encostar nela. */
+.card strong[data-size='long'] {
+  font-size: 8.8cqi;
+}
+.status {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1;
+  text-align: right;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.stage[data-tone='paused'] .card {
+  filter: saturate(0);
+}
+.stage[data-tone='paused'] .card strong {
+  color: color-mix(in srgb, white 57%, black);
+}
+
+.side {
+  min-width: 0;
+  padding: 1.625rem 0.125rem 0.125rem;
+}
+h2 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.price {
+  margin: 1.125rem 0 0.75rem;
+  font-size: 3.375rem;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.price small {
+  font-size: 0.5em;
+  letter-spacing: -0.02em;
+}
+.text {
+  margin: 0.5rem 0 0;
+  color: color-mix(in srgb, white 89%, transparent);
+  text-wrap: pretty;
+}
+.price + .text {
+  margin-top: 0;
+}
+.soft {
+  color: color-mix(in srgb, white 82%, transparent);
+}
+
+.seats {
+  margin-top: 1.375rem;
+}
+.seats p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+}
+.dots {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 0.3125rem;
+  margin-top: 0.625rem;
+}
+.dots.dense {
+  grid-template-columns: repeat(26, 1fr);
+  gap: 0.1875rem;
+}
+.dots i {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--blue) 10%, color-mix(in srgb, white 18%, black));
+}
+.dots .on {
+  background: white;
+}
+.dots .bonus {
+  background: var(--blue);
+}
+.dots + p {
+  margin-top: 0.625rem;
+}
+
+.actions {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+button {
+  border: 0;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-ios);
+}
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+button:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 0.375rem 0.375rem 0.375rem 1.5rem;
+  border-radius: 1.875rem;
+  background: white;
+  color: black;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+.go i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: black;
+  color: white;
+}
+.more {
+  min-height: 3.375rem;
+  padding: 0.375rem 1rem;
+  border-radius: 1.875rem;
+  background: color-mix(in srgb, white 12%, transparent);
+  color: white;
+  font-size: 1.0625rem;
+}
+.note {
+  margin: 0.875rem 0 0;
+  color: color-mix(in srgb, white 82%, transparent);
+}
+
+@container (max-width: 330px) {
+  .card strong {
+    font-size: 2.875rem;
+  }
+  .card strong[data-size='mid'] {
+    font-size: 2.25rem;
+  }
+  .status {
+    font-size: 0.8125rem;
+  }
+}
+@container (min-width: 640px) {
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 1.75rem;
+    padding: 1.5rem;
+    background:
+      radial-gradient(56% 90% at 4% 20%, var(--glow) 0%, var(--orange) 42%, transparent 100%),
+      radial-gradient(
+        30% 74% at 40% 100%,
+        color-mix(in srgb, var(--blue) 95%, transparent) 0%,
+        color-mix(in srgb, var(--blue) 60%, transparent) 45%,
+        transparent 100%
+      ),
+      var(--base);
+  }
+  .stage[data-tone='owe'] {
+    background:
+      radial-gradient(66% 100% at 12% 30%, var(--glow) 0%, var(--orange) 45%, transparent 100%),
+      var(--base);
+  }
+  .stage[data-tone='paused'] {
+    background:
+      radial-gradient(
+        66% 100% at 12% 30%,
+        var(--ash) 0%,
+        color-mix(in srgb, var(--ash) 58%, black) 45%,
+        transparent 100%
+      ),
+      var(--base);
+  }
+  .stage[data-tone='ending'] {
+    background:
+      radial-gradient(
+        66% 100% at 12% 30%,
+        var(--blue) 0%,
+        color-mix(in srgb, var(--blue) 75%, transparent) 45%,
+        transparent 100%
+      ),
+      var(--base);
+  }
+  .side {
+    padding: 0.25rem 0;
+  }
+  .card strong {
+    font-size: 4.875rem;
+  }
+  .card strong[data-size='mid'] {
+    font-size: 3.5rem;
+  }
+  .card strong[data-size='long'] {
+    font-size: 2.25rem;
+  }
+}
+@container (min-width: 900px) {
+  .stage {
+    grid-template-columns: 1.05fr 1fr;
+    gap: 3.25rem;
+    padding: 2.25rem;
+  }
+  .card {
+    border-radius: 2rem;
+  }
+  .company {
+    left: 1.75rem;
+    right: 5.5rem;
+    top: 1.75rem;
+  }
+  .mark {
+    right: 1.625rem;
+    top: 1.5rem;
+    width: 2.875rem;
+    height: 2.875rem;
+  }
+  .card strong {
+    left: 1.625rem;
+    bottom: 1.5rem;
+    font-size: 6.875rem;
+  }
+  .card strong[data-size='mid'] {
+    font-size: 5.5rem;
+  }
+  .card strong[data-size='long'] {
+    font-size: 4rem;
+  }
+  .status {
+    right: 1.75rem;
+    bottom: 1.75rem;
+    font-size: 1rem;
+  }
+  h2 {
+    font-size: 2.875rem;
+  }
+  .actions.pair {
+    grid-template-columns: 1.25fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dots .on {
+    animation: light 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--i) * 28ms + 200ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+@keyframes light {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
