@@ -1,0 +1,179 @@
+/*
+ * A cena é desenhada para três larguras de página (390, 768 e 1440) e cresce em proporção entre
+ * elas: `--s` é quanto a página de agora é maior que a do desenho.
+ */
+:host {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  padding-top: var(--lp-bar);
+  color: white;
+  --s: calc(100cqi / 390);
+}
+.glow {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(transparent calc(100% - 110px), black),
+    radial-gradient(
+      90% 20% at 8% 84%,
+      var(--lp-glow) 0%,
+      color-mix(in srgb, var(--lp-orange) 90%, transparent) 34%,
+      transparent 76%
+    ),
+    radial-gradient(
+      70% 20% at 100% 46%,
+      var(--lp-blue) 0%,
+      color-mix(in srgb, var(--lp-blue) 60%, transparent) 32%,
+      transparent 76%
+    );
+}
+.text {
+  position: relative;
+  z-index: 3;
+  padding: 14px var(--x) 0;
+}
+h1 {
+  font-size: min(46px, 11.8cqi);
+}
+p {
+  margin-top: 16px;
+  max-width: 24em;
+  font-size: 18px;
+  color: rgb(255 255 255 / 0.91);
+  text-wrap: pretty;
+}
+app-landing-start {
+  margin-top: 22px;
+}
+
+.scene {
+  position: relative;
+  height: calc(392 * var(--s));
+  margin-top: 26px;
+}
+.scene app-landing-image {
+  position: absolute;
+}
+.screen {
+  --radius: 18px;
+  left: 14px;
+  right: 14px;
+  top: 0;
+}
+.mobile {
+  --radius: calc(29 * var(--s));
+  width: calc(142 * var(--s));
+  right: 24px;
+  top: calc(62 * var(--s));
+}
+.scene .screen,
+.scene .mobile {
+  --bezel: 5px;
+}
+.car {
+  z-index: 2;
+  width: calc(276 * var(--s));
+  left: calc(-22 * var(--s));
+  bottom: 2px;
+}
+
+@container lp (min-width: 700px) {
+  :host {
+    --s: calc(100cqi / 768);
+  }
+  .text {
+    padding-top: 22px;
+  }
+  h1 {
+    font-size: 72px;
+    max-width: 9.6em;
+  }
+  p {
+    font-size: 20px;
+  }
+  .scene {
+    height: calc(640 * var(--s));
+    margin-top: 34px;
+  }
+  .scene .screen,
+  .scene .mobile {
+    --bezel: 7px;
+  }
+  .screen {
+    --radius: 20px;
+    left: 40px;
+    right: auto;
+    width: calc(440 * var(--s));
+    top: calc(40 * var(--s));
+  }
+  .mobile {
+    --radius: calc(38 * var(--s));
+    right: 40px;
+    width: calc(230 * var(--s));
+    top: 0;
+  }
+  .car {
+    width: calc(600 * var(--s));
+    left: calc(-24 * var(--s));
+    bottom: 4px;
+  }
+}
+
+@container lp (min-width: 1100px) {
+  :host {
+    --s: calc(100cqi / 1440);
+  }
+  .glow {
+    background:
+      linear-gradient(transparent calc(100% - 110px), black),
+      radial-gradient(
+        44% 42% at 24% 84%,
+        var(--lp-glow) 0%,
+        color-mix(in srgb, var(--lp-orange) 95%, transparent) 34%,
+        transparent 76%
+      ),
+      radial-gradient(
+        36% 50% at 100% 56%,
+        var(--lp-blue) 0%,
+        color-mix(in srgb, var(--lp-blue) 70%, transparent) 32%,
+        transparent 78%
+      );
+  }
+  .text {
+    padding-top: 44px;
+    display: grid;
+    grid-template-columns: 1fr 370px;
+    gap: 40px;
+    align-items: end;
+  }
+  h1 {
+    font-size: calc(84 * var(--s));
+    max-width: none;
+  }
+  p {
+    margin: 0;
+  }
+  .scene {
+    height: calc(640 * var(--s));
+    margin-top: 74px;
+  }
+  .screen {
+    left: auto;
+    right: 40px;
+    width: calc(800 * var(--s));
+    top: calc(20 * var(--s));
+  }
+  .mobile {
+    --radius: calc(38 * var(--s));
+    right: auto;
+    left: calc(330 * var(--s));
+    width: calc(226 * var(--s));
+    top: calc(32 * var(--s));
+  }
+  .car {
+    width: calc(690 * var(--s));
+    left: 0;
+    bottom: 6px;
+  }
+}

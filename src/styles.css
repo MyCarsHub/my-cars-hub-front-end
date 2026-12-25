@@ -380,7 +380,7 @@ body {
      A POÇA DE CANTO — o que veio da linguagem da landing.
 
      O dono apontou a faixa "Feche o mês sem madrugada de planilha"
-     (`landing-solution`) e pediu aquele caráter no card em destaque: a
+     da landing antiga e pediu aquele caráter no card em destaque: a
      superfície viaja de verdade, clareia num canto e aprofunda nos
      outros. A receita de lá é uma linear de 135deg MAIS duas poças
      radiais — branco 0,22 no canto superior-esquerdo, preto 0,22 no
@@ -443,8 +443,8 @@ body {
 
      TRIAL e STARTER são brancos e não têm matiz para carregar viagem,
      então a tradução não é gradiente colorido: é a MESMA viagem de
-     160deg que a landing usa no brilho interno dos cards da faixa
-     (`landing-solution.component.html:31`), aplicada em neutro. Branco
+     160deg que a landing antiga usava no brilho interno dos cards da
+     faixa, aplicada em neutro. Branco
      puro nos primeiros 42% e o canto inferior-direito assentando num
      token que já existe — nenhum hex novo nasce aqui.
 
@@ -477,7 +477,7 @@ body {
      SEM POÇA DE CANTO, de propósito. Foi tentado e medido: este degradê
      já viaja MAIS do que a faixa que serviu de referência — 19,03:1 no
      #101010 contra 8,08:1 no #982500 é um salto de luminância maior que
-     o da própria `landing-solution`. A poça só teria dois lugares para
+     o da própria faixa. A poça só teria dois lugares para
      ir, e os dois pioram: no canto escuro ela é invisível (#101010 →
      #0C0C0C, 19,03 → 19,56, diferença que ninguém enxerga), e no canto
      claro ela apaga exatamente o "carbono que ESQUENTA" que o dono
@@ -883,9 +883,9 @@ body {
    (os 6px de elevação do sistema, que ficam como estavam).
 
    ─── NÃO É TÉCNICA NOVA ───────────────────────────────────────────────────
-   É o mesmo holofote que segue o mouse do hero
-   (`landing-hero.component.css:13`, `radial-gradient(... at var(--spotlight-x)
-   var(--spotlight-y))`), na escala do card. Mesmas custom properties escritas
+   É o mesmo holofote que seguia o mouse na landing antiga
+   (`radial-gradient(... at var(--spotlight-x) var(--spotlight-y))`), na escala
+   do card. Mesmas custom properties escritas
    pelo ponteiro, mesmos dois portões (`pointer: fine` e `prefers-reduced-motion`).
 
    ─── POR QUE A LUZ VIVE NA ARESTA, E NÃO NA FACE ──────────────────────────
@@ -1098,91 +1098,16 @@ body.app-shell-active {
   display: inline;
   background-image: linear-gradient(180deg, transparent 60%, rgba(246,59,4,0.18) 60%, rgba(246,59,4,0.18) 92%, transparent 92%);
   background-repeat: no-repeat;
-  /* Mesma inversão do `.reveal` (ver abaixo): o traço nasce pintado, e só some enquanto
-     o bloco que o contém espera a animação de entrada. */
-  background-size: 100% 100%;
-  background-position: 0 0;
-  transition: background-size 900ms var(--ease-out) 200ms;
   padding: 0 2px;
 }
-.landing-root[data-reveal-ready] .reveal:not(.revealed) .hl {
-  background-size: 0% 100%;
-}
-/* Em bg laranja: highlight branco translúcido */
-.solution .hl,
-.cta .hl,
-.mt .hl {
-  color: #FFFFFF;
-  background-image: linear-gradient(180deg, transparent 60%, rgba(255,255,255,0.22) 60%, rgba(255,255,255,0.22) 92%, transparent 92%);
-}
 
-.landing-root .eyebrow {
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  /* 12px/600 é texto pequeno: Signal Orange dá 3,79:1 sobre branco (reprova AA).
-     brand-strong (#C22F00) dá 5,68:1. O traço decorativo abaixo segue em Signal
-     Orange — é elemento não-textual (limiar 3:1). */
-  color: var(--brand-strong);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.landing-root .eyebrow::before {
-  content: "";
-  width: 20px;
-  height: 2px;
-  background: var(--brand);
-  border-radius: 2px;
-}
-
-.landing-root .mono,
-.landing-root [data-mono] {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.landing-root .hair-rule {
-  border: 0;
-  border-top: 1px solid var(--rule);
-  margin: 0;
-}
-
-/* Reveal-on-scroll — VISÍVEL POR PADRÃO.
-   A landing é prerenderizada: `opacity: 0` como estado base fazia os 156KB de HTML
-   estático chegarem invisíveis até o JS bootar e o IntersectionObserver disparar, o que
-   anula o ganho do prerender e deixa a página em branco se o bundle falhar. O estado
-   escondido agora só existe sob `[data-reveal-ready]`, atributo escrito por
-   `pages/landing/reveal-ready.ts` DEPOIS do primeiro render do cliente — e só para o que
-   ainda não apareceu na tela. */
-.landing-root .reveal {
-  transition: opacity var(--dur-slow) var(--ease-out),
-              transform var(--dur-slow) var(--ease-out);
-}
-.landing-root[data-reveal-ready] .reveal:not(.revealed) {
-  opacity: 0;
-  transform: translateY(20px);
-  will-change: opacity, transform;
-}
-.landing-root[data-reveal-ready] h2.reveal:not(.revealed) {
-  transform: translateY(24px) scale(0.98);
-  transform-origin: left center;
-}
-.landing-root h2 {
-  transition: transform 900ms var(--ease-out);
+/* Páginas públicas de venda (`pages/landing`): o contorno precisa aparecer no claro e no preto. */
+.lp :focus-visible {
+  outline: 3px solid var(--lp-focus);
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-root[data-reveal-ready] .reveal:not(.revealed),
-  .landing-root[data-reveal-ready] h2.reveal:not(.revealed) {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
   /* A luz de aresta do card de plano é movimento contínuo preso ao ponteiro —
      exatamente o que este modo pede para não existir. `display: none` e não
      `opacity: 0`: sem o nó pintado não sobra nem o custo de composição. O card

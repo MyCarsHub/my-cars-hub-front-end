@@ -30,8 +30,8 @@ describe('NotFound', () => {
     expect(host.textContent).toContain('Volte ao painel e siga de onde parou.');
   });
 
-  it('has no logo, no landing nav and no shell: a clean full-screen page', () => {
-    expect(host.querySelector('app-landing-nav')).toBeNull();
+  it('has no logo, no public nav and no shell: a clean full-screen page', () => {
+    expect(host.querySelector('app-public-nav')).toBeNull();
     expect(host.querySelector('app-sidebar')).toBeNull();
     expect(host.querySelector('header')).toBeNull();
     expect(host.querySelector('main img[alt*="MyCarsHub"]')).toBeNull();

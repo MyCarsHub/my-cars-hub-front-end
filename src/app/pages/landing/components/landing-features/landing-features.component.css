@@ -1,5 +1,0 @@
-/* Features 100% Tailwind — o pseudo-element ::before precisa do bg gradient
-   inline (Tailwind não permite variável CSS custom em bg via utility). */
-.landing-root section#funcionalidades article.reveal:hover::before {
-  background: var(--gradient-line, linear-gradient(135deg, #FF5722 0%, #EB3F00 55%, #C93300 100%));
-}

@@ -1,0 +1,166 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px;
+}
+article {
+  position: relative;
+  overflow: hidden;
+  padding: 32px 24px 0;
+  border-radius: 36px;
+  color: white;
+}
+.green {
+  background: var(--lp-green);
+}
+.blue {
+  background: var(--lp-blue);
+  color: var(--color-ink);
+}
+.white {
+  background: white;
+  color: var(--color-ink);
+}
+.dark,
+article.photo {
+  background: var(--lp-dark);
+}
+.orange {
+  min-height: 460px;
+  background: var(--lp-orange);
+}
+h2 {
+  font-size: min(38px, 10cqi);
+}
+p {
+  margin-top: 14px;
+  max-width: 25em;
+  font-size: 18px;
+  text-wrap: pretty;
+}
+.mobile {
+  width: 260px;
+  margin: 30px auto -150px;
+}
+
+/* Foto que cobre o cartão, com o texto embaixo */
+article.photo {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 520px;
+  padding-bottom: 28px;
+}
+article.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 34%, rgb(0 0 0 / 0.86) 86%);
+}
+article.photo .text {
+  position: relative;
+  z-index: 1;
+}
+app-landing-image.photo {
+  --focus: 88% 50%;
+  position: absolute;
+  inset: 0;
+}
+
+.chart {
+  height: 300px;
+  margin: 26px -24px 0;
+  overflow: hidden;
+  border-top-left-radius: 24px;
+}
+.chart app-landing-image {
+  width: 940px;
+  margin: -15px 0 0 -22px;
+}
+
+.car {
+  position: absolute;
+  left: -27px;
+  bottom: 10px;
+  width: 420px;
+}
+
+@container lp (min-width: 700px) {
+  :host {
+    padding: 0 20px;
+  }
+  h2 {
+    font-size: 46px;
+  }
+  .wide {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 40px;
+    align-items: center;
+  }
+  .wide .mobile {
+    margin: 0 0 -170px;
+  }
+  article.photo {
+    min-height: 560px;
+  }
+  app-landing-image.photo {
+    --focus: 92% 40%;
+  }
+}
+
+@container lp (min-width: 1100px) {
+  :host {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 0 24px;
+  }
+  article {
+    min-height: 720px;
+    padding: 56px 52px 0;
+    border-radius: 44px;
+  }
+  h2 {
+    font-size: 60px;
+  }
+  p {
+    margin-top: 20px;
+    font-size: 21px;
+  }
+  .mobile {
+    width: 320px;
+    margin: 44px auto -260px;
+  }
+  .wide {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 360px;
+    min-height: 660px;
+    padding: 0 40px 0 88px;
+  }
+  .wide h2 {
+    font-size: 80px;
+  }
+  .wide .mobile {
+    align-self: start;
+    width: 360px;
+    margin: 64px 0 -200px;
+  }
+  article.photo {
+    padding: 52px;
+  }
+  .chart {
+    width: 600px;
+    height: 416px;
+    margin: 28px 0 0 -14px;
+  }
+  .chart app-landing-image {
+    width: 1130px;
+    margin: -30px 0 0 -40px;
+  }
+  .car {
+    left: -26px;
+    bottom: 20px;
+    width: 740px;
+  }
+}
