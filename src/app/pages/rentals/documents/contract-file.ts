@@ -1,9 +1,5 @@
 import { SignatureStatus } from '../../../types/rental.types';
 
-/** Teto de upload do cliente. O texto da tela sai daqui: um número só, nunca escrito à mão. */
-export const MAX_CONTRACT_BYTES = 20 * 1024 * 1024;
-export const MAX_CONTRACT_LABEL = `${MAX_CONTRACT_BYTES / (1024 * 1024)} MB`;
-
 const PDF_MIME = 'application/pdf';
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** O que o seletor de arquivo aceita. */

@@ -253,7 +253,7 @@ describe.each([
 
     expect(compress).toHaveBeenCalledTimes(1);
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(root.querySelector('app-alert-banner')?.textContent).toContain('e o limite é 10MB');
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain('e o limite é 10 MB');
     expect(upload()?.disabled).toBe(false);
   });
 

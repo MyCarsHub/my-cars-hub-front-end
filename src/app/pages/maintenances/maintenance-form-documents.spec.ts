@@ -317,7 +317,7 @@ describe('MaintenanceForm — anexos no cadastro', () => {
     stage('NOTA_FISCAL', pdf('nota.pdf', 21 * 1024 * 1024));
 
     expect(component.pendingDocs()).toHaveLength(0);
-    expect(component.error()).toContain('o limite é 10MB');
+    expect(component.error()).toContain('o limite é 10 MB');
   });
 
   /**

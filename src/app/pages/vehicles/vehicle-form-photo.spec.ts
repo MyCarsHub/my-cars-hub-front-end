@@ -360,15 +360,13 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
 
       const rejection = q('[data-photo-rejection]')?.textContent ?? '';
       expect(rejection).toContain('11.0 MB');
-      expect(rejection).toContain('o limite é 10MB');
-      expect(rejection).not.toContain('20MB');
+      expect(rejection).toContain('o limite é 10 MB');
       expect(q('[data-photo-name]')).toBeNull();
     });
 
     it('a dica do campo promete o limite real', () => {
       const texto = host().textContent ?? '';
-      expect(texto).toContain('até 10MB');
-      expect(texto).not.toContain('até 20MB.');
+      expect(texto).toContain('WebP, até 10 MB.');
     });
 
     it('enquanto comprime, o campo avisa e o Salvar fica travado (nem a tecla Enter passa)', async () => {

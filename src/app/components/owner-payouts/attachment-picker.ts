@@ -16,13 +16,14 @@ import { ATTACHMENT_ACCEPT, attachmentError } from '../../utils/reimbursements';
 import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
 import { IconRow } from '../core/icon-row/icon-row';
+import { MAX_DOCUMENT_LABEL } from '../documents/document-file-rules';
 
 let nextId = 0;
 
 /**
  * Foto ou PDF opcional (comprovante do Pix, extrato da tag). Mostra a miniatura da foto
  * escolhida ou o nome do PDF; "Trocar" e "Remover" aparecem depois da escolha. O arquivo
- * é validado como o back valida (formato e 20 MB) antes de sair daqui.
+ * é validado como o back valida (formato e tamanho) antes de sair daqui.
  */
 @Component({
   selector: 'app-attachment-picker',
@@ -144,7 +145,7 @@ let nextId = 0;
 export class AttachmentPicker {
   protected readonly next = inject(UiNext).on;
   readonly label = input('Anexo (opcional)');
-  readonly hint = input('PDF, JPG, PNG, WebP ou HEIC, até 20 MB.');
+  readonly hint = input(`PDF, JPG, PNG, WebP ou HEIC, até ${MAX_DOCUMENT_LABEL}.`);
   /** Já existe um anexo gravado: o botão vira "Trocar o anexo". */
   readonly current = input(false);
   /** O nome do anexo gravado, no lugar do rótulo (visual novo). */

@@ -4,10 +4,11 @@ import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu'
 import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
 import { PaintedCard, PaintedTone } from '../../../components/core/painted-card/painted-card';
+import { MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { RentalDocumentDto, SignatureStatus } from '../../../types/rental.types';
 import { formatDate } from '../rental-format';
-import { contractSizeLabel, MAX_CONTRACT_LABEL } from './contract-file';
+import { contractSizeLabel } from './contract-file';
 import { ContractPaper, PaperBadge } from './contract-paper';
 import { UploadBar } from './upload-bar';
 
@@ -208,7 +209,7 @@ export class RentalContractNext {
   readonly request = output<void>();
   readonly markSigned = output<void>();
 
-  protected readonly limit = MAX_CONTRACT_LABEL;
+  protected readonly limit = MAX_DOCUMENT_LABEL;
 
   protected readonly resend = computed(
     () => this.status() === 'REFUSED' || this.status() === 'EXPIRED',

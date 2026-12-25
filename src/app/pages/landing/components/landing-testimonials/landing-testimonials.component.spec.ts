@@ -3,15 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 
 import { LandingTestimonialsComponent } from './landing-testimonials.component';
 import { COMMUNITY_WHATSAPP_URL } from '../../landing-community';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
+import { stubIntersectionObserver } from '../../intersection-observer.testing';
 
 /**
  * Esta seção já publicou seis depoimentos com nome, cidade e tamanho de frota que NÃO
@@ -21,11 +13,9 @@ class IntersectionObserverStub {
 describe('LandingTestimonialsComponent', () => {
   let text: string;
   let host: HTMLElement;
+  stubIntersectionObserver();
 
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     await TestBed.configureTestingModule({
       imports: [LandingTestimonialsComponent],
     }).compileComponents();

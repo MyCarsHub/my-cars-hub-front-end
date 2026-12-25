@@ -2,12 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { PlanIntentService } from '../../../../services/plan-intent.service';
 import { LandingPricingComponent } from './landing-pricing.component';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
+import { stubIntersectionObserver } from '../../intersection-observer.testing';
 
 type Column = {
   tier: string;
@@ -28,10 +23,9 @@ type Probe = { columns(): readonly Column[]; setCycle(c: 'monthly' | 'yearly'): 
  * porque a landing escreve os números à mão (sem sessão, sem `/billing/plans`).
  */
 describe('LandingPricingComponent', () => {
+  stubIntersectionObserver();
+
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     await TestBed.configureTestingModule({
       imports: [LandingPricingComponent],
       providers: [provideRouter([])],
@@ -116,6 +110,7 @@ describe('LandingPricingComponent', () => {
 describe('LandingPricingComponent — guarda o plano escolhido (FIX-0291)', () => {
   let remember: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.fn>;
+  stubIntersectionObserver();
 
   function clickCta(label: string): void {
     TestBed.resetTestingModule();

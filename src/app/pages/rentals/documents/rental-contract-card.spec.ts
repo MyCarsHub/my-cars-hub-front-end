@@ -8,6 +8,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 
 import { RentalContractCard } from './rental-contract-card';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
+import { MAX_DOCUMENT_BYTES } from '../../../components/documents/document-file-rules';
 import { RentalService, RentalStateSnapshot } from '../rental.service';
 import { DriverService } from '../../../services/driver.service';
 import { NotificationService } from '../../../services/notification.service';
@@ -597,13 +598,13 @@ describe('RentalContractCard — upload UX', () => {
     const fixture = makeFixture();
     const cmp = fixture.componentInstance as any;
 
-    cmp.onFileSelected(fileEvent(makeFile('contrato.pdf', 'application/pdf', 21 * 1024 * 1024)));
+    cmp.onFileSelected(fileEvent(makeFile('contrato.pdf', 'application/pdf', MAX_DOCUMENT_BYTES + 1)));
     fixture.detectChanges();
 
     expect(rentalService.uploadContractWithProgress).not.toHaveBeenCalled();
     expect(cmp.uploading()).toBe(false);
-    expect(cmp.error()).toContain('20 MB');
-    expect(fixture.nativeElement.querySelector('app-alert-banner')?.textContent).toContain('20 MB');
+    expect(cmp.error()).toContain('10 MB');
+    expect(fixture.nativeElement.querySelector('app-alert-banner')?.textContent).toContain('10 MB');
   });
 
   it('rejeita arquivo não-PDF inline e NÃO dispara nenhuma chamada HTTP', () => {
@@ -639,12 +640,12 @@ describe('RentalContractCard — upload UX', () => {
     expect(rentalService.uploadContractWithProgress.mock.calls[0][1].type).toBe(DOCX);
   });
 
-  it('aceita arquivo de 15MB (acima do teto antigo de 10MB)', () => {
+  it('aceita arquivo exatamente no teto', () => {
     rentalService.uploadContractWithProgress.mockReturnValue(NEVER);
     const fixture = makeFixture();
     const cmp = fixture.componentInstance as any;
 
-    cmp.onFileSelected(fileEvent(makeFile('c.pdf', 'application/pdf', 15 * 1024 * 1024)));
+    cmp.onFileSelected(fileEvent(makeFile('c.pdf', 'application/pdf', MAX_DOCUMENT_BYTES)));
 
     expect(rentalService.uploadContractWithProgress).toHaveBeenCalledTimes(1);
   });
@@ -789,7 +790,7 @@ describe('RentalContractCard — upload UX', () => {
     cmp.onFileSelected(fileEvent(makeFile('contrato.pdf', 'application/pdf', 1024)));
     fixture.detectChanges();
 
-    expect(cmp.error()).toContain('20 MB');
+    expect(cmp.error()).toContain('10 MB');
     expect(cmp.uploading()).toBe(false);
     expect(notifications.push).not.toHaveBeenCalledWith('error', expect.anything());
   });

@@ -279,7 +279,7 @@ describe('MaintenanceDocumentsCard', () => {
     const texto = (host().textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain(
       'Toque em um tipo para anexar os documentos da manutenção. ' +
-        'São aceitos PDF, JPG ou PNG até 10MB cada.',
+        'São aceitos PDF, JPG ou PNG até 10 MB cada.',
     );
     expect(texto).toContain('Uma por manutenção. Para mais notas, registre manutenções por evento.');
     expect(texto).not.toContain('notas diferentes');
@@ -350,7 +350,7 @@ describe('MaintenanceDocumentsCard', () => {
     attach('NOTA_FISCAL', doc('nota.pdf', 21 * 1024 * 1024));
 
     expect(uploadDocument).not.toHaveBeenCalled();
-    expect(state().error()).toContain('o limite é 10MB');
+    expect(state().error()).toContain('o limite é 10 MB');
   });
 
   it('um corpo de erro não-array não chega no @for — a lista fica array', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { MAX_DOCUMENT_BYTES } from '../components/documents/document-file-rules';
 import { markPayoutErrors } from './mark-payout-errors';
 import {
   ReimbursementDraft,
@@ -78,7 +79,8 @@ describe('reimbursements: validação do formulário', () => {
     expect(attachmentError({ type: 'application/pdf', size: 1000 })).toBeNull();
     expect(attachmentError({ type: 'image/heic', size: 1000 })).toBeNull();
     expect(attachmentError({ type: 'image/gif', size: 1000 })).toContain('Formato inválido');
-    expect(attachmentError({ type: 'image/png', size: 21 * 1024 * 1024 })).toBe('Arquivo acima de 20 MB.');
+    expect(attachmentError({ type: 'image/png', size: MAX_DOCUMENT_BYTES })).toBeNull();
+    expect(attachmentError({ type: 'image/png', size: MAX_DOCUMENT_BYTES + 1 })).toBe('Arquivo acima de 10 MB.');
   });
 });
 

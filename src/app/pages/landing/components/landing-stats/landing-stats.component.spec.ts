@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PLAN_PRICES } from '../../landing-plans';
 import { LandingStatsComponent } from './landing-stats.component';
+import { stubIntersectionObserver } from '../../intersection-observer.testing';
 
 /**
  * Esta faixa publicou em produção três alegações falsas — "180+ frotas ativas",
@@ -11,6 +12,8 @@ import { LandingStatsComponent } from './landing-stats.component';
  * descreve o produto e tem fonte no código, e que nenhum descreve adoção.
  */
 describe('LandingStatsComponent', () => {
+  stubIntersectionObserver();
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LandingStatsComponent],

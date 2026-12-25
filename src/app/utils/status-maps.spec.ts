@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DRIVER_STATUS_FILTER_OPTIONS,
@@ -13,8 +13,35 @@ import {
   VEHICLE_STATUS_META,
   defaultPointsForSeverity,
   inspectionStatusMeta,
+  licensingBadge,
 } from './status-maps';
 import type { FineSeverity } from '../types/fine.types';
+
+describe('licensingBadge: o dia é o de Brasília, não o do aparelho', () => {
+  beforeEach(() => {
+    // O aparelho simulado está em UTC: assim o teste vale em qualquer fuso da máquina.
+    vi.spyOn(Date.prototype, 'getDate').mockImplementation(function (this: Date) {
+      return this.getUTCDate();
+    });
+    // 21:15 de 24/12 em Brasília; nesse aparelho já é dia 25.
+    vi.useFakeTimers({ now: new Date('2026-12-25T00:15:00Z'), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('o que vence hoje ainda não venceu', () => {
+    expect(licensingBadge('2026-12-24').label).toBe('Vence em 0 dias');
+    expect(licensingBadge('2026-12-23').label).toBe('Vencido');
+  });
+
+  it('o limite de 30 dias conta do mesmo dia, com ou sem hora na data', () => {
+    expect(licensingBadge('2027-01-23').label).toBe('Vence em 30 dias');
+    expect(licensingBadge('2027-01-23T18:00:00').label).toBe('Vence em 30 dias');
+    expect(licensingBadge('2027-01-24').label).toBe('Em dia até 24/01/2027');
+  });
+});
 
 /**
  * UMA fonte para os pontos da gravidade.

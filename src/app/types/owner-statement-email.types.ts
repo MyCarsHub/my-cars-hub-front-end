@@ -16,11 +16,11 @@ export interface OwnerStatementEmailOwner {
 }
 
 /**
- * No envio: SENT ou FAILED (o provedor recusou: tente de novo depois do intervalo). Na consulta
- * do período: NONE (nunca enviado), SENDING, SENT ou FAILED; reenvio que falhou não tira o
- * período de SENT.
+ * No envio: SENT, FAILED (não saiu: tente de novo depois do intervalo) ou UNKNOWN (a resposta do
+ * provedor se perdeu: pode ter chegado). Na consulta do período: NONE (nunca enviado), SENDING,
+ * SENT, FAILED ou UNKNOWN; reenvio que falhou não tira o período de SENT nem de UNKNOWN.
  */
-export type StatementEmailSendStatus = 'NONE' | 'SENDING' | 'SENT' | 'FAILED';
+export type StatementEmailSendStatus = 'NONE' | 'SENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
 
 /** O envio de um período (`StatementEmailSendDto`): `sentAt` é quando o período saiu, nulo se não saiu. */
 export interface StatementEmailSend {
