@@ -24,6 +24,7 @@ function imageFile({ src, width }: ImageLoaderConfig): string {
   providers: [{ provide: IMAGE_LOADER, useValue: imageFile }],
   templateUrl: './google-login.html',
   styleUrl: './google-login.css',
+  host: { '(window:pageshow)': 'pageShown($event)' },
 })
 export class GoogleLogin {
   private readonly loginService = inject(LoginService);
@@ -56,6 +57,14 @@ export class GoogleLogin {
 
   constructor() {
     holdDarkWhileAlive();
+  }
+
+  /**
+   * "Back" from Google restores the page as it was left, with the button busy. Only then: on a
+   * plain load `pageshow` can come after the tap, and the redirect is still on its way.
+   */
+  protected pageShown(event: PageTransitionEvent): void {
+    if (event.persisted) this.isRedirecting.set(false);
   }
 
   protected continueWithGoogle(): void {

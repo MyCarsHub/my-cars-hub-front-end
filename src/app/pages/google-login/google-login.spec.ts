@@ -39,6 +39,36 @@ describe('GoogleLogin', () => {
     expect(button.textContent?.trim()).toBe('Indo para o Google…');
   });
 
+  describe('o "voltar" do navegador, vindo do Google', () => {
+    const button = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.login-google')!;
+    const pageshow = (persisted: boolean) => {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      loginWithGoogle.mockClear();
+      button().click();
+      fixture.detectChanges();
+    });
+
+    it('a página guardada volta com o botão pronto para tentar de novo', () => {
+      pageshow(true);
+
+      expect(button().disabled).toBe(false);
+      expect(button().textContent?.trim()).toBe('Continuar com o Google');
+      button().click();
+      expect(loginWithGoogle).toHaveBeenCalledTimes(2);
+    });
+
+    it('a carga normal, que termina depois do toque, não solta o botão', () => {
+      pageshow(false);
+
+      expect(button().disabled).toBe(true);
+    });
+  });
+
   it('a página segura o tema escuro só enquanto existe', () => {
     const html = document.documentElement;
     expect(html.classList).toContain('dark');

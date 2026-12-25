@@ -28,6 +28,13 @@
       if (path === a || path.indexOf(a + '/') === 0) {
         root.classList.add('dark');
         root.style.colorScheme = 'dark';
+        // Barra do navegador preta: vale a primeira `theme-color` do documento, e a da marca
+        // vem depois deste script no index.html. `ThemeService` a tira ao sair da tela.
+        var bar = document.createElement('meta');
+        bar.name = 'theme-color';
+        bar.content = 'black';
+        bar.setAttribute('data-dark-bar', '');
+        document.head.appendChild(bar);
         return;
       }
     }

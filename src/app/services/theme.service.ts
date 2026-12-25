@@ -14,6 +14,8 @@ export type ResolvedTheme = 'light' | 'dark';
  */
 export const THEME_STORAGE_KEY = 'mch:theme';
 export const THEME_DARK_CLASS = 'dark';
+/** Marca a `theme-color` preta; `public/theme-init.js` põe a mesma antes da primeira pintura. */
+const DARK_BAR_ATTRIBUTE = 'data-dark-bar';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 /** Classe que liga a transição de cores no `<html>` (ver `styles.css`). */
@@ -66,13 +68,14 @@ export class ThemeService {
    * tela já segura o escuro. Sem ele o boot pintaria claro por um instante.
    */
   private readonly bootDark = signal<boolean>(this.guessAlwaysDarkFromUrl());
+  private readonly alwaysDark = computed(() => this.darkHolds() > 0 || this.bootDark());
 
   /**
    * O tema PINTADO: escuro enquanto alguma tela segura o escuro; senão a escolha da pessoa
    * dentro do app, sempre claro fora dele.
    */
   readonly resolved = computed<ResolvedTheme>(() => {
-    if (this.darkHolds() > 0 || this.bootDark()) return 'dark';
+    if (this.alwaysDark()) return 'dark';
     if (!this.appActive()) return 'light';
     const pref = this._preference();
     if (pref === 'system') return this.systemDark() ? 'dark' : 'light';
@@ -185,6 +188,25 @@ export class ThemeService {
     const dark = this.resolved() === 'dark';
     root.classList.toggle(THEME_DARK_CLASS, dark);
     root.style.colorScheme = dark ? 'dark' : 'light';
+    this.paintBrowserBar(this.alwaysDark());
+  }
+
+  /**
+   * Barra do navegador preta nas telas escuras sempre. O navegador usa a primeira `theme-color`
+   * do documento: a preta entra na frente da cor da marca (`index.html`) e sai com a tela.
+   */
+  private paintBrowserBar(black: boolean): void {
+    const head = this.document.head;
+    const current = head.querySelector(`meta[${DARK_BAR_ATTRIBUTE}]`);
+    if (!black) {
+      current?.remove();
+    } else if (!current) {
+      const meta = this.document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = 'black';
+      meta.setAttribute(DARK_BAR_ATTRIBUTE, '');
+      head.prepend(meta);
+    }
   }
 
   private read(): ThemePreference {
