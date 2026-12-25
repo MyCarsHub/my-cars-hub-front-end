@@ -114,7 +114,7 @@ describe('public/theme-init.js', () => {
     });
   });
 
-  describe('telas escuras sempre (área do proprietário, código do convite)', () => {
+  describe('telas escuras sempre (login, área do proprietário, código do convite)', () => {
     const darkPaths = [...ALWAYS_DARK_PATH_PREFIXES, '/proprietario/carros', '/proprietario/repasses'];
 
     for (const path of darkPaths) {

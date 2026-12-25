@@ -1,21 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NgOptimizedImage } from '@angular/common';
+import { IMAGE_LOADER, type ImageLoaderConfig, NgOptimizedImage } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { LoginService } from '../../services/loginService';
+import { holdDarkWhileAlive } from '../../services/theme.service';
 import { LOGIN_ERROR_GOOGLE, LOGIN_ERROR_PARAM } from '../oauth-success/oauth-success';
 import { LOGIN_MODE_PARAM, SIGNUP_MODE, SIGNUP_QUERY } from './login-mode';
+
+/**
+ * The large car. `app-car-image` stops at 960 px and frames the car for cards; here it is the
+ * scene, up to 1900 px. Same rule as there: new artwork goes in a new folder, never over the old.
+ */
+const CAR = '/cars/hero/v1/sedan-white-three-quarter-light';
+
+function imageFile({ src, width }: ImageLoaderConfig): string {
+  return src === CAR ? `${CAR}-${width ?? 960}.webp` : src;
+}
 
 @Component({
   selector: 'app-google-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgOptimizedImage, RouterModule],
+  providers: [{ provide: IMAGE_LOADER, useValue: imageFile }],
   templateUrl: './google-login.html',
   styleUrl: './google-login.css',
 })
 export class GoogleLogin {
   private readonly loginService = inject(LoginService);
   private readonly route = inject(ActivatedRoute);
+
+  protected readonly car = CAR;
+
+  /** The car drives in once its file is here: before that there is nothing to move. */
+  protected readonly carReady = signal(false);
 
   protected readonly isRedirecting = signal(false);
 
@@ -36,6 +53,10 @@ export class GoogleLogin {
   );
 
   protected readonly signupQuery = SIGNUP_QUERY;
+
+  constructor() {
+    holdDarkWhileAlive();
+  }
 
   protected continueWithGoogle(): void {
     if (this.isRedirecting()) {

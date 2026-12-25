@@ -10,7 +10,7 @@
  * `prefers-color-scheme`. Qualquer erro (storage bloqueado, navegador antigo) cai no
  * tema claro, que e o estado do HTML prerenderizado.
  *
- * Fora do app autenticado (landing, blog, legais, login, convite publico...) o tema e
+ * Fora do app autenticado (landing, blog, legais, convite publico...) o tema e
  * SEMPRE claro: a lista de caminhos publicos abaixo repete `services/theme-scope.ts`
  * (`theme-init.spec.ts` as compara). Caminho publico nunca recebe `dark` e a escolha
  * salva NAO e tocada; o `AppShell` aplica a escolha quando a pessoa entra no app.
@@ -19,10 +19,10 @@
   var root = document.documentElement;
   try {
     var path = window.location.pathname || '/';
-    // Escuras SEMPRE (area do proprietario e o codigo do convite dele): repete
+    // Escuras SEMPRE (login, area do proprietario e o codigo do convite dele): repete
     // ALWAYS_DARK_PATH_PREFIXES de `services/theme-scope.ts`. Vem antes da lista publica
     // porque `/convite/codigo` tambem e publico.
-    var alwaysDark = ['/proprietario', '/convite/codigo'];
+    var alwaysDark = ['/login', '/proprietario', '/convite/codigo'];
     for (var d = 0; d < alwaysDark.length; d++) {
       var a = alwaysDark[d];
       if (path === a || path.indexOf(a + '/') === 0) {
@@ -32,7 +32,6 @@
       }
     }
     var publicPaths = [
-      '/login',
       '/signup',
       '/oauth-success',
       '/invite',

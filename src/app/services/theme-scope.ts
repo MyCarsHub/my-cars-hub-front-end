@@ -1,6 +1,6 @@
 /**
  * Onde o tema do usuário vale. Fora do app autenticado (landing, blog, páginas legais,
- * login, convite público...) o tema é SEMPRE claro; só dentro do `AppShell` vale a
+ * convite público...) o tema é SEMPRE claro; só dentro do `AppShell` vale a
  * preferência salva (Claro/Escuro/Automático).
  *
  * `public/theme-init.js` repete esta lista (é um asset estático, sem import) para decidir
@@ -8,7 +8,6 @@
  * e falha se as duas listas divergirem.
  */
 export const PUBLIC_PATH_PREFIXES: readonly string[] = [
-  '/login',
   '/signup',
   '/oauth-success',
   '/invite',
@@ -27,13 +26,17 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 /**
- * Telas escuras SEMPRE, seja qual for a escolha salva: a área do proprietário e o código do
- * convite dele. `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
+ * Telas escuras SEMPRE, seja qual for a escolha salva: o login, a área do proprietário e o código
+ * do convite dele. `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
  * piscar branco ao recarregar); depois, quem segura o escuro é a própria tela
  * (`holdDarkWhileAlive`). O `/convite` do proprietário só se sabe após o `validate`, então
  * não está aqui.
  */
-export const ALWAYS_DARK_PATH_PREFIXES: readonly string[] = ['/proprietario', '/convite/codigo'];
+export const ALWAYS_DARK_PATH_PREFIXES: readonly string[] = [
+  '/login',
+  '/proprietario',
+  '/convite/codigo',
+];
 
 /** `true` para um caminho que abre escuro sempre. */
 export function isAlwaysDarkPath(pathname: string): boolean {
