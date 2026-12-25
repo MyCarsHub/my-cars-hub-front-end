@@ -53,9 +53,9 @@ export class BillingPlans {
   readonly cycle = input.required<BillingCycle>();
   readonly heading = input<string | null>('Planos');
   readonly load = input<PlansLoad>('ready');
-  /** O que acontece ao escolher um plano (`plansNote`). */
+  /** O que acontece ao escolher um plano (`plansRule`). */
   readonly note = input.required<string | null>();
-  /** Somente leitura: só o contato do Enterprise continua ligado, ele não muda nada. */
+  /** Nenhum plano pode ser escolhido agora: só o contato do Enterprise continua ligado. */
   readonly locked = input(false);
   /** Quanto o anual economiza, em %. */
   readonly savings = input(0);

@@ -1454,12 +1454,60 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       expect(c.sheet()).toBe('plans');
     });
 
-    it('sem resposta não afirma que nada mudou', () => {
-      billing.cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
-      onPro();
-      const { c } = render();
-      c.onCancelConfirmed();
-      expect(c.accountActionError()).not.toMatch(/nada mudou/i);
+    describe.each([
+      ['a rede caiu', () => new HttpErrorResponse({ status: 0 })],
+      ['tempo esgotado', () => new TimeoutError()],
+      ['504 sem corpo', () => new HttpErrorResponse({ status: 504 })],
+      ['500', () => apiError(500, undefined, 'Erro interno.')],
+    ])('a resposta se perdeu (%s): o resultado é desconhecido', (_, lost) => {
+      it('cancelar: não diz que falhou nem que nada mudou, e relê a assinatura', () => {
+        billing.cancel.mockReturnValue(throwError(lost));
+        onPro();
+        const { c } = render();
+        const reads = billing.loadSubscription.mock.calls.length;
+        const summaryReads = billing.loadSummary.mock.calls.length;
+        c.onCancelConfirmed();
+        expect(c.accountActionError()).toBe(
+          'Não conseguimos confirmar o cancelamento. Atualize a página para ver como ficou sua assinatura.',
+        );
+        expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
+        expect(billing.loadSummary.mock.calls.length).toBeGreaterThan(summaryReads);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('reativar: o mesmo, sem empurrar para os planos', () => {
+        billing.reactivate.mockReturnValue(throwError(lost));
+        onPro({ cancelAtPeriodEnd: true });
+        const { c } = render();
+        const reads = billing.loadSubscription.mock.calls.length;
+        const summaryReads = billing.loadSummary.mock.calls.length;
+        c.reactivate();
+        expect(c.accountActionError()).toBe(
+          'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.',
+        );
+        expect(c.sheet()).toBeNull();
+        expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
+        expect(billing.loadSummary.mock.calls.length).toBeGreaterThan(summaryReads);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+    });
+
+    it('cancelar e reativar que nunca respondem não prendem o botão', () => {
+      vi.useFakeTimers();
+      try {
+        billing.cancel.mockReturnValue(NEVER);
+        onPro();
+        const { c } = render();
+        c.onCancelConfirmed();
+        vi.advanceTimersByTime(20_001);
+        expect(c.accountActionError()).toMatch(/não conseguimos confirmar o cancelamento/i);
+        c.reactivate();
+        vi.advanceTimersByTime(20_001);
+        expect(c.accountActionError()).toMatch(/não conseguimos confirmar se a assinatura/i);
+        expect(billing.reactivate).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('a recusa do cancelamento chega como texto, porque /cancel responde texto', () => {

@@ -341,9 +341,9 @@ describe('Billing: visual novo', () => {
       const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="wyp-line"]'));
       expect(rows.map((row) => tight(row.textContent))).toEqual(
         [
-          'Plano Pro 25 veículos · mensal R$ 149,90',
-          'Bônus de 5 veículos Grátis',
-          'Consultas avulsas 3 consultas × R$ 5,36 R$ 16,08',
+          'Plano Pro 25 carros · mensal R$ 149,90',
+          'Bônus de 5 carros Grátis',
+          'Buscas de multas 3 buscas × R$ 5,36 R$ 16,08',
         ].map(tight),
       );
       expect(rows[2].getAttribute('href')).toBe('/multas');
@@ -480,7 +480,9 @@ describe('Billing: visual novo', () => {
 
     it('cupom já gasto: a linha ainda vem com ele, mas a próxima cobrança não', () => {
       const { text } = render(
-        summary({ whatYouPay: pays([PLAN_LINE, discountOf(0, { monthsRemaining: 0 })], 14990) }),
+        summary({
+          whatYouPay: pays([PLAN_LINE, discountOf(-7495, { monthsRemaining: 0 })], 14990),
+        }),
       );
       expect(text('stage-title')).toBe('Tudo em dia.');
       expect(text('billing-chip')).not.toContain('EXEMPLO50');
@@ -510,9 +512,18 @@ describe('Billing: visual novo', () => {
             contactOnly: true,
           },
           usage: { vehicles: 212, vehicleLimit: 5000 },
+          nextChargeAmountCents: 170910,
+          whatYouPay: pays(
+            [
+              { ...PLAN_LINE, label: 'ENTERPRISE', unitCents: 189900, amountCents: 189900 },
+              discountOf(-18990, { percentOff: 10 }),
+            ],
+            170910,
+          ),
         }),
         { planName: 'ENTERPRISE', planCode: 'ENTERPRISE_MONTHLY_STRIPE' },
       );
+      expect(tight(text('what-you-pay'))).toContain(tight('Plano Enterprise Mensal R$ 1.899,00'));
       expect(text('stage-seats')).toBe('212 carros');
       expect(el.textContent).not.toMatch(/5\.?000/);
       expect(el.querySelector('.dots')).toBeNull();
@@ -733,6 +744,23 @@ describe('Billing: visual novo', () => {
       expect(el.textContent).not.toMatch(ABSENCE);
     });
 
+    it('nem a Stripe nem a assinatura responderam: cartão e faturas também não foram lidos', () => {
+      api['loadSubscription'].mockImplementation(fails);
+      const { text, el } = render(
+        summary({
+          providerDetailsAvailable: false,
+          paymentMethod: null,
+          invoices: [],
+          nextChargeAmountCents: null,
+          whatYouPay: pays([PLAN_LINE], null, 'PREVIEW_FAILED'),
+        }),
+        null,
+      );
+      expect(text('row-card')).toContain('Não conseguimos ler o cartão agora.');
+      expect(text('invoices-list')).toBe('Não conseguimos ler as faturas agora.');
+      expect(el.textContent).not.toMatch(ABSENCE);
+    });
+
     it('os planos carregando: nenhum preço, nenhum "Grátis"', () => {
       plans.set([]);
       api['loadPlans'].mockReturnValue(NEVER);
@@ -788,21 +816,67 @@ describe('Billing: visual novo', () => {
       );
     });
 
-    it('cancelamento marcado: antes de mudar, reativar', () => {
-      const text = note(render(ending(), { cancelAtPeriodEnd: true }));
-      expect(text).toContain('Para mudar de plano, reative a assinatura primeiro.');
-      expect(text).not.toContain('na hora');
+    /** O que o servidor recusa fica desligado; o contato do Enterprise não muda nada e continua. */
+    const expectBlocked = (view: ReturnType<typeof render>, tiers: string[]): void => {
+      for (const tier of tiers) {
+        expect((view.q(`plan-cta-${tier}`) as HTMLButtonElement).disabled).toBe(true);
+      }
+      expect((view.q('plan-cta-ENTERPRISE') as HTMLButtonElement).disabled).toBe(false);
+    };
+
+    it('cancelamento marcado: antes de mudar, reativar; os outros planos ficam desligados', () => {
+      const view = render(ending(), { cancelAtPeriodEnd: true });
+      expect(note(view)).toBe('Para mudar de plano, reative a assinatura primeiro.');
+      expectBlocked(view, ['STARTER', 'SCALE']);
     });
 
-    it('mudança já marcada: antes de escolher outro, desfazer', () => {
+    it('mudança já marcada: antes de escolher outro, desfazer; os outros planos ficam desligados', () => {
       const scheduled = {
         scheduledChangePlanCode: 'STARTER_MONTHLY_STRIPE',
         scheduledChangeAt: '2027-01-10T12:00:00',
       };
-      const text = note(
-        render(summary({ ...scheduled, actions: ['UNDO_PLAN_CHANGE'] }), scheduled),
+      const view = render(summary({ ...scheduled, actions: ['UNDO_PLAN_CHANGE'] }), scheduled);
+      expect(note(view)).toBe('Para escolher outro plano, desfaça antes a mudança marcada.');
+      expectBlocked(view, ['STARTER', 'SCALE']);
+    });
+
+    it('volta ao gratuito marcada: vem com o fim marcado, e quem desfaz os dois é o Reativar', () => {
+      const back = {
+        cancelAtPeriodEnd: true,
+        scheduledDowngradePlanCode: 'TRIAL_MONTHLY_STRIPE',
+        scheduledDowngradeAt: '2027-01-10T12:00:00',
+      };
+      expect(note(render({ ...ending(), ...back }, back))).toBe(
+        'Para mudar de plano, reative a assinatura primeiro.',
       );
-      expect(text).toContain('Para escolher outro plano, desfaça antes a mudança marcada.');
+    });
+
+    it('parceria marcada: o servidor recusa reativar, então nada na tela pede isso', () => {
+      const partnership = summary({
+        cancelAtPeriodEnd: true,
+        nextChargeAmountCents: null,
+        whatYouPay: NO_CHARGE,
+        partner: {
+          planName: 'Scale',
+          vehicleLimit: 90,
+          startsAt: '2027-01-10T12:00:00',
+          endsAt: null,
+        },
+        actions: ['UPDATE_CARD'],
+      });
+      const view = render(partnership, { cancelAtPeriodEnd: true });
+      expect(note(view)).toBe(
+        'Sua assinatura vira plano de parceiro no fim do período pago. Para mudar isso, fale com a gente.',
+      );
+      expect(view.q('hero-reactivate')).toBeNull();
+      expectBlocked(view, ['STARTER', 'SCALE']);
+    });
+
+    it('encerrada com o fim que estava marcado: já não trava, os planos ficam livres', () => {
+      const over = { cancelAtPeriodEnd: true, status: 'CANCELED' as const };
+      const view = render({ ...ending(), state: 'CANCELED' }, over);
+      expect((view.q('plan-cta-SCALE') as HTMLButtonElement).disabled).toBe(false);
+      expect(note(view)).toContain('Pague com cartão.');
     });
 
     it('plano grátis ativo: a mudança é uma assinatura nova, paga agora', () => {
@@ -836,6 +910,11 @@ describe('Billing: visual novo', () => {
       expect((view.q('plan-cta-STARTER') as HTMLButtonElement).disabled).toBe(true);
       expect(note(view)).toBe('Só o dono da empresa pode mudar de plano.');
       view.click('plan-cta-SCALE');
+      expect(api['planChangePreview']).not.toHaveBeenCalled();
+      const page = view.fixture.componentInstance as unknown as {
+        onPlanCta(target: PlanResponse): void;
+      };
+      page.onPlanCta(PLANS[3]);
       expect(api['planChangePreview']).not.toHaveBeenCalled();
     });
   });

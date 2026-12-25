@@ -22,9 +22,8 @@ import type { BillingSummary, SubscriptionResponse } from '../../../types/billin
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatFullDate, parseServerTime } from '../../../utils/server-time';
 import { displayPlanName, formatCents } from '../billing-format';
+import { seatDots } from '../seat-dots';
 
-/** Acima disto as bolinhas viram textura: só o número conta. */
-const MAX_DOTS = 104;
 /** A fatura nasce junto do período; a folga cobre o relógio dos dois lados. */
 const SAME_PAYMENT_MS = 60 * 60 * 1000;
 
@@ -83,7 +82,7 @@ export class SubscriptionMoment implements OnInit {
     return {
       total,
       free: free === total ? 'todas livres' : free === 1 ? '1 livre' : `${free} livres`,
-      dots: total > MAX_DOTS ? [] : Array.from({ length: total }, (_, i) => i < free),
+      dots: seatDots(total, (i) => i < free),
     };
   });
 

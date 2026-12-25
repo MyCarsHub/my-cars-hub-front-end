@@ -3,14 +3,14 @@ import type {
   BillingSummary,
   SubscriptionResponse,
 } from '../../../types/billing.types';
-import { showsAsUnlimited } from '../../../utils/plan-limits';
 import {
   formatDayMonth,
   formatFullDate,
   formatTime,
   parseServerTime,
 } from '../../../utils/server-time';
-import { formatCents } from '../billing-format';
+import { couponOf } from './stage-coupon';
+import { seatsOf, type StageSeats, type StageUsage } from './stage-seats';
 
 /**
  * O bloco do topo da Assinatura no visual novo (prancha AssinaturaTela): o cartão do plano, a frase
@@ -26,20 +26,6 @@ export interface StageAction {
   readonly label: string;
   readonly disabled: boolean;
   readonly testId: string;
-}
-
-export type SeatDot = 'on' | 'off' | 'bonus';
-
-export interface StageSeats {
-  /** "12 de 25 carros + 5 bônus". */
-  readonly used: string;
-  /** "13 vagas livres"; vazio no plano sem limite à vista. */
-  readonly free: string;
-  /** "Bônus até 31/03/2027". */
-  readonly until: string | null;
-  readonly dots: readonly SeatDot[];
-  /** Frota grande: bolinhas menores, na mesma largura. */
-  readonly dense: boolean;
 }
 
 export interface StageMoney {
@@ -60,13 +46,6 @@ export interface StageView {
   readonly actions: readonly StageAction[];
   /** Por que os botões estão desligados. */
   readonly note: string | null;
-}
-
-export interface StageUsage {
-  readonly vehicles: number;
-  readonly limit: number;
-  readonly bonus?: number;
-  readonly bonusUntil?: string | null;
 }
 
 export interface StageFacts {
@@ -108,11 +87,6 @@ export interface StageFacts {
   readonly cardBusy: boolean;
   readonly busy: boolean;
 }
-
-/** Acima disto as bolinhas viram textura: só o número conta. */
-const MAX_DOTS = 104;
-/** A partir daqui cabe o dobro por linha. */
-const DENSE_DOTS = 39;
 
 type Moment = Pick<StageView, 'tone' | 'plan' | 'status' | 'title' | 'text'> &
   Partial<Pick<StageView, 'amount' | 'seats' | 'actions' | 'note'>>;
@@ -172,15 +146,16 @@ export function isEnding(
 
 /**
  * A assinatura é da Stripe e a Stripe não respondeu: cartão e faturas vêm vazios sem que isso queira
- * dizer que não existem. Fora da Stripe o vazio é um fato.
+ * dizer que não existem. Fora da Stripe o vazio é um fato. Sem ler a assinatura não se sabe de quem
+ * ela é, e o vazio também não prova nada.
  */
 export function providerUnread(
   summary: BillingSummary | null,
   subscription: SubscriptionResponse | null,
+  subscriptionFailed: boolean,
 ): boolean {
-  return (
-    summary?.providerDetailsAvailable === false && !!subscription?.externalId?.startsWith('sub_')
-  );
+  if (summary?.providerDetailsAvailable !== false) return false;
+  return subscription ? !!subscription.externalId?.startsWith('sub_') : subscriptionFailed;
 }
 
 function unreadMoment(f: StageFacts): Moment {
@@ -357,53 +332,4 @@ function action(
   disabled = false,
 ): StageAction {
   return { kind, label, testId, disabled };
-}
-
-/** O teto interno do Enterprise nunca aparece: ali só o que está em uso. */
-function seatsOf(usage: StageUsage | null, plan: string): StageSeats | null {
-  if (!usage) return null;
-  const { vehicles, limit } = usage;
-  if (showsAsUnlimited(plan, limit)) {
-    const used = `${vehicles} ${vehicles === 1 ? 'carro' : 'carros'}`;
-    return { used, free: '', until: null, dots: [], dense: false };
-  }
-  const bonus = usage.bonus ?? 0;
-  const total = limit + bonus;
-  const free = Math.max(0, total - vehicles);
-  const dot = (i: number): SeatDot => (i < vehicles ? 'on' : i < limit ? 'off' : 'bonus');
-  return {
-    used: `${vehicles} de ${limit} carros${bonus ? ` + ${bonus} bônus` : ''}`,
-    free: free === 0 ? 'nenhuma vaga livre' : free === 1 ? '1 vaga livre' : `${free} vagas livres`,
-    until: bonus && usage.bonusUntil ? `Bônus até ${usage.bonusUntil}` : null,
-    dots: total > MAX_DOTS ? [] : Array.from({ length: total }, (_, i) => dot(i)),
-    dense: total > DENSE_DOTS,
-  };
-}
-
-/**
- * O cupom que a assinatura JÁ tem na próxima cobrança; nunca um que ela poderia usar, nem um já
- * gasto (o servidor manda o da última fatura). "Metade" só quando a cobrança inteira é a metade do
- * plano: com buscas na conta, o desconto é só no plano.
- */
-function couponOf(
-  sum: BillingSummary | null,
-): { name: string; off: string; title: string; after: string } | null {
-  const pays = sum?.whatYouPay;
-  const detail = pays?.lines.find((l) => l.kind === 'DISCOUNT')?.discount;
-  if (!sum || !pays || !detail || detail.monthsRemaining === 0) return null;
-  const { percentOff, amountOffCents } = detail;
-  let value: string;
-  if (percentOff != null) value = `${String(percentOff).replace('.', ',')}%`;
-  else if (amountOffCents != null) value = `${formatCents(amountOffCents)} de desconto`;
-  else return null;
-  const cents = Math.round((sum.plan?.price ?? 0) * 100);
-  const half = cents > 0 && pays.totalCents != null && Math.abs(pays.totalCents * 2 - cents) <= 1;
-  const per = sum.plan?.period === 'YEARLY' ? 'por ano' : 'por mês';
-  return {
-    name: detail.couponCode ?? 'Cupom',
-    off: percentOff != null ? `${value} de desconto` : value,
-    title: half ? 'Metade na próxima cobrança.' : `${value} no plano.`,
-    after:
-      detail.monthsRemaining === 1 && cents > 0 ? ` Depois, ${formatCents(cents)} ${per}.` : '',
-  };
 }

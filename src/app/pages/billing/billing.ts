@@ -86,16 +86,19 @@ import { BillingAccount } from './next/billing-account';
 import { BillingFacts } from './next/billing-facts';
 import { BillingPlans, PlansLoad } from './next/billing-plans';
 import { BillingStage } from './next/billing-stage';
-import { plansNote } from './next/plans-note';
+import { plansRule } from './next/plans-note';
 import { StageActionKind, isEnding, providerUnread, stageView } from './next/stage-view';
 import { heroBreakdown, noNextCharge, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
 import {
+  CANCEL_UNKNOWN_MESSAGE,
   PREVIEW_FAILED_MESSAGE,
   PREVIEW_FAILED_NOTICE,
   PlanNotice,
   PlanOfferCopy,
+  REACTIVATE_UNKNOWN_MESSAGE,
+  answerLost,
   blockedNotice,
   cancelRefusal,
   isRerouted,
@@ -929,7 +932,7 @@ export class Billing implements OnInit, OnDestroy {
 
   /** Single entry point for every plan CTA. Branches by intent, not by code. */
   protected onPlanCta(plan: PlanResponse): void {
-    if (this.planCtaDisabled(plan)) return;
+    if (this.planCtaDisabled(plan) || (this.next() && !this.canManage())) return;
     this.ctaError.set(null);
     // A leftover "abra o checkout manualmente" link points at the PREVIOUS
     // plan's session; it must not survive the click on another card.
@@ -1546,7 +1549,7 @@ export class Billing implements OnInit, OnDestroy {
     this.sheet.set(null);
     this.accountActionError.set(null);
     this.accountActionBusy.set(true);
-    this.billingService.cancel().subscribe({
+    this.billingService.cancel().pipe(timeout(CHECKOUT_REQUEST_TIMEOUT_MS)).subscribe({
       next: () => {
         // `/cancel` also drops the pending checkout server-side, so the local
         // "voltando do gateway" marker would otherwise strand the page in
@@ -1560,15 +1563,19 @@ export class Billing implements OnInit, OnDestroy {
         this.notifications.success('Cancelamento agendado para o fim do período atual.');
       },
       error: (err: unknown) => {
-        this.accountActionBusy.set(false);
-        const message = this.errorText(
-          err,
-          'Não foi possível cancelar a assinatura. Tente novamente.',
-        );
-        this.accountActionError.set(cancelRefusal(err) ?? providerDownMessage(err) ?? message);
-        this.billingService.clearError();
+        const message = this.errorText(err, 'Não foi possível cancelar a assinatura. Tente novamente.');
+        this.accountActionFailed(err, cancelRefusal(err) ?? message, CANCEL_UNKNOWN_MESSAGE);
       },
     });
+  }
+
+  /** Recusa clara fica com a frase dela. Resposta perdida pode ter valido: diz isso e relê. */
+  private accountActionFailed(err: unknown, refusal: string, unknown: string): void {
+    const lost = answerLost(err);
+    this.accountActionBusy.set(false);
+    this.accountActionError.set(lost ? unknown : (providerDownMessage(err) ?? refusal));
+    this.billingService.clearError();
+    if (lost) this.revalidateAfterImmediateChange();
   }
 
   protected onCancelDismissed(): void {
@@ -1583,23 +1590,17 @@ export class Billing implements OnInit, OnDestroy {
     if (this.accountActionBusy()) return;
     this.accountActionError.set(null);
     this.accountActionBusy.set(true);
-    this.billingService.reactivate().subscribe({
+    this.billingService.reactivate().pipe(timeout(CHECKOUT_REQUEST_TIMEOUT_MS)).subscribe({
       next: (res) => {
         this.accountActionBusy.set(false);
         this.refreshSummary();
         this.notifications.success(res.message ?? 'Assinatura reativada.');
       },
       error: (err: unknown) => {
-        this.accountActionBusy.set(false);
-        const message = this.errorText(
-          err,
-          'Não foi possível reativar. Escolha um plano para retomar o acesso.',
-        );
-        const providerDown = providerDownMessage(err);
-        this.accountActionError.set(providerDown ?? message);
-        this.billingService.clearError();
-        // A assinatura segue viva: os planos seriam um convite a pagar de novo.
-        if (!providerDown) this.openPlans();
+        const message = this.errorText(err, 'Não foi possível reativar. Escolha um plano para retomar o acesso.');
+        this.accountActionFailed(err, message, REACTIVATE_UNKNOWN_MESSAGE);
+        // A assinatura segue viva, ou pode seguir: os planos seriam um convite a pagar de novo.
+        if (!answerLost(err) && !providerDownMessage(err)) this.openPlans();
       },
     });
   }
@@ -2145,7 +2146,7 @@ export class Billing implements OnInit, OnDestroy {
 
   /** O resumo não chegou: a página diz isso, e não que falta plano, cartão ou fatura. */
   protected readonly unread = computed(() => this.summaryLoaded() && !this.summary() && !this.partner());
-  protected readonly providerUnread = computed(() => providerUnread(this.summary(), this.subscription()));
+  protected readonly providerUnread = computed(() => providerUnread(this.summary(), this.subscription(), this.subscriptionFailed()));
   protected readonly plansLoad = computed<PlansLoad>(() =>
     this.plans().length ? 'ready' : this.plansReading() ? 'loading' : 'failed',
   );
@@ -2155,10 +2156,11 @@ export class Billing implements OnInit, OnDestroy {
     return this.next() && said ? null : this.error();
   });
   protected readonly choosing = computed(() => this.showsInlinePicker() || this.partnerEnds() !== null);
-  protected readonly plansNote = computed(() =>
-    plansNote({
+  protected readonly plansRule = computed(() =>
+    plansRule({
       choosing: this.choosing(),
       owing: this.owing(),
+      partnership: this.partnerStarts() !== null,
       ending: isEnding(this.summary(), this.subscription()),
       scheduled: !!(this.scheduledChangeCode() ?? this.scheduledDowngradeCode()),
       canManage: this.canManage(),
@@ -2189,7 +2191,7 @@ export class Billing implements OnInit, OnDestroy {
       canManage: this.canManage(),
       canPay: this.canPayNow(),
       canUpdateCard: this.has('UPDATE_CARD'),
-      canReactivate: this.canReactivate(),
+      canReactivate: this.canReactivate() && !this.partnerStarts(),
       hasLastInvoice: this.lastPaidInvoice() !== null,
       cardBusy: this.cardBusy(),
       busy: this.accountActionBusy(),

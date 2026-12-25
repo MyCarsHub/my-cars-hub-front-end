@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Icon } from '../../../components/core/icon/icon';
 import type { IconName } from '../../../components/core/icon/icon-set';
 import type { BillingSummary, ChargeLineKind } from '../../../types/billing.types';
-import { chargeRows } from '../billing-charges';
+import { NEXT_WORDS, chargeRows } from '../billing-charges';
 
 function iconOf(kind: ChargeLineKind): IconName {
   if (kind === 'PLAN') return 'layers';
@@ -15,8 +15,9 @@ function iconOf(kind: ChargeLineKind): IconName {
 }
 
 /**
- * "O que você paga" no visual novo: as mesmas linhas da página de antes (`chargeRows`), com o título
- * e as linhas de Faturas. Sem o total: ele já é o número do cartão "Próxima cobrança", logo acima.
+ * "O que você paga" no visual novo: as mesmas linhas da página de antes (`chargeRows`), com as
+ * palavras dos cartões do topo e as linhas de Faturas. Sem o total: ele já é o número do cartão
+ * "Próxima cobrança", logo acima.
  */
 @Component({
   selector: 'app-billing-charge-list',
@@ -65,6 +66,6 @@ export class BillingChargeList {
   readonly summary = input.required<BillingSummary | null>();
 
   protected readonly rows = computed(() =>
-    chargeRows(this.summary()).map((row) => ({ ...row, icon: iconOf(row.kind) })),
+    chargeRows(this.summary(), NEXT_WORDS).map((row) => ({ ...row, icon: iconOf(row.kind) })),
   );
 }

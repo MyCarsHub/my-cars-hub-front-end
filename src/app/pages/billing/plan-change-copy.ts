@@ -54,7 +54,8 @@ const BLOCKED_MESSAGES: Partial<Record<PlanChangeReason, string>> = {
   PLAN_NOT_AVAILABLE: 'Este plano não está disponível para assinatura.',
   DOWNGRADE_SCHEDULED: UPGRADE_REFUSALS['UPGRADE_DOWNGRADE_SCHEDULED'],
   CANCELLATION_SCHEDULED: UPGRADE_REFUSALS['UPGRADE_CANCELLATION_SCHEDULED'],
-  DOWNGRADE_LOCKED_UNTIL_PAID: 'A volta para um plano menor fica disponível depois que a próxima fatura for paga.',
+  DOWNGRADE_LOCKED_UNTIL_PAID:
+    'A volta para um plano menor fica disponível depois que a próxima fatura for paga.',
   PROVIDER_MISMATCH:
     'A Stripe mostra a assinatura diferente do que temos aqui. Nada foi alterado. Fale com o suporte.',
 };
@@ -102,7 +103,9 @@ function offerNotes(preview: PlanChangePreview): Pick<PlanOfferCopy, 'discountNo
   const ceiling = limit !== null ? limit + bonus : null;
   return {
     discountNote:
-      preview.discountAfterChange === 'LOST' ? 'O desconto atual não continua no novo plano.' : null,
+      preview.discountAfterChange === 'LOST'
+        ? 'O desconto atual não continua no novo plano.'
+        : null,
     fleetNote:
       preview.fleetOverLimit && limit !== null
         ? `Sua frota tem ${preview.vehicleCount} veículos e o ${planLabel(preview.planName)} vai até ${reach}. Nenhum veículo é removido e todos continuam editáveis. Só não dá para adicionar novos até a frota ficar abaixo de ${ceiling}.`
@@ -264,6 +267,21 @@ export function providerDownMessage(err: unknown): string | null {
   return err instanceof HttpErrorResponse && err.status === 503
     ? 'A Stripe não respondeu. Nada mudou e sua assinatura segue como estava. Tente de novo.'
     : null;
+}
+
+export const CANCEL_UNKNOWN_MESSAGE =
+  'Não conseguimos confirmar o cancelamento. Atualize a página para ver como ficou sua assinatura.';
+
+export const REACTIVATE_UNKNOWN_MESSAGE =
+  'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.';
+
+/**
+ * Cancelar e reativar: a resposta se perdeu, e o pedido pode ter valido. O 503 não entra: ali o
+ * servidor respondeu, e o que ele garante está em `providerDownMessage`.
+ */
+export function answerLost(err: unknown): boolean {
+  if (!(err instanceof HttpErrorResponse)) return true;
+  return err.status === 0 || (err.status >= 500 && providerDownMessage(err) === null);
 }
 
 /** Cancelar com mudança agendada: nada é desfeito em silêncio. */

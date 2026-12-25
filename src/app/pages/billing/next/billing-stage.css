@@ -2,7 +2,7 @@
 :host {
   display: block;
   min-width: 0;
-  container-type: inline-size;
+  container: page / inline-size;
 }
 
 .stage {
@@ -106,7 +106,9 @@
 }
 /*
  * Nome e situação dividem uma linha. O nome fica do tamanho da prancha enquanto cabe; comprido, ou
- * num cartão estreito, encolhe para a largura que a situação deixa (cqi = largura do cartão).
+ * num cartão estreito, encolhe para a largura que a situação deixa (cqi = largura do cartão, o
+ * único uso do container dele; os tamanhos da página medem `page`). Quando nem o menor tamanho cabe
+ * ao lado de um cupom comprido, a situação desce para a linha de baixo.
  */
 .base {
   --max: 4.375rem;
@@ -115,14 +117,14 @@
   position: absolute;
   inset: auto var(--side) 1rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.25rem 0.75rem;
 }
 .card strong {
-  --free: calc(100cqi - 2 * var(--side) - 0.75rem - var(--status, 0) * var(--small) * 0.53);
-  min-width: 0;
-  font-size: clamp(1.25rem, var(--free) / (var(--name, 3) * 0.55), var(--max));
+  --free: calc(100cqi - 2 * var(--side) - 0.875rem - var(--status, 0) * var(--small) * 0.53);
+  font-size: clamp(1.5rem, var(--free) / (var(--name, 3) * 0.55), var(--max));
   font-weight: 500;
   letter-spacing: -0.06em;
   line-height: 0.95;
@@ -131,8 +133,12 @@
 .status {
   flex: none;
   z-index: 1;
-  padding-bottom: 0.25rem;
+  overflow: hidden;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 0 0.125rem 0.25rem 0;
   text-align: right;
+  text-overflow: ellipsis;
   font-size: var(--small);
   line-height: 1.35;
   white-space: nowrap;
@@ -278,12 +284,12 @@ button:focus-visible {
   color: color-mix(in srgb, white 82%, transparent);
 }
 
-@container (max-width: 330px) {
+@container page (max-width: 330px) {
   .base {
     --small: 0.8125rem;
   }
 }
-@container (min-width: 640px) {
+@container page (min-width: 640px) {
   .stage {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -332,7 +338,7 @@ button:focus-visible {
     --max: 4.875rem;
   }
 }
-@container (min-width: 900px) {
+@container page (min-width: 900px) {
   .stage {
     grid-template-columns: 1.05fr 1fr;
     gap: 3.25rem;
@@ -361,8 +367,18 @@ button:focus-visible {
   h2 {
     font-size: 2.875rem;
   }
+  /* Lado a lado só quando os dois textos cabem inteiros; antes disso, um embaixo do outro. */
   .actions.pair {
-    grid-template-columns: 1.25fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pair button {
+    flex: 1 1 0;
+    min-width: max-content;
+    white-space: nowrap;
+  }
+  .pair .go {
+    flex-grow: 1.25;
   }
 }
 

@@ -365,7 +365,7 @@
           @if (plansLoad() === 'ready') { <ng-container *ngTemplateOutlet="planDataRetry" /> }
           <ng-container *ngTemplateOutlet="referralTpl" />
           <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()" [load]="plansLoad()"
-            [heading]="choosing() ? 'Escolha seu plano' : 'Planos'" [note]="plansNote()" [locked]="!canManage()"
+            [heading]="choosing() ? 'Escolha seu plano' : 'Planos'" [note]="plansRule().note" [locked]="plansRule().locked"
             (retry)="retryPlanData()" (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
           @if (choosing()) { <ng-container *ngTemplateOutlet="helpLine" /> }
         </div>
@@ -566,7 +566,7 @@
         <ng-container *ngTemplateOutlet="referralTpl" />
         @if (next()) {
           <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()" [heading]="null"
-            [load]="plansLoad()" [note]="plansNote()" [locked]="!canManage()" (retry)="retryPlanData()"
+            [load]="plansLoad()" [note]="plansRule().note" [locked]="plansRule().locked" (retry)="retryPlanData()"
             (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
         } @else {
           <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"

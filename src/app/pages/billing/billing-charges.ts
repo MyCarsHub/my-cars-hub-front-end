@@ -5,6 +5,7 @@ import {
   ChargeLineKind,
   DiscountDetail,
 } from '../../types/billing.types';
+import { showsAsUnlimited } from '../../utils/plan-limits';
 import { bonusDay } from '../../utils/vehicle-bonus';
 import { formatFullDate, parseServerTime } from '../../utils/server-time';
 import { displayPlanName, formatCents } from './billing-format';
@@ -51,14 +52,22 @@ export const KIND_NOUNS: Readonly<Record<string, [string, string]>> = {
 };
 
 /** "10 carros conferidos", "1 consulta", "3 unidades": a quantidade com o nome do tipo. */
-export function quantityOf(kind: string, quantity: number): string {
-  const [one, many] = KIND_NOUNS[kind] ?? ['unidade', 'unidades'];
+export function quantityOf(
+  kind: string,
+  quantity: number,
+  [one, many]: readonly [string, string] = KIND_NOUNS[kind] ?? ['unidade', 'unidades'],
+): string {
   return `${quantity} ${quantity === 1 ? one : many}`;
 }
 
-function times(kind: string, quantity: number | null, unitCents: number | null): string | null {
+function times(
+  kind: string,
+  quantity: number | null,
+  unitCents: number | null,
+  noun?: readonly [string, string],
+): string | null {
   if (quantity == null) return null;
-  const what = quantityOf(kind, quantity);
+  const what = quantityOf(kind, quantity, noun);
   return unitCents != null ? `${what} × ${formatCents(unitCents)}` : what;
 }
 
@@ -109,7 +118,27 @@ export function couponSub(detail: DiscountDetail | null | undefined): string | n
     .join(' · ');
 }
 
-function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
+/** O nome das mesmas coisas em cada visual. */
+export interface ChargeWords {
+  readonly vehicle: readonly [string, string];
+  readonly lookups: string;
+  readonly lookup: readonly [string, string];
+}
+
+const CLASSIC_WORDS: ChargeWords = {
+  vehicle: ['veículo', 'veículos'],
+  lookups: 'Consultas avulsas',
+  lookup: ['consulta', 'consultas'],
+};
+
+/** O visual novo fala como os cartões do topo: carros e buscas. */
+export const NEXT_WORDS: ChargeWords = {
+  vehicle: ['carro', 'carros'],
+  lookups: 'Buscas de multas',
+  lookup: ['busca', 'buscas'],
+};
+
+function rowOf(line: ChargeLine, sum: BillingSummary, words: ChargeWords): ChargeRow {
   const base = {
     kind: line.kind,
     sub: null,
@@ -125,10 +154,10 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
       return {
         ...base,
         title: name ? `Plano ${name}` : 'Plano',
-        sub:
-          limit != null
-            ? `${limit} veículos · ${cycle}`
-            : cycle.charAt(0).toUpperCase() + cycle.slice(1),
+        // O teto do Enterprise é uma trava interna: nunca aparece.
+        sub: showsAsUnlimited(sum.plan?.name, limit)
+          ? cycle.charAt(0).toUpperCase() + cycle.slice(1)
+          : `${limit} ${words.vehicle[1]} · ${cycle}`,
       };
     }
     case 'VEHICLE_BONUS': {
@@ -138,8 +167,8 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
         ...base,
         title:
           n != null
-            ? `Bônus de ${n} ${n === 1 ? 'veículo' : 'veículos'}`
-            : line.label || 'Bônus de veículos',
+            ? `Bônus de ${n} ${words.vehicle[n === 1 ? 0 : 1]}`
+            : line.label || `Bônus de ${words.vehicle[1]}`,
         sub: until ? `Até ${until}` : null,
         amount: line.amountCents === 0 ? 'Grátis' : base.amount,
         tone: line.amountCents === 0 ? 'free' : null,
@@ -157,8 +186,8 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
     case 'FINES_MANUAL_LOOKUP':
       return {
         ...base,
-        title: 'Consultas avulsas',
-        sub: times(line.kind, line.quantity, line.unitCents),
+        title: words.lookups,
+        sub: times(line.kind, line.quantity, line.unitCents, words.lookup),
         link: '/multas',
       };
     case 'DISCOUNT':
@@ -173,9 +202,9 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
   }
 }
 
-export function chargeRows(sum: BillingSummary | null): ChargeRow[] {
+export function chargeRows(sum: BillingSummary | null, words = CLASSIC_WORDS): ChargeRow[] {
   const lines = sum?.whatYouPay?.lines ?? [];
-  return sum ? lines.map((line) => rowOf(line, sum)) : [];
+  return sum ? lines.map((line) => rowOf(line, sum, words)) : [];
 }
 
 /** O servidor disse que não há próxima cobrança: o topo não cai no preço do plano. */
