@@ -24,7 +24,11 @@ describe('public/theme-init.js', () => {
     });
   }
 
+  const bars = () => document.head.querySelectorAll('meta[name="theme-color"]');
+  const clearBars = () => bars().forEach((meta) => meta.remove());
+
   beforeEach(() => {
+    clearBars();
     localStorage.clear();
     html().classList.remove('dark');
     html().style.colorScheme = '';
@@ -32,6 +36,7 @@ describe('public/theme-init.js', () => {
   });
 
   afterEach(() => {
+    clearBars();
     history.replaceState(null, '', '/');
     vi.restoreAllMocks();
     Reflect.deleteProperty(window, 'matchMedia');
@@ -114,7 +119,7 @@ describe('public/theme-init.js', () => {
     });
   });
 
-  describe('telas escuras sempre (área do proprietário, código do convite)', () => {
+  describe('telas escuras sempre (login, área do proprietário, código do convite)', () => {
     const darkPaths = [...ALWAYS_DARK_PATH_PREFIXES, '/proprietario/carros', '/proprietario/repasses'];
 
     for (const path of darkPaths) {
@@ -128,6 +133,23 @@ describe('public/theme-init.js', () => {
         expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
       });
     }
+
+    it('a barra do navegador fica preta nessas telas, e só nelas', () => {
+      const coloursAt = (path: string) => {
+        clearBars();
+        history.replaceState(null, '', path);
+        run();
+        return Array.from(bars(), (meta) => meta.getAttribute('content'));
+      };
+      system(true);
+      for (const path of ['/', '/signup', '/dashboard']) expect(coloursAt(path)).toEqual([]);
+      for (const path of darkPaths) expect(coloursAt(path)).toEqual(['black']);
+    });
+
+    it('no index.html o script vem antes da cor da marca: vale a primeira do documento', () => {
+      const index = readFileSync(resolve(process.cwd(), 'src/index.html'), 'utf8');
+      expect(index.indexOf('/theme-init.js')).toBeLessThan(index.indexOf('name="theme-color"'));
+    });
 
     it('o resto do convite segue claro (o /convite do proprietário só se sabe após o validate)', () => {
       for (const path of ['/convite', '/convite/cadastro']) {

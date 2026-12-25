@@ -1,57 +1,76 @@
-<!-- Fundo laranja liso (canvas "Onboarding: fluxo revisado (07/12)", 1b/1c): sem brilho, grade,
-     logos flutuando nem a divisória "Acesso seguro". O cartão fica branco nos dois temas. -->
 <main class="login-page">
-  <section class="login-card" aria-labelledby="login-title">
-    <a class="login-back" href="/" aria-label="Voltar para o site">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M19 12H5M11 18l-6-6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      Voltar
+  <header class="login-top">
+    <a class="login-brand" routerLink="/" aria-label="MyCarsHub, início">
+      <img
+        ngSrc="svg/logo-my-cars-hub-complete.svg"
+        width="173"
+        height="23"
+        priority
+        disableOptimizedSrcset
+        alt=""
+        class="brightness-0 invert"
+      />
     </a>
+    <a class="login-back" href="/" aria-label="Voltar para o site">Voltar</a>
+  </header>
 
-    <a class="login-brand" routerLink="/" aria-label="MyCarsHub — início">
-      <img ngSrc="svg/logo-my-cars-hub-complete.svg" width="178" height="42" priority alt="MyCarsHub" />
-    </a>
-
-    <div class="login-intro">
-      @if (signup()) {
-        <h1 id="login-title" data-login-mode="cadastro">
-          Comece seus 14 dias
-          <span class="hl">grátis</span>
-        </h1>
-        <p>Use sua conta Google, sem cartão. Depois você cadastra a empresa.</p>
-      } @else {
-        <h1 id="login-title" data-login-mode="entrar">
-          Acesse sua
-          <span class="hl">locadora</span>
-        </h1>
-        <p>Entre com a mesma conta Google do cadastro.</p>
-      }
+  <div class="login-stage">
+    <div class="login-car">
+      <img
+        [ngSrc]="car"
+        ngSrcset="960w, 1536w, 1900w"
+        sizes="(min-width: 700px) and (max-height: 600px) 114vh, (min-width: 1100px) 71vw, (min-width: 700px) 114vw, 116vw"
+        width="1900"
+        height="933"
+        priority
+        alt=""
+        [class.invisible]="!carReady()"
+        [class.drive-in]="carReady()"
+        (load)="carReady.set(true)"
+      />
     </div>
+  </div>
+
+  <div class="login-body">
+    @if (signup()) {
+      <h1 data-login-mode="cadastro">Comece seus 14 dias grátis</h1>
+    } @else {
+      <h1 data-login-mode="entrar">Entre na sua conta</h1>
+    }
 
     @if (googleFailed()) {
       <p class="login-error" role="alert" data-login-error>
         Não foi possível entrar com o Google. Tente de novo.
       </p>
+    } @else if (signup()) {
+      <p class="login-intro">Use sua conta Google, sem cartão. Depois você cadastra a empresa.</p>
+    } @else {
+      <p class="login-intro">Use a mesma conta Google do cadastro.</p>
     }
 
     <button
-      class="login-google"
+      class="login-google press press-soft"
       type="button"
       (click)="continueWithGoogle()"
       [disabled]="isRedirecting()"
       [attr.aria-busy]="isRedirecting()"
     >
-      <img ngSrc="png/google-logo.png" width="20" height="20" alt="" />
-      @if (isRedirecting()) {
-        <span class="login-spinner" aria-hidden="true"></span>
-        <span>Redirecionando…</span>
-      } @else {
-        <span>Continuar com o Google</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="login-google__arrow">
-          <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      <img ngSrc="png/google-logo.png" width="24" height="24" disableOptimizedSrcset alt="" />
+      {{ isRedirecting() ? 'Indo para o Google…' : 'Continuar com o Google' }}
+      <span class="login-arrow" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
-      }
+      </span>
     </button>
 
     <!-- Uma linha leva de um modo ao outro, na mesma rota. -->
@@ -60,7 +79,7 @@
     } @else {
       <p class="login-alt">
         Ainda não tem conta?
-        <a routerLink="/login" [queryParams]="signupQuery">Começar 14 dias grátis</a>
+        <a routerLink="/login" [queryParams]="signupQuery">Testar grátis</a>
       </p>
     }
 
@@ -73,5 +92,5 @@
         >Política de Privacidade</a
       >.
     </p>
-  </section>
+  </div>
 </main>

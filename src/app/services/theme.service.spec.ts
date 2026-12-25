@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY, ThemeService } from './theme.service';
@@ -229,6 +231,55 @@ describe('ThemeService', () => {
       release();
       expect(html().classList.contains('dark')).toBe(false);
       expect(service.preference()).toBe('light');
+    });
+  });
+
+  describe('barra do navegador', () => {
+    // O navegador usa a PRIMEIRA `theme-color` do documento.
+    const bars = () =>
+      Array.from(document.head.querySelectorAll('meta[name="theme-color"]'), (m) =>
+        m.getAttribute('content'),
+      );
+    let brand: HTMLMetaElement;
+
+    beforeEach(() => {
+      document.head.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+      brand = document.createElement('meta');
+      brand.name = 'theme-color';
+      brand.content = 'orange';
+      document.head.append(brand);
+    });
+    afterEach(() => {
+      document.head.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+    });
+
+    it('fica preta enquanto uma tela segura o escuro, e volta à cor da marca', () => {
+      fakeSystem(false);
+      const theme = create();
+      const first = theme.holdDark();
+      const second = theme.holdDark();
+      expect(bars()).toEqual(['black', 'orange']);
+      first();
+      expect(bars()).toEqual(['black', 'orange']);
+      second();
+      expect(bars()).toEqual(['orange']);
+    });
+
+    it('a preferência "Escuro" dentro do app não muda a barra', () => {
+      fakeSystem(false);
+      create().setPreference('dark');
+      expect(bars()).toEqual(['orange']);
+    });
+
+    it('aproveita a que o theme-init.js pôs antes do boot, sem repetir', () => {
+      fakeSystem(false);
+      history.replaceState(null, '', '/login');
+      new Function(readFileSync(resolve(process.cwd(), 'public/theme-init.js'), 'utf8'))();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({});
+      const release = TestBed.inject(ThemeService).holdDark();
+      expect(bars().filter((colour) => colour === 'black')).toHaveLength(1);
+      release();
     });
   });
 
