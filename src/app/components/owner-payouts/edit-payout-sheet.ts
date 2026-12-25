@@ -23,6 +23,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
 import { periodRange, dayMonth } from '../../utils/payout-periods';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
+import { ATTACHMENT_HINT } from '../../utils/reimbursements';
 import { mediaQuerySignal } from '../../utils/viewport';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
@@ -80,7 +81,7 @@ import { SheetActions } from './sheet-actions';
           />
           <app-attachment-picker
             label="Comprovante do Pix"
-            hint="PDF ou foto, até 20 MB"
+            [hint]="attachmentHint"
             [current]="statement().hasReceipt"
             [currentName]="receiptName()"
             (picked)="file.set($event)"
@@ -219,9 +220,10 @@ export class EditPayoutSheet implements OnInit {
   protected readonly subtitle = computed(
     () => `${this.statement().ownerName}, ${periodRange(this.statement().period)}`,
   );
+  protected readonly attachmentHint = ATTACHMENT_HINT;
   protected readonly receiptHint = computed(() => {
     const name = this.receiptName();
-    return name ? `Hoje: ${name}. PDF ou foto, até 20 MB.` : 'PDF ou foto, até 20 MB.';
+    return name ? `Hoje: ${name}. ${ATTACHMENT_HINT}.` : `${ATTACHMENT_HINT}.`;
   });
   protected readonly errors = computed(() => {
     const errors = markPayoutErrors(this.amount(), this.paidOn(), this.today, this.statement().period.start);

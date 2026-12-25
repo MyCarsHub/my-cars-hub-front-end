@@ -20,6 +20,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
 import { mediaQuerySignal } from '../../utils/viewport';
 import {
+  ATTACHMENT_HINT,
   REIMBURSEMENT_KINDS,
   REIMBURSEMENT_LIMITS,
   ReimbursementDraft,
@@ -182,7 +183,7 @@ export interface ReimbursementVehicleOption {
           </app-form-field>
           <app-attachment-picker
             label="Comprovante"
-            hint="Opcional. PDF ou foto, até 20 MB"
+            [hint]="'Opcional. ' + attachmentHint"
             [current]="!!reimbursement()?.hasAttachment"
             (picked)="file.set($event)"
           />
@@ -404,6 +405,7 @@ export class ReimbursementSheet implements OnInit {
   protected readonly sheet = viewChild.required(BottomSheet);
   protected readonly kinds = REIMBURSEMENT_KINDS;
   protected readonly limits = REIMBURSEMENT_LIMITS;
+  protected readonly attachmentHint = ATTACHMENT_HINT;
   protected readonly today = todayInBusinessTz();
 
   protected readonly draft = signal<ReimbursementDraft>(emptyDraft('', this.today));

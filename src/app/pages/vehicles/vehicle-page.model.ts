@@ -11,6 +11,8 @@ import {
 } from '../../types/rental.types';
 import { VehiclePendencia, VehiclePendenciaType } from '../../types/vehicle-pendencia.types';
 import { IpvaStatus, VehicleStatus, VehicleType } from '../../types/vehicle.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
+import { daysUntil } from '../../utils/near-day';
 import { isOpenChargeStatus } from '../../utils/rental-charges';
 import { VehicleIconName } from './components/vehicle-icon/vehicle-icon';
 
@@ -25,7 +27,6 @@ import { VehicleIconName } from './components/vehicle-icon/vehicle-icon';
  */
 
 const ISO_DAY = 'T00:00:00';
-const DAY_MS = 86_400_000;
 
 export function brl(cents: number): string {
   const amount = (Math.abs(cents) / 100).toLocaleString('pt-BR', {
@@ -54,10 +55,9 @@ export function fullDate(iso: string): string {
   return new Date(iso + ISO_DAY).toLocaleDateString('pt-BR');
 }
 
-/** Dias corridos de hoje até `iso`, no fuso local. Negativo = já passou. */
+/** Dias corridos de hoje (em Brasília, não no aparelho) até `iso`. Negativo = já passou. */
 export function daysFromToday(iso: string, now: Date = new Date()): number {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.round((new Date(iso + ISO_DAY).getTime() - today) / DAY_MS);
+  return daysUntil(iso, todayInBusinessTz(now));
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -269,7 +269,7 @@ export function rentedHero(
   now: Date = new Date(),
 ): RentedHero {
   const health = chargeHealth(detail);
-  const total = daysFromToday(rental.endDate, new Date(rental.startDate + ISO_DAY));
+  const total = daysUntil(rental.endDate, rental.startDate);
   const days = Math.max(0, daysFromToday(rental.endDate, now));
   const unit = days === 1 ? 'dia' : 'dias';
 

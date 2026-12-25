@@ -25,6 +25,8 @@ import type {
 } from '../types/maintenance.types';
 import type { FinancingStatus, IpvaStatus } from '../types/vehicle.types';
 import type { InspectionKind, InspectionStatus } from '../types/inspection.types';
+import { todayInBusinessTz } from './business-clock';
+import { daysUntil, fullDay } from './near-day';
 import type {
   InsuranceCoverage,
   InsurancePaymentMethod,
@@ -483,17 +485,13 @@ export function licensingBadge(iso: string | null | undefined): LicensingBadge {
   if (!iso) {
     return { label: 'Sem data', chip: 'bg-surface-strong text-fg-soft' };
   }
-  const raw = iso.length === 10 ? iso + 'T00:00:00' : iso;
-  const expiry = new Date(raw).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const days = Math.round((expiry - today) / 86400000);
+  // O dia é o de Brasília, como no servidor: à noite, um aparelho em outro fuso já vira a data.
+  const days = daysUntil(iso, todayInBusinessTz());
   if (days < 0) {
     return { label: 'Vencido', chip: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' };
   }
   if (days <= 30) {
     return { label: `Vence em ${days} dias`, chip: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200' };
   }
-  const formatted = new Date(raw).toLocaleDateString('pt-BR');
-  return { label: `Em dia até ${formatted}`, chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
+  return { label: `Em dia até ${fullDay(iso)}`, chip: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
 }

@@ -6,9 +6,9 @@ import {
   DocumentsCardOps,
   DocumentSlotDef,
 } from '../../../components/documents/documents-card';
+import { MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
 import type { FineAppeal, FineAppealDocument } from '../../../types/fine-appeal.types';
-import { APPEAL_MAX_BYTES, APPEAL_MAX_LABEL } from './fine-appeal-model';
 
 const KIND = 'APPEAL';
 
@@ -55,10 +55,8 @@ export class FineAppealDocuments {
     {
       kind: KIND,
       label: 'Anexo do recurso',
-      hint: `PDF ou foto, até ${APPEAL_MAX_LABEL}`,
+      hint: `PDF ou foto, até ${MAX_DOCUMENT_LABEL}`,
       required: false,
-      maxBytes: APPEAL_MAX_BYTES,
-      maxLabel: APPEAL_MAX_LABEL,
     },
   ];
 

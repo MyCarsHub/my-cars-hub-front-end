@@ -13,15 +13,7 @@ import {
   softwareApplicationJsonLd,
   webSiteJsonLd,
 } from './landing-structured-data';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
+import { stubIntersectionObserver } from './intersection-observer.testing';
 
 interface Offer {
   readonly '@type': string;
@@ -35,6 +27,8 @@ function offers(): readonly Offer[] {
 }
 
 describe('landing structured data', () => {
+  stubIntersectionObserver();
+
   it('emits Organization with an absolute url and logo', () => {
     const org = organizationJsonLd() as Record<string, unknown>;
 
@@ -137,9 +131,6 @@ describe('landing structured data', () => {
     let rendered: string;
 
     beforeEach(async () => {
-      (
-        globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-      ).IntersectionObserver = IntersectionObserverStub;
       await TestBed.configureTestingModule({
         imports: [LandingPricingComponent],
         providers: [provideRouter([])],
@@ -212,9 +203,6 @@ describe('landing structured data', () => {
     });
 
     it('marks up nothing the FAQ section does not actually render', async () => {
-      (
-        globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-      ).IntersectionObserver = IntersectionObserverStub;
       await TestBed.configureTestingModule({ imports: [LandingFaqComponent] }).compileComponents();
       const fixture = TestBed.createComponent(LandingFaqComponent);
       fixture.detectChanges();

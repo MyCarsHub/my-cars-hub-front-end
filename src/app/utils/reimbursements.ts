@@ -1,3 +1,4 @@
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../components/documents/document-file-rules';
 import {
   Reimbursement,
   ReimbursementKind,
@@ -19,17 +20,19 @@ export function kindLabel(kind: ReimbursementKind | string): string {
   return REIMBURSEMENT_KINDS.find((k) => k.value === kind)?.label ?? 'Despesa';
 }
 
-/** Limites do back (`ReimbursementRequestDto`) e do anexo (`OwnerAttachmentStore`). */
+/** Limites do back (`ReimbursementRequestDto`). O do anexo é o de todo documento. */
 export const REIMBURSEMENT_LIMITS = {
   description: 300,
   plaza: 120,
   provider: 120,
   maxCents: 10_000_000_000,
-  fileBytes: 20 * 1024 * 1024,
 } as const;
 
 export const ATTACHMENT_ACCEPT =
   'application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif';
+
+/** A dica dos anexos do repasse e do reembolso, com o teto de verdade. */
+export const ATTACHMENT_HINT = `PDF ou foto, até ${MAX_DOCUMENT_LABEL}`;
 
 export interface ReimbursementDraft {
   vehicleId: string;
@@ -108,7 +111,7 @@ export function attachmentError(file: Pick<File, 'type' | 'size'>): string | nul
   if (!ATTACHMENT_ACCEPT.split(',').includes(file.type)) {
     return 'Formato inválido. Envie PDF, JPG, PNG, WebP ou HEIC.';
   }
-  if (file.size > REIMBURSEMENT_LIMITS.fileBytes) return 'Arquivo acima de 20 MB.';
+  if (file.size > MAX_DOCUMENT_BYTES) return `Arquivo acima de ${MAX_DOCUMENT_LABEL}.`;
   return null;
 }
 

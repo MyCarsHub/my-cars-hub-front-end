@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { UiNext } from '../../services/ui-next.service';
+import { MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import {
   DocumentsCard,
   DocumentsCardOps,
@@ -39,7 +40,7 @@ import {
       [slotDefs]="slotDefs"
       [ops]="ops"
       [maxPerKind]="maxPerKind"
-      [description]="next() ? 'PDF, JPG, PNG, WebP ou HEIC, até 10 MB cada.' : 'Fotos do dano, boletim de ocorrência, orçamento de reparo. Aceitos PDF, JPG, PNG, WebP e HEIC/HEIF, até 10MB por arquivo.'"
+      [description]="next() ? 'PDF, JPG, PNG, WebP ou HEIC, até ' + maxLabel + ' cada.' : 'Fotos do dano, boletim de ocorrência, orçamento de reparo. Aceitos PDF, JPG, PNG, WebP e HEIC/HEIF, até ' + maxLabel + ' por arquivo.'"
     />
   `,
 })
@@ -47,6 +48,7 @@ export class IncidentDocumentsCard {
   private readonly incidentsService = inject(VehicleIncidentsService);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
 
   readonly incidentId = input.required<string>();
 

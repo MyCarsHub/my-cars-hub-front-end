@@ -47,13 +47,13 @@
       }
       @if (emailable() && statement(); as s) {
         <button type="button" role="menuitem" data-menu-email
-          (click)="email.send(ownerId, s.period.key)"
+          (click)="email.request(ownerId, s.period.key)"
           [attr.aria-disabled]="email.blocked() || email.sending() ? 'true' : null"
           class="w-full flex next:flex-row next:items-center next:gap-2 flex-col items-start px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left
                  aria-disabled:cursor-not-allowed aria-disabled:opacity-60">
           @if (next()) { <app-icon name="mail" [size]="24" /> }
           <span class="flex flex-col items-start">{{ email.label(s.period.key) }}
-          @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> } @else if (email.lastSent(s.period.key); as last) { <span class="text-xs text-fg-subtle tabular-nums" data-menu-email-last>{{ last }}</span> }</span>
+          @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> } @else if (email.unsure(s.period.key)) { <span class="text-xs text-fg-subtle" data-menu-email-unsure>O último pode ter chegado</span> } @else if (email.lastSent(s.period.key); as last) { <span class="text-xs text-fg-subtle tabular-nums" data-menu-email-last>{{ last }}</span> }</span>
         </button>
       }
       <a role="menuitem" [routerLink]="['/proprietarios', ownerId]"
@@ -303,4 +303,13 @@
   [busy]="busy()"
   (confirmed)="confirmUndo()"
   (cancelled)="undoing.set(false)"
+/>
+
+<app-confirm-dialog
+  [open]="email.confirming() !== null"
+  title="Reenviar a prestação de contas?"
+  message="O último envio ficou sem confirmação e o e-mail pode ter chegado. Confirme com o proprietário antes: se chegou, ele recebe de novo."
+  confirmLabel="Reenviar"
+  (confirmed)="email.confirmResend(ownerId)"
+  (cancelled)="email.confirming.set(null)"
 />

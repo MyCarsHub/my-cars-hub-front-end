@@ -4,24 +4,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LandingBComponent } from './landing-b.component';
 import { LP_VARIANT_ATTR } from '../ab/lp-variant';
 import { DOTS_COLS, DOTS_DATA, DOTS_ROWS } from './dots-data';
-
-class IntersectionObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
+import { stubIntersectionObserver } from '../intersection-observer.testing';
 
 describe('LandingBComponent', () => {
   let fixture: ComponentFixture<LandingBComponent>;
   const host = () => fixture.nativeElement as HTMLElement;
+  stubIntersectionObserver();
 
   beforeEach(async () => {
-    (
-      globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverStub }
-    ).IntersectionObserver = IntersectionObserverStub;
     await TestBed.configureTestingModule({
       imports: [LandingBComponent],
       providers: [provideRouter([])],

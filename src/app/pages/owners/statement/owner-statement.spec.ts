@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -874,6 +874,92 @@ describe('OwnerStatement', () => {
       fixture.detectChanges();
       expect(toast.error).toHaveBeenCalled();
       expect(text(openMenu(fixture, el))).toBe('Enviar por e-mail');
+    });
+
+    describe('envio sem confirmação: pode ter chegado', () => {
+      const UNSURE: StatementEmailSend = { ...SENT, status: 'UNKNOWN', sentAt: null };
+      const MAYBE = 'O e-mail pode ter chegado. Confirme com o proprietário antes de reenviar.';
+
+      const question = (fixture: ComponentFixture<unknown>): ConfirmDialog =>
+        fixture.debugElement
+          .queryAll(By.directive(ConfirmDialog))
+          .map((d) => d.componentInstance as ConfirmDialog)
+          .find((d) => d.title() === 'Reenviar a prestação de contas?')!;
+
+      it('avisa que pode ter chegado, sem dizer que não saiu, e reenviar pede confirmação', () => {
+        emailSend.mockReturnValue(of(UNSURE));
+        const { fixture, el } = setup(PENDING);
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(toast.warning).toHaveBeenCalledWith(MAYBE);
+        expect(toast.error).not.toHaveBeenCalled();
+
+        const again = openMenu(fixture, el)!;
+        expect(text(again)).toContain('Reenviar por e-mail');
+        expect(text(again.querySelector('[data-menu-email-unsure]'))).toBe('O último pode ter chegado');
+        again.click();
+        fixture.detectChanges();
+        expect(emailSend).toHaveBeenCalledTimes(1);
+        expect(question(fixture).open()).toBe(true);
+        expect(question(fixture).message()).toContain('Confirme com o proprietário');
+
+        emailSend.mockReturnValue(of(SENT));
+        question(fixture).confirmed.emit();
+        fixture.detectChanges();
+        expect(emailSend).toHaveBeenCalledTimes(2);
+        expect(question(fixture).open()).toBe(false);
+        const sent = openMenu(fixture, el)!;
+        expect(sent.querySelector('[data-menu-email-unsure]')).toBeNull();
+        expect(text(sent)).toContain('Último envio');
+      });
+
+      it('o back já diz que ficou sem confirmação: pergunta, e cancelar não envia', () => {
+        emailStatus.mockReturnValue(of(UNSURE));
+        const { fixture, el } = setup(PENDING);
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(question(fixture).open()).toBe(true);
+        question(fixture).cancelled.emit();
+        fixture.detectChanges();
+        expect(question(fixture).open()).toBe(false);
+        expect(emailSend).not.toHaveBeenCalled();
+      });
+
+      it('reenvio que não saiu não apaga a dúvida: a próxima vez ainda pergunta', () => {
+        emailStatus.mockReturnValue(of(UNSURE));
+        emailSend.mockReturnValue(of({ ...UNSURE, status: 'FAILED' }));
+        const { fixture, el } = setup(PENDING);
+        openMenu(fixture, el)!.click();
+        question(fixture).confirmed.emit();
+        fixture.detectChanges();
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(emailSend).toHaveBeenCalledTimes(1);
+        expect(question(fixture).open()).toBe(true);
+      });
+
+      it.each([0, 504])('a resposta se perdeu (%i): vale como sem confirmação', (status) => {
+        emailSend.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+        const { fixture, el } = setup(PENDING);
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(toast.warning).toHaveBeenCalledWith(MAYBE);
+        expect(toast.error).not.toHaveBeenCalled();
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(emailSend).toHaveBeenCalledTimes(1);
+        expect(question(fixture).open()).toBe(true);
+      });
+
+      it('recusa do back (409) segue como falha: nada foi enviado, sem pergunta', () => {
+        emailSend.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+        const { fixture, el } = setup(PENDING);
+        openMenu(fixture, el)!.click();
+        fixture.detectChanges();
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(text(openMenu(fixture, el))).toBe('Enviar por e-mail');
+      });
     });
 
     it('período em aberto: sem a ação (o back só envia período encerrado)', () => {

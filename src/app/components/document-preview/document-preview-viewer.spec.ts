@@ -70,8 +70,8 @@ describe('DocumentPreviewViewer', () => {
   }
 
   beforeEach(() => {
-    // Os specs rodam com `isolate: false`: os da landing deixam no `globalThis` um observador que
-    // nunca avisa, e com ele nenhuma página seria desenhada. Aqui não há observador, salvo o do teste.
+    // Os specs rodam com `isolate: false`: um observador falso esquecido por outro arquivo nunca
+    // avisa, e com ele nenhuma página seria desenhada. Aqui não há observador, salvo o do teste.
     vi.stubGlobal('IntersectionObserver', undefined);
     pdfHandle = {
       numPages: 3,

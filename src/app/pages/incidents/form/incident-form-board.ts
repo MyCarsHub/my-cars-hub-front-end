@@ -9,6 +9,7 @@ import { FormBoard, type FormNote } from '../../../components/core/form-board/fo
 import { StepMark } from '../../../components/core/form-board/step-mark';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
+import { MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { PendingDocumentsBlock } from '../../../components/documents/pending-documents-block';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
 import { type OptionCard, OptionGroup } from '../../../components/option-group/option-group';
@@ -112,7 +113,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         <app-page-card title="Fotos e documentos" data-card="documents">
           <span cardActions class="text-sm whitespace-nowrap text-fg-muted tabular-nums">{{ files().waiting().length }} de 4</span>
           <app-pending-documents-block class="next:[&>div]:pt-0" [slots]="files().slots()" [disabled]="saving()"
-            description="PDF, JPG, PNG, WebP ou HEIC, até 10 MB cada. Sobem depois que o sinistro for salvo."
+            [description]="'PDF, JPG, PNG, WebP ou HEIC, até ' + maxLabel + ' cada. Sobem depois que o sinistro for salvo.'"
             (filePicked)="files().pick($event.kind, $event.file)" (fileRejected)="fileRefused.emit($event)" (fileRemoved)="files().remove($event)" />
         </app-page-card>
       }
@@ -190,6 +191,7 @@ export class IncidentFormBoard {
   readonly cancelled = output<void>();
   readonly fileRefused = output<string>();
 
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly types = TYPES;
   protected readonly faults = FAULT;
 

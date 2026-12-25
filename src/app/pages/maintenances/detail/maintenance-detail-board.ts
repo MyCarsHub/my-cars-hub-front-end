@@ -40,7 +40,7 @@ import { maintenanceTypeName } from '../maintenance-words';
           <dl appKvList dense>
             @for (part of m.items; track part.id) {
               <div data-part>
-                <dt>{{ part.name }}@if (part.quantity !== 1) {, <span class="whitespace-nowrap">{{ quantity(part.quantity) }} × {{ part.unitPriceCents | brl }}</span>}</dt>
+                <dt class="min-w-0! wrap-anywhere">{{ part.name }}@if (part.quantity !== 1) {, <span class="whitespace-nowrap">{{ quantity(part.quantity) }} × {{ part.unitPriceCents | brl }}</span>}</dt>
                 <dd class="shrink-0 whitespace-nowrap">{{ part.totalCents | brl }}</dd>
               </div>
             } @empty {
@@ -49,7 +49,7 @@ import { maintenanceTypeName } from '../maintenance-words';
             <div><dt>Mão de obra</dt><dd class="whitespace-nowrap">{{ m.labourCostCents | brl }}</dd></div>
             @if (m.surchargeCents) {
               <div>
-                <dt>Acréscimos@if (m.surchargeNote) {, {{ m.surchargeNote }}}</dt>
+                <dt class="min-w-0! wrap-anywhere">Acréscimos@if (m.surchargeNote) {, {{ m.surchargeNote }}}</dt>
                 <dd class="shrink-0 whitespace-nowrap">{{ m.surchargeCents | brl }}</dd>
               </div>
             }

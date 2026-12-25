@@ -68,6 +68,26 @@ describe('Manutenção no visual novo', () => {
     expect(short.service).not.toContain('Troca de óleo');
   });
 
+  it('nome de peça e acréscimo compridos, sem espaço, quebram em vez de empurrar o preço', () => {
+    const http = setup('a');
+    const f = TestBed.createComponent(MaintenanceDetail);
+    f.detectChanges();
+    const code = 'KITEMBREAGEMLUK620306100COMATUADORHIDRAULICO0123456';
+    const items = [{ ...ITEM.items[0], name: code }];
+    http
+      .expectOne((r) => r.url.endsWith('/maintenances/a'))
+      .flush({ ...ITEM, items, surchargeCents: 500, surchargeNote: code });
+    f.detectChanges();
+    const costs = (f.nativeElement as HTMLElement).querySelector('[data-card="costs"]')!;
+    const typed = [...costs.querySelectorAll('dt')].filter((dt) => dt.textContent!.includes(code));
+    expect(typed).toHaveLength(2);
+    for (const dt of typed) {
+      expect(dt.classList).toContain('min-w-0!');
+      expect(dt.classList).toContain('wrap-anywhere');
+      expect(dt.nextElementSibling!.classList).toContain('shrink-0');
+    }
+  });
+
   it('só agendada: ninguém pagou ainda, então pergunta quem vai pagar', () => {
     setup(null);
     const f = TestBed.createComponent(MaintenanceForm);
