@@ -1,234 +1,322 @@
 /* =========================================================
-   Login — canvas "Onboarding: fluxo revisado (07/12)", 1b/1c.
-   Fundo laranja liso, cartão branco centralizado (nos dois temas).
+   Entrar e criar conta: página preta, o carro 3D sobre duas luzes (laranja e azul) e um botão só.
+   As medidas são do desenho aprovado em 25/12/2026, feito em 390x844, 768x1024 e 1440x900. Aqui
+   elas viram proporção: `--car-w` é a largura do carro, e a luz laranja anda junto com ele.
    ========================================================= */
 :host {
   display: block;
-  min-height: 100dvh;
-  --font-display: 'Sora', system-ui, sans-serif;
-  --font-body: 'DM Sans', system-ui, sans-serif;
-  --brand: #EB3F00;
-  --brand-hover: #d63600;
-  --brand-strong: #C93300;
-  --brand-light: #FF5722;
-  /* Laranja da marca, liso. */
-  --brand-solid: #F63B04;
-  /* Texto e links sobre o branco: #C22F00 passa AA (o #EB3F00 de antes não passava). */
-  --link: #C22F00;
-  --paper: #FFFFFF;
-  --ink: #0A0A0A;
-  --muted: #525252;
-  --rule: #ECECEC;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--color-canvas);
 }
 
 .login-page {
+  --x: 20px;
+  --car-w: min(115.9vw, 53.6dvh);
+  /* Folga máxima entre o cabeçalho e o carro; encolhe sozinha quando o texto pede espaço. */
+  --car-gap: 17.1dvh;
+  /* Luz laranja, em relação ao centro do carro. */
+  --glow-x: -0.086;
+  --glow-y: 0.033;
+  --glow-rx: 0.949;
+  --glow-ry: 0.635;
+
   position: relative;
   isolation: isolate;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
-  place-items: center;
   overflow: hidden;
-  padding: 40px 20px;
-  background: var(--brand-solid);
-  color: var(--ink);
-  font-family: var(--font-body);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* A luz azul passa atrás do "Voltar": o centro fica longe dele para o branco manter 4,5:1. */
+  background: radial-gradient(
+    70% max(28dvh, 236px) at 100% calc(max(12dvh, 101px) + env(safe-area-inset-top)),
+    var(--color-brand-blue) 0%,
+    color-mix(in srgb, var(--color-brand-blue) 60%, transparent) 22%,
+    transparent 78%
+  );
+  color: var(--color-white);
+  font-family: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
 }
 
-/* Card central */
-.login-card {
+/*
+ * Primeira visita: o aviso de cookies fica preso embaixo. O respiro que o `body` reserva para ele
+ * (styles.css) some aqui, porque a página já tem a altura da tela; sem isto o aviso cobre o botão.
+ */
+:host-context(body.has-consent-banner) .login-page {
+  padding-bottom: 200px;
+}
+@media (min-width: 640px) {
+  :host-context(body.has-consent-banner) .login-page {
+    padding-bottom: 104px;
+  }
+}
+
+a {
+  color: var(--color-white);
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-brand-blue);
+  outline-offset: 3px;
+}
+
+/* Cabeçalho */
+.login-top {
   position: relative;
-  width: min(100%, 460px);
+  z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 24px;
-  background: var(--paper);
-  border-radius: 22px;
-  padding: 36px 28px;
-  box-shadow:
-    0 1px 0 0 rgba(255,255,255,0.9) inset,
-    0 40px 80px -20px rgba(0,0,0,0.45),
-    0 16px 40px -12px rgba(0,0,0,0.28);
-  animation: cardArrive 500ms var(--ease-out) both;
+  justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top)) var(--x) 12px;
 }
-@keyframes cardArrive {
-  from { opacity: 0; transform: translateY(24px) scale(0.98); }
-  to   { opacity: 1; transform: none; }
+.login-top a {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
 }
-
+/* Sobre a luz azul, o contorno azul sumiria. */
+.login-top a:focus-visible {
+  outline-color: currentColor;
+}
+.login-brand img {
+  width: auto;
+  height: 19px;
+}
 .login-back {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-  text-decoration: none;
-  padding: 0 12px;
-  border-radius: 999px;
-  transition: color 180ms var(--ease-out), background 180ms var(--ease-out);
+  justify-content: flex-end;
+  font-size: 16px;
 }
-.login-back:hover { color: var(--brand); background: rgba(235,63,0,0.06); }
-.login-back svg { transition: transform 180ms var(--ease-out); }
-.login-back:hover svg { transform: translateX(-2px); }
 
-.login-brand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 8px;
-}
-.login-brand img { height: auto; max-width: 180px; }
-
-.login-intro {
-  width: 100%;
-  text-align: center;
+/* O palco cresce até a folga máxima e entrega o resto ao texto; o carro fica sempre no pé dele.
+   A margem negativa é só a sombra do carro, onde o título pode encostar. */
+.login-stage {
+  flex: 1 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.login-intro h1 {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-  font-weight: 700;
-  letter-spacing: -0.028em;
-  line-height: 1.1;
-  color: var(--ink);
-  margin: 0;
-}
-.login-intro h1 .hl {
-  color: var(--brand-solid);
-  font-style: italic;
-  display: inline;
-  background-image: linear-gradient(180deg, transparent 60%, rgba(235,63,0,0.18) 60%, rgba(235,63,0,0.18) 92%, transparent 92%);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  padding: 0 2px;
-}
-.login-intro p {
-  font-size: 14.5px;
-  color: var(--muted);
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* Google button — pill com hover polido */
-.login-google {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 52px;
-  border-radius: 9999px;
-  border: 1.5px solid var(--ink);
-  background: var(--ink);
-  color: #FFFFFF;
-  cursor: pointer;
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: -0.005em;
-  overflow: hidden;
-  transition: transform 180ms var(--ease-out),
-              background 180ms var(--ease-out),
-              border-color 180ms var(--ease-out),
-              box-shadow 180ms var(--ease-out);
-  box-shadow: 0 10px 24px -8px rgba(10,10,10,0.35);
+  max-height: calc(var(--car-w) * 0.491 + var(--car-gap));
+  margin-bottom: calc(var(--car-w) * -0.059);
 }
-.login-google::after {
-  content: "";
+.login-car {
+  position: relative;
+  flex: none;
+  width: var(--car-w);
+}
+.login-car::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 30%, rgba(235,63,0,0.25) 50%, transparent 70%);
-  transform: translateX(-120%);
-  transition: transform 800ms var(--ease-out);
-  pointer-events: none;
   z-index: -1;
+  left: calc(50% + var(--car-w) * (var(--glow-x) - var(--glow-rx)));
+  top: calc(50% + var(--car-w) * (var(--glow-y) - var(--glow-ry)));
+  width: calc(var(--car-w) * var(--glow-rx) * 2);
+  height: calc(var(--car-w) * var(--glow-ry) * 2);
+  background: radial-gradient(
+    50% 50%,
+    var(--color-primary-400) 0%,
+    color-mix(in srgb, var(--color-primary-500) 94%, transparent) 36%,
+    transparent 78%
+  );
 }
-.login-google:hover:not(:disabled) {
-  background: var(--brand);
-  border-color: var(--brand);
-  transform: translateY(-1px);
-  box-shadow: 0 16px 32px -8px rgba(235,63,0,0.5);
+.login-car img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
-.login-google:hover:not(:disabled)::after { transform: translateX(120%); }
-.login-google:active:not(:disabled) { transform: translateY(0); }
-.login-google:disabled { opacity: 0.7; cursor: wait; }
-.login-google img { flex-shrink: 0; }
-.login-google__arrow { transition: transform 180ms var(--ease-out); }
-.login-google:hover:not(:disabled) .login-google__arrow { transform: translateX(3px); }
 
-.login-spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255,255,255,0.25);
-  border-top-color: #FFFFFF;
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
+/* Texto e botão */
+.login-body {
+  position: relative;
+  margin-top: auto;
+  padding: 0 var(--x) calc(24px + env(safe-area-inset-bottom));
 }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.login-terms {
-  font-size: 12.5px;
-  color: var(--muted);
-  text-align: center;
-  line-height: 1.55;
+h1 {
   margin: 0;
-  max-width: 340px;
+  color: var(--color-white);
+  font-family: inherit;
+  font-size: 46px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-wrap: balance;
 }
-.login-terms a {
-  color: var(--link);
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 180ms var(--ease-out);
+.login-intro,
+.login-error {
+  margin: 16px 0 0;
+  color: var(--color-fg-body);
+  font-size: 18px;
 }
-.login-terms a:hover { text-decoration: underline; }
+.login-error {
+  color: var(--color-primary-200);
+}
 
-/* "Já tem conta? Entrar" / "Ainda não tem conta? Começar 14 dias grátis". */
+.login-google {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 24px;
+  padding: 6px 6px 6px 22px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--color-white);
+  color: var(--color-canvas);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+.login-google:disabled {
+  cursor: wait;
+}
+.login-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--color-canvas);
+  color: var(--color-white);
+}
+
 .login-alt {
-  font-size: 14px;
-  line-height: 20px;
-  color: #404040;
-  text-align: center;
-  margin: -12px 0 0;
+  margin: 18px 0 0;
+  color: var(--color-fg-body);
 }
 .login-alt a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--link);
-  font-weight: 600;
+  color: inherit;
+  font-weight: 500;
+}
+.login-terms {
+  margin: 6px 0 0;
+  color: var(--color-fg-muted);
+  font-size: 14px;
+}
+.login-terms a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-/* Falha na volta do Google: texto sobre o branco, sem bolinha nem borda. */
-.login-error {
-  width: 100%;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #FEF2F2;
-  color: #B91C1C;
-  font-size: 14px;
-  line-height: 20px;
-  text-align: center;
+/* Tablet */
+@media (min-width: 700px) {
+  .login-page {
+    --x: 40px;
+    --car-w: min(113.5vw, 85.2dvh);
+    --car-gap: 16.4dvh;
+    --glow-x: -0.088;
+    --glow-y: -0.046;
+    --glow-rx: 0.969;
+    --glow-ry: 0.399;
+  }
+  .login-body {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+  h1 {
+    font-size: 72px;
+  }
+  .login-body > :not(h1) {
+    max-width: 480px;
+  }
 }
 
-@media (min-width: 640px) {
-  .login-page { padding: 56px 24px; }
-  .login-card { padding: 44px 40px; gap: 26px; }
+/* Computador, e o celular deitado: texto à esquerda, carro à direita. */
+@media (min-width: 1100px), (min-width: 700px) and (max-height: 600px) {
+  .login-page {
+    /* A última conta afasta o carro da coluna de texto quando a janela estreita. */
+    --car-w: min(70.8vw, 113.4dvh, 114vw - 571px);
+    --glow-x: 0.048;
+    --glow-y: 0.035;
+    --glow-rx: 0.762;
+    --glow-ry: 0.582;
+    background: radial-gradient(
+      40% 42dvh at 100% max(20dvh, 180px),
+      var(--color-brand-blue) 0%,
+      color-mix(in srgb, var(--color-brand-blue) 65%, transparent) 32%,
+      transparent 78%
+    );
+  }
+  .login-stage {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    max-height: none;
+    margin: 0;
+  }
+  .login-stage::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0;
+    height: 120px;
+    background: linear-gradient(transparent, var(--color-canvas));
+  }
+  .login-car {
+    position: absolute;
+    right: -4.03vw;
+    top: calc(54% - var(--car-w) * 0.2455);
+  }
+  .login-body {
+    width: calc(480px + var(--x) * 2);
+    margin: auto 0;
+  }
+}
+@media (min-width: 1100px) {
+  .login-page {
+    --x: 64px;
+  }
+  .login-top {
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: 20px;
+  }
+  .login-brand img {
+    height: 23px;
+  }
+  .login-body {
+    width: 560px;
+    padding-bottom: 0;
+  }
+  h1 {
+    font-size: 76px;
+  }
+  .login-intro,
+  .login-error {
+    font-size: 20px;
+  }
+}
+@media (min-width: 700px) and (max-height: 600px) {
+  .login-page {
+    --car-w: min(70.8vw, 113.4dvh, 114vw - 500px);
+  }
+  .login-body {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .login-body > :not(h1) {
+    max-width: 400px;
+  }
+  h1 {
+    font-size: 46px;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .login-card { animation: none; }
+/* Celular de 320: o texto do botão cabe em uma linha. */
+@media (max-width: 359px) {
+  .login-google {
+    gap: 8px;
+    padding-left: 14px;
+    font-size: 16px;
+  }
+  .login-arrow {
+    width: 44px;
+    height: 44px;
+  }
 }
