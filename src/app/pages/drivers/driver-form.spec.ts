@@ -429,7 +429,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
       next
         ? 'JPG, PNG ou PDF, até 10 MB cada'
         : 'Toque em um tipo para anexar os documentos do motorista. ' +
-            'São aceitos PDF, JPG ou PNG até 10MB cada.',
+            'São aceitos PDF, JPG ou PNG até 10 MB cada.',
     );
   });
 

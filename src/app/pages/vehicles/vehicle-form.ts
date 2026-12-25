@@ -107,13 +107,10 @@ import { patternUnlessStored } from './vehicle-stored-pattern';
 import { mapLookupFuel } from './vehicle-lookup-fuel';
 import { VehicleDriveFields } from './components/vehicle-drive-fields/vehicle-drive-fields';
 import { VehicleFipeValue } from './components/vehicle-fipe-value/vehicle-fipe-value';
-import { formatDocumentSize } from '../../components/documents/document-file-rules';
+import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
 import { SessionService } from '../../services/session.service';
-import {
-  PendingDocumentsBlock,
-  PendingSlotView,
-} from '../../components/documents/pending-documents-block';
+import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
 import { VehicleBrandPipe } from '../../pipes/vehicle-brand.pipe';
@@ -373,6 +370,7 @@ export class VehicleForm implements OnInit {
   }
   /** Visual novo: o que o painel mostra e o formulário não guarda em controle. */
   protected readonly next = inject(UiNext).on;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly savedLine = signal('');
   protected readonly ownerName = signal('');
   protected readonly photoPreview = signal<string | null>(null);

@@ -1,14 +1,6 @@
 import { ExpensePaidBy, EXPENSE_PAID_BY_DEFAULT, paidByOrDefault } from '../../types/expense-paid-by.types';
 import { PaidByField } from '../../components/paid-by/paid-by-field';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -133,6 +125,7 @@ export class MaintenanceForm implements OnInit {
   private readonly sameSession = injectSameSession();
   private readonly sendInTurn = injectSendInTurn();
   protected readonly next = inject(UiNext).on;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
 
   protected readonly typeOptions = MAINTENANCE_TYPE_OPTIONS.flatMap(({ value, label }) =>
     value === '' ? [] : [{ value, label: this.next() ? maintenanceTypeName(value) : label }],

@@ -257,7 +257,7 @@ describe('DriverDocumentsCard', () => {
 
     expect(cardText()).toContain(
       'Toque em um tipo para anexar os documentos do motorista. ' +
-        'São aceitos PDF, JPG ou PNG até 10MB cada.',
+        'São aceitos PDF, JPG ou PNG até 10 MB cada.',
     );
   });
 

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import {
   DocumentsCard,
   DocumentsCardOps,
@@ -37,12 +38,13 @@ import {
       [ops]="ops"
       [showProgress]="!next()"
       (uploadingChange)="uploadingChange.emit($event)"
-      [description]="next() ? 'JPG, PNG ou PDF, até 10 MB cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até 10MB cada.'"
+      [description]="next() ? 'JPG, PNG ou PDF, até ' + maxLabel + ' cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até ' + maxLabel + ' cada.'"
     />
   `,
 })
 export class MaintenanceDocumentsCard {
   protected readonly next = inject(UiNext).on;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   private readonly maintenancesService = inject(MaintenancesService);
 
   readonly maintenanceId = input.required<string>();

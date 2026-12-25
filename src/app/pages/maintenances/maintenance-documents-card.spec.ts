@@ -279,7 +279,7 @@ describe('MaintenanceDocumentsCard', () => {
     const texto = (host().textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain(
       'Toque em um tipo para anexar os documentos da manutenção. ' +
-        'São aceitos PDF, JPG ou PNG até 10MB cada.',
+        'São aceitos PDF, JPG ou PNG até 10 MB cada.',
     );
     expect(texto).toContain('Uma por manutenção. Para mais notas, registre manutenções por evento.');
     expect(texto).not.toContain('notas diferentes');

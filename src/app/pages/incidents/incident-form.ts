@@ -27,6 +27,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../components/alert-banner/banner-in-view';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
+import { MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -346,7 +347,7 @@ export class IncidentForm implements OnInit {
         this.apiErrors.claim(err);
         if (!same()) return EMPTY;
         const check = left() ? 'Confira nos documentos dele.' : 'Confira antes de repetir.';
-        const reason = err.status === 413 ? 'O arquivo passou do limite de 10 MB.' : this.writes.failure(err, INCIDENT_WRITES.file, check);
+        const reason = err.status === 413 ? `O arquivo passou do limite de ${MAX_DOCUMENT_LABEL}.` : this.writes.failure(err, INCIDENT_WRITES.file, check);
         if (left()) {
           if (err.status !== 401) this.notifications.error(`${name} foi registrado, mas um arquivo pode não ter subido. ${reason}`);
           return EMPTY;

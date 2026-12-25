@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { MAX_DOCUMENT_LABEL } from '../../components/documents/document-file-rules';
 import {
   DocumentsCard,
   DocumentsCardOps,
@@ -26,13 +27,14 @@ import { DRIVER_DOCUMENT_KIND_META, DriverDocumentKind } from '../../types/drive
     <app-documents-card
       [slotDefs]="slotDefs()"
       [ops]="ops"
-      description="Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até 10MB cada."
+      [description]="'Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até ' + maxLabel + ' cada.'"
       (uploadingChange)="uploadingChange.emit($event)"
     />
   `,
 })
 export class DriverDocumentsCard {
   private readonly driverService = inject(DriverService);
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
 
   readonly driverId = input.required<string>();
   readonly uploadingChange = output<boolean>();

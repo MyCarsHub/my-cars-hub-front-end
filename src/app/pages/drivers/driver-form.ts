@@ -75,10 +75,7 @@ import {
 import { BR_UFS } from '../../utils/br-ufs';
 import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { UploadHold } from '../../components/documents/upload-hold';
-import {
-  PendingDocumentsBlock,
-  PendingSlotView,
-} from '../../components/documents/pending-documents-block';
+import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
 import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
@@ -178,6 +175,7 @@ export class DriverForm implements OnInit {
   protected readonly maritalStatuses = MARITAL_STATUS_OPTIONS;
 
   protected readonly next = inject(UiNext).on;
+  protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly onlyDigits = onlyDigits;
   /** O motorista como o servidor o devolveu, na edição. */
   protected readonly stored = signal<DriverResponse | null>(null);
