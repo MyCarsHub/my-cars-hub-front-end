@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, timeout } from 'rxjs';
+import { Observable, finalize, timeout } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
@@ -84,9 +84,10 @@ import { brandName, brandShort, displayPlanName, formatCents, formatPlanPrice } 
 import type { HeroView } from './hero-view';
 import { BillingAccount } from './next/billing-account';
 import { BillingFacts } from './next/billing-facts';
-import { BillingPlans } from './next/billing-plans';
+import { BillingPlans, PlansLoad } from './next/billing-plans';
 import { BillingStage } from './next/billing-stage';
-import { StageActionKind, isEnding, stageView } from './next/stage-view';
+import { plansNote } from './next/plans-note';
+import { StageActionKind, isEnding, providerUnread, stageView } from './next/stage-view';
 import { heroBreakdown, noNextCharge, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
@@ -106,26 +107,7 @@ import {
   upgradeCopy,
   upgradeErrorMessage,
 } from './plan-change-copy';
-
-/**
- * What the CTA of a given plan card means for THIS customer. Derived from
- * (subscription status × current plan × target plan) — never from the plan
- * code alone, which is what let an unpaid checkout render as "Plano atual".
- */
-export type PlanIntent =
-  | 'CURRENT'
-  | 'PENDING_PAYMENT'
-  | 'SUBSCRIBE'
-  | 'UPGRADE'
-  /** Target is the FREE plan — the only thing `/downgrade` accepts. */
-  | 'DOWNGRADE'
-  /** Plano pago menor, mesmo ciclo: agendado para a renovação, sem cobrança hoje. */
-  | 'PLAN_SWITCH'
-  | 'SCHEDULED'
-  /** Mensal → Anual: agendado para a renovação, sem cobrança hoje. */
-  | 'PERIOD_UPGRADE'
-  /** Anual → Mensal: agendado para a renovação, sem cobrança hoje. */
-  | 'PERIOD_DOWNGRADE';
+import { PlanCta, PlanIntent, changeCta } from './plan-cta';
 
 /** `visibilitychange` + `focus` fire together; don't double-fetch. */
 const REVALIDATE_THROTTLE_MS = 2000;
@@ -342,6 +324,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly subscriptionReading = signal(false);
   private readonly subscriptionEverRead = signal(false);
   private readonly plansFailed = signal(false);
+  private readonly plansReading = signal(false);
 
   private visibilityListener: (() => void) | null = null;
   private focusListener: (() => void) | null = null;
@@ -511,14 +494,10 @@ export class Billing implements OnInit, OnDestroy {
     () => this.subscriptionReading() && !this.subscriptionEverRead() && this.subscription() === null,
   );
 
-  /** A primeira leitura em voo também trava a compra, mas não é falha para mostrar. */
+  /** A primeira leitura em voo também trava a compra, mas não é falha para mostrar. Nem durante um pagamento. */
   protected readonly planRetryVisible = computed(
-    () => this.planDataUnknown() && !this.firstReadPending(),
+    () => this.planDataUnknown() && !this.firstReadPending() && !this.awaitingPayment(),
   );
-
-  // ---------------------------------------------------------------------------
-  // Blocked-access reason (arrives as `?reason=` from the guard / paywall).
-  // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
   // Plan rows
@@ -586,7 +565,9 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   private loadPlanCatalog(): void {
-    this.billingService.loadPlans().subscribe({
+    this.plansReading.set(true);
+    const read = this.billingService.loadPlans().pipe(finalize(() => this.plansReading.set(false)));
+    read.subscribe({
       next: () => this.plansFailed.set(false),
       error: (err: unknown) => {
         this.plansFailed.set(true);
@@ -665,6 +646,7 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   protected retryPlanData(): void {
+    if (this.unread()) this.summaryLoaded.set(false);
     this.loadPlanCatalog();
     this.refreshSubscription();
     this.refreshSummary();
@@ -2161,9 +2143,35 @@ export class Billing implements OnInit, OnDestroy {
 
   private readonly inlinePlans = viewChild(BillingPlans);
 
+  /** O resumo não chegou: a página diz isso, e não que falta plano, cartão ou fatura. */
+  protected readonly unread = computed(() => this.summaryLoaded() && !this.summary() && !this.partner());
+  protected readonly providerUnread = computed(() => providerUnread(this.summary(), this.subscription()));
+  protected readonly plansLoad = computed<PlansLoad>(() =>
+    this.plans().length ? 'ready' : this.plansReading() ? 'loading' : 'failed',
+  );
+  /** A faixa do topo; some quando o palco ou os planos já dizem a mesma falha, com o "Tentar de novo". */
+  protected readonly loadError = computed(() => {
+    const said = this.unread() || (this.planRetryVisible() && !this.partner() && !this.owing());
+    return this.next() && said ? null : this.error();
+  });
+  protected readonly choosing = computed(() => this.showsInlinePicker() || this.partnerEnds() !== null);
+  protected readonly plansNote = computed(() =>
+    plansNote({
+      choosing: this.choosing(),
+      owing: this.owing(),
+      ending: isEnding(this.summary(), this.subscription()),
+      scheduled: !!(this.scheduledChangeCode() ?? this.scheduledDowngradeCode()),
+      canManage: this.canManage(),
+      current: this.currentPlan(),
+      cycle: this.cycle(),
+    }),
+  );
+
   protected readonly stage = computed(() => {
     const p = this.partner();
     return stageView({
+      unread: this.unread(),
+      chargeAt: this.chargeAt(),
       state: this.state(),
       summary: this.summary(),
       subscription: this.subscription(),
@@ -2188,9 +2196,9 @@ export class Billing implements OnInit, OnDestroy {
     });
   });
 
-  /** O dia da próxima cobrança; nulo devendo, com o fim marcado ou sem valor a cobrar. */
+  /** O dia da próxima cobrança; nulo sem o resumo, devendo, com o fim marcado ou sem valor a cobrar. */
   protected readonly chargeAt = computed(() => {
-    const none = this.owing() || isEnding(this.summary(), this.subscription()) || noNextCharge(this.summary());
+    const none = !this.summary() || this.owing() || isEnding(this.summary(), this.subscription()) || noNextCharge(this.summary());
     return !none && (this.heroAmount() || this.heroPending()) ? this.periodEnd() : null;
   });
 
@@ -2203,6 +2211,7 @@ export class Billing implements OnInit, OnDestroy {
       reactivate: () => this.reactivate(),
       receipt: () => this.openPaidReceipt(),
       help: () => this.openHelp(),
+      retry: () => this.retryPlanData(),
     };
     run[kind]();
   }
@@ -2536,7 +2545,8 @@ export class Billing implements OnInit, OnDestroy {
         tier,
         name: copy.name,
         pitch: copy.pitch,
-        price: contact ? 'Sob consulta' : tier === 'TRIAL' || !shownPrice ? 'Grátis' : formatPlanPrice(shownPrice),
+        price: contact ? 'Sob consulta' : tier === 'TRIAL' || shownPrice === 0 ? 'Grátis'
+          : shownPrice == null ? 'Indisponível' : formatPlanPrice(shownPrice),
         was: referral && price ? formatPlanPrice(price, true) : null,
         per: contact || tier === 'TRIAL' || !price ? null : yearly ? '/ano' : '/mês',
         sub: contact
@@ -2552,6 +2562,8 @@ export class Billing implements OnInit, OnDestroy {
         current: isCurrent,
         recommended: tier === 'PRO',
         ctaLabel: cta.label,
+        ctaShort: cta.short,
+        backToFree: tier === 'TRIAL' && !!row && !this.planDataUnknown() && !this.isPaidActive() && this.planIntent(row) === 'DOWNGRADE',
         ctaDisabled: cta.disabled,
         ctaAria: cta.aria ?? `${cta.label} — plano ${copy.name}`,
         // A grade fica limpa (mockups 09/12): o custo de uma troca aparece no
@@ -2583,7 +2595,7 @@ export class Billing implements OnInit, OnDestroy {
     row: PlanResponse | null,
     contact: boolean,
     currentTier: PlanTier | null,
-  ): { label: string; disabled: boolean; aria?: string } {
+  ): PlanCta {
     if (contact) return { label: 'Falar com a gente', disabled: false };
     if (this.planDataUnknown()) {
       return {
@@ -2618,19 +2630,7 @@ export class Billing implements OnInit, OnDestroy {
     if (row.purchasable === false) {
       return { label: 'Em breve', disabled: true, aria: `Plano ${name} em breve` };
     }
-    const disabled = this.planCtaDisabled(row);
-    switch (intent) {
-      case 'UPGRADE':
-        return { label: currentTier === 'TRIAL' || !currentTier ? `Assinar ${name}` : `Subir para ${name}`, disabled };
-      case 'PLAN_SWITCH':
-        return { label: `Mudar para ${name}`, disabled };
-      case 'PERIOD_UPGRADE':
-        return { label: `${name} anual`, disabled };
-      case 'PERIOD_DOWNGRADE':
-        return { label: `${name} mensal`, disabled };
-      default:
-        return { label: `Assinar ${name}`, disabled };
-    }
+    return changeCta(intent, name, !currentTier || currentTier === 'TRIAL', this.planCtaDisabled(row));
   }
 
   protected onColumn(col: PlanColumn): void {

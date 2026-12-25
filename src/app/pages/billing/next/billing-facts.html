@@ -7,7 +7,7 @@
       </p>
       @if (c.amount; as a) {
         <p class="value">
-          <small>R$</small> {{ a.reais }}<small>,{{ a.cents }}</small>
+          <small>R$</small>{{ a.reais }}<small>,{{ a.cents }}</small>
         </p>
       } @else {
         <p class="value words" data-testid="hero-pending">A confirmar</p>
@@ -30,33 +30,27 @@
     <i class="icon"><app-icon name="card" [size]="24" /></i>
     @if (card(); as c) {
       <span class="value digits"><span class="sr-only">final </span>{{ c.last4 }}</span>
-      <span class="line">
-        @if (failure(); as why) {
-          <span data-testid="billing-failure">{{ why }}</span>
-        } @else {
-          {{ c.text }}
-        }
-        @if (canUpdateCard()) {
-          &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : 'Trocar' }}</b>
-        }
-      </span>
     } @else {
-      <span class="value words">{{ loaded() ? 'Nenhum' : '' }}</span>
-      <span class="line">
-        {{ loaded() ? 'Nenhum cartão salvo.' : 'Carregando…' }}
-        @if (canUpdateCard()) {
-          <b>{{ cardBusy() ? 'Abrindo…' : 'Adicionar' }}</b>
-        }
-      </span>
+      <span class="value words">{{ noCard().value }}</span>
     }
+    <span class="line">
+      @if (failure(); as why) {
+        <span data-testid="billing-failure">{{ why }}</span>
+      } @else {
+        {{ card()?.text ?? noCard().text }}
+      }
+      @if (canUpdateCard()) {
+        &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : card() ? 'Trocar' : noCard().act }}</b>
+      }
+    </span>
   </button>
 
   @if (fines(); as f) {
-    <a class="fact dark" routerLink="/multas" data-testid="fact-fines">
+    <a class="fact night" routerLink="/multas" data-testid="fact-fines">
       <span class="name">Buscas de multas</span>
       <i class="icon"><app-icon name="fine" [size]="24" /></i>
       <span class="value"
-        ><small>R$</small> {{ f.reais }}<small>,{{ f.cents }}</small></span
+        ><small>R$</small>{{ f.reais }}<small>,{{ f.cents }}</small></span
       >
       <span class="line">{{ f.text }}</span>
     </a>
@@ -64,5 +58,5 @@
 </div>
 
 @if (showsList()) {
-  <app-billing-what-you-pay [summary]="summary()" />
+  <app-billing-charge-list [summary]="summary()" />
 }

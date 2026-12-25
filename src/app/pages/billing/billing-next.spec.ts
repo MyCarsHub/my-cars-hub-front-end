@@ -93,11 +93,37 @@ const FINES: ChargeLine = {
   unitCents: 536,
   amountCents: 1608,
 };
-const pays = (lines: ChargeLine[], totalCents: number | null): BillingSummary['whatYouPay'] => ({
+const discountOf = (
+  amountCents: number,
+  over: Partial<NonNullable<ChargeLine['discount']>> = {},
+): ChargeLine => ({
+  kind: 'DISCOUNT',
+  label: 'Desconto',
+  quantity: null,
+  unitCents: null,
+  amountCents,
+  discount: {
+    couponCode: 'EXEMPLO50',
+    percentOff: 50,
+    amountOffCents: null,
+    durationInMonths: 1,
+    monthsRemaining: 1,
+    ...over,
+  },
+});
+type Pays = NonNullable<BillingSummary['whatYouPay']>;
+const pays = (
+  lines: ChargeLine[],
+  totalCents: number | null,
+  totalReason: Pays['totalReason'] = null,
+): Pays => ({
   lines,
   totalCents,
+  totalReason,
   paidExtras: { available: true, unavailableReason: null },
 });
+/** Devendo, cancelando ou sem cobrança, o servidor manda só o plano: as buscas não vêm. */
+const NO_CHARGE = pays([PLAN_LINE], null, 'NO_NEXT_CHARGE');
 
 const summary = (over: Partial<BillingSummary> = {}): BillingSummary => ({
   state: 'ACTIVE',
@@ -150,9 +176,11 @@ const owing = (over: Partial<BillingSummary> = {}): BillingSummary =>
       amountCents: 14990,
     } as BillingSummary['openInvoice'],
     actions: ['PAY_NOW', 'UPDATE_CARD'],
-    whatYouPay: pays([PLAN_LINE, FINES], null),
+    whatYouPay: NO_CHARGE,
     ...over,
   });
+const ending = (): BillingSummary =>
+  summary({ cancelAtPeriodEnd: true, nextChargeAmountCents: null, whatYouPay: NO_CHARGE });
 
 const squash = (value: string | null | undefined): string =>
   (value ?? '').replace(/\s+/g, ' ').trim();
@@ -163,10 +191,15 @@ const tight = (value: string | null | undefined): string => (value ?? '').replac
 describe('Billing: visual novo', () => {
   let current: ReturnType<typeof signal<BillingSummary | null>>;
   let sub: ReturnType<typeof signal<SubscriptionResponse | null>>;
+  let plans: ReturnType<typeof signal<PlanResponse[]>>;
   let openExternal: ReturnType<typeof vi.fn>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
 
+  let loadError: ReturnType<typeof signal<string | null>>;
+
   beforeEach(() => {
+    loadError = signal<string | null>(null);
+    plans = signal(PLANS);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'));
     current = signal<BillingSummary | null>(summary());
@@ -195,10 +228,10 @@ describe('Billing: visual novo', () => {
         {
           provide: BillingService,
           useValue: {
-            plans: signal(PLANS).asReadonly(),
+            plans: plans.asReadonly(),
             subscription: sub.asReadonly(),
             loading: signal(false).asReadonly(),
-            error: signal<string | null>(null).asReadonly(),
+            error: loadError.asReadonly(),
             summary: current.asReadonly(),
             ...api,
           },
@@ -230,9 +263,12 @@ describe('Billing: visual novo', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  const render = (sum: BillingSummary, subOver: Partial<SubscriptionResponse> = {}) => {
+  const render = (
+    sum: BillingSummary | null,
+    subOver: Partial<SubscriptionResponse> | null = {},
+  ) => {
     current.set(sum);
-    sub.set(subscription(subOver));
+    sub.set(subOver && subscription(subOver));
     const fixture: ComponentFixture<Billing> = TestBed.createComponent(Billing);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -249,7 +285,7 @@ describe('Billing: visual novo', () => {
     it('o topo junta o cartão do plano, a próxima cobrança, as vagas e as ações', () => {
       const { q, text, el } = render(summary());
       expect(text('stage-plan')).toBe('Pro');
-      expect(text('billing-chip')).toBe('Em diadesde 10/12/2026');
+      expect(text('billing-chip')).toBe('Em diaaté 10/01/2027');
       expect(text('stage-title')).toBe('Tudo em dia.');
       expect(text('stage-text')).toBe('Próxima cobrança em 10/01, no Visa final 4242.');
       expect(text('stage-seats')).toBe('12 de 25 carros13 vagas livres');
@@ -287,7 +323,7 @@ describe('Billing: visual novo', () => {
     });
 
     it('a lista "O que você paga" só aparece quando conta algo que os cartões não contam', () => {
-      expect(render(summary()).el.querySelector('app-billing-what-you-pay')).toBeNull();
+      expect(render(summary()).q('what-you-pay')).toBeNull();
       const bonus: ChargeLine = {
         kind: 'VEHICLE_BONUS',
         label: 'Bônus',
@@ -295,16 +331,62 @@ describe('Billing: visual novo', () => {
         unitCents: 0,
         amountCents: 0,
       };
-      const { el } = render(summary({ whatYouPay: pays([PLAN_LINE, bonus], 14990) }));
-      expect(el.querySelector('app-billing-what-you-pay')).not.toBeNull();
+      const { q, el } = render(
+        summary({
+          nextChargeAmountCents: 16598,
+          whatYouPay: pays([PLAN_LINE, bonus, FINES], 16598),
+        }),
+      );
+      expect(squash(q('what-you-pay')?.querySelector('h2')?.textContent)).toBe('O que você paga');
+      const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="wyp-line"]'));
+      expect(rows.map((row) => tight(row.textContent))).toEqual(
+        [
+          'Plano Pro 25 veículos · mensal R$ 149,90',
+          'Bônus de 5 veículos Grátis',
+          'Consultas avulsas 3 consultas × R$ 5,36 R$ 16,08',
+        ].map(tight),
+      );
+      expect(rows[2].getAttribute('href')).toBe('/multas');
     });
 
-    it('sem total do servidor e com extra na conta: "A confirmar"', () => {
+    it('com a lista na tela, o total não se repete: nem na conta do cartão, nem no pé da lista', () => {
+      const { q, el } = render(
+        summary({
+          nextChargeAmountCents: 11992,
+          whatYouPay: pays([PLAN_LINE, discountOf(-2998, { percentOff: 20 })], 11992),
+        }),
+      );
+      expect(q('hero-breakdown')).toBeNull();
+      expect(q('wyp-total')).toBeNull();
+      const facts = tight(el.querySelector('app-billing-facts')?.textContent);
+      expect(facts.split('R$119,92')).toHaveLength(2);
+    });
+
+    it('a prévia falhou com buscas na conta: o total e as buscas ficam a confirmar', () => {
       const { text } = render(
-        summary({ nextChargeAmountCents: null, whatYouPay: pays([PLAN_LINE, FINES], null) }),
+        summary({
+          nextChargeAmountCents: null,
+          whatYouPay: pays([PLAN_LINE, FINES], null, 'PREVIEW_FAILED'),
+        }),
       );
       expect(text('hero-pending')).toBe('A confirmar');
-      expect(text('fact-fines')).toContain('cobradas à parte');
+      expect(tight(text('fact-fines'))).toBe(
+        tight('Buscas de multas R$ 16,08 3 buscas de R$ 5,36, a confirmar'),
+      );
+    });
+
+    it('sem busca nenhuma e com total: zero é um fato e aparece', () => {
+      expect(tight(render(summary()).text('fact-fines'))).toBe(
+        tight('Buscas de multas R$ 0,00 Nenhuma busca para cobrar'),
+      );
+    });
+
+    it('sem próxima cobrança: não anuncia data nem valor', () => {
+      const { text, q } = render(summary({ nextChargeAmountCents: null, whatYouPay: NO_CHARGE }));
+      expect(text('stage-title')).toBe('Tudo em dia.');
+      expect(text('stage-text')).toBe('Seu plano está ativo.');
+      expect(q('fact-charge')).toBeNull();
+      expect(q('fact-fines')).toBeNull();
     });
 
     it('os planos ficam na página: o atual marcado, os outros com "Mudar", Enterprise sob consulta', () => {
@@ -371,29 +453,37 @@ describe('Billing: visual novo', () => {
     });
 
     it('com cupom na assinatura: mostra o cupom dela, o valor da próxima e o preço depois', () => {
-      const discount: ChargeLine = {
-        kind: 'DISCOUNT',
-        label: 'Desconto',
-        quantity: null,
-        unitCents: null,
-        amountCents: -7495,
-        discount: {
-          couponCode: 'EXEMPLO50',
-          percentOff: 50,
-          amountOffCents: null,
-          durationInMonths: 1,
-          monthsRemaining: 1,
-        },
-      };
       const { text } = render(
-        summary({ nextChargeAmountCents: 7495, whatYouPay: pays([PLAN_LINE, discount], 7495) }),
+        summary({
+          nextChargeAmountCents: 7495,
+          whatYouPay: pays([PLAN_LINE, discountOf(-7495)], 7495),
+        }),
       );
       expect(text('billing-chip')).toBe('EXEMPLO5050% de desconto');
       expect(text('stage-title')).toBe('Metade na próxima cobrança.');
-      expect(text('stage-amount')).toBe('R$ 74,95');
+      expect(tight(text('stage-amount'))).toBe('R$74,95');
       expect(text('stage-text')).toBe(
         'Cobrança em 10/01, no Visa final 4242. Depois, R$ 149,90 por mês.',
       );
+    });
+
+    it('cupom de 50% com buscas na conta: a cobrança não é a metade, então não diz que é', () => {
+      const { text } = render(
+        summary({
+          nextChargeAmountCents: 9103,
+          whatYouPay: pays([PLAN_LINE, FINES, discountOf(-7495)], 9103),
+        }),
+      );
+      expect(text('stage-title')).toBe('50% no plano.');
+      expect(tight(text('stage-amount'))).toBe('R$91,03');
+    });
+
+    it('cupom já gasto: a linha ainda vem com ele, mas a próxima cobrança não', () => {
+      const { text } = render(
+        summary({ whatYouPay: pays([PLAN_LINE, discountOf(0, { monthsRemaining: 0 })], 14990) }),
+      );
+      expect(text('stage-title')).toBe('Tudo em dia.');
+      expect(text('billing-chip')).not.toContain('EXEMPLO50');
     });
 
     it('bônus de carros: soma às vagas e diz até quando', () => {
@@ -455,13 +545,11 @@ describe('Billing: visual novo', () => {
   });
 
   it('cancelamento marcado: diz o fim, sem próxima cobrança, e deixa reativar', () => {
-    const { text, q, click } = render(
-      summary({ cancelAtPeriodEnd: true, nextChargeAmountCents: null }),
-      { cancelAtPeriodEnd: true },
-    );
+    const { text, q, click } = render(ending(), { cancelAtPeriodEnd: true });
     expect(text('stage-title')).toBe('Termina em 10/01.');
     expect(text('billing-chip')).toBe('Acesso até10/01/2027');
     expect(q('fact-charge')).toBeNull();
+    expect(q('fact-fines')).toBeNull();
     expect(q('row-cancel')).toBeNull();
     click('hero-reactivate');
     expect(api['reactivate']).toHaveBeenCalledTimes(1);
@@ -472,17 +560,23 @@ describe('Billing: visual novo', () => {
       const { text, q, click } = render(owing(), { status: 'PAST_DUE' });
       expect(q('billing-hero')?.dataset['tone']).toBe('owe');
       expect(text('stage-title')).toBe('O cartão foi recusado.');
-      expect(text('stage-amount')).toBe('R$ 149,90');
+      expect(tight(text('stage-amount'))).toBe('R$149,90');
       expect(text('stage-text')).toBe(
-        'O acesso continua até 29/12. Depois disso, pausa até o pagamento.',
+        'O acesso continua até 29/12 às 09:00. Depois disso, pausa até o pagamento.',
       );
       expect(text('billing-failure')).toBe(
         'Visa final 4242 recusado em 22/12: saldo insuficiente.',
       );
       expect(q('fact-charge')).toBeNull();
-      expect(text('fact-fines')).toContain('cobradas à parte');
+      expect(q('fact-fines')).toBeNull();
       click('hero-pay');
       expect(openExternal).toHaveBeenCalledWith('https://stripe.example/pay');
+    });
+
+    it('sem o cartão legível, o motivo da recusa continua na tela', () => {
+      const { text } = render(owing({ paymentMethod: null }), { status: 'PAST_DUE' });
+      expect(text('billing-failure')).toBe('Cartão recusado em 22/12: saldo insuficiente.');
+      expect(text('row-card')).not.toContain('Nenhum');
     });
 
     it('com Pix ligado, Pagar abre a escolha entre Pix e cartão', () => {
@@ -515,7 +609,7 @@ describe('Billing: visual novo', () => {
         status: 'UNPAID',
       });
       expect(q('billing-hero')?.dataset['tone']).toBe('paused');
-      expect(text('billing-chip')).toBe('Pausadodesde 22/12/2026');
+      expect(text('billing-chip')).toBe('Pausadodesde 22/12 às 09:00');
       expect(text('stage-text')).toContain('Pague e liberamos na hora.');
     });
 
@@ -534,9 +628,215 @@ describe('Billing: visual novo', () => {
       (fixture.componentInstance as unknown as { refreshSummary(): void }).refreshSummary();
       fixture.detectChanges();
       expect(text('stage-title')).toBe('Pagamento confirmado.');
-      expect(text('stage-amount')).toBe('R$ 149,90');
+      expect(tight(text('stage-amount'))).toBe('R$149,90');
       click('hero-receipt');
       expect(openExternal).toHaveBeenCalledWith('https://stripe.example/in_1');
+    });
+
+    it('pago por Pix: o topo diz a forma, como na página de antes', () => {
+      const { fixture, text } = render(owing(), { status: 'PAST_DUE' });
+      current.set(summary());
+      const page = fixture.componentInstance as unknown as {
+        refreshSummary(): void;
+        paidReceipt: { update(fn: (r: object) => object): void };
+      };
+      page.refreshSummary();
+      page.paidReceipt.update((r) => ({ ...r, viaPix: true }));
+      fixture.detectChanges();
+      expect(text('billing-chip')).toMatch(/^Pago via Pixem 25\/12/);
+    });
+
+    it('pagou e depois cancelou na mesma visita: o fim vence, com Reativar', () => {
+      const { fixture, text, q } = render(owing(), { status: 'PAST_DUE' });
+      const page = fixture.componentInstance as unknown as { refreshSummary(): void };
+      current.set(summary());
+      page.refreshSummary();
+      current.set(ending());
+      sub.set(subscription({ cancelAtPeriodEnd: true }));
+      page.refreshSummary();
+      fixture.detectChanges();
+      expect(text('stage-title')).toBe('Termina em 10/01.');
+      expect(q('hero-reactivate')).not.toBeNull();
+    });
+  });
+
+  describe('o que não foi lido não vira ausência', () => {
+    const ABSENCE =
+      /Sem plano|Escolha um plano|Nenhum cartão salvo|Nenhuma fatura ainda|Nenhum\b|Grátis/;
+    const fails = () => throwError(() => new Error('x'));
+
+    it('sem resumo nem assinatura: diz que não leu e tenta de novo', () => {
+      api['loadSummary'].mockImplementation(fails);
+      api['loadSubscription'].mockImplementation(fails);
+      const { text, q, el, click, fixture } = render(null, null);
+      expect(text('stage-title')).toBe('Não conseguimos ler sua assinatura.');
+      expect(el.textContent).not.toMatch(ABSENCE);
+      expect(q('billing-facts')).toBeNull();
+      expect(q('invoices')).toBeNull();
+      expect(q('billing-plans')).toBeNull();
+
+      api['loadSummary'].mockImplementation(() => of(current()));
+      api['loadSubscription'].mockImplementation(() => of(sub()));
+      current.set(summary());
+      sub.set(subscription());
+      click('hero-retry');
+      fixture.detectChanges();
+      expect(text('stage-title')).toBe('Tudo em dia.');
+    });
+
+    it('a falha de leitura aparece uma vez só: a faixa do topo não repete o que a página já diz', () => {
+      loadError.set('Não foi possível carregar sua assinatura. Tente novamente.');
+      api['loadSummary'].mockImplementation(fails);
+      api['loadSubscription'].mockImplementation(fails);
+      const { el, q } = render(null, null);
+      expect(q('hero-retry')).not.toBeNull();
+      expect(el.textContent).not.toContain('Não foi possível carregar');
+    });
+
+    it('devendo, os planos não estão na página: a faixa do topo continua dizendo que falharam', () => {
+      loadError.set('Não foi possível carregar os planos. Tente novamente.');
+      api['loadPlans'].mockImplementation(fails);
+      const { el } = render(owing());
+      expect(el.textContent).toContain('Não foi possível carregar os planos');
+    });
+
+    it('só o resumo falhou: o preço de tabela não vira a próxima cobrança', () => {
+      api['loadSummary'].mockImplementation(fails);
+      const { text, q, el } = render(null);
+      expect(text('stage-title')).toBe('Não conseguimos ler sua assinatura.');
+      expect(text('stage-plan')).toBe('Pro');
+      expect(q('fact-charge')).toBeNull();
+      expect(q('stage-amount')).toBeNull();
+      expect(el.textContent).not.toMatch(ABSENCE);
+      expect(q('row-cancel')).not.toBeNull();
+    });
+
+    it('enquanto o resumo não chega, a página carrega: nem preço, nem "em dia"', () => {
+      api['loadSummary'].mockImplementation(() => NEVER);
+      const { q, el } = render(null);
+      expect(q('billing-next')).toBeNull();
+      expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
+    });
+
+    it('a Stripe não respondeu: cartão e faturas não são dados como inexistentes', () => {
+      const { text, el } = render(
+        summary({
+          providerDetailsAvailable: false,
+          paymentMethod: null,
+          invoices: [],
+          nextChargeAmountCents: null,
+          whatYouPay: pays([PLAN_LINE], null, 'PREVIEW_FAILED'),
+        }),
+      );
+      expect(text('row-card')).toContain('Não conseguimos ler o cartão agora.');
+      expect(text('invoices-list')).toBe('Não conseguimos ler as faturas agora.');
+      expect(el.textContent).not.toMatch(ABSENCE);
+    });
+
+    it('os planos carregando: nenhum preço, nenhum "Grátis"', () => {
+      plans.set([]);
+      api['loadPlans'].mockReturnValue(NEVER);
+      const { q, el } = render(summary());
+      expect(q('plans-loading')).not.toBeNull();
+      expect(q('billing-plans')?.querySelector('li')).toBeNull();
+      expect(el.textContent).not.toMatch(ABSENCE);
+    });
+
+    it('os planos falharam: diz isso e tenta de novo', () => {
+      plans.set([]);
+      api['loadPlans'].mockImplementation(fails);
+      const { text, q, el, click } = render(summary());
+      expect(text('plans-failed')).toContain('Não conseguimos carregar os planos.');
+      expect(q('plan-data-retry')).toBeNull();
+      expect(el.textContent).not.toMatch(ABSENCE);
+      api['loadPlans'].mockImplementation(() => {
+        plans.set(PLANS);
+        return of(PLANS);
+      });
+      click('plans-retry');
+      expect(q('plan-cta-SCALE')).not.toBeNull();
+    });
+
+    it('o aviso de leitura não fala de cobrança e some enquanto o pagamento é aguardado', () => {
+      api['loadSubscription'].mockImplementation(fails);
+      const { text, q, fixture } = render(summary(), null);
+      expect(text('plan-data-retry')).toContain('Não conseguimos ler sua assinatura agora');
+      expect(text('plan-data-retry')).not.toContain('cobrado');
+      (
+        fixture.componentInstance as unknown as { awaitingPayment: { set(v: boolean): void } }
+      ).awaitingPayment.set(true);
+      fixture.detectChanges();
+      expect(q('plan-data-retry')).toBeNull();
+    });
+  });
+
+  describe('a frase embaixo dos planos vale para o caso de quem lê', () => {
+    const note = (view: ReturnType<typeof render>): string => view.text('plans-note');
+
+    it('em dia, no mesmo ciclo: sobe na hora e paga na próxima', () => {
+      expect(note(render(summary()))).toContain('Subir de plano libera as vagas na hora.');
+    });
+
+    it('do mensal para o anual: só muda na próxima cobrança', () => {
+      const view = render(summary());
+      Array.from(view.el.querySelectorAll<HTMLElement>('[data-testid="billing-plans"] button'))
+        .find((button) => squash(button.textContent) === 'Anual')!
+        .click();
+      view.fixture.detectChanges();
+      expect(note(view)).toBe(
+        'A mudança para o anual começa na próxima cobrança. Até lá, seu plano continua igual.',
+      );
+    });
+
+    it('cancelamento marcado: antes de mudar, reativar', () => {
+      const text = note(render(ending(), { cancelAtPeriodEnd: true }));
+      expect(text).toContain('Para mudar de plano, reative a assinatura primeiro.');
+      expect(text).not.toContain('na hora');
+    });
+
+    it('mudança já marcada: antes de escolher outro, desfazer', () => {
+      const scheduled = {
+        scheduledChangePlanCode: 'STARTER_MONTHLY_STRIPE',
+        scheduledChangeAt: '2027-01-10T12:00:00',
+      };
+      const text = note(
+        render(summary({ ...scheduled, actions: ['UNDO_PLAN_CHANGE'] }), scheduled),
+      );
+      expect(text).toContain('Para escolher outro plano, desfaça antes a mudança marcada.');
+    });
+
+    it('plano grátis ativo: a mudança é uma assinatura nova, paga agora', () => {
+      const free = summary({
+        plan: {
+          code: 'TRIAL_MONTHLY_STRIPE',
+          name: 'TRIAL',
+          period: 'MONTHLY',
+          price: 0,
+          vehicleLimit: 3,
+          contactOnly: false,
+        },
+        currentPeriodEnd: null,
+        nextChargeAmountCents: null,
+        whatYouPay: NO_CHARGE,
+      });
+      const text = note(
+        render(free, {
+          planName: 'TRIAL',
+          planCode: 'TRIAL_MONTHLY_STRIPE',
+          currentPeriodEnd: null,
+        }),
+      );
+      expect(text).toContain('Pague com cartão. Cancele quando quiser.');
+      expect(text).not.toContain('próxima cobrança');
+    });
+
+    it('suporte (somente leitura): os botões dos planos ficam desligados, e a frase diz por quê', () => {
+      const view = render(summary({ canManage: false, actions: [] }));
+      expect((view.q('plan-cta-SCALE') as HTMLButtonElement).disabled).toBe(true);
+      expect((view.q('plan-cta-STARTER') as HTMLButtonElement).disabled).toBe(true);
+      expect(note(view)).toBe('Só o dono da empresa pode mudar de plano.');
+      view.click('plan-cta-SCALE');
+      expect(api['planChangePreview']).not.toHaveBeenCalled();
     });
   });
 
@@ -589,6 +889,12 @@ describe('Billing: visual novo', () => {
       );
     });
 
+    it('teste sem data de fim: não diz que termina hoje', () => {
+      const { text } = render({ ...trial(''), trialEndsAt: null }, onTrial);
+      expect(text('stage-title')).toBe('Você está no período de teste.');
+      expect(text('billing-chip')).not.toContain('Termina');
+    });
+
     it('teste encerrado e assinatura encerrada: dados salvos e os planos', () => {
       const expired = render(
         { ...trial('2026-12-20T12:00:00'), state: 'TRIAL_EXPIRED' },
@@ -614,10 +920,17 @@ describe('Billing: visual novo', () => {
         } as BillingSummary['partner'],
         usage: { vehicles: 34, vehicleLimit: 90 },
         invoices: [],
+        whatYouPay: null,
       });
+    const onPartner = {
+      planName: 'SCALE',
+      planCode: 'SCALE_MONTHLY_STRIPE',
+      status: 'PARTNER',
+      externalId: null,
+    };
 
     it('grátis, sem pagar nem trocar: só o uso e o contato', () => {
-      const { text, q } = render(partner(null));
+      const { text, q } = render(partner(null), onPartner);
       expect(text('stage-plan')).toBe('Scale');
       expect(text('stage-title')).toBe('Grátis, sem cobrança.');
       expect(text('stage-seats')).toBe('34 de 90 carros56 vagas livres');
@@ -627,9 +940,10 @@ describe('Billing: visual novo', () => {
     });
 
     it('com data de fim: avisa e libera a escolha de plano', () => {
-      const { text, q } = render(partner('2026-12-31'));
+      const { text, q } = render(partner('2026-12-31'), onPartner);
       expect(text('stage-title')).toBe('Sua parceria termina em 31/12.');
-      expect(q('billing-plans')).not.toBeNull();
+      expect(text('plan-cta-SCALE')).toBe('Assinar');
+      expect(text('billing-plans')).not.toContain('Seu plano');
       expect(q('partner-contact-link')).toBeNull();
     });
   });

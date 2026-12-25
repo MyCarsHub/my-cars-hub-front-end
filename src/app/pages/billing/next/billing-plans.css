@@ -49,6 +49,43 @@ li {
   background: var(--color-surface);
   color: var(--color-fg);
 }
+/* Planos carregando ou não lidos: nenhum preço, nenhum "Grátis". */
+.wait > i {
+  min-height: 13.375rem;
+  border-radius: 1.75rem;
+  background: var(--color-surface);
+}
+.wait {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+  margin-top: 0.75rem;
+  padding: 1.25rem;
+  border-radius: 1.75rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+.failed p {
+  margin: 0;
+}
+.failed button {
+  min-height: 2.75rem;
+  padding: 0.25rem 1.25rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: var(--color-chip-neutral);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 h3 {
   margin: 0;
   font-size: 1.5rem;
@@ -68,6 +105,9 @@ h3 {
 .value small {
   font-size: 0.5em;
   letter-spacing: -0.02em;
+}
+.value small:first-child {
+  margin-right: 0.2em;
 }
 .words {
   font-size: 1.4375rem;
@@ -185,7 +225,8 @@ button:focus-visible {
   }
 }
 @container (min-width: 900px) {
-  ul {
+  ul,
+  .wait {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   li {

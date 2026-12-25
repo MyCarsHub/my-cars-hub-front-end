@@ -6,7 +6,7 @@ import type { BillingSummary } from '../../../types/billing.types';
 import { formatDayMonth, formatMonthShort } from '../../../utils/server-time';
 import { finesFact, heroBreakdown, listAddsToCards } from '../billing-charges';
 import { brandName, formatCents } from '../billing-format';
-import { BillingWhatYouPay } from '../billing-what-you-pay/billing-what-you-pay';
+import { BillingChargeList } from './billing-charge-list';
 import type { StageMoney } from './stage-view';
 
 /** "R$ 1.234,56" repartido para o número grande. */
@@ -21,14 +21,15 @@ function money(cents: number): StageMoney {
  */
 @Component({
   selector: 'app-billing-facts',
-  imports: [RouterLink, Icon, BillingWhatYouPay],
+  imports: [RouterLink, Icon, BillingChargeList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './billing-facts.html',
   styleUrl: './billing-facts.css',
 })
 export class BillingFacts {
   readonly summary = input.required<BillingSummary | null>();
-  readonly loaded = input(false);
+  /** A Stripe não respondeu: sem cartão na resposta não quer dizer sem cartão. */
+  readonly providerUnread = input(false);
   /** O dia da próxima cobrança; nulo quando não há (devendo ou cancelamento marcado). */
   readonly chargeAt = input<Date | null>(null);
   readonly amount = input<StageMoney | null>(null);
@@ -50,8 +51,13 @@ export class BillingFacts {
       when: this.yearly()
         ? `Todo ano em ${day}/${month}, cobrança anual`
         : `Todo dia ${Number(day)}, cobrança mensal`,
-      /** Cada valor numa peça só: "R$" não fica sozinho no fim da linha. */
-      math: heroBreakdown(this.summary())?.replace(/R\$ /g, 'R$\u00A0') ?? null,
+      /**
+       * Com a lista logo abaixo a conta já está lá, linha a linha. Cada valor numa peça só: "R$" não
+       * fica sozinho no fim da linha.
+       */
+      math: this.showsList()
+        ? null
+        : (heroBreakdown(this.summary())?.replace(/R\$ /g, 'R$\u00A0') ?? null),
     };
   });
 
@@ -63,6 +69,14 @@ export class BillingFacts {
         ? `, vence em ${String(pm.expMonth).padStart(2, '0')}/${pm.expYear}`
         : '';
     return { last4: pm.last4, text: `${brandName(pm.brand)}${expiry}.` };
+  });
+
+  /** O bloco sem os quatro números: recusado, não lido, ou de fato nenhum. */
+  protected readonly noCard = computed(() => {
+    if (this.failure()) return { value: 'Recusado', text: '', act: 'Trocar' };
+    return this.providerUnread()
+      ? { value: '', text: 'Não conseguimos ler o cartão agora.', act: 'Trocar' }
+      : { value: 'Nenhum', text: 'Nenhum cartão salvo.', act: 'Adicionar' };
   });
 
   protected readonly fines = computed(() => {

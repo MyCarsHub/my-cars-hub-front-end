@@ -260,14 +260,16 @@ export function heroBreakdown(sum: BillingSummary | null): string | null {
 
 /**
  * As buscas de multas num cartão só: a soma das linhas do servidor e a conta por veículo ("3 buscas
- * de R$ 5,36"). Com o total na mão elas já estão na próxima cobrança; sem ele, são cobradas à parte.
- * `null` quando o servidor não mandou o detalhe.
+ * de R$ 5,36"). Com o total na mão elas já estão na próxima cobrança; sem ele, quando entram fica a
+ * confirmar. `null` quando o servidor não disse nada das buscas: sem próxima cobrança ele não as
+ * manda, e zero seria inventado.
  */
 export function finesFact(sum: BillingSummary | null): { cents: number; text: string } | null {
   const detail = sum?.whatYouPay;
-  if (!sum || !detail) return null;
+  if (!detail) return null;
+  const known = detail.totalCents != null;
   const lines = detail.lines.filter((line) => EXTRA_KINDS.has(line.kind));
-  if (!lines.length) return { cents: 0, text: 'Nenhuma busca para cobrar' };
+  if (!lines.length) return known ? { cents: 0, text: 'Nenhuma busca para cobrar' } : null;
   const cents = lines.reduce((total, line) => total + line.amountCents, 0);
   const count = lines.reduce((total, line) => total + (line.quantity ?? 0), 0);
   const unit = lines.every((line) => line.unitCents === lines[0].unitCents)
@@ -275,13 +277,7 @@ export function finesFact(sum: BillingSummary | null): { cents: number; text: st
     : null;
   const what = count ? `${count} ${count === 1 ? 'busca' : 'buscas'}` : 'Buscas do mês';
   const each = count && unit != null ? ` de ${formatCents(unit)}` : '';
-  const included = detail.totalCents != null && !OWING_STATES.has(sum.state);
-  const where = included
-    ? 'já na próxima cobrança'
-    : count === 1
-      ? 'cobrada à parte'
-      : 'cobradas à parte';
-  return { cents, text: `${what}${each}, ${where}` };
+  return { cents, text: `${what}${each}, ${known ? 'já na próxima cobrança' : 'a confirmar'}` };
 }
 
 /** Há linha que os cartões do topo não contam: desconto, bônus, ajuste, dois tipos de busca ou total a confirmar. */

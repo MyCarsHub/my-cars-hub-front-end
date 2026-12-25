@@ -48,7 +48,7 @@
         </app-actions-menu>
       </li>
     } @empty {
-      <li class="empty">{{ loaded() ? 'Nenhuma fatura ainda.' : 'Carregando faturas…' }}</li>
+      <li class="empty">{{ emptyText() }}</li>
     }
   </ul>
 </section>
@@ -94,7 +94,7 @@
       <ng-container *ngTemplateOutlet="invoiceRows; context: { $implicit: recent() }" />
     </div>
   } @else {
-    <div appListRow class="row"><span class="t"><small>{{ loaded() ? 'Nenhuma fatura ainda.' : 'Carregando faturas…' }}</small></span></div>
+    <div appListRow class="row"><span class="t"><small>{{ emptyText() }}</small></span></div>
   }
 </app-list-group>
 }

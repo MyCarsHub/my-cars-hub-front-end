@@ -22,8 +22,8 @@ const CYCLES: readonly SegmentedToggleOption<BillingCycle>[] = [
   { value: 'MONTHLY', label: 'Mensal' },
   { value: 'YEARLY', label: 'Anual' },
 ];
-/** O único plano grátis que ainda age: a volta de quem encerrou ou atrasou. */
-const BACK_TO_FREE: ReadonlySet<string> = new Set(['Voltar ao gratuito', 'Processando…']);
+/** A leitura de `/plans`. Sem ela não há preço para mostrar, e "Grátis" seria mentira. */
+export type PlansLoad = 'loading' | 'failed' | 'ready';
 
 interface PlanCard {
   readonly col: PlanColumn;
@@ -32,6 +32,7 @@ interface PlanCard {
   /** O preço do ano por mês, ou o valor depois do desconto de indicação. */
   readonly extra: string | null;
   readonly cta: string;
+  readonly disabled: boolean;
 }
 
 /**
@@ -51,9 +52,14 @@ export class BillingPlans {
   readonly columns = input.required<readonly PlanColumn[]>();
   readonly cycle = input.required<BillingCycle>();
   readonly heading = input<string | null>('Planos');
-  readonly note = input.required<string>();
+  readonly load = input<PlansLoad>('ready');
+  /** O que acontece ao escolher um plano (`plansNote`). */
+  readonly note = input.required<string | null>();
+  /** Somente leitura: só o contato do Enterprise continua ligado, ele não muda nada. */
+  readonly locked = input(false);
   /** Quanto o anual economiza, em %. */
   readonly savings = input(0);
+  readonly retry = output<void>();
   readonly cycleChange = output<BillingCycle>();
   readonly choose = output<PlanColumn>();
 
@@ -63,17 +69,17 @@ export class BillingPlans {
   protected readonly cards = computed(() =>
     this.columns()
       .filter((col) => col.tier !== 'TRIAL')
-      .map((col) => cardOf(col)),
+      .map((col) => cardOf(col, this.locked())),
   );
-  protected readonly free = computed(
-    () =>
-      this.columns().find((col) => col.tier === 'TRIAL' && BACK_TO_FREE.has(col.ctaLabel)) ?? null,
-  );
+  /** O único plano grátis que ainda age: a volta de quem encerrou ou atrasou. */
+  protected readonly free = computed(() => this.columns().find((col) => col.backToFree) ?? null);
   protected readonly foot = computed(() => {
     const pct = this.savings();
-    return pct > 0 && this.cycle() === 'MONTHLY'
-      ? `${this.note()} No anual, você economiza ${pct}%.`
-      : this.note();
+    const yearly =
+      pct > 0 && this.cycle() === 'MONTHLY' && !this.locked()
+        ? `No anual, você economiza ${pct}%.`
+        : null;
+    return [this.note(), yearly].filter(Boolean).join(' ');
   });
 
   /** "Mudar de plano" do topo: traz os planos para a tela e o foco para o título deles. */
@@ -88,7 +94,7 @@ export class BillingPlans {
   }
 }
 
-function cardOf(col: PlanColumn): PlanCard {
+function cardOf(col: PlanColumn, locked: boolean): PlanCard {
   const [reais, cents = '00'] = col.price.split(',');
   const limit = PLAN_CAPACITY[col.tier].vehicles;
   const per = col.per === '/ano' ? 'por ano' : 'por mês';
@@ -101,12 +107,8 @@ function cardOf(col: PlanColumn): PlanCard {
         ? `${per}, até ${limit} carros`
         : `até ${limit} carros`,
     extra: !col.contact && (col.was || col.per === '/ano') ? col.sub : null,
-    cta: col.current ? 'Seu plano' : shortCta(col),
+    // O nome já está no cartão: "Subir para Scale" e "Mudar para Starter" viram "Mudar".
+    cta: col.current ? 'Seu plano' : (col.ctaShort ?? col.ctaLabel),
+    disabled: col.ctaDisabled || (locked && !col.contact),
   };
-}
-
-/** O nome já está no cartão: "Subir para Scale" e "Mudar para Starter" viram "Mudar". */
-function shortCta(col: PlanColumn): string {
-  if (/^(Subir|Mudar) para /.test(col.ctaLabel)) return 'Mudar';
-  return col.ctaLabel.startsWith('Assinar ') ? 'Assinar' : col.ctaLabel;
 }

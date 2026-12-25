@@ -57,6 +57,7 @@
 .card {
   position: relative;
   overflow: hidden;
+  container-type: inline-size;
   aspect-ratio: 1.62;
   border-radius: 1.625rem;
   background: linear-gradient(
@@ -103,31 +104,38 @@
   color: black;
   font-weight: 600;
 }
-.card strong {
+/*
+ * Nome e situação dividem uma linha. O nome fica do tamanho da prancha enquanto cabe; comprido, ou
+ * num cartão estreito, encolhe para a largura que a situação deixa (cqi = largura do cartão).
+ */
+.base {
+  --max: 4.375rem;
+  --side: 1.125rem;
+  --small: 0.9375rem;
   position: absolute;
-  left: 1.125rem;
-  bottom: 1rem;
-  font-size: 4.375rem;
+  inset: auto var(--side) 1rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.card strong {
+  --free: calc(100cqi - 2 * var(--side) - 0.75rem - var(--status, 0) * var(--small) * 0.53);
+  min-width: 0;
+  font-size: clamp(1.25rem, var(--free) / (var(--name, 3) * 0.55), var(--max));
   font-weight: 500;
   letter-spacing: -0.06em;
   line-height: 0.95;
   white-space: nowrap;
 }
-.card strong[data-size='mid'] {
-  font-size: 3.375rem;
-}
-/* Nome comprido divide a linha com a situação: encolhe com o cartão para não encostar nela. */
-.card strong[data-size='long'] {
-  font-size: 8.8cqi;
-}
 .status {
-  position: absolute;
-  right: 1.25rem;
-  bottom: 1.25rem;
+  flex: none;
   z-index: 1;
+  padding-bottom: 0.25rem;
   text-align: right;
-  font-size: 0.9375rem;
+  font-size: var(--small);
   line-height: 1.35;
+  white-space: nowrap;
 }
 .stage[data-tone='paused'] .card {
   filter: saturate(0);
@@ -160,6 +168,9 @@ h2 {
 .price small {
   font-size: 0.5em;
   letter-spacing: -0.02em;
+}
+.price small:first-child {
+  margin-right: 0.2em;
 }
 .text {
   margin: 0.5rem 0 0;
@@ -268,14 +279,8 @@ button:focus-visible {
 }
 
 @container (max-width: 330px) {
-  .card strong {
-    font-size: 2.875rem;
-  }
-  .card strong[data-size='mid'] {
-    font-size: 2.25rem;
-  }
-  .status {
-    font-size: 0.8125rem;
+  .base {
+    --small: 0.8125rem;
   }
 }
 @container (min-width: 640px) {
@@ -323,14 +328,8 @@ button:focus-visible {
   .side {
     padding: 0.25rem 0;
   }
-  .card strong {
-    font-size: 4.875rem;
-  }
-  .card strong[data-size='mid'] {
-    font-size: 3.5rem;
-  }
-  .card strong[data-size='long'] {
-    font-size: 2.25rem;
+  .base {
+    --max: 4.875rem;
   }
 }
 @container (min-width: 900px) {
@@ -353,21 +352,11 @@ button:focus-visible {
     width: 2.875rem;
     height: 2.875rem;
   }
-  .card strong {
-    left: 1.625rem;
+  .base {
+    --max: 6.875rem;
+    --side: 1.625rem;
+    --small: 1rem;
     bottom: 1.5rem;
-    font-size: 6.875rem;
-  }
-  .card strong[data-size='mid'] {
-    font-size: 5.5rem;
-  }
-  .card strong[data-size='long'] {
-    font-size: 4rem;
-  }
-  .status {
-    right: 1.75rem;
-    bottom: 1.75rem;
-    font-size: 1rem;
   }
   h2 {
     font-size: 2.875rem;

@@ -4,7 +4,12 @@ import type {
   SubscriptionResponse,
 } from '../../../types/billing.types';
 import { showsAsUnlimited } from '../../../utils/plan-limits';
-import { formatDayMonth, formatFullDate, parseServerTime } from '../../../utils/server-time';
+import {
+  formatDayMonth,
+  formatFullDate,
+  formatTime,
+  parseServerTime,
+} from '../../../utils/server-time';
 import { formatCents } from '../billing-format';
 
 /**
@@ -14,7 +19,7 @@ import { formatCents } from '../billing-format';
  */
 
 export type StageActionKind =
-  'plans' | 'invoice' | 'pay' | 'card' | 'reactivate' | 'receipt' | 'help';
+  'plans' | 'invoice' | 'pay' | 'card' | 'reactivate' | 'receipt' | 'help' | 'retry';
 
 export interface StageAction {
   readonly kind: StageActionKind;
@@ -65,6 +70,8 @@ export interface StageUsage {
 }
 
 export interface StageFacts {
+  /** O resumo não foi lido: nada do que falta aqui é prova de ausência. */
+  readonly unread: boolean;
   readonly state: BillingState;
   readonly summary: BillingSummary | null;
   readonly subscription: SubscriptionResponse | null;
@@ -74,6 +81,8 @@ export interface StageFacts {
   readonly amount: StageMoney | null;
   readonly usage: StageUsage | null;
   readonly periodEnd: Date | null;
+  /** O dia da próxima cobrança; nulo quando não há cobrança marcada. */
+  readonly chargeAt: Date | null;
   readonly graceEnd: Date | null;
   readonly trialEnd: Date | null;
   readonly trialDays: number;
@@ -83,6 +92,7 @@ export interface StageFacts {
     readonly planName: string;
     readonly until: string;
     readonly at: string;
+    readonly viaPix: boolean;
     readonly receiptUrl: string | null;
   } | null;
   readonly partner: {
@@ -113,14 +123,16 @@ export function stageView(f: StageFacts): StageView {
 
 function momentOf(f: StageFacts): Moment {
   if (f.partner) return partnerMoment(f.partner);
-  if (f.paid) return paidMoment(f, f.paid);
+  if (f.unread) return unreadMoment(f);
   switch (f.state) {
     case 'PAST_DUE':
       return owingMoment(f);
     case 'BLOCKED':
       return pausedMoment(f);
     case 'ACTIVE':
-      return isEnding(f.summary, f.subscription) ? endingMoment(f) : activeMoment(f);
+      // O fim marcado vence o "pago agora": é nele que mora o Reativar.
+      if (isEnding(f.summary, f.subscription)) return endingMoment(f);
+      return f.paid ? paidMoment(f, f.paid) : activeMoment(f);
     case 'TRIALING':
       return trialMoment(f);
     case 'TRIAL_EXPIRED':
@@ -158,9 +170,35 @@ export function isEnding(
   return !!(summary?.cancelAtPeriodEnd || subscription?.cancelAtPeriodEnd);
 }
 
+/**
+ * A assinatura é da Stripe e a Stripe não respondeu: cartão e faturas vêm vazios sem que isso queira
+ * dizer que não existem. Fora da Stripe o vazio é um fato.
+ */
+export function providerUnread(
+  summary: BillingSummary | null,
+  subscription: SubscriptionResponse | null,
+): boolean {
+  return (
+    summary?.providerDetailsAvailable === false && !!subscription?.externalId?.startsWith('sub_')
+  );
+}
+
+function unreadMoment(f: StageFacts): Moment {
+  return {
+    tone: 'paused',
+    plan: f.plan || 'Assinatura',
+    status: ['', ''],
+    title: 'Não conseguimos ler sua assinatura.',
+    text: 'Pode ser a conexão. Tente de novo em instantes.',
+    actions: [
+      action('retry', 'Tentar de novo', 'hero-retry'),
+      action('help', 'Falar com a gente', 'hero-help'),
+    ],
+  };
+}
+
 function activeMoment(f: StageFacts): Moment {
-  const start = parseServerTime(f.subscription?.currentPeriodStart);
-  const when = f.periodEnd ? `em ${formatDayMonth(f.periodEnd)}` : null;
+  const when = f.chargeAt ? `em ${formatDayMonth(f.chargeAt)}` : null;
   const charge = when && (f.card ? `${when}, no ${f.card}` : when);
   const base = {
     tone: 'brand' as const,
@@ -175,14 +213,14 @@ function activeMoment(f: StageFacts): Moment {
     return {
       ...base,
       status: [coupon.name, coupon.off],
-      title: coupon.half ? 'Metade na próxima cobrança.' : `${coupon.off} na próxima cobrança.`,
+      title: coupon.title,
       amount: f.amount,
       text: `Cobrança ${charge}.${coupon.after}`,
     };
   }
   return {
     ...base,
-    status: ['Em dia', start ? `desde ${formatFullDate(start)}` : ''],
+    status: ['Em dia', f.chargeAt ? `até ${formatFullDate(f.chargeAt)}` : ''],
     title: 'Tudo em dia.',
     text: f.scheduled ?? (charge ? `Próxima cobrança ${charge}.` : 'Seu plano está ativo.'),
   };
@@ -212,7 +250,7 @@ function owingMoment(f: StageFacts): Moment {
     title: 'O cartão foi recusado.',
     amount: f.amount,
     text: f.graceEnd
-      ? `O acesso continua até ${formatDayMonth(f.graceEnd)}. Depois disso, pausa até o pagamento.`
+      ? `O acesso continua até ${dayAndHour(f.graceEnd)}. Depois disso, pausa até o pagamento.`
       : 'Pague para manter o acesso.',
     ...payActions(f),
   };
@@ -222,12 +260,17 @@ function pausedMoment(f: StageFacts): Moment {
   return {
     tone: 'paused',
     plan: f.plan || 'Assinatura',
-    status: ['Pausado', f.graceEnd ? `desde ${formatFullDate(f.graceEnd)}` : ''],
+    status: ['Pausado', f.graceEnd ? `desde ${dayAndHour(f.graceEnd)}` : ''],
     title: 'Seu acesso está pausado.',
     amount: f.amount,
     text: 'Carros, motoristas e cobranças continuam salvos. Pague e liberamos na hora.',
     ...payActions(f),
   };
+}
+
+/** "29/12 às 09:00": o prazo acaba numa hora, não no fim do dia. */
+function dayAndHour(at: Date): string {
+  return `${formatDayMonth(at)} às ${formatTime(at)}`;
 }
 
 /** O suporte vê os MESMOS botões, desligados, e uma linha dizendo por quê. */
@@ -249,17 +292,22 @@ function payActions(f: StageFacts): Pick<Moment, 'actions' | 'note'> {
 }
 
 function trialMoment(f: StageFacts): Moment {
+  const base = { tone: 'brand' as const, plan: 'Teste', seats: seatsOf(f.usage, 'TRIAL') };
+  if (!f.trialEnd) {
+    return {
+      ...base,
+      status: ['Em teste', ''],
+      title: 'Você está no período de teste.',
+      text: 'Escolha um plano para continuar depois do teste.',
+    };
+  }
   const days = f.trialDays;
   const left = days === 1 ? 'Falta 1 dia de teste.' : `Faltam ${days} dias de teste.`;
   return {
-    tone: 'brand',
-    plan: 'Teste',
-    status: ['Termina', f.trialEnd ? `em ${formatFullDate(f.trialEnd)}` : ''],
+    ...base,
+    status: ['Termina', `em ${formatFullDate(f.trialEnd)}`],
     title: days < 1 ? 'Seu teste termina hoje.' : left,
-    text: f.trialEnd
-      ? `Escolha um plano para continuar depois do dia ${formatDayMonth(f.trialEnd)}.`
-      : 'Escolha um plano para continuar depois do teste.',
-    seats: seatsOf(f.usage, 'TRIAL'),
+    text: `Escolha um plano para continuar depois do dia ${formatDayMonth(f.trialEnd)}.`,
   };
 }
 
@@ -267,7 +315,7 @@ function paidMoment(f: StageFacts, paid: NonNullable<StageFacts['paid']>): Momen
   return {
     tone: 'brand',
     plan: f.plan || 'Assinatura',
-    status: ['Pago', `em ${paid.at}`],
+    status: [paid.viaPix ? 'Pago via Pix' : 'Pago', `em ${paid.at}`],
     title: 'Pagamento confirmado.',
     amount: f.amount,
     text: `Plano ${paid.planName} em dia até ${paid.until}. O recibo também foi para o seu e-mail.`,
@@ -332,24 +380,30 @@ function seatsOf(usage: StageUsage | null, plan: string): StageSeats | null {
   };
 }
 
-/** O cupom que a assinatura JÁ tem na próxima cobrança; nunca um que ela poderia usar. */
+/**
+ * O cupom que a assinatura JÁ tem na próxima cobrança; nunca um que ela poderia usar, nem um já
+ * gasto (o servidor manda o da última fatura). "Metade" só quando a cobrança inteira é a metade do
+ * plano: com buscas na conta, o desconto é só no plano.
+ */
 function couponOf(
   sum: BillingSummary | null,
-): { name: string; off: string; half: boolean; after: string } | null {
-  const detail = sum?.whatYouPay?.lines.find((l) => l.kind === 'DISCOUNT')?.discount;
-  if (!sum || !detail) return null;
+): { name: string; off: string; title: string; after: string } | null {
+  const pays = sum?.whatYouPay;
+  const detail = pays?.lines.find((l) => l.kind === 'DISCOUNT')?.discount;
+  if (!sum || !pays || !detail || detail.monthsRemaining === 0) return null;
   const { percentOff, amountOffCents } = detail;
   let value: string;
   if (percentOff != null) value = `${String(percentOff).replace('.', ',')}%`;
-  else if (amountOffCents != null) value = formatCents(amountOffCents);
+  else if (amountOffCents != null) value = `${formatCents(amountOffCents)} de desconto`;
   else return null;
-  const price = sum.plan?.price ?? 0;
+  const cents = Math.round((sum.plan?.price ?? 0) * 100);
+  const half = cents > 0 && pays.totalCents != null && Math.abs(pays.totalCents * 2 - cents) <= 1;
   const per = sum.plan?.period === 'YEARLY' ? 'por ano' : 'por mês';
-  const last = detail.monthsRemaining === 1 && price > 0;
   return {
     name: detail.couponCode ?? 'Cupom',
-    off: `${value} de desconto`,
-    half: percentOff === 50,
-    after: last ? ` Depois, ${formatCents(Math.round(price * 100))} ${per}.` : '',
+    off: percentOff != null ? `${value} de desconto` : value,
+    title: half ? 'Metade na próxima cobrança.' : `${value} no plano.`,
+    after:
+      detail.monthsRemaining === 1 && cents > 0 ? ` Depois, ${formatCents(cents)} ${per}.` : '',
   };
 }

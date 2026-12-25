@@ -11,19 +11,22 @@
     @if (initial) {
       <span class="mark" aria-hidden="true">{{ initial }}</span>
     }
-    <strong [attr.data-size]="size()" data-testid="stage-plan">{{ v.plan }}</strong>
-    @if (v.status[0]) {
-      <span class="status" data-testid="billing-chip"
-        >{{ v.status[0] }}<br />{{ v.status[1] }}</span
-      >
-    }
+    <!-- O nome ocupa o que a situação deixa: as duas contagens de letras dão o tamanho no CSS. -->
+    <div class="base" [style.--name]="v.plan.length" [style.--status]="statusLength()">
+      <strong data-testid="stage-plan">{{ v.plan }}</strong>
+      @if (v.status[0]) {
+        <span class="status" data-testid="billing-chip"
+          >{{ v.status[0] }}<br />{{ v.status[1] }}</span
+        >
+      }
+    </div>
   </div>
 
   <div class="side">
     <h2 id="stage-title" data-testid="stage-title">{{ v.title }}</h2>
     @if (v.amount; as a) {
       <p class="price" data-testid="stage-amount">
-        <small>R$</small> {{ a.reais }}<small>,{{ a.cents }}</small>
+        <small>R$</small>{{ a.reais }}<small>,{{ a.cents }}</small>
       </p>
     }
     <p class="text" data-testid="stage-text">{{ v.text }}</p>

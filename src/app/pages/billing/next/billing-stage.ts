@@ -24,9 +24,9 @@ export class BillingStage {
 
   protected readonly company = this.session.getItem('selectedCompanyName') ?? '';
   protected readonly initial = this.company.trim().charAt(0).toUpperCase();
-  /** "Scale", "Starter" e "Enterprise" não cabem no tamanho do "Pro" ao lado da situação. */
-  protected readonly size = computed(() => {
-    const length = this.view().plan.length;
-    return length > 7 ? 'long' : length > 5 ? 'mid' : null;
+  /** As letras da linha mais comprida da situação: é o que sobra para o nome do plano. */
+  protected readonly statusLength = computed(() => {
+    const [first, second] = this.view().status;
+    return Math.max(first.length, second.length);
   });
 }

@@ -74,12 +74,18 @@ describe('cartão "Buscas de multas" (FEAT-0844)', () => {
     });
   });
 
-  it('sem total, ou devendo, a busca é cobrada à parte', () => {
+  it('a prévia falhou: as buscas existem, e quando entram fica a confirmar', () => {
     const one = { ...MANUAL, quantity: 1, amountCents: 390 };
-    expect(finesFact(summary([PLAN, one], null))?.text).toBe('1 busca de R$ 3,90, cobrada à parte');
-    expect(finesFact(summary([PLAN, MANUAL], 11170, { state: 'PAST_DUE' }))?.text).toContain(
-      'cobradas à parte',
-    );
+    const failed = (lines: ChargeLine[]) =>
+      finesFact(summary(lines, null, {}, 'PREVIEW_FAILED'))?.text;
+    expect(failed([PLAN, one])).toBe('1 busca de R$ 3,90, a confirmar');
+    expect(failed([PLAN, MANUAL])).toBe('3 buscas de R$ 3,90, a confirmar');
+  });
+
+  it('sem total e sem linha de busca o servidor não disse nada: não há zero para mostrar', () => {
+    expect(finesFact(summary([PLAN], null, { state: 'PAST_DUE' }, 'NO_NEXT_CHARGE'))).toBeNull();
+    expect(finesFact(summary([PLAN], null, { cancelAtPeriodEnd: true }, 'NO_NEXT_CHARGE'))).toBeNull();
+    expect(finesFact(summary([PLAN], null, {}, 'PREVIEW_FAILED'))).toBeNull();
   });
 
   it('nenhuma busca é zero; sem detalhe do servidor não inventa valor', () => {

@@ -58,6 +58,12 @@ export class BillingInvoices {
 
   readonly invoices = input<BillingInvoice[]>([]);
   readonly loaded = input(false, { transform: booleanAttribute });
+  /** A Stripe não respondeu: lista vazia não quer dizer que não há fatura. */
+  readonly unread = input(false);
+  protected readonly emptyText = computed(() => {
+    if (!this.loaded()) return 'Carregando faturas…';
+    return this.unread() ? 'Não conseguimos ler as faturas agora.' : 'Nenhuma fatura ainda.';
+  });
   /** "Plano Starter · mensal": a coluna Itens quando a fatura não trouxe as linhas. */
   readonly description = input('');
   /** A empresa pode pagar a fatura em aberto agora (gerente, devendo, com Pix ou cartão). */

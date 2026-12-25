@@ -46,9 +46,10 @@ button.fact:active:not(:disabled) {
   background: white;
   color: black;
 }
-.dark {
-  background: var(--color-surface);
-  color: var(--color-fg);
+/* Preto nos dois temas: por isso não usa os tokens de superfície, que clareiam no claro. */
+.night {
+  background: color-mix(in srgb, white 5.5%, black);
+  color: color-mix(in srgb, white 96%, black);
 }
 
 h2,
@@ -73,6 +74,9 @@ h2,
   font-size: 0.5em;
   letter-spacing: -0.02em;
 }
+.value small:first-child {
+  margin-right: 0.2em;
+}
 .blue .value {
   font-size: 3rem;
 }
@@ -96,8 +100,8 @@ h2,
   text-underline-offset: 3px;
   white-space: nowrap;
 }
-.dark .line {
-  color: var(--color-fg-muted);
+.night .line {
+  color: color-mix(in srgb, white 72%, black);
 }
 
 .icon {
@@ -111,8 +115,8 @@ h2,
   border-radius: 50%;
   background: color-mix(in srgb, black 7%, white);
 }
-.dark .icon {
-  background: var(--color-chip-neutral);
+.night .icon {
+  background: color-mix(in srgb, white 20%, black);
 }
 .day {
   position: absolute;
@@ -148,7 +152,7 @@ h2,
 /* Celular estreito: o ícone sai de cima do título e do número. */
 @container (max-width: 330px) {
   .white,
-  .dark {
+  .night {
     padding: 1rem 0.875rem;
   }
   .icon {

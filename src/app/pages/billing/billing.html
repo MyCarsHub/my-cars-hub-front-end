@@ -40,8 +40,8 @@
   }
 
   <!-- Só falhas de CARGA; falhas de ação ficam onde a ação está. -->
-  @if (error(); as loadError) {
-    <app-alert-banner variant="error" [message]="loadError" class="block mb-4" />
+  @if (loadError(); as message) {
+    <app-alert-banner variant="error" [message]="message" class="block mb-4" />
   }
 
   <!-- ====================================================== cartão de status -->
@@ -273,7 +273,7 @@
   </ng-template>
 
   <ng-template #invoicesGroup>
-    <app-billing-invoices [invoices]="invoices()" [loaded]="summaryLoaded()" [description]="invoiceDescription()"
+    <app-billing-invoices [invoices]="invoices()" [loaded]="summaryLoaded()" [unread]="providerUnread()" [description]="invoiceDescription()"
       [payable]="invoicesPayable()" (pay)="payNow()" />
   </ng-template>
 
@@ -333,14 +333,14 @@
   <ng-template #planDataRetry>
     @if (planRetryVisible()) {
       <div role="alert" class="notice warn col plan-retry" data-testid="plan-data-retry">
-        <p>Não conseguimos ler sua assinatura agora, então a mudança de plano fica parada. Nada foi cobrado.</p>
+        <p>Não conseguimos ler sua assinatura agora, então a mudança de plano fica parada.</p>
         <button type="button" class="btn tonal" (click)="retryPlanData()" data-testid="plan-data-retry-button">Tentar de novo</button>
       </div>
     }
   </ng-template>
 
   <!-- ====================================================== página -->
-  @if (!summaryLoaded() && !subscription()) {
+  @if (!summaryLoaded() && (next() || !subscription())) {
     <div class="skeleton" aria-busy="true" aria-label="Carregando assinatura">
       <div class="card sk-hero"></div>
       <div class="card sk-row"></div>
@@ -353,27 +353,26 @@
       @if (accountActionError(); as accErr) {
         <app-alert-banner variant="error" [message]="accErr" />
       }
-      @if (!partner() && !showsInlinePicker()) {
-        <app-billing-facts [summary]="summary()" [loaded]="summaryLoaded()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
+      @if (!partner() && !showsInlinePicker() && !unread()) {
+        <app-billing-facts [summary]="summary()" [providerUnread]="providerUnread()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
           [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() ? failureLine() : null"
           [canUpdateCard]="has('UPDATE_CARD')" [cardBusy]="cardBusy()" (updateCard)="openCardUpdate()" />
       }
-      <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta. -->
-      @if ((!partner() || partnerEnds()) && !owing()) {
+      <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta.
+           Sem saber qual é o plano, o topo já diz que não leu: não há o que escolher aqui. -->
+      @if ((!partner() || partnerEnds()) && !owing() && !(unread() && planDataUnknown())) {
         <div class="mt-3.5 grid grid-cols-1 gap-4" id="planos">
-          <ng-container *ngTemplateOutlet="planDataRetry" />
+          @if (plansLoad() === 'ready') { <ng-container *ngTemplateOutlet="planDataRetry" /> }
           <ng-container *ngTemplateOutlet="referralTpl" />
-          @let choosing = showsInlinePicker() || partnerEnds() !== null;
-          <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
-            [heading]="choosing ? 'Escolha seu plano' : 'Planos'"
-            [note]="choosing ? 'Pague com cartão. Cancele quando quiser.' : 'Subir de plano libera as vagas na hora. O valor novo entra na próxima cobrança.'"
-            (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-          @if (choosing) { <ng-container *ngTemplateOutlet="helpLine" /> }
+          <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()" [load]="plansLoad()"
+            [heading]="choosing() ? 'Escolha seu plano' : 'Planos'" [note]="plansNote()" [locked]="!canManage()"
+            (retry)="retryPlanData()" (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
+          @if (choosing()) { <ng-container *ngTemplateOutlet="helpLine" /> }
         </div>
       }
-      @if (!partner() && !showsInlinePicker()) {
-        <div class="mt-1.5 grid grid-cols-1 gap-4 @min-[900px]:grid-cols-[1.35fr_1fr]">
-          <ng-container *ngTemplateOutlet="invoicesGroup" />
+      @if (!partner() && (!showsInlinePicker() || unread())) {
+        <div class="mt-1.5 grid grid-cols-1 gap-4" [class]="unread() ? '' : '@min-[900px]:grid-cols-[1.35fr_1fr]'">
+          @if (!unread()) { <ng-container *ngTemplateOutlet="invoicesGroup" /> }
           <app-billing-account [scheduled]="scheduledChangeLine()" [canUndo]="canUndoPlanChange()" [canCancel]="canCancel()"
             [plansRow]="owing()" [busy]="accountActionBusy()" (plans)="openPlans()" (help)="openHelp()" (undo)="undoPlanChange()"
             (leave)="openCancel()" />
@@ -563,16 +562,16 @@
       <app-bottom-sheet title="Mudar de plano" size="xl"
         [subtitle]="plansSubtitle()"
         (closed)="closeSheet()">
-        <ng-container *ngTemplateOutlet="planDataRetry" />
+        @if (!next() || plansLoad() === 'ready') { <ng-container *ngTemplateOutlet="planDataRetry" /> }
         <ng-container *ngTemplateOutlet="referralTpl" />
-        @let foot = 'Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.';
         @if (next()) {
           <app-billing-plans [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()" [heading]="null"
-            [note]="foot" (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
+            [load]="plansLoad()" [note]="plansNote()" [locked]="!canManage()" (retry)="retryPlanData()"
+            (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
         } @else {
           <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
             (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-          <p class="foot-note">{{ foot }}</p>
+          <p class="foot-note">Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.</p>
         }
       </app-bottom-sheet>
     }

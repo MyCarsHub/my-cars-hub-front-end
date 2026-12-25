@@ -62,7 +62,11 @@
   text-decoration: none;
   cursor: pointer;
 }
-.go-row:active:not(:disabled) {
+/* Linha só de leitura: não promete toque. */
+div.go-row {
+  cursor: default;
+}
+.go-row:active:not(:disabled, div) {
   opacity: 0.7;
 }
 .go-row:disabled {
