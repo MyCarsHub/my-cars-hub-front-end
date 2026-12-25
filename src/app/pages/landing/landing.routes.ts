@@ -29,4 +29,17 @@ export const landingRoutes: Routes = [
       },
     },
   },
+  {
+    path: 'administradora',
+    loadComponent: () => import('./landing-management').then((m) => m.LandingManagement),
+    data: {
+      pageTitle: 'Sistema para administradora de veículos',
+      seo: {
+        description:
+          'Para quem administra carros de outros donos: aluguel, taxa e despesas somados e o ' +
+          'repasse de cada dono pronto, com extrato por e-mail. Teste grátis.',
+        canonicalPath: '/administradora',
+      },
+    },
+  },
 ];

@@ -438,7 +438,7 @@ export class SessionService {
 }
 
 /** Telas de entrada: voltar a elas depois do login seria um laço. */
-const ENTRY_ROUTES = ['/', '/login', '/signup', '/oauth-success', '/landing'];
+const ENTRY_ROUTES = ['/', '/administradora', '/login', '/signup', '/oauth-success', '/landing'];
 
 /**
  * Telas de passagem e de fluxo (troca de empresa, onboarding, convite): voltar a elas depois de

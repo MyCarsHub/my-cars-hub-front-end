@@ -399,6 +399,11 @@ describe('SessionService: sessão que CAIU guarda o rascunho; "Sair" limpa tudo'
     expect(safeReturnUrl('https://evil.com')).toBeNull();
     expect(safeReturnUrl('/login')).toBeNull();
   });
+
+  it('não volta para as páginas públicas de venda depois do login', () => {
+    expect(safeReturnUrl('/')).toBeNull();
+    expect(safeReturnUrl('/administradora')).toBeNull();
+  });
 });
 
 describe('SessionService: aba compartilhada — o que outro usuário deixou não fica', () => {

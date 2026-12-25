@@ -9,12 +9,13 @@ import { formatBrl } from '../../pipes/brl.pipe';
 import { LP_CTA_KEY } from '../../utils/landing-click';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
+import { MANAGEMENT_COMPANY_LANDING } from './content/management-company';
 import { RENTAL_COMPANY_LANDING } from './content/rental-company';
 import type { LandingContent } from './landing-content';
 import { LandingPage } from './landing-page';
 import { FINE_LOOKUP_PRICE_CENTS, FIRST_SUBSCRIPTION_COUPON, PLAN_PRICES } from './landing-plans';
 
-const PAGES: readonly LandingContent[] = [RENTAL_COMPANY_LANDING];
+const PAGES: readonly LandingContent[] = [RENTAL_COMPANY_LANDING, MANAGEMENT_COMPANY_LANDING];
 
 const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 

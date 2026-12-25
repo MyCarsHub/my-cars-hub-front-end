@@ -43,6 +43,7 @@
       '/oauth-success',
       '/invite',
       '/convite',
+      '/administradora',
       '/blog',
       '/politica-de-privacidade',
       '/termos-de-uso',

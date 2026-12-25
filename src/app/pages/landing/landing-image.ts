@@ -20,6 +20,22 @@ const IMAGES = {
     widths: [520, 780],
     ratio: [780, 1688],
   },
+  'prestacao-computador': {
+    path: 'landing/v1/prestacao-computador',
+    widths: [960, 1600, 2560],
+    ratio: [2560, 1600],
+  },
+  'prestacao-celular': {
+    path: 'landing/v1/prestacao-celular',
+    widths: [480, 780],
+    ratio: [780, 1688],
+  },
+  'dono-celular': { path: 'landing/v1/dono-celular', widths: [520, 780], ratio: [780, 1688] },
+  'proprietarios-celular': {
+    path: 'landing/v1/proprietarios-celular',
+    widths: [520, 780],
+    ratio: [780, 1688],
+  },
   'recebido-e-lucro': {
     path: 'landing/v1/recebido-e-lucro',
     widths: [1200, 2072],
