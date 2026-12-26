@@ -12,6 +12,7 @@ import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from '../../driver-finance/
 import { FakeFinanceSource } from '../../driver-finance/driver-finance.testing';
 import { OwnCarPage } from './own-car-page';
 import { carTiles, dueRows } from './own-car-page.model';
+import { carName, nameSize } from './own-car.model';
 import { OWN_CAR, typeIn } from './own-car.testing';
 
 const URL = `${environment.apiUrl}/driver/vehicle`;
@@ -82,6 +83,30 @@ describe('Meu carro', () => {
     expect(text()).toContain('Vence em 15/01/2027');
     expect(text()).toContain('Vence em 14/08/2028');
     expect(host().querySelector('a[href="/meu-carro/editar"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['alone, "O que vence" takes the whole line', OWN_CAR, false],
+    ['with the registration to complete, the two share the line', { ...OWN_CAR, renavam: null }, true],
+  ])('%s', (_name, car, shared) => {
+    open(car);
+    const side = host().querySelector('[data-car-side]')!;
+    expect(side.querySelectorAll('app-list-group')).toHaveLength(shared ? 2 : 1);
+    expect(side.classList.contains('@2xl:grid-cols-2')).toBe(shared);
+  });
+
+  it.each([
+    ['Fiat', 'Argo', ''],
+    ['Volkswagen', 'Polo', 'max-sm:[&_h1]:text-head-name'],
+    ['Chevrolet', 'Onix Plus', 'max-sm:[&_h1]:text-2xl'],
+  ])('%s %s: the name is only as small as one line of the phone asks', (brand, model, size) => {
+    expect(nameSize(carName({ brand, model }))).toBe(size);
+  });
+
+  it('puts that size on the title of the page', () => {
+    open(OWN_CAR);
+    const page = host().querySelector('app-default-page-layout')!;
+    expect(page.classList.contains('max-sm:[&_h1]:text-head-name')).toBe(true);
   });
 
   it('without a car, invites him to register it and asks for nothing else', () => {

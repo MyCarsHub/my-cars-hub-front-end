@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { ListCount } from '../../../components/lists/list-count';
 import type { DriverFine } from '../../../types/driver-fine.types';
 import { brl, ddmm, ddmmyyyy } from '../../driver-finance/driver-finance.calc';
 import { canPay, dueText, severityText, statusOf } from './own-fines.model';
@@ -20,7 +21,7 @@ import { canPay, dueText, severityText, statusOf } from './own-fines.model';
 @Component({
   selector: 'app-own-fine-records',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataList, DataListActions, DataListCell, DataListLeading, DataListMenuItem, Icon, RouterLink, StatusChip],
+  imports: [DataList, DataListActions, DataListCell, DataListLeading, DataListMenuItem, Icon, ListCount, RouterLink, StatusChip],
   host: { class: 'block min-w-0' },
   template: `
     <app-data-list
@@ -83,6 +84,7 @@ import { canPay, dueText, severityText, statusOf } from './own-fines.model';
         }
       </ng-template>
     </app-data-list>
+    <app-list-count [total]="total()" [totalPages]="totalPages()" [noun]="noun" [quiet]="loading() || !!error() || filtered()" />
   `,
 })
 export class OwnFineRecords {

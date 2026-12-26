@@ -133,6 +133,12 @@ export const plateText = (raw: string): string =>
 export const carName = (car: Pick<OwnCar, 'brand' | 'model'>): string =>
   formatVehicleLabel(car.brand, car.model);
 
+/** The title shares the line of the phone with the bell and the account: a long name gets smaller. */
+export function nameSize(name: string): string {
+  if (name.length <= 12) return '';
+  return name.length <= 16 ? 'max-sm:[&_h1]:text-head-name' : 'max-sm:[&_h1]:text-2xl';
+}
+
 export const kmText = (km: number | null): string | null =>
   km === null ? null : `${integer(km)} km`;
 

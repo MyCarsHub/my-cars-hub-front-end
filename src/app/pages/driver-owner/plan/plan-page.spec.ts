@@ -154,7 +154,7 @@ describe('plan of the driver', () => {
   it('a refused payment keeps its own button in the bar, even with a payment left open', () => {
     open({ ...FAILED_PLAN, checkoutPending: true });
     expect(q('[data-plan-main]')!.textContent).toContain('Pagar agora');
-    expect(q('app-sticky-action-bar [data-action]')!.textContent).toContain('Pagar agora');
+    expect(q('app-sticky-action-bar [data-action]')!.textContent).toContain('Pagar');
   });
 
   it('places taken in the last second: the refusal of the server, and the button goes', () => {
@@ -255,6 +255,7 @@ describe('plan of the driver', () => {
     expect(text()).not.toContain('abaixo');
     expect(q('[data-plan-card]')).toBeNull();
     expect(q('[data-plan-main]')).toBeNull();
+    expect(q('app-default-page-layout app-sticky-action-bar'), 'the way back stays').not.toBeNull();
     [...document.body.querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Tentar'))!
       .click();
@@ -274,6 +275,24 @@ describe('plan of the driver', () => {
     http.expectOne({ method: 'GET', url: PLAN }).flush(ACTIVE_PLAN);
     fixture.detectChanges();
     expect(text()).toContain('Confira abaixo qual cartão está no plano.');
+  });
+
+  it('the bar of the phone lives inside the page, with the margins of the page', () => {
+    open(driverPlan());
+    expect(q('app-default-page-layout app-sticky-action-bar')).not.toBeNull();
+  });
+
+  it('before subscribing, the payment is information: nothing there looks like it opens', () => {
+    open(driverPlan());
+    const payment = q('[data-plan-payment]')!;
+    expect(payment.textContent).toContain('Cartão de crédito');
+    expect(payment.textContent).toContain('Cancele quando quiser');
+    expect(payment.querySelector('[appListRow], button, a, app-list-chevron')).toBeNull();
+  });
+
+  it('active: the card and the end of the plan are rows that open', () => {
+    open(ACTIVE_PLAN);
+    expect(q('[data-plan-payment]')!.querySelectorAll('button[appListRow]')).toHaveLength(2);
   });
 
   it('active: changes the card on the page of Stripe', () => {

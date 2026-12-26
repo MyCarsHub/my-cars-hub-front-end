@@ -18,7 +18,7 @@ describe('what the plan page says in each state', () => {
     expect(view.main).toEqual({
       act: 'trial',
       label: 'Testar 7 dias grátis',
-      short: 'Testar grátis',
+      short: 'Testar',
     });
     expect(view.other?.act).toBe('subscribe');
     expect(view.text).toContain('sem cartão');
@@ -121,6 +121,17 @@ describe('what the plan page says in each state', () => {
     const view = planView(driverPlan({ checkoutPending: true }), TODAY);
     expect(view.main?.label).toBe('Continuar pagamento');
     expect(view.text).toContain('Se já pagou, não pague de novo');
+  });
+
+  it.each([
+    ['trial open', driverPlan(), 'Testar', 'Depois de 7 dias grátis'],
+    ['payment left open', driverPlan({ checkoutPending: true }), 'Continuar', 'Pagamento aberto'],
+    ['refused', FAILED_PLAN, 'Pagar', 'Pagamento recusado'],
+    ['cancelled', { ...ACTIVE_PLAN, cancelAtPeriodEnd: true }, 'Manter', 'Vale até 20/01/2027'],
+  ])('%s: one short word in the bar, so the price beside it is not cut', (_name, plan, word, line) => {
+    const view = planView(plan, TODAY);
+    expect(view.main?.short).toBe(word);
+    expect(view.bar).toBe(line);
   });
 
   it('reads the moments of the server as UTC', () => {

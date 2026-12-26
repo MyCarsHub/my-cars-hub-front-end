@@ -99,6 +99,7 @@ describe('fines of his own car', () => {
     expect(text()).toMatch(/R\$ 130,16/);
     expect(text()).toContain('Vence 12/01');
     expect(text()).toContain('Paga em 01/09');
+    expect(q('[data-list-count]')?.textContent).toBe('2 multas');
     expect(q('[data-lookup-line]')!.textContent).toMatch(/1 busca grátis por mês\. Depois, R\$\s5,36/);
   });
 
