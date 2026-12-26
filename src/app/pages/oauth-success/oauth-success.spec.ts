@@ -180,6 +180,21 @@ describe('OauthSuccess routing (systemRole aware)', () => {
     expect(navigate).toHaveBeenCalledWith(['/onboarding']);
   });
 
+  it('quem veio do cadastro do motorista chega ao onboarding já com a escolha', async () => {
+    const stored = { 'mch:signup-profile': 'motorista' };
+    const { navigate, store } = await setup(buildMe({ companies: [] }), stored);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/onboarding'], {
+      queryParams: { perfil: 'motorista' },
+    });
+    expect(store['mch:signup-profile']).toBeUndefined();
+  });
+
+  it('quem já tem conta entra na casa dela, mesmo vindo do cadastro do motorista', async () => {
+    const me = buildMe({ hasCompletedOnboarding: true });
+    const { navigate } = await setup(me, { 'mch:signup-profile': 'motorista' });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/dashboard']);
+  });
+
   it('routes USER with companies to /dashboard', async () => {
     const { navigate } = await setup(
       buildMe({
@@ -411,7 +426,11 @@ describe('OauthSuccess — a raw ?token= in the URL is ignored', () => {
  * tinha falhado ou se a página só recarregou. Agora volta com `?erro=google`, que o login lê.
  */
 describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
-  async function run(post: ReturnType<typeof vi.fn>, getMe = vi.fn()): Promise<{
+  async function run(
+    post: ReturnType<typeof vi.fn>,
+    getMe = vi.fn(),
+    profile: string | null = null,
+  ): Promise<{
     navigate: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
   }> {
@@ -429,7 +448,7 @@ describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
           useValue: {
             clear,
             setToken: vi.fn(),
-            getItem: vi.fn(() => null),
+            getItem: vi.fn((key: string) => (key === 'mch:signup-profile' ? profile : null)),
             setItem: vi.fn(),
             getUserId: vi.fn(() => null),
             takeReturnUrl: vi.fn(() => null),
@@ -453,6 +472,15 @@ describe('OauthSuccess — falha na troca volta ao login com o motivo', () => {
     expect(clear).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { erro: 'google' },
+      replaceUrl: true,
+    });
+  });
+
+  it('quem saiu do cadastro do motorista volta para ele, com o motivo', async () => {
+    const failed = vi.fn(() => throwError(() => new Error('boom')));
+    const { navigate } = await run(failed, vi.fn(), 'motorista');
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { modo: 'cadastro', perfil: 'motorista', erro: 'google' },
       replaceUrl: true,
     });
   });

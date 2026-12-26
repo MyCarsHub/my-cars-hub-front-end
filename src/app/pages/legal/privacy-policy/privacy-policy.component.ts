@@ -10,13 +10,15 @@ import {
 import { LegalNavComponent } from '../legal-nav/legal-nav.component';
 import { PublicFooter } from '../../../components/public-footer/public-footer';
 import { HTML_LANG, LegalLang, legalLangSync } from '../legal-lang';
+import { CompanyAccessPrivacy } from './company-access-privacy';
+import { DriverCarPrivacy } from './driver-car-privacy';
 import { SeoService } from '../../../services/seo.service';
 import { BREADCRUMB_JSONLD_ID, breadcrumbListJsonLd } from '../../../services/structured-data';
 import { ConsentService } from '../../../services/consent.service';
 
 @Component({
   selector: 'app-privacy-policy',
-  imports: [LegalNavComponent, PublicFooter],
+  imports: [LegalNavComponent, PublicFooter, CompanyAccessPrivacy, DriverCarPrivacy],
   templateUrl: './privacy-policy.component.html',
   styleUrls: ['../legal.styles.css', './privacy-policy.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,7 +49,7 @@ export class PrivacyPolicyComponent implements OnDestroy {
 
   /** Driven by `?lang` — `pt` when the param is absent. */
   protected readonly lang = this.langSync.lang;
-  protected readonly lastUpdated = '2026-12-25';
+  protected readonly lastUpdated = '2026-12-26';
 
   constructor() {
     effect(() => this.applyHtmlLang(this.lang()));

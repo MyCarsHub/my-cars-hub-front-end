@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OnboardingService } from './onboarding.service';
@@ -28,6 +28,7 @@ import { StepAccount } from './components/step-account';
 import { StepWelcome, WelcomeDestination } from './components/step-welcome';
 import { AccountKindChoice, StepChoose } from './components/step-choose';
 import { DriverSignup } from './driver/driver-signup';
+import { DRIVER_PROFILE, SIGNUP_PROFILE_PARAM } from '../google-login/login-mode';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { OnboardingTrialLine } from './components/trial-line';
 import { WelcomeReady } from './components/welcome-ready';
@@ -122,6 +123,7 @@ type OnboardingPhase = 'choose' | 'account' | 'welcome' | 'driver';
 export class OnboardingContainer implements OnInit {
   protected readonly svc = inject(OnboardingService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly layoutStore = inject(LayoutStore);
   private readonly apiErrors = inject(ApiErrorService);
@@ -140,10 +142,11 @@ export class OnboardingContainer implements OnInit {
   /** Visual novo: tela cheia, e o caminho da locadora conta 2 passos (conta e 1º carro). */
   protected readonly next = inject(UiNext).on;
 
-  /** Com a liberação, o primeiro acesso começa pela escolha; sem ela, direto no formulário. */
-  protected readonly phase = signal<OnboardingPhase>(
-    this.flags.independentDriver() ? 'choose' : 'account',
-  );
+  /**
+   * Com a liberação, o primeiro acesso começa pela escolha, ou já no cadastro do motorista para
+   * quem veio da página dele (`?perfil=motorista`); sem ela, direto no formulário.
+   */
+  protected readonly phase = signal<OnboardingPhase>(this.firstPhase());
 
   /** Position in the path: the form is step 1, the next screen announces step 2. */
   protected readonly journeyStep = computed(() => (this.phase() === 'account' ? 1 : 2));
@@ -277,6 +280,12 @@ export class OnboardingContainer implements OnInit {
         );
       },
     });
+  }
+
+  private firstPhase(): OnboardingPhase {
+    if (!this.flags.independentDriver()) return 'account';
+    const profile = this.route.snapshot.queryParamMap.get(SIGNUP_PROFILE_PARAM);
+    return profile === DRIVER_PROFILE ? 'driver' : 'choose';
   }
 
   protected onStepFormChange(data: Partial<OnboardingData>): void {

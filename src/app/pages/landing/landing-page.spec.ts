@@ -57,7 +57,7 @@ describe.each(PAGES)('página pública $path', (content) => {
     const shown = text();
     const texts = [
       content.banner.text,
-      ...content.week.flatMap((card) => [card.name, card.text]),
+      ...(content.week ?? []).flatMap((card) => [card.name, card.text]),
       ...content.blocks.flatMap((block) => [block.title, block.text]),
       ...content.questions.flatMap((question) => [question.title, question.answer]),
       content.closing,

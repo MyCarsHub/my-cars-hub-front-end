@@ -18,6 +18,10 @@
       "destination": "/administradora/index.html"
     },
     {
+      "source": "/motorista-dono",
+      "destination": "/motorista-dono/index.html"
+    },
+    {
       "source": "/politica-de-privacidade",
       "destination": "/politica-de-privacidade/index.html"
     },

@@ -32,16 +32,16 @@
   </div>
 
   <div class="login-body">
-    @if (signup()) {
-      <h1 data-login-mode="cadastro">Comece seus 14 dias grátis</h1>
+    @if (signup(); as words) {
+      <h1 data-login-mode="cadastro">{{ words.title }}</h1>
     } @else {
       <h1 data-login-mode="entrar">Entre na sua conta</h1>
     }
 
     @if (failure(); as message) {
       <p class="login-error" role="alert" data-login-error>{{ message }}</p>
-    } @else if (signup()) {
-      <p class="login-intro">Use sua conta Google, sem cartão. Depois você cadastra a empresa.</p>
+    } @else if (signup(); as words) {
+      <p class="login-intro">{{ words.intro }}</p>
     } @else {
       <p class="login-intro">Use a mesma conta Google do cadastro.</p>
     }

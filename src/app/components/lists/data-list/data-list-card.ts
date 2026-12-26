@@ -21,7 +21,7 @@ import type { DataListRowView } from './data-list-column';
         <div class="mr-3.5 shrink-0" data-row-picture>
           <ng-container
             [ngTemplateOutlet]="tpl"
-            [ngTemplateOutletContext]="{ $implicit: view().row }"
+            [ngTemplateOutletContext]="{ $implicit: view().row, card: true }"
           />
         </div>
       }
@@ -154,7 +154,7 @@ export class DataListCard {
   readonly view = input.required<DataListRowView>({ alias: 'dataListCard' });
   /** Draws one cell of any column (chip, custom template or text). */
   readonly cell = input.required<TemplateRef<unknown>>();
-  readonly picture = input<TemplateRef<{ $implicit: unknown }> | null>(null);
+  readonly picture = input<TemplateRef<{ $implicit: unknown; card?: boolean }> | null>(null);
   readonly menu = input<TemplateRef<{ $implicit: unknown; opened?: boolean }> | null>(null);
 
   /** A row that opens and has no kebab ends in an arrow. */

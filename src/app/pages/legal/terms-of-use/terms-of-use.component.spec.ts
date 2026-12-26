@@ -6,6 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 import { TermsOfUseComponent } from './terms-of-use.component';
 
+/** Os únicos preços do documento: a mensalidade e a consulta extra do motorista com carro próprio. */
+const DRIVER_PRICES = ['R$ 24,90', 'R$ 5,36'];
+
+const prices = (text: string): string[] => text.match(/R\$ ?[\d.,]*\d/g) ?? [];
+
 /**
  * Dois canais de aviso, de propósito diferentes: mudança material dos termos vale para todos
  * e pode ser anunciada por e-mail OU vídeo no Instagram; suspensão de conta é aviso
@@ -53,7 +58,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-18');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-26');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -74,7 +79,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     const text = await visit('pt');
     expect(text).toContain('Ela é paga por veículo');
     expect(text).toContain('não incluso no teste');
-    expect(text).toContain('Não há consulta grátis');
+    expect(text).toContain('Para a locadora, não há consulta grátis');
     expect(text).not.toContain('Todos os planos incluem a busca automática de multas');
     expect(text).toContain('custo das fontes que responderam mais uma margem');
     expect(text).toContain('Quem contrata a busca pela primeira vez vê o preço no app antes de contratar');
@@ -85,8 +90,8 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).not.toContain('Uma mudança de preço vale a partir do mês seguinte');
     expect(text).toContain('o que já foi cobrado não muda');
     expect(text).toContain('fatura da assinatura do MyCarsHub');
-    // Sem preço no texto e sem o nome do provedor: os dois ficam no app e na Política.
-    expect(text).not.toContain('R$');
+    // Preço só no plano do motorista; o nome do provedor fica na Política.
+    expect(prices(text)).toEqual(DRIVER_PRICES);
     expect(text).not.toContain('Direct Data');
   });
 
@@ -111,7 +116,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
       'Uma mudança de preço vale a partir do dia 1º do primeiro mês que começa pelo menos 30 dias depois da mudança.',
     );
     expect(text).toContain(
-      'Quem já usa a busca de multas recebe aviso no sino do app e por e-mail, e é avisado também se uma mudança anunciada for cancelada.',
+      'A locadora que já usa a busca recebe aviso no sino do app e por e-mail, e é avisado também se uma mudança anunciada for cancelada.',
     );
     expect(text).toContain(
       'Para quem já paga pelo serviço, uma mudança de preço segue o aviso de 30 dias acima',
@@ -125,7 +130,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
       'A price change applies from the 1st of the first month that starts at least 30 days after the change.',
     );
     expect(text).toContain(
-      'Customers already using the traffic-fine lookup are notified by the in-app bell and by email, and are also notified if an announced change is cancelled.',
+      'Rental companies already using the lookup are notified by the in-app bell and by email, and are also notified if an announced change is cancelled.',
     );
     expect(text).toContain(
       'For customers already paying for the service, a price change follows the 30-day notice above',
@@ -136,7 +141,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
 
   it('EN: the same fines, owner and notice clauses', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-18');
+    expect(text).toContain('Last updated: 2026-12-26');
     expect(text).toContain('It is paid per vehicle');
     expect(text).toContain('not included in the trial');
     expect(text).toContain('the cost of the sources that answered plus a margin');
@@ -144,11 +149,53 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('it comes on a separate invoice');
     expect(text).toContain('not in the trial, on annual plans or with an overdue invoice');
     expect(text).toContain('MyCarsHub subscription invoice');
-    expect(text).not.toContain('R$');
+    expect(prices(text)).toEqual(DRIVER_PRICES);
     expect(text).not.toContain('Direct Data');
     expect(text).toContain('had the car on the infraction date');
     expect(text).toContain('A payout in MyCarsHub is only a record');
     expect(text).toContain("the owner's name and the masked Pix key, without the CPF");
     expect(text).toContain('the dates of the ongoing rental');
+  });
+
+  it('PT: plano do motorista com carro próprio, só com o que o sistema faz', async () => {
+    const text = await visit('pt');
+    for (const rule of [
+      'R$ 24,90 por mês, no cartão, pelo Stripe.',
+      'São 7 dias, sem cartão, uma única vez por CPF.',
+      'não inclui a busca de multas',
+      'Quem assina tem 1 consulta grátis por mês. Cada consulta a mais no mesmo mês custa R$ 5,36 e vem na próxima fatura do plano.',
+      'a consulta só roda depois que você confirma',
+      'a resposta de que o carro não foi encontrado conta como consulta: gasta a grátis ou é cobrada.',
+      'Sem o plano, você vê o histórico deste mês e dos 3 anteriores. O que é mais antigo continua guardado, mas não aparece.',
+      'O plano abre o histórico completo, sem limite de meses, e o teste grátis também.',
+      'Nada é apagado: o histórico mais antigo só deixa de aparecer, até você assinar de novo.',
+      'O plano vale até o fim do mês já pago e não renova.',
+      'ele acaba na hora e a fatura em aberto da mensalidade é anulada',
+      'o seu endereço, que vai na nota fiscal do plano',
+      'você declara que ele é seu',
+      'um código calculado a partir do seu CPF, mesmo depois que a conta é excluída',
+    ]) {
+      expect(text).toContain(rule);
+    }
+  });
+
+  it('EN: the same rules for the plan of drivers with their own car', async () => {
+    const text = await visit('en');
+    for (const rule of [
+      'R$ 24,90 a month, by card, through Stripe.',
+      '7 days, with no card, only once per CPF.',
+      'does not include the traffic-fine lookup',
+      'Subscribers get 1 free lookup a month. Each further lookup in the same month costs R$ 5,36 and comes on the next plan invoice.',
+      'An answer that the car was not found does count as a lookup: it uses the free one or is billed.',
+      'Without the plan, you see the history of this month and the 3 before it. Anything older is kept, but not shown.',
+      'The plan opens the full history, with no limit of months, and so does the free trial.',
+      'Nothing is deleted: the older history only stops being shown, until you subscribe again.',
+      'it ends right away and the open monthly invoice is voided',
+      'your address, which goes on the plan\'s service invoice',
+      'you declare that it is yours',
+      'a code computed from your CPF, even after the account is deleted',
+    ]) {
+      expect(text).toContain(rule);
+    }
   });
 });

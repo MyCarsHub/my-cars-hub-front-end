@@ -5,7 +5,9 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { LoginService } from '../../services/loginService';
+import { DRIVER_LANDING_OPEN } from '../landing/driver-landing-open';
 import { GoogleLogin } from './google-login';
+import { DRIVER_SIGNUP_OPEN } from './login-mode';
 
 describe('GoogleLogin', () => {
   let component: GoogleLogin;
@@ -186,10 +188,11 @@ describe('GoogleLogin', () => {
 describe('GoogleLogin — modos cadastro e entrar', () => {
   let harness: RouterTestingHarness;
 
-  async function open(url: string): Promise<HTMLElement> {
+  async function open(url: string, driverOpen = true): Promise<HTMLElement> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        { provide: DRIVER_SIGNUP_OPEN, useValue: driverOpen },
         { provide: LoginService, useValue: { loginWithGoogle: vi.fn() } },
         provideRouter([{ path: 'login', component: GoogleLogin }]),
       ],
@@ -285,5 +288,81 @@ describe('GoogleLogin — modos cadastro e entrar', () => {
   it('sem erro, não há aviso', async () => {
     const el = await open('/login');
     expect(el.querySelector('[data-login-error]')).toBeNull();
+  });
+
+  describe('o motorista com carro próprio (`perfil=motorista`)', () => {
+    const DRIVER = '/login?modo=cadastro&perfil=motorista';
+    const chosen = () => sessionStorage.getItem('mch:signup-profile');
+    const google = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('button.login-google')!.click();
+
+    afterEach(() => sessionStorage.clear());
+
+    it('lê as palavras dele: 7 dias, sem cartão, e o preço do plano', async () => {
+      const el = await open(DRIVER);
+      expect(text(el, 'h1')).toBe('Comece seus 7 dias grátis');
+      expect(text(el, '.login-intro')).toBe(
+        'Use sua conta Google, sem cartão. Depois, o plano é R$ 24,90 por mês.',
+      );
+      expect(el.textContent).not.toMatch(/14 dias|empresa/);
+    });
+
+    it('um perfil que não é nosso é ignorado e não aparece na tela', async () => {
+      const el = await open('/login?modo=cadastro&perfil=ligue-para-ca');
+      expect(text(el, 'h1')).toBe('Comece seus 14 dias grátis');
+      expect(el.textContent).not.toContain('ligue');
+      google(el);
+      expect(chosen()).toBeNull();
+    });
+
+    it('sem o cadastro, é o entrar de sempre', async () => {
+      const el = await open('/login?perfil=motorista');
+      expect(text(el, 'h1')).toBe('Entre na sua conta');
+      google(el);
+      expect(chosen()).toBeNull();
+    });
+
+    it('guarda a escolha ao ir para o Google; outro cadastro na mesma aba a apaga', async () => {
+      google(await open(DRIVER));
+      expect(chosen()).toBe('motorista');
+      google(await open('/login?modo=cadastro'));
+      expect(chosen()).toBeNull();
+    });
+
+    it('desistiu no Google: volta com a escolha dele, e tentar de novo a leva outra vez', async () => {
+      google(await open(DRIVER));
+      const el = await open('/login?erro=google');
+      expect(text(el, 'h1')).toBe('Comece seus 7 dias grátis');
+      expect(text(el, '[data-login-error]')).toContain('Não foi possível entrar com o Google');
+      google(el);
+      expect(chosen()).toBe('motorista');
+    });
+
+    it('a escolha guardada só vale na volta do Google, nunca no entrar de sempre', async () => {
+      google(await open(DRIVER));
+      expect(text(await open('/login'), 'h1')).toBe('Entre na sua conta');
+      expect(text(await open('/login?erro=convite'), 'h1')).toBe('Entre na sua conta');
+      sessionStorage.clear();
+      expect(text(await open('/login?erro=google'), 'h1')).toBe('Entre na sua conta');
+    });
+
+    it('com a venda fechada, o perfil é ignorado: ninguém lê 7 dias nem leva a escolha', async () => {
+      const el = await open(DRIVER, false);
+      expect(text(el, 'h1')).toBe('Comece seus 14 dias grátis');
+      expect(el.textContent).not.toMatch(/7 dias|24,90/);
+      google(el);
+      expect(chosen()).toBeNull();
+
+      sessionStorage.setItem('mch:signup-profile', 'motorista');
+      const back = await open('/login?erro=google', false);
+      expect(text(back, 'h1')).toBe('Entre na sua conta');
+      google(back);
+      expect(chosen()).toBeNull();
+    });
+
+    it('quem abre e fecha é a chave da página dele', () => {
+      TestBed.resetTestingModule();
+      expect(TestBed.inject(DRIVER_SIGNUP_OPEN)).toBe(DRIVER_LANDING_OPEN);
+    });
   });
 });
