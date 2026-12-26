@@ -28,6 +28,7 @@ import { InsurancesList } from './insurances/insurances-list';
 import { IpvaFleet } from './ipva/ipva-fleet';
 import { MaintenanceDetail } from './maintenances/maintenance-detail';
 import { MaintenancesList } from './maintenances/maintenances-list';
+import { NotesPage } from './notes/notes-page';
 import { OwnerDetail } from './owners/owner-detail';
 import { OwnersList } from './owners/owners-list';
 import { PayoutPeriods } from './owners/payouts/payout-periods';
@@ -71,6 +72,7 @@ export const SCREENS = {
   '/proprietarios/repasses': PayoutPeriods,
   '/proprietarios/o1/repasse': OwnerStatement,
   '/notas-do-aluguel': RentalInvoices,
+  '/anotacoes': NotesPage,
 } as const satisfies Record<string, Type<unknown>>;
 
 export type Screen = keyof typeof SCREENS;

@@ -30,7 +30,7 @@
       </select></label>
       <div listSummary class="space-y-stack max-sm:space-y-4">
         <app-list-kpis ariaLabel="Resumo das vistorias" [cards]="cards()" [loading]="totals.loading()" />
-        @if (setsUp) {
+        @if (setsUp()) {
           <app-inspection-schedules-block class="block" [vehicleOptions]="carOptions()" />
         }
       </div>

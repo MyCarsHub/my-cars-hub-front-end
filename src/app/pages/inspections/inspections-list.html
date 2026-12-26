@@ -76,7 +76,7 @@
         }
       </section>
 
-      @if (setsUp) { <app-inspection-schedules-block [vehicleOptions]="vehicleOptions()" class="block" /> }
+      @if (setsUp()) { <app-inspection-schedules-block [vehicleOptions]="vehicleOptions()" class="block" /> }
     }
 
     <app-page-card title="Lista">

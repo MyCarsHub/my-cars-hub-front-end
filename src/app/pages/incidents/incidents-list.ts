@@ -130,8 +130,8 @@ export class IncidentsList implements OnInit {
   protected readonly insuranceOptions = INCIDENT_INSURANCE_FILTER_OPTIONS;
   protected readonly can = incidentRights();
   /** Who does not see Gastos has no order by cost: it would tell which incident cost more. */
-  protected readonly sortOptions = INCIDENT_SORT_OPTIONS.filter(
-    (o) => this.can.seesValues() || !o.value.includes('cost'),
+  protected readonly sortOptions = computed(() =>
+    INCIDENT_SORT_OPTIONS.filter((o) => this.can.seesValues() || !o.value.includes('cost')),
   );
 
   protected readonly insuranceDimensionLabel = INSURANCE_DIMENSION_LABEL;
@@ -224,7 +224,7 @@ export class IncidentsList implements OnInit {
       );
       if (isDay(url.text('de'))) this.from.set(url.text('de'));
       if (isDay(url.text('ate'))) this.to.set(url.text('ate'));
-      this.sort.set(url.oneOf('ordem', this.sortOptions.map((o) => o.value), DEFAULT_SORT));
+      this.sort.set(url.oneOf('ordem', this.sortOptions().map((o) => o.value), DEFAULT_SORT));
     },
     filters: () => ({
       [VEHICLE_QUERY_PARAM]: this.vehicleIdPrefilter() ? '' : this.vehicleFilter(),

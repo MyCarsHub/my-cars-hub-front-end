@@ -1,5 +1,7 @@
 import { afterEach, beforeEach } from 'vitest';
 
+import { markAccessChanged } from './staff-access-session';
+
 /** Tokens and permission sets for specs. The sets are examples of what a person may have. */
 
 const encode = (payload: Record<string, unknown>): string =>
@@ -85,6 +87,7 @@ export const staffToken = (companyId = STAFF_COMPANY): string =>
 /** Puts the owner of a company in the session. */
 export function signInOwner(): void {
   sessionStorage.setItem('token', jwt({ sub: 'user-1', role: 'OWNER', companyId: 'c1' }));
+  markAccessChanged();
 }
 
 /** Every test of the spec runs as the owner of a company, unless it signs in someone else. */
@@ -104,4 +107,5 @@ export function signInStaff(
   } else {
     sessionStorage.removeItem('staffAccess');
   }
+  markAccessChanged();
 }

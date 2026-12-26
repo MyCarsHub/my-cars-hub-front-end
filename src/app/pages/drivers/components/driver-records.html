@@ -215,7 +215,7 @@
           <th class="py-2 pr-4 font-medium">E-mail</th>
           <th class="py-2 pr-4 font-medium">Telefone</th>
           <th class="py-2 pr-4 font-medium">Vencimento</th>
-          <th class="py-2 pr-4 font-medium text-right">Ações</th>
+          @if (can.change()) { <th class="py-2 pr-4 font-medium text-right">Ações</th> }
         </tr>
       </thead>
       <tbody>
@@ -245,8 +245,8 @@
               [class.text-rose-600]="isExpiringSoon(driver.licenseExpiry)" [class.dark:text-rose-300]="isExpiringSoon(driver.licenseExpiry)">
               {{ formatDate(driver.licenseExpiry) }}
             </td>
+            @if (can.change()) {
             <td class="py-3 pr-4">
-              @if (can.change()) {
               <div class="flex items-center justify-end gap-1">
                 <app-actions-menu label="Ações do motorista" [menuWidth]="208">
                   <a
@@ -282,8 +282,8 @@
                   }
                 </app-actions-menu>
               </div>
-              }
             </td>
+            }
           </tr>
         }
       </tbody>

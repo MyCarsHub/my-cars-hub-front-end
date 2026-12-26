@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { RouterLink } from '@angular/router';
 
 import { NoteLinksService } from '../../services/note-links.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { NOTE_KIND_LABEL, NOTE_LINK_ROUTE, NoteDto, NoteLinkType, isHigh, isResolved } from '../../types/note.types';
 import { formatDayMonth, formatTime, parseServerTime } from '../../utils/server-time';
@@ -137,7 +138,7 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
           <span class="truncate tabular-nums" data-note-day>{{ footer() }}</span>
         </span>
         <span class="flex shrink-0 items-center gap-1">
-          @if (!archived()) {
+          @if (can.change() && !archived()) {
             <app-note-card-menu [note]="note()" [steps]="steps()" (picked)="action.emit($event)" />
           }
           @if (roundAction(); as r) {
@@ -159,7 +160,7 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
         </span>
       </div>
 
-      @if (archived()) {
+      @if (can.change() && archived()) {
         <button
           type="button"
           class="press relative z-10 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold
@@ -227,6 +228,7 @@ export class NoteCard {
   private readonly links = inject(NoteLinksService);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('NOTES');
 
   readonly note = input.required<NoteDto>();
   /** `yyyy-MM-dd` de hoje no fuso do negócio. */
@@ -282,7 +284,7 @@ export class NoteCard {
   /** Aberta: "Concluir". Feita: só o menu (Reabrir, Arquivar). Arquivada: o botão "Desarquivar" embaixo. */
   protected readonly roundAction = computed<{ action: NoteMenuAction; label: string; icon: string } | null>(() => {
     const t = this.note().title;
-    if (this.archived() || this.done()) return null;
+    if (!this.can.change() || this.archived() || this.done()) return null;
     return { action: 'resolve', label: `Concluir: ${t}`, icon: ACTION_ICON.check };
   });
   protected readonly link = computed(() => {

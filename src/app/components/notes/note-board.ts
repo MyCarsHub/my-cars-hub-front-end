@@ -11,6 +11,7 @@ import {
 
 import { NgTemplateOutlet } from '@angular/common';
 
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { NoteDto } from '../../types/note.types';
 import { Icon } from '../core/icon/icon';
@@ -120,9 +121,9 @@ const FLAG = 'M5 21V4M5 4h11l-2 4 2 4H5';
         class="note-enter mb-3 break-inside-avoid"
         [style.--i]="i"
         [noteId]="note.id"
-        [enabled]="!archived()"
+        [enabled]="can.change() && !archived()"
         [canResolve]="note.status === 'OPEN'"
-        [canDrag]="note.status === 'OPEN' && !archived()"
+        [canDrag]="can.change() && note.status === 'OPEN' && !archived()"
         [class.drop-before]="isOver(note.id, 'before')"
         [class.drop-after]="isOver(note.id, 'after')"
         (swipeResolve)="action.emit({ note, action: 'resolve' })"
@@ -191,6 +192,8 @@ export class NoteBoard {
   readonly create = output<void>();
 
   protected readonly next = inject(UiNext).on;
+  /** Quem só lê abre o cartão; gestos, menu e "Nova anotação" são de quem muda. */
+  protected readonly can = recordRights('NOTES');
   protected readonly flag = FLAG;
   protected readonly still: NoteSteps = { up: false, down: false };
   readonly dragging = signal<NoteDto | null>(null);
@@ -207,7 +210,9 @@ export class NoteBoard {
   protected readonly open = computed(() =>
     this.done().length ? this.rest().filter((n) => n.status !== 'DONE') : this.rest(),
   );
-  protected readonly showTile = computed(() => this.next() && !this.archived() && this.notes().length > 0);
+  protected readonly showTile = computed(
+    () => this.next() && this.can.change() && !this.archived() && this.notes().length > 0,
+  );
   /** Onde cada cartão ainda sobe ou desce no grupo (o "Mover" do menu). */
   protected readonly steps = computed(() => {
     const list = this.notes();

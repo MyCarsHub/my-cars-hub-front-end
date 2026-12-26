@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -66,6 +67,7 @@ function needsYear(start: string, end: string, days: number): boolean {
     DataListActions,
     DataListCell,
     DataListLeading,
+    NgTemplateOutlet,
     RentalRowActions,
     RouterLink,
     StatusChip,
@@ -101,6 +103,15 @@ export class RentalRecords {
   private readonly access = inject(AccessService);
   protected readonly canChange = computed(
     () => !this.readOnly() && this.access.canChange('RENTALS'),
+  );
+
+  /** The column of today's table. The driver keeps it: it says who waits for the payment. */
+  protected readonly showsActions = computed(
+    () =>
+      this.readOnly() ||
+      this.canChange() ||
+      this.access.meets(ACTION_ACCESS.rentalDelete) ||
+      this.access.meets(ACTION_ACCESS.rentalCancel),
   );
 
   protected readonly noun = ['aluguel', 'aluguéis'] as const;

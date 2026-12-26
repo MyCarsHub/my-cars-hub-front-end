@@ -5,6 +5,7 @@ import { STAFF_SETS } from '../services/staff-access.testing';
 import { PERMISSION_AREAS } from '../services/staff-permissions';
 import { LOOKS } from '../services/ui-next.testing';
 import { SCREENS, Screen, openScreen } from './team-screens.testing';
+import { RENTAL_ROW } from './team-server.testing';
 
 /**
  * Every screen, opened by a person of the team against a server that refuses and hides like the real
@@ -53,15 +54,15 @@ const WRITES = new RegExp(
     'Marcar|Desmarcar|Concluir|Cancelar|Renovar|Renegociar|Gerar|Sincronizar|Decidir|Cobrar|' +
     'Recorrer|Suspender|Reativar|Convidar|Aprovar|Recusar|Vender|Iniciar|Mudar|Apagar|Quitar|' +
     'Informar|Buscar|Completar|Criar|Acionar|Em reparo|Perda total|Conferir inventário|Desligar|' +
-    'Limite do)' +
+    'Limite do|Priorizar|Reabrir|Arquivar|Desarquivar)' +
     '|/(novo|editar)(\\?|$)',
 );
 
 /** Words of a tab that also name a write. */
 const TAB = /^(Em reparo|Perda total|Aprovar) \d+$/;
 
-/** Reads, in the words of a write: a payment link, what the search found, a step that only opens. */
-const READS = [/^Pagar /, /^Ver /, /^Iniciar locação Ativo /];
+/** Reads, in the words of a write: a payment link, a search in the list, a step that only opens. */
+const READS = [/^Buscar anotações$/, /^Pagar /, /^Ver /, /^Iniciar locação Ativo /];
 
 const writes = (screen: { actions: readonly string[]; menus: readonly (readonly string[])[] }) =>
   [...screen.actions, ...screen.menus.flat()].filter(
@@ -94,6 +95,16 @@ describe.each(LOOKS)('a person of the team, $look', ({ next }) => {
     expect([...page.actions, ...page.menus.flat()].filter((it) => separate.test(it))).toEqual([]);
   });
 
+  it.each(all)('%s: no column of actions without an action in it', async (screen) => {
+    const { el } = await openScreen(screen, VIEWER, { newLook: next });
+    for (const table of el.querySelectorAll('table')) {
+      if (table.querySelector('app-actions-menu, td button, td a')) continue;
+      expect([...table.querySelectorAll('th')].map((th) => th.textContent?.trim())).not.toContain('Ações');
+      const cells = [...table.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td').length);
+      for (const many of cells) expect(many).toBe(table.querySelectorAll('thead th').length);
+    }
+  });
+
   it.each(OPEN_WITHOUT_MONEY)('%s: a hidden area leaves nothing behind', async (screen) => {
     const page = await openScreen(screen, NO_MONEY, { newLook: next });
     expect(page.refused).toEqual([]);
@@ -101,6 +112,19 @@ describe.each(LOOKS)('a person of the team, $look', ({ next }) => {
     // The amount of a fine belongs to the fine.
     expect(page.money.filter((amount) => !amount.includes('130,16'))).toEqual([]);
     expect(page.text).not.toMatch(/undefined|NaN/);
+  });
+});
+
+describe('rentals of today, without the column of actions', () => {
+  it.each([
+    ['who sees the charges reads who waits for the payment', VIEWER, 'Aguardando pagamento'],
+    ['who does not see them reads nothing about it', NO_MONEY, ''],
+  ])('%s', async (_, person, words) => {
+    const waiting = { ...RENTAL_ROW, status: 'RESERVED', automaticCharge: true };
+    const change = { '/rentals': { content: [waiting] } };
+    const { el } = await openScreen('/alugueis', person, { newLook: false, change });
+    const last = el.querySelector('tbody tr td:last-child');
+    expect(last?.querySelector('[role=status]')?.textContent?.trim() ?? '').toBe(words);
   });
 });
 

@@ -87,7 +87,8 @@ export class CompanyInspections implements OnInit {
   private readonly today = todayInBusinessTz();
   protected readonly can = recordRights('INSPECTIONS');
   /** The schedule of the fleet is a setting of the company: the team never reads it. */
-  protected readonly setsUp = inject(AccessService).admits(ROUTE_ACCESS.settings);
+  private readonly access = inject(AccessService);
+  protected readonly setsUp = computed(() => this.access.admits(ROUTE_ACCESS.settings));
 
   protected readonly kinds = KINDS.map((value) => ({ value, label: INSPECTION_KIND_LABELS[value] }));
   protected readonly oldest = OLDEST;

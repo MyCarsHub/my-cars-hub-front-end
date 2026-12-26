@@ -1,4 +1,4 @@
-import { Signal, effect, inject } from '@angular/core';
+import { Signal, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -41,7 +41,7 @@ export function followAccess(menuOpen: Signal<boolean>): () => void {
       look();
     });
   effect(() => {
-    if (menuOpen()) look();
+    if (menuOpen()) untracked(look);
   });
   return look;
 }

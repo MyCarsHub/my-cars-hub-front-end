@@ -52,7 +52,7 @@ import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from '.
       <p class="text-sm text-fg-muted mt-2">O gasto entra na próxima fatura da assinatura.</p>
 
       <div class="-mx-5 lg:-mx-6 mt-2">
-        @if (!team) {
+        @if (!team()) {
         <a appListRow routerLink="/billing" data-usage-billing>
           <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>
           <span class="t">
@@ -93,7 +93,8 @@ export class FineLookupUsageSheet {
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
   /** A Assinatura não abre para a equipe. */
-  protected readonly team = inject(AccessService).isTeam();
+  private readonly access = inject(AccessService);
+  protected readonly team = computed(() => this.access.isTeam());
 
   protected readonly title = computed(() => `Buscas de ${monthName(this.usage().month)}`);
   protected readonly spent = computed(() => brlFromCents(this.usage().manualSpentCents));

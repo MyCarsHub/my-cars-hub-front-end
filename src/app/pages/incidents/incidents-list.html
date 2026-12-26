@@ -43,7 +43,7 @@
         <input listFilterSelect type="date" [value]="to()" (change)="to.set($any($event.target).value); onFilterChange()" />
       </label>
       <label listFilters>Ordenar por <select listFilterSelect="sort" (change)="sort.set($any($event.target).value); onFilterChange()">
-        @for (opt of sortOptions; track opt.value) {
+        @for (opt of sortOptions(); track opt.value) {
           <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
         }
       </select></label>
@@ -198,7 +198,7 @@
             class="w-full px-3 py-2.5 text-sm border border-edge-field rounded-xl bg-surface
                    focus:outline-none focus:ring-2 focus:ring-primary-400"
           >
-            @for (opt of sortOptions; track opt.value) {
+            @for (opt of sortOptions(); track opt.value) {
               <option [value]="opt.value">{{ opt.label }}</option>
             }
           </select>

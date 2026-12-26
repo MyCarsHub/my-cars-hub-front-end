@@ -1,5 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 
+import { noteFixture } from '../components/notes/notes.testing';
+import { todayInBusinessTz } from '../utils/business-clock';
 import type { PermissionSet } from '../services/staff-access.testing';
 import { AccessNeed, both, change, satisfies, see } from '../services/staff-permissions';
 
@@ -11,6 +13,9 @@ import { AccessNeed, both, change, satisfies, see } from '../services/staff-perm
 
 const DAY = '2026-12-26';
 const NOW = '2026-12-01T10:00:00Z';
+
+const NOTE = noteFixture({ dueDate: todayInBusinessTz() });
+const ARCHIVABLE = noteFixture({ id: 'n2', title: 'Ligar para a oficina', status: 'DONE', dueDate: NOTE.dueDate });
 
 const paged = (row: unknown) => ({
   content: row ? [row] : [],
@@ -123,7 +128,7 @@ const RENTAL = {
   notes: null,
 };
 
-const RENTAL_ROW = {
+export const RENTAL_ROW = {
   id: 'r1',
   vehicleId: 'v1',
   driverId: 'd1',
@@ -916,6 +921,8 @@ const READS: readonly Answer[] = [
   ],
   [/^\/owners/, see('PAYOUTS'), () => []],
   [/^\/owner-reimbursements/, see('PAYOUTS'), () => [REIMBURSEMENT]],
+  [/^\/notes\/calendar/, see('NOTES'), () => []],
+  [/^\/notes$/, see('NOTES'), () => ({ ...paged(NOTE), content: [NOTE, ARCHIVABLE] })],
   [/^\/notes/, see('NOTES'), () => paged(null)],
 ];
 

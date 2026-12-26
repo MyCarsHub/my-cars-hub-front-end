@@ -55,7 +55,7 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
             [disabled]="saving()" [value]="resultDate()" (valueChange)="resultDate.set($event)" />
         } @else {
         <div class="flex flex-col gap-2" role="radiogroup" aria-label="Resposta do órgão" data-result-options>
-          @for (opt of options; track opt.value) {
+          @for (opt of options(); track opt.value) {
             <button
               type="button"
               role="radio"
@@ -135,10 +135,12 @@ export class FineAppealResultSheet {
   private readonly sheet = viewChild(BottomSheet);
   /** Deferido tira a despesa da multa: o servidor pede quem pode mexer em gastos. */
   private readonly expenses = recordRights('EXPENSES');
-  protected readonly options = OPTIONS.map((o) =>
-    o.value === 'ACCEPTED' && !this.expenses.change()
-      ? { ...o, blocked: true, detail: 'Quem pode mexer em gastos registra essa resposta.' }
-      : { ...o, blocked: false },
+  protected readonly options = computed(() =>
+    OPTIONS.map((o) =>
+      o.value === 'ACCEPTED' && !this.expenses.change()
+        ? { ...o, blocked: true, detail: 'Quem pode mexer em gastos registra essa resposta.' }
+        : { ...o, blocked: false },
+    ),
   );
   protected readonly field = APPEAL_FIELD_CLASS;
   protected readonly today = todayInBusinessTz();
@@ -150,7 +152,7 @@ export class FineAppealResultSheet {
 
   /** As mesmas opções, no formato da peça compartilhada. */
   protected readonly choices = computed(() =>
-    this.options.map((o) => ({
+    this.options().map((o) => ({
       value: o.value,
       label: o.label,
       hint: o.detail,

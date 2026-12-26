@@ -101,7 +101,8 @@ export class InspectionsList implements OnInit {
   /** O MOTORISTA, lido do TOKEN: decide o que NAO e carregado (`/v1/vehicles` e 403 para ele). */
   protected readonly isDriver = this.session.getCompanyRoleFromToken() === 'DRIVER';
   protected readonly can = recordRights('INSPECTIONS');
-  protected readonly setsUp = inject(AccessService).admits(ROUTE_ACCESS.settings);
+  private readonly access = inject(AccessService);
+  protected readonly setsUp = computed(() => this.access.admits(ROUTE_ACCESS.settings));
 
   /** New look: the company has its own component; a request of today still on its way is dropped. */
   private readonly ui = inject(UiNext);
