@@ -37,7 +37,7 @@ export interface ChargeRow {
 export interface ChargeTotal {
   /** O `totalCents` do servidor em reais, "A confirmar", ou nulo quando não há próxima cobrança. */
   amount: string | null;
-  /** "Próxima cobrança · 10/01/2027" ou "Sem próxima cobrança · termina em 10/01/2027". */
+  /** "Próxima cobrança · 10/01/2027" ou "O plano não renova · termina em 10/01/2027". */
   label: string;
   /** O Stripe não soube dizer o total: a tela não arrisca um número. */
   pending: boolean;
@@ -233,7 +233,8 @@ export function totalPending(sum: BillingSummary | null): boolean {
 /**
  * A linha de total do card, por estado (nulo = sem linha):
  * - devendo (PAST_DUE/BLOCKED): sem linha, o topo já mostra o valor "em aberto";
- * - cancelando, ou o servidor diz NO_NEXT_CHARGE: "Sem próxima cobrança · termina em …";
+ * - cancelando: "O plano não renova · termina em …" (uma busca já feita ainda pode ser cobrada);
+ * - o servidor diz NO_NEXT_CHARGE sem cancelamento: "Sem próxima cobrança · termina em …";
  * - total do servidor: o número;
  * - total nulo com extra (ou PREVIEW_FAILED): "A confirmar";
  * - em dia, total nulo, sem extra: o preço do plano, o mesmo número do topo.
@@ -247,7 +248,8 @@ export function chargeTotal(sum: BillingSummary | null): ChargeTotal | null {
     sum.cancelAtPeriodEnd ||
     (detail.totalCents == null && detail.totalReason === 'NO_NEXT_CHARGE')
   ) {
-    const label = at ? `Sem próxima cobrança · termina em ${at}` : 'Sem próxima cobrança';
+    const what = sum.cancelAtPeriodEnd ? 'O plano não renova' : 'Sem próxima cobrança';
+    const label = at ? `${what} · termina em ${at}` : what;
     return { amount: null, label, pending: false };
   }
   const label = at ? `Próxima cobrança · ${at}` : 'Próxima cobrança';

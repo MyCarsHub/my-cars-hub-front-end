@@ -424,6 +424,13 @@ describe('Billing: visual novo', () => {
       expect(text('billing-account')).toContain('Dados de cobrança');
       click('row-cancel');
       expect(el.ownerDocument.querySelector('[data-testid="cancel-confirm"]')).not.toBeNull();
+      const sheet = squash(
+        el.ownerDocument.querySelector('[data-testid="bottom-sheet"]')?.textContent,
+      );
+      expect(sheet).toContain(
+        'O plano não renova. Buscas de multas já feitas ainda podem ser cobradas.',
+      );
+      expect(sheet).not.toMatch(/sem novas cobranças/i);
       expect(api['cancel']).not.toHaveBeenCalled();
     });
 
@@ -559,6 +566,9 @@ describe('Billing: visual novo', () => {
     const { text, q, click } = render(ending(), { cancelAtPeriodEnd: true });
     expect(text('stage-title')).toBe('Termina em 10/01.');
     expect(text('billing-chip')).toBe('Acesso até10/01/2027');
+    expect(text('stage-text')).toBe(
+      'O plano não renova. Buscas de multas já feitas ainda podem ser cobradas. Seus dados ficam guardados.',
+    );
     expect(q('fact-charge')).toBeNull();
     expect(q('fact-fines')).toBeNull();
     expect(q('row-cancel')).toBeNull();
@@ -606,6 +616,9 @@ describe('Billing: visual novo', () => {
       expect(
         el.ownerDocument.querySelector('app-bottom-sheet [data-testid="billing-plans"]'),
       ).not.toBeNull();
+      expect(squash(el.ownerDocument.querySelector('app-bottom-sheet')?.textContent)).toContain(
+        'Você usa 12 de 25 carros do Pro.',
+      );
       expect(render(summary()).q('row-plan')).toBeNull();
     });
 
@@ -787,9 +800,15 @@ describe('Billing: visual novo', () => {
 
     it('o aviso de leitura não fala de cobrança e some enquanto o pagamento é aguardado', () => {
       api['loadSubscription'].mockImplementation(fails);
-      const { text, q, fixture } = render(summary(), null);
+      const { text, q, fixture, click } = render(summary(), null);
       expect(text('plan-data-retry')).toContain('Não conseguimos ler sua assinatura agora');
       expect(text('plan-data-retry')).not.toContain('cobrado');
+      // A mesma caixa dos planos que falharam, dentro da seção dos planos.
+      expect(q('billing-plans')?.contains(q('plan-data-retry'))).toBe(true);
+      expect(q('plan-data-retry')?.classList.contains('failed')).toBe(true);
+      const reads = api['loadSubscription'].mock.calls.length;
+      click('plan-data-retry-button');
+      expect(api['loadSubscription'].mock.calls.length).toBeGreaterThan(reads);
       (
         fixture.componentInstance as unknown as { awaitingPayment: { set(v: boolean): void } }
       ).awaitingPayment.set(true);
@@ -870,6 +889,21 @@ describe('Billing: visual novo', () => {
       );
       expect(view.q('hero-reactivate')).toBeNull();
       expectBlocked(view, ['STARTER', 'SCALE']);
+      expect(view.text('stage-title')).toBe('Tudo em dia.');
+      expect(view.text('stage-text')).toBe('Em 10/01 você passa para o Scale parceiro.');
+      const top = view.text('billing-hero');
+      expect(top).not.toContain('Acesso até');
+      expect(top).not.toContain('Termina');
+      expect(top).not.toContain('dados ficam guardados');
+    });
+
+    it('todos os planos pagos desligados: o desconto do anual não aparece', () => {
+      const saves = 'No anual, você economiza';
+      expect(note(render(summary()))).toContain(saves);
+      api['loadSubscription'].mockReturnValue(throwError(() => new Error('x')));
+      const view = render(summary(), null);
+      expectBlocked(view, ['STARTER', 'PRO', 'SCALE']);
+      expect(view.text('billing-plans')).not.toContain(saves);
     });
 
     it('encerrada com o fim que estava marcado: já não trava, os planos ficam livres', () => {

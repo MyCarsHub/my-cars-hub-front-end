@@ -111,6 +111,7 @@ import {
   upgradeErrorMessage,
 } from './plan-change-copy';
 import { PlanCta, PlanIntent, changeCta } from './plan-cta';
+import { LOOKUPS_STILL_BILLED, NOT_RENEWING } from './renewal-copy';
 
 /** `visibilitychange` + `focus` fire together; don't double-fetch. */
 const REVALIDATE_THROTTLE_MS = 2000;
@@ -901,7 +902,7 @@ export class Billing implements OnInit, OnDestroy {
         // be a statement about money the UI cannot back.
         return this.burnsPaidPeriod()
           ? 'Vale a partir do fim do período já pago.'
-          : 'Sem cobranças. Você volta para o plano gratuito.';
+          : 'Você volta para o plano gratuito, sem mensalidade.';
       case 'SCHEDULED': {
         const at = this.scheduledDowngradeAt() ?? this.subscription()?.scheduledChangeAt ?? null;
         return at ? `Entra em vigor em ${this.formatDate(at)}.` : 'Já agendado.';
@@ -1349,17 +1350,11 @@ export class Billing implements OnInit, OnDestroy {
           : 'Não foi possível voltar ao plano gratuito nesta situação. Escolha um plano ou fale com o suporte.';
         const message = this.errorText(err, fallback);
         this.billingService.clearError();
-        const refused = refusalNotice(err);
-        if (refused) {
-          this.showPlanNotice(refused);
-          return;
-        }
-        const providerDown = providerDownMessage(err);
-        if (providerDown) {
-          this.showPlanNotice({ title: 'Nada mudou', message: providerDown });
-          return;
-        }
-        this.ctaError.set({ planId: plan.id, message });
+        const down = providerDownMessage(err);
+        const notice = refusalNotice(err) ?? (down ? { title: 'Não deu para confirmar', message: down } : null);
+        if (notice) this.showPlanNotice(notice);
+        else this.ctaError.set({ planId: plan.id, message });
+        if (down) this.revalidateAfterImmediateChange();
       },
     });
   }
@@ -1412,15 +1407,15 @@ export class Billing implements OnInit, OnDestroy {
     // access left to keep, so promising it would be a lie about money.
     if (this.burnsPaidPeriod()) {
       const until = this.formatDate(this.subscription()?.currentPeriodEnd ?? null);
-      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. Nenhuma cobrança nova é feita agora.`;
+      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. ${NOT_RENEWING}`;
     }
     // CANCELED / EXPIRED: the backend applies the change IMMEDIATELY (outcome
     // `APPLIED`, `effectiveAt: null`). No paid period exists, so no date is
     // promised — and the wording matches what actually happens on confirm.
-    if (this.isImmediateDowngrade()) {
-      return 'Sua conta é liberada agora no plano gratuito, com os limites desse plano. Nenhuma cobrança nova é feita, e você pode assinar um plano pago quando quiser.';
-    }
-    return 'Sua conta passa para o plano gratuito, com os limites do plano gratuito. Nenhuma cobrança nova é feita agora, e você pode assinar um plano pago quando quiser.';
+    const what = this.isImmediateDowngrade()
+      ? 'Sua conta é liberada agora no plano gratuito, com os limites desse plano.'
+      : 'Sua conta passa para o plano gratuito, com os limites desse plano.';
+    return `${what} ${LOOKUPS_STILL_BILLED} Você pode assinar um plano pago quando quiser.`;
   });
 
   protected readonly downgradeDialogTitle = computed<string>(() =>
@@ -1573,7 +1568,7 @@ export class Billing implements OnInit, OnDestroy {
   private accountActionFailed(err: unknown, refusal: string, unknown: string): void {
     const lost = answerLost(err);
     this.accountActionBusy.set(false);
-    this.accountActionError.set(lost ? unknown : (providerDownMessage(err) ?? refusal));
+    this.accountActionError.set(providerDownMessage(err) ?? (lost ? unknown : refusal));
     this.billingService.clearError();
     if (lost) this.revalidateAfterImmediateChange();
   }
@@ -1600,7 +1595,7 @@ export class Billing implements OnInit, OnDestroy {
         const message = this.errorText(err, 'Não foi possível reativar. Escolha um plano para retomar o acesso.');
         this.accountActionFailed(err, message, REACTIVATE_UNKNOWN_MESSAGE);
         // A assinatura segue viva, ou pode seguir: os planos seriam um convite a pagar de novo.
-        if (!answerLost(err) && !providerDownMessage(err)) this.openPlans();
+        if (!answerLost(err)) this.openPlans();
       },
     });
   }
@@ -1842,7 +1837,7 @@ export class Billing implements OnInit, OnDestroy {
     const u = this.usage();
     if (!u) return null;
     const bonus = u.bonus > 0 ? ` + ${u.bonus} bônus` : '';
-    return `Você usa ${u.vehicles} de ${u.limit} veículos do ${this.planName()}${bonus}.`;
+    return `Você usa ${u.vehicles} de ${u.limit} ${this.next() ? 'carros' : 'veículos'} do ${this.planName()}${bonus}.`;
   });
 
   protected readonly trialEnd = computed(() =>
@@ -1959,7 +1954,7 @@ export class Billing implements OnInit, OnDestroy {
     const dayMonth = formatDayMonth(end);
     let reason: string;
     if (!end) reason = 'Plano ativo.';
-    else if (ending) reason = `Acesso até ${formatFullDate(end)}. Sem novas cobranças.`;
+    else if (ending) reason = `Acesso até ${formatFullDate(end)}. ${NOT_RENEWING}`;
     else if (this.scheduledChangeCode()) {
       reason = `Em ${formatDayMonth(this.scheduledChangeAt() ?? end)} você passa para o ${this.scheduledChangeName()}.`;
     } else
@@ -1991,7 +1986,7 @@ export class Billing implements OnInit, OnDestroy {
               unit,
               icon: null,
               caption: ending ? `Termina em ${dayMonth}` : `Renova em ${dayMonth}`,
-              sub: ending ? 'sem nova cobrança' : 'cobrança automática',
+              sub: ending ? 'o plano não renova' : 'cobrança automática',
               label: `${days} ${unit} até ${ending ? 'o fim do acesso' : 'a renovação'}`,
             },
       timeline: {

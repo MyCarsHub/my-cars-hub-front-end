@@ -9,6 +9,8 @@ import {
   formatTime,
   parseServerTime,
 } from '../../../utils/server-time';
+import { partnerDate, scheduledPartnerOf } from '../partner-billing';
+import { NOT_RENEWING } from '../renewal-copy';
 import { couponOf } from './stage-coupon';
 import { seatsOf, type StageSeats, type StageUsage } from './stage-seats';
 
@@ -103,10 +105,14 @@ function momentOf(f: StageFacts): Moment {
       return owingMoment(f);
     case 'BLOCKED':
       return pausedMoment(f);
-    case 'ACTIVE':
+    case 'ACTIVE': {
+      const partner = scheduledPartnerOf(f.summary);
+      const day = partnerDate(partner?.startsAt);
+      if (partner && day) return toPartnerMoment(f, partner.planName, day);
       // O fim marcado vence o "pago agora": é nele que mora o Reativar.
       if (isEnding(f.summary, f.subscription)) return endingMoment(f);
       return f.paid ? paidMoment(f, f.paid) : activeMoment(f);
+    }
     case 'TRIALING':
       return trialMoment(f);
     case 'TRIAL_EXPIRED':
@@ -136,7 +142,7 @@ function momentOf(f: StageFacts): Moment {
   }
 }
 
-/** Cancelamento marcado: o acesso vai até o fim do período e não há outra cobrança. */
+/** Cancelamento marcado: o acesso vai até o fim do período e o plano não renova. */
 export function isEnding(
   summary: BillingSummary | null,
   subscription: SubscriptionResponse | null,
@@ -201,6 +207,19 @@ function activeMoment(f: StageFacts): Moment {
   };
 }
 
+/** Parceria marcada: o servidor marca o fim da assinatura paga, mas o acesso continua no parceiro. */
+function toPartnerMoment(f: StageFacts, plan: string, day: string): Moment {
+  return {
+    tone: 'brand',
+    plan: f.plan || 'Assinatura',
+    status: ['Em dia', f.periodEnd ? `até ${formatFullDate(f.periodEnd)}` : ''],
+    title: 'Tudo em dia.',
+    text: `Em ${day} você passa para o ${plan} parceiro.`,
+    seats: seatsOf(f.usage, f.plan),
+    actions: f.canManage ? lastInvoice(f) : [],
+  };
+}
+
 function endingMoment(f: StageFacts): Moment {
   const undo = f.canReactivate
     ? [action('reactivate', 'Reativar assinatura', 'hero-reactivate', f.busy)]
@@ -210,7 +229,7 @@ function endingMoment(f: StageFacts): Moment {
     plan: f.plan || 'Assinatura',
     status: ['Acesso até', formatFullDate(f.periodEnd)],
     title: f.periodEnd ? `Termina em ${formatDayMonth(f.periodEnd)}.` : 'Cancelamento marcado.',
-    text: 'Não haverá nova cobrança. Seus dados ficam guardados.',
+    text: `${NOT_RENEWING} Seus dados ficam guardados.`,
     seats: seatsOf(f.usage, f.plan),
     actions: f.canManage ? [...undo, ...lastInvoice(f)] : [],
   };

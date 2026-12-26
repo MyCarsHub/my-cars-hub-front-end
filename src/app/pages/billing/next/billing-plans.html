@@ -35,6 +35,14 @@
       </div>
     }
     @default {
+      @if (stalled()) {
+        <div class="failed" role="alert" data-testid="plan-data-retry">
+          <p>Não conseguimos ler sua assinatura agora, então a mudança de plano fica parada.</p>
+          <button type="button" (click)="retry.emit()" data-testid="plan-data-retry-button">
+            Tentar de novo
+          </button>
+        </div>
+      }
       <ul>
         @for (p of cards(); track p.col.tier) {
           <li

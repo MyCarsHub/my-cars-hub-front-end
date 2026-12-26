@@ -198,11 +198,11 @@ describe('billing-charges (FEAT-0598)', () => {
       expect(totalPending(sum)).toBe(false);
     });
 
-    it('cancelling: "Sem próxima cobrança · termina em <date>", no amount, never "A confirmar"', () => {
+    it('cancelling: "O plano não renova · termina em <date>", no amount, never "A confirmar"', () => {
       const sum = summary(CANVAS_LINES, null, { cancelAtPeriodEnd: true });
       expect(chargeTotal(sum)).toEqual({
         amount: null,
-        label: 'Sem próxima cobrança · termina em 10/02/2027',
+        label: 'O plano não renova · termina em 10/02/2027',
         pending: false,
       });
       expect(totalPending(sum)).toBe(false);

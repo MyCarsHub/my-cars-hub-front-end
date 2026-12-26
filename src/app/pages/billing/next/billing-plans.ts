@@ -57,6 +57,8 @@ export class BillingPlans {
   readonly note = input.required<string | null>();
   /** Nenhum plano pode ser escolhido agora: só o contato do Enterprise continua ligado. */
   readonly locked = input(false);
+  /** A assinatura não foi lida: os preços ficam, a mudança para, e a caixa oferece ler de novo. */
+  readonly stalled = input(false);
   /** Quanto o anual economiza, em %. */
   readonly savings = input(0);
   readonly retry = output<void>();
@@ -75,10 +77,9 @@ export class BillingPlans {
   protected readonly free = computed(() => this.columns().find((col) => col.backToFree) ?? null);
   protected readonly foot = computed(() => {
     const pct = this.savings();
+    const offers = this.cards().some((card) => !card.col.contact && !card.disabled);
     const yearly =
-      pct > 0 && this.cycle() === 'MONTHLY' && !this.locked()
-        ? `No anual, você economiza ${pct}%.`
-        : null;
+      pct > 0 && this.cycle() === 'MONTHLY' && offers ? `No anual, você economiza ${pct}%.` : null;
     return [this.note(), yearly].filter(Boolean).join(' ');
   });
 

@@ -372,7 +372,9 @@ describe('partner-billing', () => {
       'Sua parceria termina em 15/12 — escolha um plano',
     );
     expect(partnerEndsLine({ planName: 'Pro', vehicleLimit: 25, endsAt: null })).toBeNull();
-    expect(partnerStartsLine({ planName: 'Pro', vehicleLimit: 25, startsAt: '2026-12-18' })).toContain('começa em 18/12');
+    expect(partnerStartsLine({ planName: 'Pro', vehicleLimit: 25, startsAt: '2026-12-18' })).toBe(
+      'Seu plano parceiro Pro começa em 18/12. Até lá, segue o que você já pagou. O plano não renova. Buscas de multas já feitas ainda podem ser cobradas.',
+    );
   });
 
   it('409 PARTNER_PLAN_MANAGED é reconhecido pelo código', () => {

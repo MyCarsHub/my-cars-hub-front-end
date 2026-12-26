@@ -83,10 +83,10 @@ describe('BillingWhatYouPay (FEAT-0598)', () => {
     expect(render(null).querySelector('[data-testid=what-you-pay]')).toBeNull();
   });
 
-  it('cancelling: "Sem próxima cobrança · termina em …" and no amount', () => {
+  it('cancelling: "O plano não renova · termina em …" and no amount', () => {
     const el = render(summary(LINES, null, { cancelAtPeriodEnd: true }));
     expect(el.querySelector('[data-testid=wyp-total-label]')?.textContent?.trim()).toBe(
-      'Sem próxima cobrança · termina em 10/02/2027',
+      'O plano não renova · termina em 10/02/2027',
     );
     expect(el.querySelector('[data-testid=wyp-total]')).toBeNull();
   });

@@ -260,12 +260,12 @@ export function undoErrorMessage(err: unknown): string {
 }
 
 /**
- * 503 em cancelar, voltar ao gratuito e reativar: o contrato garante que nada
- * mudou e que repetir é seguro. Os outros status não garantem, e ficam de fora.
+ * 503 em cancelar, voltar ao gratuito e reativar: repetir é seguro, mas nada garante que nada mudou.
+ * Ele também vem da hospedagem, ou de um pedido que o provedor aceitou e não confirmou.
  */
 export function providerDownMessage(err: unknown): string | null {
   return err instanceof HttpErrorResponse && err.status === 503
-    ? 'A Stripe não respondeu. Nada mudou e sua assinatura segue como estava. Tente de novo.'
+    ? 'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.'
     : null;
 }
 
@@ -275,13 +275,9 @@ export const CANCEL_UNKNOWN_MESSAGE =
 export const REACTIVATE_UNKNOWN_MESSAGE =
   'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.';
 
-/**
- * Cancelar e reativar: a resposta se perdeu, e o pedido pode ter valido. O 503 não entra: ali o
- * servidor respondeu, e o que ele garante está em `providerDownMessage`.
- */
+/** Cancelar e reativar: a resposta se perdeu, e o pedido pode ter valido. Quem decide é a releitura. */
 export function answerLost(err: unknown): boolean {
-  if (!(err instanceof HttpErrorResponse)) return true;
-  return err.status === 0 || (err.status >= 500 && providerDownMessage(err) === null);
+  return !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500;
 }
 
 /** Cancelar com mudança agendada: nada é desfeito em silêncio. */

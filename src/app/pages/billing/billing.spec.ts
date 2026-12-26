@@ -440,7 +440,7 @@ describe('Billing', () => {
 
     // `burnsPaidPeriod()` is false during a trial, so the free card must not
     // claim the downgrade "vale a partir do fim do período já pago".
-    expect(c.planCtaNote(FREE)).toBe('Sem cobranças. Você volta para o plano gratuito.');
+    expect(c.planCtaNote(FREE)).toBe('Você volta para o plano gratuito, sem mensalidade.');
   });
 
   it('does NOT announce a paid plan while the checkout is unpaid (PENDING)', () => {
@@ -783,6 +783,10 @@ describe('Billing', () => {
     expect(c.downgradeTarget()).toEqual(FREE);
     expect(c.downgradeDialogTitle()).toBe('Voltar ao plano gratuito');
     expect(c.downgradeDialogMessage()).toContain('plano gratuito');
+    expect(c.downgradeDialogMessage()).not.toMatch(/nenhuma cobrança/i);
+    expect(c.downgradeDialogMessage()).toContain(
+      'O plano não renova. Buscas de multas já feitas ainda podem ser cobradas.',
+    );
 
     c.confirmDowngrade();
     expect(billing.downgrade).toHaveBeenCalledWith('FREE_MONTHLY_STRIPE');
@@ -1057,6 +1061,9 @@ describe('Billing', () => {
     const message = c.downgradeDialogMessage();
     expect(message).toContain('plano gratuito');
     expect(message).not.toContain('acesso pago até');
+    // A lookup already made is still billed on its own invoice.
+    expect(message).not.toMatch(/nenhuma cobrança/i);
+    expect(message).toContain('Buscas de multas já feitas ainda podem ser cobradas.');
 
     c.confirmDowngrade();
     expect(billing.downgrade).toHaveBeenCalledWith('FREE_MONTHLY_STRIPE');
@@ -2045,7 +2052,15 @@ describe('Billing', () => {
     summarySignal.set(
       pastDueSummary({ ...active, cancelAtPeriodEnd: true, nextChargeAmountCents: null, whatYouPay: whatYouPay(null) }),
     );
-    expect((buildV2() as unknown as HeroMath).heroPending()).toBe(false);
+    const leaving = buildV2();
+    expect((leaving as unknown as HeroMath).heroPending()).toBe(false);
+    // Uma busca de multas já feita ainda é cobrada: o topo não promete o contrário.
+    expect(leaving.hero()).toMatchObject({
+      reason: expect.stringMatching(
+        /^Acesso até .+\. O plano não renova\. Buscas de multas já feitas ainda podem ser cobradas\.$/,
+      ),
+      ring: { sub: 'o plano não renova' },
+    });
 
     // NO_NEXT_CHARGE do servidor (em dia, sem cancelar, sem extra): o topo fica sem valor, como o card.
     const planOnly = { ...whatYouPay(null), lines: whatYouPay(null).lines.slice(0, 1), totalReason: 'NO_NEXT_CHARGE' as const };
