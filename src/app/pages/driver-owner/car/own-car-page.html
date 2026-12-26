@@ -1,4 +1,4 @@
-<app-default-page-layout [title]="title()" [description]="line()">
+<app-default-page-layout [class]="titleSize()" [title]="title()" [description]="line()">
   @if (car()) {
     <!-- On the phone the page has no description line (`place`), so the plate comes here. -->
     <p pageSubtitle class="m-0 mt-1 text-base text-fg-muted tabular-nums lg:hidden" data-car-line>{{ line() }}</p>
@@ -76,7 +76,7 @@
           </app-list-group>
         </div>
 
-        <div class="grid min-w-0 items-start gap-x-stack @2xl:grid-cols-2 @4xl:grid-cols-1">
+        <div class="grid min-w-0 items-start gap-x-stack @4xl:grid-cols-1" [class]="incomplete() ? '@2xl:grid-cols-2' : ''" data-car-side>
           <app-list-group heading="O que vence" flushTop>
             @for (row of dues(); track row.key) {
               <a appListRow [routerLink]="row.key === 'license' ? '/perfil' : '/meu-carro/editar'" [attr.data-due]="row.key">

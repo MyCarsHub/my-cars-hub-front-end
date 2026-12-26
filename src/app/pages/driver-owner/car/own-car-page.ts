@@ -28,7 +28,7 @@ import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from '../../driver-finance/
 import type { DriverDashboardData } from '../../driver-finance/driver-finance.types';
 import { OwnCarKmSheet } from './own-car-km-sheet';
 import { carTiles, dueRows, spentOn } from './own-car-page.model';
-import { carLine, carName } from './own-car.model';
+import { carLine, carName, nameSize } from './own-car.model';
 
 /**
  * "Meu carro" (drawing `MdoMeuCarro`): the one car of the driver with his own space, the month of the
@@ -91,6 +91,7 @@ export class OwnCarPage {
     const car = this.car();
     return car ? carName(car) : 'Meu carro';
   });
+  protected readonly titleSize = computed(() => nameSize(this.title()));
   protected readonly line = computed(() => {
     const car = this.car();
     return car ? carLine(car) : '';

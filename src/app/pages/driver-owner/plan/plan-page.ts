@@ -34,6 +34,11 @@ const FREE = [
   'Últimos 3 meses de histórico',
 ];
 
+const PAYING = [
+  'Cartão de crédito, na página segura do Stripe',
+  'Cancele quando quiser, sem taxa',
+];
+
 /**
  * "Plano" (drawing `MdoPlano`) of the driver with his own car. Price, trial, places and the cost of a
  * lookup come from the server; the card is only typed in the page of Stripe. The drawing also lists
@@ -72,6 +77,7 @@ export class PlanPage {
   private readonly today = inject(DRIVER_FINANCE_TODAY);
 
   protected readonly free = FREE;
+  protected readonly paying = PAYING;
   protected readonly fine = MEDIUM_FINE;
   protected readonly asking = signal(false);
 

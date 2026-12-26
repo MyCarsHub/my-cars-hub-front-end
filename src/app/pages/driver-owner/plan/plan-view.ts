@@ -66,7 +66,7 @@ export function planView(plan: DriverPlan, today: string): PlanView {
         ...base,
         chip: 'Cancelado',
         text: `${until}. Depois você volta para o grátis, e nada é apagado.`,
-        main: { act: 'reactivate', label: 'Manter o plano' },
+        main: { act: 'reactivate', label: 'Manter o plano', short: 'Manter' },
         bar: until,
       };
     }
@@ -89,7 +89,7 @@ export function planView(plan: DriverPlan, today: string): PlanView {
       ...base,
       chip: 'Pagamento recusado',
       text: `${plan.failureMessage ?? 'O cartão não passou.'}${due} Até lá, você fica no grátis.`,
-      main: plan.openInvoice?.payUrl ? { act: 'pay', label: 'Pagar agora' } : card,
+      main: plan.openInvoice?.payUrl ? { act: 'pay', label: 'Pagar agora', short: 'Pagar' } : card,
       other: plan.openInvoice?.payUrl ? card : null,
       bar: 'Pagamento recusado',
     };
@@ -126,7 +126,7 @@ export function planView(plan: DriverPlan, today: string): PlanView {
       ...base,
       text: PENDING,
       main: GO_ON,
-      bar: 'Pagamento não terminado',
+      bar: 'Pagamento aberto',
     };
   }
 
@@ -135,7 +135,7 @@ export function planView(plan: DriverPlan, today: string): PlanView {
     return {
       ...base,
       text: `${trial.days} dias grátis, sem cartão. Depois você decide se assina.`,
-      main: { act: 'trial', label: `Testar ${trial.days} dias grátis`, short: 'Testar grátis' },
+      main: { act: 'trial', label: `Testar ${trial.days} dias grátis`, short: 'Testar' },
       other: { act: 'subscribe', label: 'Assinar agora' },
       bar: `Depois de ${trial.days} dias grátis`,
       trial: true,
