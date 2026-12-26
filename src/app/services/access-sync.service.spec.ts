@@ -132,6 +132,27 @@ describe('AccessSyncService', () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
+  it('a switch of company asks for itself, without waiting for the answer of the other', () => {
+    enter('STAFF');
+    const first = vi.fn<() => void>();
+    sync.ensure().subscribe(first);
+    const ofFirst = http.expectOne(ME);
+    sessionStorage.setItem('token', token('STAFF', 'c2'));
+    const second = vi.fn<() => void>();
+    sync.ensure().subscribe(second);
+    sync.reread().subscribe();
+    const ofSecond = http.expectOne(ME);
+    ofFirst.flush(me('STAFF', STAFF_SETS.Financeiro));
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).not.toHaveBeenCalled();
+    // The first one ending does not let go of the second one.
+    sync.reread().subscribe();
+    http.expectNone(ME);
+    ofSecond.flush({ ...me('STAFF', STAFF_SETS.Oficina), companies: [] });
+    expect(second).toHaveBeenCalledOnce();
+    expect(stored()).toMatchObject({ companyId: 'c2', permissions: STAFF_SETS.Oficina });
+  });
+
   it('a slow answer holds the navigation for three seconds, and no longer', () => {
     vi.useFakeTimers();
     enter('STAFF');

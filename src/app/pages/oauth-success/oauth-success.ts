@@ -8,11 +8,12 @@ import { SessionService } from '../../services/session.service';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
-import { CompanySelectionService } from '../../services/company-selection.service';
-import { pickLoginCompany } from '../../services/company-role-priority';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
+import {
+  INVITE_REGISTRATION_ROUTE,
+  UnfinishedInviteService,
+} from '../../services/unfinished-invite.service';
 import type { Membership } from '../../types/membership.type';
-import type { MeResponse } from '../../types/me-response.type';
 
 /** The exchange is one small POST; past this the screen leaves for /login instead of spinning. */
 const EXCHANGE_TIMEOUT_MS = 20_000;
@@ -50,7 +51,7 @@ export class OauthSuccess implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly sessionService = inject(SessionService);
-  private readonly companySelection = inject(CompanySelectionService);
+  private readonly invites = inject(UnfinishedInviteService);
   private readonly http = inject(HttpClient);
 
   ngOnInit(): void {
@@ -135,7 +136,7 @@ export class OauthSuccess implements OnInit {
         }
         // Invite accepted and registration left halfway, with no other company to open: the
         // person goes back to THAT registration, never to "create your company" (FIX-1096).
-        const unfinished = this.inviteToFinish(user);
+        const unfinished = this.invites.of(user);
         if (unfinished) {
           this.finishInvite(unfinished);
           return;
@@ -167,24 +168,13 @@ export class OauthSuccess implements OnInit {
     });
   }
 
-  /**
-   * The invite whose registration opens. With two, the same rule as the login: the highest role,
-   * then the oldest; the other one waits in the list of companies ("Concluir cadastro").
-   */
-  private inviteToFinish(user: MeResponse): Membership | undefined {
-    if ((user.companies?.length ?? 0) > 0) return undefined;
-    const unfinished = (user.memberships ?? []).filter((m) => m.status === 'ONBOARDING');
-    return pickLoginCompany(unfinished, user.defaultCompanyId);
-  }
-
   private finishInvite(invite: Membership): void {
-    this.companySelection.selectDetailed(invite.companyId).subscribe({
-      next: (outcome) => {
-        if (outcome.kind === 'INVITE_ONBOARDING') {
-          this.router.navigate(['/convite/cadastro'], { replaceUrl: true });
+    this.invites.open(invite).subscribe({
+      next: (opens) => {
+        if (opens) {
+          this.router.navigate([INVITE_REGISTRATION_ROUTE], { replaceUrl: true });
           return;
         }
-        // Finished somewhere else in the meantime: the token is already the one of the company.
         this.router.navigate([homeRouteForRole(this.sessionService.getCompanyRoleFromToken())]);
       },
       error: (error: unknown) => {

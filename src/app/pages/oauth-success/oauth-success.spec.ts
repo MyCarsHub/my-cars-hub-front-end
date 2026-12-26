@@ -76,7 +76,10 @@ describe('OauthSuccess routing (systemRole aware)', () => {
   ) {
     const navigate = vi.fn();
     const navigateByUrl = vi.fn();
-    const authService = { getMe: vi.fn().mockReturnValue(of(me)) };
+    const authService = {
+      getMe: vi.fn().mockReturnValue(of(me)),
+      hydrateSession: vi.fn(() => of(me)),
+    };
     const store = { ...stored };
     const sessionService = {
       clear: vi.fn(() => {
@@ -295,7 +298,12 @@ describe('OauthSuccess routing (systemRole aware)', () => {
 
     it('o cadastro acabou em outra aba: a resposta é a sessão da empresa, e a pessoa entra', async () => {
       const select = vi.fn(() => of({ kind: 'ACCESS', token: 'session' }));
-      const { navigate } = await setup(invited(membership('DRIVER')), {}, 'DRIVER', select);
+      const { navigate, authService } = await setup(invited(membership('DRIVER')), {}, 'DRIVER', select);
+      // A lista de empresas desta aba ainda era a de antes, vazia: é lida de novo com o token da empresa.
+      expect(authService.hydrateSession).toHaveBeenCalledOnce();
+      expect(authService.hydrateSession.mock.invocationCallOrder[0]).toBeLessThan(
+        navigate.mock.invocationCallOrder[0],
+      );
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/meu-painel']);
     });
 

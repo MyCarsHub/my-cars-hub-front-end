@@ -35,7 +35,7 @@ export function whileSameSession<T>(
  * same session. `clears` tells apart the same person who signed out and in again. A token that
  * cannot be read stands for itself, so any change to it counts as another session.
  */
-function sessionIdentity(session: SessionService): string {
+export function sessionIdentity(session: SessionService): string {
   const token = session.getToken();
   return JSON.stringify([session.clears, readIdentity(token) ?? token]);
 }

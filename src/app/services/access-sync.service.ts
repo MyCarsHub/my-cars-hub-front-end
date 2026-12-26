@@ -22,7 +22,7 @@ import { CompanySelectionService } from './company-selection.service';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
 import { IMPERSONATION_STATE_KEY } from './impersonation.context';
 import { isRoleGuard } from './role.guard';
-import { whileSameSession } from './same-session';
+import { sessionIdentity, whileSameSession } from './same-session';
 import { SessionService } from './session.service';
 import { markAccessChanged, roleRenewals, writeStaffAccess } from './staff-access-session';
 
@@ -44,8 +44,11 @@ export class AccessSyncService {
   private readonly access = inject(AccessService);
   private readonly router = inject(Router);
 
-  /** One reading at a time: a page that had five requests refused asks once. */
-  private inFlight: Observable<void> | null = null;
+  /**
+   * One reading at a time for each session: a page that had five requests refused asks once, and
+   * who switched company never waits for the answer of the one they left.
+   */
+  private inFlight: { readonly who: string; readonly reading: Observable<void> } | null = null;
 
   /** Applies an answer of `/auth/me` that somebody already has. Never fails. */
   settle(me: MeResponse): Observable<void> {
@@ -88,9 +91,10 @@ export class AccessSyncService {
   }
 
   private read(): Observable<void> {
-    if (this.inFlight) return this.inFlight;
+    const who = sessionIdentity(this.session);
+    if (this.inFlight?.who === who) return this.inFlight.reading;
     if (this.session.getItem(IMPERSONATION_STATE_KEY)) return of(undefined);
-    const reading = defer(() =>
+    const reading: Observable<void> = defer(() =>
       whileSameSession(this.session, () =>
         this.http.get<MeResponse>(`${environment.apiUrl}/auth/me`, { context: silent() }),
       ),
@@ -99,10 +103,12 @@ export class AccessSyncService {
       timeout(READ_LIMIT_MS),
       catchError(() => of(undefined)),
       defaultIfEmpty(undefined),
-      finalize(() => (this.inFlight = null)),
+      finalize(() => {
+        if (this.inFlight?.reading === reading) this.inFlight = null;
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
-    this.inFlight = reading;
+    this.inFlight = { who, reading };
     return reading;
   }
 

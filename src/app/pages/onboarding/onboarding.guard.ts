@@ -1,8 +1,14 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map, catchError, of } from 'rxjs';
+import { map, catchError, of, switchMap } from 'rxjs';
 import { OnboardingService } from './onboarding.service';
+import { AuthService } from '../../services/auth.service';
+import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import { SessionService } from '../../services/session.service';
+import {
+  INVITE_REGISTRATION_ROUTE,
+  UnfinishedInviteService,
+} from '../../services/unfinished-invite.service';
 import { homeRouteForRole } from '../../utils/home-route';
 
 export const onboardingGuard: CanActivateFn = () => {
@@ -25,18 +31,32 @@ export const onboardingGuard: CanActivateFn = () => {
     return true;
   }
 
+  // F5 no meio do cadastro de um convite: volta para ELE, nunca para "crie a sua empresa".
+  const toInvite = router.createUrlTree([INVITE_REGISTRATION_ROUTE]);
+  if (inject(InviteOnboardingTokenStore).has()) {
+    return toInvite;
+  }
+
+  const authService = inject(AuthService);
+  const invites = inject(UnfinishedInviteService);
+  const toOnboarding = router.createUrlTree(['/onboarding']);
+  const openInvite = () =>
+    authService.getMe().pipe(
+      switchMap((me) => {
+        const invite = invites.of(me);
+        if (!invite) return of(toOnboarding);
+        return invites.open(invite).pipe(map((opens) => (opens ? toInvite : true)));
+      }),
+    );
+
   return onboardingService.loadState().pipe(
-    map((state) => {
-      if (!state.isCompleted) {
-        return router.createUrlTree(['/onboarding']);
-      }
-      return true;
-    }),
     // Fail-closed: se não conseguimos confirmar que onboarding foi concluído
     // (ex: /v1/onboarding retorna 404 pra user sem row em `onboardings`, ou
     // rede falha), redireciona pra /onboarding. Deixar passar aqui manda o
     // user pra dashboard mudo com 400/403 em cada endpoint.
-    catchError(() => of(router.createUrlTree(['/onboarding']))),
+    catchError(() => of({ isCompleted: false })),
+    switchMap((state) => (state.isCompleted ? of(true) : openInvite())),
+    catchError(() => of(toOnboarding)),
   );
 };
 
