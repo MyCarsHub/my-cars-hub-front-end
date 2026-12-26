@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { signInOwner } from '../../../services/staff-access.testing';
 import { RentalCreate } from './rental-create';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { DriverService } from '../../../services/driver.service';
@@ -94,6 +95,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
   sessionStorage.clear();
+  signInOwner();
   ativacao = null;
   readinessAnswer = COMPLETE;
   ensureComplete = vi.fn(() => of(true));

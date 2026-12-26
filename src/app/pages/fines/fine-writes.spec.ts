@@ -53,7 +53,7 @@ describe.each(LOOKS)('Multas, a resposta de cada escrita ($look)', ({ next }) =>
     params = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next), provideRouter([]), provideNoopAnimations(), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(),
+        ...lookProviders(next), provideRouter([{ path: 'login', children: [] }]), provideNoopAnimations(), provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(),
         { provide: NotificationService, useValue: toasts },
         {
           provide: ActivatedRoute,
