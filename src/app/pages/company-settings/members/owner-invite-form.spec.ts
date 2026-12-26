@@ -1,16 +1,19 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../../services/api-error.service';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
+import { InvitesService } from '../../../services/invites.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
 import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
 import type { CreateInviteResponse } from '../../../types/invite.types';
 import type { OwnerAccessStatus } from '../../../types/owner-access.types';
+import { INVITE_UNKNOWN } from './invite-failure';
 import { OwnerInviteForm } from './owner-invite-form';
 
 @Component({
@@ -31,6 +34,9 @@ const OWNER = {
 
 /** The owner e-mail step of the Members invite sheet, against the owner access contract. */
 describe('OwnerInviteForm', () => {
+  const list = vi.fn(() => of([]));
+  beforeEach(() => list.mockClear());
+
   function setup(
     status: OwnerAccessStatus,
     invite: ReturnType<typeof vi.fn> = vi.fn(() => of({ id: 'i1', email: 'x' })),
@@ -49,6 +55,7 @@ describe('OwnerInviteForm', () => {
           provide: OwnerAccessService,
           useValue: { status: () => of(status), inviteWithLink: invite },
         },
+        { provide: InvitesService, useValue: { list } },
       ],
     });
     const fixture = TestBed.createComponent(Host);
@@ -133,7 +140,7 @@ describe('OwnerInviteForm', () => {
     input.value = ' novo@exemplo.com ';
     input.dispatchEvent(new Event('input'));
     submit();
-    expect(invite).toHaveBeenCalledWith('ow1', 'novo@exemplo.com');
+    expect(invite).toHaveBeenCalledWith('ow1', 'novo@exemplo.com', expect.anything());
     expect(fixture.componentInstance.created[0]?.acceptUrl).toBe('https://x/convite?t=1');
   });
 
@@ -163,5 +170,21 @@ describe('OwnerInviteForm', () => {
     submit();
     expect(el.textContent).toContain('Este usuário já é membro da empresa.');
     expect(fixture.componentInstance.created).toHaveLength(0);
+    expect(list).not.toHaveBeenCalled();
   });
+
+  it.each([0, 502])(
+    'resposta perdida (%s): diz que o convite pode ter ido, e a lista é relida',
+    (status) => {
+      const invite = vi.fn(() => throwError(() => new HttpErrorResponse({ status, error: null })));
+      const { el, submit } = setup({ state: 'NONE' }, invite);
+      submit();
+      expect(el.textContent).toContain(INVITE_UNKNOWN);
+      expect(el.textContent).not.toContain('Não foi possível');
+      expect(list).toHaveBeenCalledTimes(1);
+      // O aviso geral ("Tente novamente") não fala por cima do formulário.
+      const [, , context] = invite.mock.calls[0] as unknown as [string, string, HttpContext];
+      expect(context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    },
+  );
 });

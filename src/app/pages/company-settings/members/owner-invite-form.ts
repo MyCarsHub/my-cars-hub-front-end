@@ -18,6 +18,7 @@ import { forkJoin } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { inviteErrorCopy } from '../../../services/invite-errors';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
@@ -26,6 +27,7 @@ import { OwnerAccessStatus } from '../../../types/owner-access.types';
 import { Owner } from '../../../types/owner.types';
 import { OWNER_ACCESS_CHIP, ownerAccessScope } from '../../../utils/owner-access-view';
 import { documentLabel, fullDate } from '../../../utils/owners-view';
+import { InviteFailures } from './invite-failure';
 import { MembersIcon } from './members-icon';
 
 const LOAD_FALLBACK = 'Não foi possível abrir este proprietário agora.';
@@ -169,6 +171,7 @@ export class OwnerInviteForm implements OnInit {
   private readonly access = inject(OwnerAccessService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly failures = new InviteFailures();
 
   readonly ownerId = input.required<string>();
   /** The creation answer, link included: the sheet moves to its "sent" step with it. */
@@ -257,7 +260,7 @@ export class OwnerInviteForm implements OnInit {
     this.emailError.set(null);
     this.sending.set(true);
     this.access
-      .inviteWithLink(owner.id, trimmed)
+      .inviteWithLink(owner.id, trimmed, ownedErrors())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (invite) => {
@@ -271,7 +274,8 @@ export class OwnerInviteForm implements OnInit {
           // cause (owner gone, already active, e-mail already a member), so the server says it.
           const shared = err.status === 403 || err.status === 429;
           this.sendError.set(
-            (shared ? inviteErrorCopy(err, 'manage') : null) ??
+            this.failures.lost(err) ??
+              (shared ? inviteErrorCopy(err, 'manage') : null) ??
               this.apiErrors.messageFor(err, SEND_FALLBACK),
           );
         },

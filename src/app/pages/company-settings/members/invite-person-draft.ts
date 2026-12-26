@@ -8,25 +8,23 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { inviteErrorCopy } from '../../../services/invite-errors';
 import { InvitesService } from '../../../services/invites.service';
-import { isAnswerLost } from '../../../services/record-write';
 import type { CreateInviteResponse } from '../../../types/invite.types';
 import type { GivenAccess } from '../../../types/staff-access-options.types';
 import { cpfShapeValidator, normalizeCpf } from '../../../utils/document-mask';
 import { phoneDigits } from '../../../utils/phone-mask';
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
+import { INVITE_REFUSED, InviteFailures } from './invite-failure';
 
 /** Same pattern as the onboarding: DDD + number, masked or not. */
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
-const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
 const ALREADY_MEMBER = 'INVITE_ALREADY_MEMBER';
-/** Without an answer nobody knows: saying it was not sent would make the person send twice. */
-export const INVITE_UNKNOWN =
-  'Não recebemos a resposta do servidor. O convite pode ter sido enviado. ' +
-  'Confira a lista de Membros antes de repetir.';
 
-/** What to do with the answer. Neither is called once the page is gone. */
+/** What to do with the answer. Neither `created` nor `failed` is called once the page is gone. */
 export interface InviteAnswer {
+  /** Is the form on screen, for a sheet that outlives its closing? If not, a toast tells the failure. */
+  shown?(): boolean;
   created(invite: CreateInviteResponse): void;
+  /** The failure is in the form. */
   failed?(): void;
 }
 
@@ -40,6 +38,7 @@ export class InvitePersonDraft {
   private readonly invites = inject(InvitesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly failures = new InviteFailures();
 
   readonly sending = signal(false);
   readonly error = signal<string | null>(null);
@@ -57,11 +56,16 @@ export class InvitePersonDraft {
   readonly name = computed(() => (this.typed().name ?? '').trim());
   readonly email = computed(() => (this.typed().email ?? '').trim());
 
-  /** Marks what is missing. `true` when it can be sent. */
-  check(): boolean {
+  /** Drops what the server said of the last send. What was typed stays. */
+  forgetRefusal(): void {
     clearServerErrors(this.form);
     this.error.set(null);
     this.alreadyMember.set(null);
+  }
+
+  /** Marks what is missing. `true` when it can be sent. */
+  check(): boolean {
+    this.forgetRefusal();
     // Mobile keyboards append a space after an address; trim BEFORE validating.
     const email = this.form.controls.email;
     const trimmed = email.value.trim();
@@ -77,6 +81,7 @@ export class InvitePersonDraft {
   send(access: GivenAccess | null, ownWords: boolean, answer: InviteAnswer): void {
     if (this.sending() || !this.check()) return;
     const raw = this.form.getRawValue();
+    const toldElsewhere = this.failures.watch(() => answer.shown?.() ?? true);
     this.sending.set(true);
     this.invites
       .create(
@@ -98,26 +103,21 @@ export class InvitePersonDraft {
         },
         error: (err: HttpErrorResponse) => {
           this.sending.set(false);
-          this.error.set(this.refusal(err, raw.email, ownWords));
-          if (!this.destroyRef.destroyed) answer.failed?.();
+          if (toldElsewhere(err)) return;
+          this.error.set(this.failures.lost(err) ?? this.refusal(err, raw.email, ownWords));
+          answer.failed?.();
         },
       });
   }
 
   /** Invite statuses with their own copy go to the banner; 400 field errors go inline. */
   private refusal(err: HttpErrorResponse, email: string, ownWords: boolean): string | null {
-    if (isAnswerLost(err)) {
-      this.apiErrors.claim(err);
-      // The new row, when there is one, is what tells the person that it went.
-      this.invites.list(ownedErrors()).subscribe({ error: () => undefined });
-      return INVITE_UNKNOWN;
-    }
     if (parseApiError(err).code === ALREADY_MEMBER) this.alreadyMember.set(email);
     const specific = ownWords ? null : inviteErrorCopy(err, 'manage');
     if (specific) {
       this.apiErrors.claim(err);
       return specific;
     }
-    return this.apiErrors.handleForm(err, this.form, CREATE_FALLBACK).formMessage;
+    return this.apiErrors.handleForm(err, this.form, INVITE_REFUSED).formMessage;
   }
 }

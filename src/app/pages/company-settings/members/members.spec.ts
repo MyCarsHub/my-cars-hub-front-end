@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -7,6 +7,7 @@ import { NEVER, Observable, Subject, config, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 
 import { CompanyMembers, MEMBERS_AUTO_REFRESH_MS } from './members';
+import { INVITE_UNKNOWN } from './invite-failure';
 import { DRIVER_CREATE_ROUTE } from './invite-sheet';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -15,6 +16,7 @@ import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
@@ -110,13 +112,17 @@ describe('CompanyMembers — pessoas da empresa', () => {
   let list: ReturnType<typeof vi.fn>;
   let inviteList: ReturnType<typeof vi.fn>;
   let create: Mock<(payload: CreateInviteRequest) => Observable<unknown>>;
-  let resendInvite: ReturnType<typeof vi.fn>;
+  let resendInvite: Mock<(id: string) => Observable<unknown>>;
   let invitableDrivers: ReturnType<typeof vi.fn>;
   let cancelInvite: ReturnType<typeof vi.fn>;
   let ownerInvite: ReturnType<typeof vi.fn>;
   let ownerRevoke: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
   let success: ReturnType<typeof vi.fn>;
+  let toast: ReturnType<typeof vi.fn>;
+  /** A cada convite: a tela disse que mostra ela mesma o erro (`ownedErrors`)? */
+  let owned: boolean[];
+  let companyId: string;
   let isMobile: WritableSignal<boolean>;
 
   function error(status: number, message = 'falhou', code?: string): HttpErrorResponse {
@@ -196,6 +202,11 @@ describe('CompanyMembers — pessoas da empresa', () => {
       return of(undefined);
     });
     success = vi.fn();
+    toast = vi.fn();
+    owned = [];
+    companyId = 'c1';
+    const noteOwned = (context?: HttpContext): number =>
+      owned.push(context?.get(OWNED_HTTP_ERRORS) ?? false);
     inviteList = vi.fn(() => {
       if (invitesNever) {
         iLoading.set(true);
@@ -268,8 +279,14 @@ describe('CompanyMembers — pessoas da empresa', () => {
             loaded: iLoaded.asReadonly(),
             list: inviteList,
             // Only the payload: the request context is a matter of who shows the error.
-            create: (payload: CreateInviteRequest) => create(payload),
-            resend: resendInvite,
+            create: (payload: CreateInviteRequest, context?: HttpContext) => {
+              noteOwned(context);
+              return create(payload);
+            },
+            resend: (id: string, context?: HttpContext): unknown => {
+              noteOwned(context);
+              return resendInvite(id);
+            },
             cancel: cancelInvite,
             invitableDrivers,
           },
@@ -278,7 +295,13 @@ describe('CompanyMembers — pessoas da empresa', () => {
           provide: SessionService,
           useValue: {
             getItem: vi.fn((key: string) =>
-              key === 'id' ? ME : key === 'selectedCompanyName' ? companyName : null,
+              key === 'selectedCompanyId'
+                ? companyId
+                : key === 'id'
+                  ? ME
+                  : key === 'selectedCompanyName'
+                    ? companyName
+                    : null,
             ),
             getUserId: vi.fn(() => ME),
             getCompanyRoleFromToken: vi.fn(() => tokenRole),
@@ -286,7 +309,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         },
         {
           provide: NotificationService,
-          useValue: { success, error: vi.fn(), warning: vi.fn(), info: vi.fn(), push: vi.fn() },
+          useValue: { success, error: toast, warning: vi.fn(), info: vi.fn(), push: vi.fn() },
         },
       ],
     });
@@ -1596,6 +1619,45 @@ describe('CompanyMembers — pessoas da empresa', () => {
       expect(success).not.toHaveBeenCalled();
     });
 
+    describe.each([
+      ['convite novo', nunca, 'Convidar'],
+      ['reenvio', vencido, 'Reenviar convite'],
+    ])('%s: a resposta se perde', (_name, driver, label) => {
+      function sendAndHold(f: ComponentFixture<CompanyMembers>): (status: number) => void {
+        const pending = new Subject<never>();
+        create.mockReturnValue(pending);
+        resendInvite.mockReturnValue(pending);
+        buttonByText(rows(chooseDriver(f))[0], label)?.click();
+        f.detectChanges();
+        return (status) => {
+          pending.error(new HttpErrorResponse({ status, error: null }));
+          f.detectChanges();
+        };
+      }
+
+      it.each([0, 502])('%s: a folha diz que pode ter ido, uma vez so, e a lista e relida', (status) => {
+        const f = render('OWNER', { invitable: [driver] });
+        sendAndHold(f)(status);
+        const words = sheet(f)?.textContent ?? '';
+        expect(words).toContain(INVITE_UNKNOWN);
+        expect(words).not.toContain('Não foi possível');
+        expect(inviteList).toHaveBeenCalledTimes(2);
+        // O aviso geral ("Tente novamente") nao fala por cima da folha.
+        expect(owned).toEqual([true]);
+        expect(toast).not.toHaveBeenCalled();
+      });
+
+      it('com a folha fechada, quem diz e o aviso', () => {
+        const f = render('OWNER', { invitable: [driver] });
+        const fail = sendAndHold(f);
+        sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+        f.detectChanges();
+        fail(0);
+        expect(toast.mock.calls).toEqual([[INVITE_UNKNOWN]]);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('sem ninguem para convidar explica e mantem o atalho para o cadastro', async () => {
       const f = render('OWNER', { invitable: [] });
       const s = chooseDriver(f);
@@ -2169,13 +2231,25 @@ describe('CompanyMembers — pessoas da empresa', () => {
       fill(f, 'invite-phone', '11987654321');
     }
 
+    const close = (f: ComponentFixture<CompanyMembers>): void => {
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+    };
+
     /** Envia e segura a resposta. */
-    function sendAndHold(f: ComponentFixture<CompanyMembers>): { answer(): void } {
+    function sendAndHold(f: ComponentFixture<CompanyMembers>): {
+      answer(): void;
+      fail(err: HttpErrorResponse): void;
+    } {
       const pending = new Subject<InviteResponse & { acceptUrl: string }>();
       create.mockReturnValue(pending.asObservable());
       fillManager(f);
       submitManagerForm(f);
       return {
+        fail: (err) => {
+          pending.error(err);
+          f.detectChanges();
+        },
         answer: () => {
           pending.next({
             ...pendingInvite,
@@ -2282,8 +2356,70 @@ describe('CompanyMembers — pessoas da empresa', () => {
         expect(typed(f)).toEqual(WRITTEN);
         expect(inviteList).toHaveBeenCalledTimes(2);
         expect(success).not.toHaveBeenCalled();
+        expect(toast).not.toHaveBeenCalled();
       },
     );
+
+    describe.each(['a folha fechada', 'a pagina deixada'])('falha com %s', (where) => {
+      const leave = (f: ComponentFixture<CompanyMembers>): void =>
+        where === 'a folha fechada' ? close(f) : f.destroy();
+
+      it.each([0, 503])('%s: o aviso diz que o convite pode ter ido, e a lista e relida', (status) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        fail(new HttpErrorResponse({ status, error: null }));
+        expect(toast.mock.calls).toEqual([[INVITE_UNKNOWN]]);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([403, 409, 400])('%s: o aviso traz as palavras do servidor', (status) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        fail(error(status, 'O servidor disse o motivo.'));
+        expect(toast.mock.calls).toEqual([['O servidor disse o motivo.']]);
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+
+      it('sessao vencida, ou outra empresa: nao diz nada', () => {
+        const expired = render('OWNER');
+        const first = sendAndHold(expired);
+        leave(expired);
+        first.fail(error(401));
+        expect(toast).not.toHaveBeenCalled();
+
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        companyId = 'c2';
+        fail(error(0));
+        expect(toast).not.toHaveBeenCalled();
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('a falha ja dita no aviso nao se repete na folha aberta de novo, e o digitado fica', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      fail(error(503));
+      goToManagerForm(f);
+      expect(sheet(f)?.querySelector('[role="alert"]')).toBeNull();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('abrir de novo tira a recusa antiga e deixa o que foi digitado', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(403));
+      expect(sheet(f)?.querySelector('[role="alert"]')).not.toBeNull();
+      expect(toast).not.toHaveBeenCalled();
+      close(f);
+      goToManagerForm(f);
+      expect(sheet(f)?.querySelector('[role="alert"]')).toBeNull();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
   });
 
   describe('Proprietário no diálogo "Quem você quer convidar?"', () => {
@@ -2343,7 +2479,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         ?.querySelector('[data-owner-invite-email-form]')
         ?.dispatchEvent(new Event('submit'));
       f.detectChanges();
-      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br');
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br', expect.anything());
       expect(success).toHaveBeenCalledWith(expect.stringContaining('outro@empresa.com.br'));
       expect(inviteList).toHaveBeenCalledTimes(2);
       // No link in the answer: the e-mail was the only channel, so the sheet closes.

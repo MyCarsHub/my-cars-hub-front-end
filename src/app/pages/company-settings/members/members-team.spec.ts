@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, type Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../../components/core/bottom-sheet/sheet.testing';
@@ -16,6 +16,7 @@ import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
+import type { InvitableDriver } from '../../../types/invite.types';
 import { ACCESS_OPTIONS } from './access/access-options.testing';
 import { CompanyMembers } from './members';
 import { ROLE_CHANGE_NOTE } from './members.model';
@@ -56,12 +57,15 @@ const roster: CompanyMemberResponse[] = [
 
 /** Membros with the accesses of the team, key on and key off. The rest is in `members.spec.ts`. */
 describe('Membros: the accesses of the team', () => {
-  const invitableDrivers = vi.fn(() => of([]));
+  const invitableDrivers = vi.fn((): Observable<InvitableDriver[]> => of([]));
   const success = vi.fn();
   const listInvites = vi.fn(() => of([]));
+  const create = vi.fn((body: object): Observable<object> =>
+    of({ ...body, id: 'i1', status: 'PENDING', acceptUrl: 'https://exemplo.test/c' }),
+  );
   beforeEach(() => {
     stubMedia('(prefers-reduced-motion: reduce)');
-    [invitableDrivers, success, listInvites].forEach((fn) => fn.mockClear());
+    [invitableDrivers, success, listInvites, create].forEach((fn) => fn.mockClear());
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -96,8 +100,7 @@ describe('Membros: the accesses of the team', () => {
             loaded: signal(true),
             list: listInvites,
             invitableDrivers,
-            create: (body: object) =>
-              of({ ...body, id: 'i1', status: 'PENDING', acceptUrl: 'https://exemplo.test/c' }),
+            create,
           },
         },
         {
@@ -188,6 +191,31 @@ describe('Membros: the accesses of the team', () => {
     expect(root.querySelector('[data-role-option]')).toBeNull();
     await click(f, root.querySelector('app-invite-sheet [aria-label="Voltar"]'));
     expect(root.querySelector('app-team-invite')).not.toBeNull();
+  });
+
+  it('driver: Back waits while the invite is on its way', async () => {
+    invitableDrivers.mockReturnValueOnce(
+      of([
+        {
+          id: 'drv-1',
+          name: 'Ana Exemplo',
+          email: 'ana@exemplo.test',
+          lastInviteId: null,
+          lastInviteStatus: null,
+        },
+      ]),
+    );
+    const { f, root } = await render();
+    await click(f, root.querySelector('[data-invite-open]'));
+    await click(f, root.querySelector('[data-role-choice="DRIVER"] input'));
+    await click(f, root.querySelector('[data-team-next]'));
+    const back = () =>
+      root.querySelector<HTMLButtonElement>('app-invite-sheet [aria-label="Voltar"]');
+    expect(back()?.disabled).toBe(false);
+    create.mockReturnValueOnce(NEVER);
+    await click(f, root.querySelector('[data-invitable-driver] button'));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(back()?.disabled).toBe(true);
   });
 
   it('the person of the team appears by the name of the access and has a filter', async () => {

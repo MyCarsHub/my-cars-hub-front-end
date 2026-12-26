@@ -1,7 +1,7 @@
 import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { stubMedia } from '../../../../components/core/bottom-sheet/sheet.testing';
@@ -12,6 +12,7 @@ import { InviteShareService } from '../../../../services/invite-share.service';
 import { InvitesService } from '../../../../services/invites.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { renderNext } from '../../../../services/ui-next.testing';
+import { INVITE_UNKNOWN } from '../invite-failure';
 import type { InviteStart } from '../invite-sheet';
 import { toMemberRow } from '../members.model';
 import { ACCESS_OPTIONS } from './access-options.testing';
@@ -37,8 +38,10 @@ describe('TeamInvite', () => {
   const list = vi.fn();
   const accessOptions = vi.fn();
   const openWhatsApp = vi.fn();
+  const toast = vi.fn();
   beforeEach(() => {
     stubMedia('(prefers-reduced-motion: reduce)');
+    toast.mockReset();
     list.mockReset().mockReturnValue(of([]));
     openWhatsApp.mockReset().mockReturnValue(true);
     accessOptions.mockReset().mockReturnValue(of(ACCESS_OPTIONS));
@@ -56,7 +59,7 @@ describe('TeamInvite', () => {
       { provide: CompanyMembersService, useValue: { accessOptions } },
       { provide: InvitesService, useValue: { create, list } },
       { provide: InviteShareService, useValue: { openWhatsApp } },
-      { provide: NotificationService, useValue: { error: vi.fn(), success: vi.fn() } },
+      { provide: NotificationService, useValue: { error: toast, success: vi.fn() } },
     ]);
     const handed: InviteStart[] = [];
     f.componentInstance.handOff.subscribe((start) => handed.push(start));
@@ -289,6 +292,42 @@ describe('TeamInvite', () => {
     expect(q<HTMLButtonElement>('[data-team-back]').disabled).toBe(true);
   });
 
+  describe('the page is left while the invite is on its way', () => {
+    function sendAndLeave() {
+      const answer = new Subject<object>();
+      create.mockReturnValue(answer);
+      const { f, next, person, handed } = render();
+      next();
+      next();
+      person();
+      next();
+      next();
+      expect(create).toHaveBeenCalledTimes(1);
+      f.destroy();
+      return { answer, handed };
+    }
+
+    it('sent: WhatsApp does not open over the page the person is on now', () => {
+      const { answer, handed } = sendAndLeave();
+      answer.next({ id: 'i1', email: 'pessoa@exemplo.test', role: 'STAFF', acceptUrl: LINK });
+      expect(openWhatsApp).not.toHaveBeenCalled();
+      expect(handed).toEqual([]);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [503, INVITE_UNKNOWN, 1],
+      [403, 'Só o dono convida a equipe.', 0],
+    ])('failed (%s): a toast says it', (status, words, reads) => {
+      const { answer } = sendAndLeave();
+      answer.error(
+        new HttpErrorResponse({ status, error: { message: 'Só o dono convida a equipe.' } }),
+      );
+      expect(toast.mock.calls).toEqual([[words]]);
+      expect(list).toHaveBeenCalledTimes(reads);
+    });
+  });
+
   it.each([0, 504])(
     'a lost answer (%s): does not say it was not sent, and the list is read again',
     (status) => {
@@ -306,6 +345,7 @@ describe('TeamInvite', () => {
       expect(q<HTMLInputElement>('#invite-email').value).toBe('pessoa@exemplo.test');
       expect(list).toHaveBeenCalledTimes(1);
       expect(handed).toEqual([]);
+      expect(toast).not.toHaveBeenCalled();
     },
   );
 

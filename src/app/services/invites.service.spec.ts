@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ownedErrors } from './http-errors.context';
 import { InvitesService } from './invites.service';
 import { environment } from '../../environments/environment';
 import type { InviteResponse } from '../types/invite.types';
@@ -76,7 +77,20 @@ describe('InvitesService', () => {
 
     service.resend('inv-1').subscribe();
 
-    expect(httpPost).toHaveBeenCalledWith(`${BASE}/resend/inv-1`, {}, { responseType: 'text' });
+    expect(httpPost).toHaveBeenCalledWith(
+      `${BASE}/resend/inv-1`,
+      {},
+      { responseType: 'text', context: undefined },
+    );
+  });
+
+  it('o reenvio leva o contexto de quem mostra o erro', () => {
+    httpPost.mockReturnValue(of(''));
+    const context = ownedErrors();
+
+    service.resend('inv-1', context).subscribe();
+
+    expect(httpPost.mock.calls[0][2].context).toBe(context);
   });
 
   describe('o link do convite (acceptUrl)', () => {

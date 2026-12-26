@@ -108,10 +108,12 @@ export class InvitesService {
    * is read as TEXT and parsed here, so an older backend that answers an empty body (or a
    * 204) is not an error: it resolves `{}`, which means "sent, but no link to show". The
    * caller still re-lists, so the new `expiresAt` comes from the server, not from a guess.
+   *
+   * `context`: as in `create`.
    */
-  resend(id: string): Observable<ResendInviteResponse> {
+  resend(id: string, context?: HttpContext): Observable<ResendInviteResponse> {
     return this.http
-      .post(`${BASE}/resend/${id}`, {}, { responseType: 'text' })
+      .post(`${BASE}/resend/${id}`, {}, { responseType: 'text', context })
       .pipe(map((body) => parseResendBody(body)));
   }
 

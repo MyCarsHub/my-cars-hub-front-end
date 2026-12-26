@@ -18,6 +18,7 @@ import type { ResultStep } from '../../../components/core/result-sheet/result-sh
 import { InviteShare } from '../../../components/invite-share/invite-share';
 import { OwnerInvitePicker } from '../../../components/owners/owner-invite-picker';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { ownedErrors } from '../../../services/http-errors.context';
 import { inviteErrorCopy } from '../../../services/invite-errors';
 import { InvitesService } from '../../../services/invites.service';
 import { SessionService } from '../../../services/session.service';
@@ -32,6 +33,7 @@ import {
 } from '../../../types/invite.types';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { InvitableDrivers } from './invitable-drivers';
+import { INVITE_REFUSED, InviteFailures } from './invite-failure';
 import { InvitePersonDraft } from './invite-person-draft';
 import { InvitePersonForm } from './invite-person-form';
 import { InviteRoleOption } from './invite-role-option';
@@ -40,7 +42,6 @@ import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
 import { OwnerInviteForm } from './owner-invite-form';
 
-const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
 const INVITABLE_LOAD_FALLBACK = 'Não foi possível carregar os motoristas agora.';
 
 /** Where a NEW driver is invited: the driver registration sends the invite on save. */
@@ -254,6 +255,7 @@ export class InviteSheet {
   protected readonly driverChosen = signal(false);
   /** The manager being written. It is of the sheet: Back and closing lose nothing of what was typed. */
   protected readonly person = inject(InvitePersonDraft);
+  private readonly failures = new InviteFailures();
   private readonly ownerForm = viewChild(OwnerInviteForm);
   protected readonly createError = signal<string | null>(null);
   protected readonly sentInvite = signal<SentInvite | null>(null);
@@ -320,6 +322,7 @@ export class InviteSheet {
       this.step.set('role');
       this.driverChosen.set(false);
       this.createError.set(null);
+      untracked(() => this.person.forgetRefusal());
       // Tracked: a link that arrives while the sheet is open moves it to its step.
       const start = this.start();
       if (start?.step === 'sent') return untracked(() => this.onCreated(start.invite));
@@ -374,38 +377,43 @@ export class InviteSheet {
     if (!email || this.sendingDriverId() !== null) return;
     this.createError.set(null);
     this.sendingDriverId.set(driver.id);
+    const toldElsewhere = this.failures.watch(
+      () => this.open() && this.step() === 'role' && this.driverChosen(),
+    );
 
     const expiredId = driver.lastInviteStatus === 'EXPIRED' ? driver.lastInviteId : null;
     if (expiredId) {
-      this.invites.resend(expiredId).subscribe({
+      this.invites.resend(expiredId, ownedErrors()).subscribe({
         next: (response) => {
           this.sendingDriverId.set(null);
           this.onResent({ email, name: driver.name }, response?.acceptUrl);
         },
         error: (err: HttpErrorResponse) => {
           this.sendingDriverId.set(null);
-          const specific = inviteErrorCopy(err, 'manage');
+          if (toldElsewhere(err)) return;
+          const specific = this.failures.lost(err) ?? inviteErrorCopy(err, 'manage');
           if (specific) {
             this.apiErrors.claim(err);
             this.createError.set(specific);
             return;
           }
           // 400 from the resend ceiling carries the server sentence, which names the limit.
-          this.createError.set(this.apiErrors.messageFor(err, CREATE_FALLBACK));
+          this.createError.set(this.apiErrors.messageFor(err, INVITE_REFUSED));
         },
       });
       return;
     }
 
-    this.invites.create({ email, role: 'DRIVER', name: driver.name }).subscribe({
+    this.invites.create({ email, role: 'DRIVER', name: driver.name }, ownedErrors()).subscribe({
       next: (invite) => {
         this.sendingDriverId.set(null);
         this.onCreated(invite);
       },
       error: (err: HttpErrorResponse) => {
         this.sendingDriverId.set(null);
+        if (toldElsewhere(err)) return;
         // The server's own text: a creation 409 names its cause (pending invite / member).
-        this.createError.set(this.apiErrors.messageFor(err, CREATE_FALLBACK));
+        this.createError.set(this.failures.lost(err) ?? this.apiErrors.messageFor(err, INVITE_REFUSED));
       },
     });
   }
@@ -455,7 +463,10 @@ export class InviteSheet {
   }
 
   protected sendManager(): void {
-    this.person.send(null, false, { created: (invite) => this.onCreated(invite) });
+    this.person.send(null, false, {
+      shown: () => this.open() && this.step() === 'manager',
+      created: (invite) => this.onCreated(invite),
+    });
   }
 
   protected chooseManager(): void {
