@@ -137,6 +137,7 @@
                 }
               </div>
             }
+            <app-history-notice [history]="view().dash.history" />
           </section>
         </div>
 
@@ -292,6 +293,7 @@
             Este mês tem lançamentos demais para mostrar dia a dia: os dias mostram só parte deles. Os totais são do mês inteiro.
           </p>
         }
+        <app-history-notice [history]="hiddenMonth()" />
         <p class="m-0 text-sm/5 text-fg-muted">
           Saídas são despesas, aluguel e multas. {{ calendar().due }}
         </p>
