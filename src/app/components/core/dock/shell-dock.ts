@@ -18,6 +18,7 @@ import { filter, map } from 'rxjs';
 
 import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
 import { injectAdminNav } from '../../../pages/admin/shell/admin-nav';
+import { AccessService } from '../../../services/access.service';
 import { SessionService } from '../../../services/session.service';
 import { UiNext } from '../../../services/ui-next.service';
 import type { IconName } from '../icon/icon-set';
@@ -28,6 +29,7 @@ import { Dock, DockAction, dockPlaces } from './dock';
 import { DockDetail } from './dock-detail';
 import { DOCK_SPACE, DockStore, PhoneHead } from './dock.store';
 import type { MenuArea } from './menu-plan';
+import { leadsWithMoney, teamBar } from './team-bar';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
@@ -128,6 +130,7 @@ export class ShellDock {
   protected readonly store = inject(DockStore);
   private readonly ui = inject(UiNext);
   private readonly session = inject(SessionService);
+  private readonly access = inject(AccessService);
   private readonly router = inject(Router);
   private readonly root = inject(DOCUMENT).documentElement;
 
@@ -147,7 +150,14 @@ export class ShellDock {
     isAdminAreaUrl(this.url()) ? this.admin() : this.company.items(),
   );
 
-  protected readonly places = computed(() => dockPlaces(this.items(), this.url()));
+  /** A person of the team has the places of their own work; everybody else, the ones of the menu. */
+  private readonly barItems = computed<readonly NavItem[]>(() =>
+    this.access.isTeam() && !isAdminAreaUrl(this.url())
+      ? teamBar(this.items(), leadsWithMoney(this.access))
+      : this.items(),
+  );
+
+  protected readonly places = computed(() => dockPlaces(this.barItems(), this.url()));
 
   /** Sem lugar nenhum (sessão sem papel de empresa) não há barra: a conta, no topo, abre o menu. */
   protected readonly shown = computed(
@@ -186,7 +196,7 @@ export class ShellDock {
     const offer = this.store.offer();
     return offer
       ? { label: offer.label(), icon: offer.icon?.(), neutral: offer.neutral?.() }
-      : createFor(this.items(), this.url());
+      : (createFor(this.barItems(), this.url()) ?? createFor(this.items(), this.url()));
   });
 
   protected readonly menuOpen = computed(

@@ -79,9 +79,11 @@ export class MenuLines {
             counted(openCount, 'Nenhuma em aberto', 'em aberto'),
           )
         : EMPTY,
-      line('/vistorias', this.quiet.get(InspectionsService).summary(), ({ submitted }) =>
-        counted(submitted, 'Nada para aprovar', 'para aprovar'),
-      ),
+      routes.includes('/vistorias')
+        ? line('/vistorias', this.quiet.get(InspectionsService).summary(), ({ submitted }) =>
+            counted(submitted, 'Nada para aprovar', 'para aprovar'),
+          )
+        : EMPTY,
     );
   }
 

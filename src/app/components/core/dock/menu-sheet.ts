@@ -33,6 +33,7 @@ import { Icon } from '../icon/icon';
 import { LayoutStore } from '../layouts/layout.store';
 import { MenuLine, MenuLines } from './menu-lines';
 import { MenuArea, MenuCard, MenuPage, currentPage, placeMenu } from './menu-plan';
+import { placeTeamMenu } from './team-menu';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400';
 /** O marcado é o mesmo da barra de baixo: branco no escuro, preto no claro. */
@@ -257,8 +258,16 @@ export class MenuSheet implements OnInit {
   private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly menu = computed(() => placeMenu(this.area(), this.items(), this.bar()));
-  protected readonly current = computed(() => currentPage(this.items(), this.url()));
+  protected readonly menu = computed(() =>
+    this.area() === 'company' && this.access.isTeam()
+      ? placeTeamMenu(this.items(), this.bar(), this.access)
+      : placeMenu(this.area(), this.items(), this.bar()),
+  );
+  protected readonly current = computed(() => {
+    const path = this.url().split(/[?#]/, 1)[0];
+    const card = this.menu().cards.find(({ route }) => route === path);
+    return card?.route ?? currentPage(this.items(), this.url());
+  });
   protected readonly size = computed(() => (this.area() === 'company' ? COMPACT : ROOMY));
   private readonly lines = signal<MenuLine>({});
 

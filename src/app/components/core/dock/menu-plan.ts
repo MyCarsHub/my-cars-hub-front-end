@@ -4,7 +4,7 @@ import { isNavItemActive } from '../../sidebar/nav-menu';
 /** De quem é o menu aberto. */
 export type MenuArea = 'company' | 'driver' | 'admin';
 
-interface CardPlace {
+export interface CardPlace {
   readonly route: string;
   /** A linha fixa: vale quando não há número, ou quando ele não veio. */
   readonly text: string;
@@ -146,7 +146,7 @@ export interface PlacedMenu {
   readonly account: readonly MenuPage[];
 }
 
-const isPage = (item: NavItem): item is MenuPage => !!item.route;
+export const isPage = (item: NavItem): item is MenuPage => !!item.route;
 
 /** Põe nos lugares do desenho os itens que a pessoa vê; entre a folha e a barra (`bar`), não perde nenhum. */
 export function placeMenu(
