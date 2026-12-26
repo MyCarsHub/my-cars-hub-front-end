@@ -82,6 +82,11 @@ export class AccessSyncService {
     return this.read().pipe(tap(() => this.leaveIfRefused()));
   }
 
+  /** Reads again in the background and stays on the page: nothing that is open is lost. */
+  reread(): Observable<void> {
+    return this.read();
+  }
+
   private read(): Observable<void> {
     if (this.inFlight) return this.inFlight;
     if (this.session.getItem(IMPERSONATION_STATE_KEY)) return of(undefined);
