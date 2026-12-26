@@ -29,6 +29,12 @@ const COSTS: Later = {
   text: 'Combustível, lavagem e manutenção.',
   route: '/meu-painel/custos',
 };
+const FINES: Later = {
+  icon: 'alert',
+  title: 'Lançar uma multa',
+  text: 'Para não perder o desconto de quem paga no prazo.',
+  route: '/minhas-multas/nova',
+};
 const CAR: Later = {
   icon: 'car',
   title: 'Cadastrar o seu carro',
@@ -185,7 +191,7 @@ export class DriverReady {
     const car = this.car();
     return car && carLook(car);
   });
-  protected readonly later = computed(() => (this.car() ? [GOAL, COSTS] : [CAR, GOAL, COSTS]));
+  protected readonly later = computed(() => (this.car() ? [GOAL, FINES, COSTS] : [CAR, GOAL, COSTS]));
 
   protected go(route: string): void {
     void this.router.navigateByUrl(route, { replaceUrl: true });

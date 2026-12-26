@@ -19,9 +19,11 @@ import { BrlPipe } from '../../../pipes/brl.pipe';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
+import { DriverFinesService } from '../../../services/driver-fines.service';
 import { OwnCarService } from '../../../services/own-car.service';
+import type { DriverFinesSummary } from '../../../types/driver-fine.types';
 import type { OwnCar } from '../../../types/own-car.types';
-import { monthStart } from '../../driver-finance/driver-finance.calc';
+import { brl, monthStart, plural } from '../../driver-finance/driver-finance.calc';
 import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from '../../driver-finance/driver-finance.source';
 import type { DriverDashboardData } from '../../driver-finance/driver-finance.types';
 import { OwnCarKmSheet } from './own-car-km-sheet';
@@ -59,6 +61,7 @@ import { carLine, carName } from './own-car.model';
 })
 export class OwnCarPage {
   private readonly cars = inject(OwnCarService);
+  private readonly api = inject(DriverFinesService);
   private readonly finance = inject(DriverFinanceSource);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -74,6 +77,15 @@ export class OwnCarPage {
   protected readonly monthFailed = signal(false);
   protected readonly monthLoading = signal(true);
   private readonly licenseExpiry = signal<string | null>(null);
+
+  private readonly fines = signal<DriverFinesSummary | null>(null);
+  protected readonly finesText = computed(() => {
+    const fines = this.fines();
+    if (!fines) return 'Lançar, buscar e ver o que vence';
+    return fines.openCount
+      ? `${plural(fines.openCount, 'em aberto', 'em aberto')}, ${brl(fines.openCents)}`
+      : 'Nenhuma em aberto';
+  });
 
   protected readonly title = computed(() => {
     const car = this.car();
@@ -119,7 +131,9 @@ export class OwnCarPage {
         next: (car) => {
           this.car.set(car);
           this.state.set('ready');
-          if (car) this.loadMonth();
+          if (!car) return;
+          this.loadMonth();
+          this.loadFines();
         },
         error: (err: unknown) => {
           this.failure.set(this.apiErrors.messageFor(err, 'Não foi possível carregar o seu carro.'));
@@ -151,6 +165,17 @@ export class OwnCarPage {
         next: ({ licenseExpiry }) => this.licenseExpiry.set(licenseExpiry),
         // The CNH row is a reminder; without the answer it is just not there.
         error: () => undefined,
+      });
+  }
+
+  private loadFines(): void {
+    this.api
+      .summary()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (summary) => this.fines.set(summary),
+        // The row still opens the fines; it only does not tell how many.
+        error: (err: unknown) => this.apiErrors.claim(err),
       });
   }
 

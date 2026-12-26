@@ -50,6 +50,9 @@ describe('Meu carro', () => {
     const req = http.expectOne(URL);
     if (car === 'fail') req.flush(null, { status: 500, statusText: 'x' });
     else req.flush(car, car ? {} : { status: 204, statusText: 'No Content' });
+    if (car && car !== 'fail') {
+      http.expectOne(`${environment.apiUrl}/driver/fines/summary`).flush({ openCount: 1, openCents: 13016 });
+    }
     fixture.detectChanges();
   }
 
@@ -73,6 +76,7 @@ describe('Meu carro', () => {
 
   it('shows the car, the month and what expires, and leads to the edit', () => {
     open(OWN_CAR);
+    expect(host().querySelector('[data-car-fines]')!.textContent).toMatch(/1 em aberto, R\$\s130,16/);
     expect(host().querySelector('h1')?.textContent).toContain('Volkswagen Polo');
     expect(text()).toContain('TST-5M55, 2021, 48.180 km');
     expect(text()).toContain('Vence em 15/01/2027');
@@ -92,6 +96,7 @@ describe('Meu carro', () => {
     expect(text()).not.toContain('Cadastre o seu carro');
     host().querySelector<HTMLButtonElement>('[data-load-retry]')!.click();
     http.expectOne(URL).flush(OWN_CAR);
+    http.expectOne(`${environment.apiUrl}/driver/fines/summary`).flush(null, { status: 403, statusText: 'x' });
     fixture.detectChanges();
     expect(host().querySelector('h1')?.textContent).toContain('Volkswagen Polo');
   });

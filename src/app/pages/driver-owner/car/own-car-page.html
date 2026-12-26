@@ -68,6 +68,11 @@
               <span class="t"><b>Gastos para rodar</b><small>{{ fuel() }}</small></span>
               <app-list-chevron />
             </a>
+            <a appListRow routerLink="/minhas-multas" data-car-fines>
+              <app-icon name="alert" [size]="24" class="shrink-0" />
+              <span class="t"><b>Multas</b><small>{{ finesText() }}</small></span>
+              <app-list-chevron />
+            </a>
           </app-list-group>
         </div>
 
