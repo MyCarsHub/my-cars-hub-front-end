@@ -55,6 +55,10 @@ app-landing-banner {
   margin-top: 12px;
   background: black;
 }
+/* Página sem a semana: os cartões vêm colados no banner. */
+app-landing-banner + app-landing-blocks {
+  margin-top: 12px;
+}
 
 @container lp (min-width: 700px) {
   app-landing-header,

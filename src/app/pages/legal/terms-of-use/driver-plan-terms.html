@@ -1,0 +1,110 @@
+@if (lang() === 'pt') {
+  <h3 id="plano-do-motorista">Plano do motorista com carro próprio</h3>
+  <p>
+    O motorista que dirige com o próprio carro, sem locadora, usa de graça os ganhos, os custos e
+    as metas, com o histórico dos últimos meses, e pode assinar um plano. Valem as regras abaixo.
+  </p>
+  <ul>
+    <li>
+      <strong>Preço.</strong> {{ price }} por mês, no cartão, pelo Stripe. A renovação é
+      automática todo mês.
+    </li>
+    <li>
+      <strong>Teste grátis.</strong> São {{ trialDays }} dias, sem cartão, uma única vez por CPF.
+      O teste acaba sozinho, sem cobrança, e não inclui a busca de multas. Quem assina durante o
+      teste é cobrado na hora, e o teste termina.
+    </li>
+    <li>
+      <strong>Histórico.</strong> Sem o plano, você vê o histórico deste mês e dos
+      {{ freeMonths }} anteriores. O que é mais antigo continua guardado, mas não aparece. O plano
+      abre o histórico completo, sem limite de meses, e o teste grátis também.
+    </li>
+    <li>
+      <strong>Busca de multas.</strong> Quem assina tem 1 consulta grátis por mês. Cada consulta a
+      mais no mesmo mês custa {{ lookupPrice }} e vem na próxima fatura do plano. O preço aparece
+      antes, e a consulta só roda depois que você confirma. Consulta sem resposta não é cobrada
+      nem gasta a grátis. Já a resposta de que o carro não foi encontrado conta como consulta: gasta
+      a grátis ou é cobrada. O carro precisa ter placa e RENAVAM cadastrados, e há um limite de
+      consultas por mês. Consulta que já rodou continua cobrada mesmo se o plano acabar; nesse
+      caso, a cobrança pode vir numa fatura separada.
+    </li>
+    <li>
+      <strong>Cancelamento.</strong> Você cancela quando quiser, sem multa. O plano vale até o fim
+      do mês já pago e não renova. Depois, você volta para a parte grátis. Nada é apagado: o
+      histórico mais antigo só deixa de aparecer, até você assinar de novo.
+    </li>
+    <li>
+      <strong>Pagamento recusado.</strong> Enquanto a fatura do plano não é paga, o plano fica
+      parado. Se você cancelar nessa situação, ele acaba na hora e a fatura em aberto da
+      mensalidade é anulada.
+    </li>
+    <li>
+      <strong>Endereço.</strong> Para assinar, você informa o seu endereço, que vai na nota fiscal
+      do plano. Dá para trocar depois; nota já emitida não muda.
+    </li>
+    <li>
+      <strong>O carro é seu.</strong> Ao criar a conta como motorista com carro próprio e cadastrar
+      o carro, você declara que ele é seu e que os dados informados são verdadeiros.
+    </li>
+    <li>
+      <strong>CPF e teste.</strong> Para o teste não se repetir, guardamos um código calculado a
+      partir do seu CPF, mesmo depois que a conta é excluída. Veja a
+      <a href="/politica-de-privacidade">Política de Privacidade</a>, seção 2.9.
+    </li>
+  </ul>
+} @else {
+  <h3 id="plano-do-motorista">Plan for drivers with their own car</h3>
+  <p>
+    A driver who works with their own car, with no rental company, uses earnings, costs and goals
+    for free, with the history of the last months, and can subscribe to a plan. The rules below
+    apply.
+  </p>
+  <ul>
+    <li>
+      <strong>Price.</strong> {{ price }} a month, by card, through Stripe. It renews
+      automatically every month.
+    </li>
+    <li>
+      <strong>Free trial.</strong> {{ trialDays }} days, with no card, only once per CPF. The trial
+      ends by itself, with no charge, and does not include the traffic-fine lookup. Whoever
+      subscribes during the trial is charged right away, and the trial ends.
+    </li>
+    <li>
+      <strong>History.</strong> Without the plan, you see the history of this month and the
+      {{ freeMonths }} before it. Anything older is kept, but not shown. The plan opens the full
+      history, with no limit of months, and so does the free trial.
+    </li>
+    <li>
+      <strong>Traffic-fine lookup.</strong> Subscribers get 1 free lookup a month. Each further
+      lookup in the same month costs {{ lookupPrice }} and comes on the next plan invoice. The
+      price is shown first, and the lookup only runs after you confirm it. A lookup with no answer
+      is not billed and does not use the free one. An answer that the car was not found does count
+      as a lookup: it uses the free one or is billed. The car needs a plate and a RENAVAM on file, and
+      there is a monthly limit of lookups. A lookup that already ran is still billed if the plan
+      ends; in that case it may come on a separate invoice.
+    </li>
+    <li>
+      <strong>Cancelling.</strong> You can cancel at any time, without penalty. The plan stays
+      valid until the end of the month already paid and does not renew. After that you go back to
+      the free part. Nothing is deleted: the older history only stops being shown, until you
+      subscribe again.
+    </li>
+    <li>
+      <strong>Declined payment.</strong> While the plan invoice is unpaid, the plan is on hold. If
+      you cancel in that situation, it ends right away and the open monthly invoice is voided.
+    </li>
+    <li>
+      <strong>Address.</strong> To subscribe, you give your address, which goes on the plan's
+      service invoice. You can change it later; an invoice already issued does not change.
+    </li>
+    <li>
+      <strong>The car is yours.</strong> By creating the account as a driver with your own car and
+      registering the car, you declare that it is yours and that the information given is true.
+    </li>
+    <li>
+      <strong>CPF and trial.</strong> So that the trial is not repeated, we keep a code computed
+      from your CPF, even after the account is deleted. See the
+      <a href="/politica-de-privacidade">Privacy Policy</a>, section 2.9.
+    </li>
+  </ul>
+}

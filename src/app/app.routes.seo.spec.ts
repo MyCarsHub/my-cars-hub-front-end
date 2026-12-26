@@ -4,6 +4,8 @@ import { describe, it, expect } from 'vitest';
 
 import { routes } from './app.routes';
 import { serverRoutes } from './app.routes.server';
+import { DRIVER_LANDING_OPEN, DRIVER_LANDING_PATH } from './pages/landing/driver-landing-open';
+import { driverLandingRoute } from './pages/landing/landing.routes';
 import { RouteSeo } from './services/seo.service';
 
 /**
@@ -48,6 +50,7 @@ describe('public/private SEO boundary in app.routes', () => {
       [
         '/',
         '/administradora',
+        ...(DRIVER_LANDING_OPEN ? [DRIVER_LANDING_PATH] : []),
         '/blog',
         '/blog/:slug',
         '/politica-de-privacidade',
@@ -71,8 +74,11 @@ describe('public/private SEO boundary in app.routes', () => {
       const seo = page.data?.['seo'] as RouteSeo;
       expect(seo.canonicalPath ?? path).toBe(path);
       expect(seo.description.length, path).toBeLessThanOrEqual(160);
-      expect(sitemap).toContain(`<loc>https://www.mycarshub.app.br${path}</loc>`);
-      expect(llms).toContain(`(https://www.mycarshub.app.br${path})`);
+      // A do motorista entra nos dois arquivos no build (`scripts/generate-sitemap.mjs`).
+      if (path !== DRIVER_LANDING_PATH) {
+        expect(sitemap).toContain(`<loc>https://www.mycarshub.app.br${path}</loc>`);
+        expect(llms).toContain(`(https://www.mycarshub.app.br${path})`);
+      }
       if (path === '/') continue;
       const rule = rewrites.findIndex((r) => r.source === path);
       expect(rewrites[rule]?.destination, path).toBe(`${path}/index.html`);
@@ -106,6 +112,7 @@ describe('public/private SEO boundary in app.routes', () => {
     expect(prerendered).toEqual([
       '',
       'administradora',
+      'motorista-dono',
       'blog',
       'blog/:slug',
       'politica-de-privacidade',
@@ -164,12 +171,42 @@ describe('public/private SEO boundary in app.routes', () => {
   });
 
   it('prerenders nothing that is not also marked public in app.routes', () => {
-    const publicSet = new Set(publicPaths());
+    // Fechada, a página do motorista é pública pelo endereço e não pelo Google.
+    const publicSet = new Set([...publicPaths(), DRIVER_LANDING_PATH]);
     for (const route of serverRoutes) {
       if (route.renderMode !== 2 || route.path === '**') {
         continue;
       }
       expect(publicSet.has(`/${route.path}`)).toBe(true);
     }
+  });
+
+  describe('a chave da página do motorista (`DRIVER_LANDING_OPEN`)', () => {
+    it('fechada: sem `seo` na rota, e nenhum arquivo público cita o endereço', () => {
+      expect(hasSeo(driverLandingRoute(false))).toBe(false);
+      for (const file of ['sitemap.xml', 'llms.txt', 'robots.txt']) {
+        expect(readFileSync(`public/${file}`, 'utf8'), file).not.toContain(DRIVER_LANDING_PATH);
+      }
+    });
+
+    it('aberta: indexável, com canônico próprio e descrição que cabe no Google', () => {
+      const seo = driverLandingRoute(true).data?.['seo'] as RouteSeo;
+      expect(seo.canonicalPath).toBe(DRIVER_LANDING_PATH);
+      expect(seo.description.length).toBeLessThanOrEqual(160);
+    });
+
+    it('a rota existe nos dois casos, preguiçosa, com o endereço na Vercel antes do geral', () => {
+      const route = routes.find((r) => `/${r.path}` === DRIVER_LANDING_PATH);
+      expect(typeof route?.loadComponent).toBe('function');
+      expect(route?.canActivate).toBeUndefined();
+      expect(hasSeo(route as Route)).toBe(DRIVER_LANDING_OPEN);
+
+      const { rewrites } = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+        rewrites: { source: string; destination: string }[];
+      };
+      const at = rewrites.findIndex((r) => r.source === DRIVER_LANDING_PATH);
+      expect(rewrites[at]?.destination).toBe(`${DRIVER_LANDING_PATH}/index.html`);
+      expect(at).toBeLessThan(rewrites.findIndex((r) => r.destination === '/index.csr.html'));
+    });
   });
 });

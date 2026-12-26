@@ -15,6 +15,9 @@ const IMAGES = {
     ratio: [780, 1688],
   },
   'multas-celular': { path: 'landing/v1/multas-celular', widths: [520, 780], ratio: [780, 1688] },
+  'ganhos-celular': { path: 'landing/v1/ganhos-celular', widths: [520, 780], ratio: [780, 1688] },
+  'custos-celular': { path: 'landing/v1/custos-celular', widths: [520, 780], ratio: [780, 1688] },
+  'metas-celular': { path: 'landing/v1/metas-celular', widths: [520, 780], ratio: [780, 1688] },
   'vistoria-celular': {
     path: 'landing/v1/vistoria-celular',
     widths: [520, 780],

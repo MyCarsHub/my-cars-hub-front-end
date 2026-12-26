@@ -30,7 +30,19 @@ import {
 import { buildCsv, downloadCsv, type CsvColumn } from './data-list-csv';
 import { DataListExit } from './data-list-exit';
 import { DataListFitMeter, joinPt } from './data-list-fit';
-import { EXPORT, NEXT_CARD, NEXT_CARDS, NEXT_EXPORT, NEXT_TABLE } from './data-list-look';
+import {
+  AREA,
+  CARD_BOX,
+  CARD_PRESS,
+  CELL_BOX,
+  CELL_HOVER,
+  EXPORT,
+  LAYOUT,
+  NEXT_CARD,
+  NEXT_CARDS,
+  NEXT_EXPORT,
+  NEXT_TABLE,
+} from './data-list-look';
 import { DataListPager } from './data-list-pager';
 import { DataListSkeleton, DataListState, type DataListStateKind, type DataListWords } from './data-list-state';
 
@@ -54,11 +66,13 @@ export class DataListCell {
 /**
  * `<ng-template dataListLeading let-row>` — the picture of a row (photo, initials, icon; 48px), left
  * of the title in the table and in the phone row. New look only: today's list has no picture.
- * `let-large="large"` is true on the cover of the menu (`DataListMenuHeader.cover`).
+ * `let-large="large"` is true on the cover of the menu (`DataListMenuHeader.cover`), and
+ * `let-card="card"` in a phone row, for a list whose picture is not the same in the table.
  */
 @Directive({ selector: 'ng-template[dataListLeading]' })
 export class DataListLeading {
-  readonly template = inject<TemplateRef<{ $implicit: unknown; large?: boolean }>>(TemplateRef);
+  readonly template =
+    inject<TemplateRef<{ $implicit: unknown; large?: boolean; card?: boolean }>>(TemplateRef);
 }
 
 /**
@@ -69,40 +83,6 @@ export class DataListLeading {
 export class DataListActions {
   readonly template = inject<TemplateRef<{ $implicit: unknown; opened?: boolean }>>(TemplateRef);
 }
-
-/**
- * Literal class strings per breakpoint (Tailwind only generates classes it can read in source).
- * `table` = the table wrapper, `cards` = the phone card list.
- */
-const LAYOUT: Record<DataListBreakpoint, { table: string; cards: string }> = {
-  sm: { table: 'hidden sm:block', cards: 'sm:hidden' },
-  md: { table: 'hidden md:block', cards: 'md:hidden' },
-  lg: { table: 'hidden lg:block', cards: 'lg:hidden' },
-};
-
-/**
- * No lines at all, outlines included (owner rule "sem linhas entre informações"): the record
- * stands out by FILL in light — the list area is the muted surface and each record the plain
- * surface (white), separated by the area showing through the space between them.
- *
- * Dark has TWO tones only (owner rule, 19/11/2026: page #000000, card #0E0E0E): the muted area
- * and the record both resolve to the card tone, so the list sits on the card and records are
- * apart by SPACE alone. Hover/press never paint a grey there: the row text brightens on hover
- * and a pressed card dims, the same opacity/text cues the rest of the app uses.
- */
-const AREA = 'bg-surface-muted rounded-2xl p-2';
-const ROW_FILL = 'bg-surface';
-const CARD_PRESS = 'active:bg-surface-sunken dark:active:opacity-70';
-
-/** Each table cell paints its slice of the row's box; the ends round the row. */
-const CELL_BOX =
-  `${ROW_FILL} first:rounded-l-xl last:rounded-r-xl ` +
-  'transition-colors duration-150 motion-reduce:transition-none';
-const CELL_HOVER = 'group-hover:bg-surface-sunken dark:group-hover:text-fg-strong';
-
-const CARD_BOX =
-  `${ROW_FILL} rounded-xl p-4 min-w-0 transition-[background-color,opacity] duration-150 ` +
-  'motion-reduce:transition-none';
 
 function titleHeader(title: DataListCellView): DataListMenuHeader | null {
   return title.custom || title.text === NO_VALUE ? null : { heading: title.text };
@@ -227,6 +207,17 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
             </thead>
             <tbody>
               @for (r of rendered(); track r.id; let i = $index) {
+                @if (r.group; as heading) {
+                  <tr data-group>
+                    <th
+                      scope="rowgroup"
+                      class="px-3 pt-4 pb-1 pl-5 text-left font-normal text-fg-muted"
+                      [attr.colspan]="r.cells.length + (actions() ? 1 : 0)"
+                    >
+                      {{ heading }}
+                    </th>
+                  </tr>
+                }
                 <tr
                   data-row
                   [attr.data-record]="r.id"
@@ -298,6 +289,9 @@ function runningLine(cells: readonly DataListCellView[]): readonly DataListCellV
           [attr.aria-label]="ariaLabel()"
         >
           @for (r of rendered(); track r.id; let i = $index) {
+            @if (r.group; as heading) {
+              <li data-group class="col-span-full -mb-2 px-1 text-sm text-fg-muted">{{ heading }}</li>
+            }
             <li
               data-card
               [attr.data-record]="r.id"
@@ -368,7 +362,7 @@ export class DataList<T = unknown> {
   readonly loading = input(false);
   readonly emptyText = input<DataListWords>('Nada por aqui.');
   /** The load failed: the message, in place of the rows. `null` (default) = no error. */
-  readonly error = input<string | null>(null);
+  readonly error = input<DataListWords | null>(null);
   /** A search or filter is on, so no rows means "nothing matches", not "nothing exists yet". */
   readonly filtered = input(false);
   readonly noMatchText = input('Nada encontrado com esses filtros.');
@@ -401,6 +395,8 @@ export class DataList<T = unknown> {
   readonly exportFilename = input<string | null>(null);
   /** New look: the picture's outline while the rows load, a circle or a photo of a vehicle. */
   readonly pictureShape = input<'circle' | 'wide'>('circle');
+  /** Words above the first row of each run with the same answer ("Hoje, 22 de dezembro"). */
+  readonly groupOf = input<((row: T) => string) | null>(null);
   /** Rows become cards BELOW this breakpoint. Default `sm` (phones, < 640px). */
   readonly cardsBelow = input<DataListBreakpoint>('sm');
 
@@ -525,6 +521,8 @@ export class DataList<T = unknown> {
     const away = this.exit.away();
     const rows = this.rows() as readonly unknown[];
     const shown = away.size ? rows.filter((row, i) => !away.has(idOf(row, i))) : rows;
+    const groupOf = this.groupOf() as ((row: unknown) => string) | null;
+    const groups = groupOf ? shown.map(groupOf) : [];
     return shown.map((row, i) => {
       const cells = cols.map((column) => ({
         column,
@@ -532,7 +530,7 @@ export class DataList<T = unknown> {
         custom: defs.get(column.key) ?? null,
       }));
       const title = cells.find((c) => c.column === primary) ?? cells[0];
-      const others = cells.filter((c) => c !== title);
+      const others = cells.filter((c) => c !== title && !(this.next() && c.text === ''));
       const place = (c: DataListCellView): DataListColumn<unknown>['card'] => {
         if (!this.next()) return undefined;
         const chip = c.column.kind === 'status' && c.column.tone !== undefined;
@@ -541,6 +539,7 @@ export class DataList<T = unknown> {
       return {
         row,
         id: idOf(row, i),
+        group: groupOf && groups[i] !== groups[i - 1] ? groups[i] : null,
         cells,
         title,
         rest: others.filter((c) => place(c) === undefined),

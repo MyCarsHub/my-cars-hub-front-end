@@ -1,9 +1,10 @@
 import { SITE_ORIGIN } from '../../services/seo.service';
+import { DRIVER_LANDING_PATH } from './driver-landing-open';
 import type { LandingQuestion } from './landing-content';
-import { PLAN_PRICES } from './landing-plans';
+import { DRIVER_PLAN, PLAN_PRICES } from './landing-plans';
 
 /**
- * schema.org blocks for the public pages (`/` and `/administradora`).
+ * schema.org blocks for the public pages (`/`, `/administradora` and `/motorista-dono`).
  *
  * RULE: every field here must be verifiable against something the page really shows.
  * Fields with no trustworthy source are OMITTED, never guessed — notably
@@ -93,6 +94,28 @@ export function softwareApplicationJsonLd(): unknown {
 }
 
 /**
+ * O mesmo sistema visto pela página do motorista com carro próprio: outro público e um preço só, o
+ * que aquela página mostra. Tem `@id` próprio para não misturar com as ofertas da locadora.
+ */
+export function driverApplicationJsonLd(): unknown {
+  const page = `${SITE_ORIGIN}${DRIVER_LANDING_PATH}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    '@id': `${page}#software`,
+    name: 'MyCarsHub',
+    url: page,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'pt-BR',
+    description:
+      'Para o motorista de aplicativo com carro próprio anotar ganhos e custos e ver quanto sobrou.',
+    publisher: { '@id': ORGANIZATION_ID },
+    offers: [offer(DRIVER_PLAN.monthlyCents / 100, true, `${page}#planos`)],
+  };
+}
+
+/**
  * `FAQPage` para a seção de dúvidas de uma página pública.
  *
  * Recebe a MESMA lista que a página renderiza (`LandingContent.questions`) — a política do
@@ -114,13 +137,13 @@ export function faqPageJsonLd(questions: readonly LandingQuestion[], path: strin
 }
 
 /** All offers share currency, seller and availability; the trial has no billing period. */
-function offer(price: number, monthly = false): unknown {
+function offer(price: number, monthly = false, url = PRICING_URL): unknown {
   return {
     '@type': 'Offer',
     price: price.toFixed(2),
     priceCurrency: 'BRL',
     availability: 'https://schema.org/InStock',
-    url: PRICING_URL,
+    url,
     seller: { '@id': ORGANIZATION_ID },
     ...(monthly
       ? {

@@ -88,9 +88,11 @@
               O gerenciador faz tudo, menos cuidar da assinatura.
             </p>
           }
+          <app-person-history [personId]="row().id" />
           <app-access-areas [draft]="access" />
         } @else {
           <app-access-problem />
+          <app-person-history [personId]="row().id" />
         }
       }
       @case ('access') {

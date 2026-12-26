@@ -41,6 +41,7 @@ import type {
   GivenAccess,
 } from '../../../../types/staff-access-options.types';
 import { formatPersonName } from '../../../../utils/display-format';
+import { PersonHistory } from '../../history/person-history';
 import type { MemberRow } from '../members.model';
 import { AccessAreas } from './access-areas';
 import { AccessCatalog } from './access-catalog';
@@ -80,6 +81,7 @@ export type PersonStep = 'view' | 'access' | 'review' | 'swap';
     Icon,
     Initials,
     NgTemplateOutlet,
+    PersonHistory,
     PersonNamePipe,
     RoleChoice,
   ],

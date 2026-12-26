@@ -42,6 +42,7 @@ import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
 import { INVITE_TTL_LABEL } from '../../../types/invite.types';
+import { PeopleTabs } from '../history/people-tabs';
 import {
   MEMBERS_INVITE_PARAM,
   MEMBERS_OWNER_PARAM,
@@ -128,6 +129,7 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
     InviteSheet,
     InviteLinkSheet,
     TeamSheets,
+    PeopleTabs,
   ],
   templateUrl: './members.html',
   providers: [MembersOwnerInvites, TeamAccess],

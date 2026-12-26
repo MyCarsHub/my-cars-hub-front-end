@@ -4,14 +4,18 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
   inject,
   input,
 } from '@angular/core';
 
 import { SeoService } from '../../services/seo.service';
 import { ctaLabel, recordCta } from '../../utils/landing-click';
+import { RENTAL_START } from './content/shared';
+import { DRIVER_LANDING_PATH } from './driver-landing-open';
 import type { LandingContent } from './landing-content';
 import {
+  driverApplicationJsonLd,
   faqPageJsonLd,
   organizationJsonLd,
   softwareApplicationJsonLd,
@@ -24,6 +28,7 @@ import { LandingEnd } from './sections/landing-end';
 import { LandingHeader } from './sections/landing-header';
 import { LandingPricing } from './sections/landing-pricing';
 import { LandingQuestions } from './sections/landing-questions';
+import { LandingSinglePrice } from './sections/landing-single-price';
 import { LandingWeek } from './sections/landing-week';
 
 const JSON_LD_IDS = ['organization', 'website', 'software-application', 'faq'] as const;
@@ -40,6 +45,7 @@ const JSON_LD_IDS = ['organization', 'website', 'software-application', 'faq'] a
     LandingHeader,
     LandingPricing,
     LandingQuestions,
+    LandingSinglePrice,
     LandingWeek,
   ],
   host: { '(click)': 'rememberClick($event)' },
@@ -47,12 +53,18 @@ const JSON_LD_IDS = ['organization', 'website', 'software-application', 'faq'] a
     <div class="lp">
       <app-landing-header [path]="content().path" />
       <main>
-        <app-landing-banner [banner]="content().banner" />
-        <app-landing-week [week]="content().week" />
+        <app-landing-banner [banner]="content().banner" [start]="start()" />
+        @if (content().week; as week) {
+          <app-landing-week [week]="week" />
+        }
         <app-landing-blocks [blocks]="content().blocks" />
-        <app-landing-pricing />
+        @if (content().singlePrice; as price) {
+          <app-landing-single-price [price]="price" [start]="start()" />
+        } @else {
+          <app-landing-pricing />
+        }
         <app-landing-questions [questions]="content().questions" />
-        <app-landing-closing [title]="content().closing" />
+        <app-landing-closing [title]="content().closing" [start]="start()" />
       </main>
       <app-landing-end />
     </div>
@@ -65,12 +77,17 @@ export class LandingPage implements OnInit, OnDestroy {
 
   readonly content = input.required<LandingContent>();
 
+  protected readonly start = computed(() => this.content().start ?? RENTAL_START);
+
   /** Antes do primeiro desenho, para o prerender já escrever os blocos no `<head>`. */
   ngOnInit(): void {
     const { path, questions } = this.content();
     this.seo.setJsonLd('organization', organizationJsonLd());
     if (path === '/') this.seo.setJsonLd('website', webSiteJsonLd());
-    this.seo.setJsonLd('software-application', softwareApplicationJsonLd());
+    this.seo.setJsonLd(
+      'software-application',
+      path === DRIVER_LANDING_PATH ? driverApplicationJsonLd() : softwareApplicationJsonLd(),
+    );
     this.seo.setJsonLd('faq', faqPageJsonLd(questions, path));
   }
 

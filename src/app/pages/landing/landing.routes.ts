@@ -1,4 +1,25 @@
-import type { Routes } from '@angular/router';
+import type { Route, Routes } from '@angular/router';
+
+import { DRIVER_LANDING_OPEN, DRIVER_LANDING_PATH } from './driver-landing-open';
+
+/** Fechada, a página não declara `seo`: abre pelo endereço, com `noindex` e sem canônico. */
+export function driverLandingRoute(open: boolean): Route {
+  return {
+    path: DRIVER_LANDING_PATH.slice(1),
+    loadComponent: () => import('./landing-driver').then((m) => m.LandingDriver),
+    data: {
+      pageTitle: 'Ganhos e custos do motorista de aplicativo',
+      ...(open && {
+        seo: {
+          description:
+            'Para quem dirige por app com o próprio carro: anote ganhos e custos, veja quanto ' +
+            'sobrou e quanto falta para a meta do dia, da semana e do mês.',
+          canonicalPath: DRIVER_LANDING_PATH,
+        },
+      }),
+    },
+  };
+}
 
 /**
  * As páginas públicas de venda.
@@ -42,4 +63,5 @@ export const landingRoutes: Routes = [
       },
     },
   },
+  driverLandingRoute(DRIVER_LANDING_OPEN),
 ];

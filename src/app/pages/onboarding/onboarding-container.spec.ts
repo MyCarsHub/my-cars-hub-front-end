@@ -1,7 +1,13 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  type ActivatedRouteSnapshot,
+  convertToParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 import { signal } from '@angular/core';
 import { AbstractControl, FormGroup } from '@angular/forms';
 import { of, throwError } from 'rxjs';
@@ -49,6 +55,8 @@ interface Options {
   accessStatus?: AccessStatus | null;
   /** Liberação `INDEPENDENT_DRIVER` (a escolha do primeiro acesso). */
   independentDriver?: boolean;
+  /** `?perfil=` do endereço. */
+  profile?: string;
 }
 
 /**
@@ -131,6 +139,8 @@ function render(options: Options = {}) {
     ],
   });
 
+  const query = convertToParamMap(options.profile ? { perfil: options.profile } : {});
+  TestBed.inject(ActivatedRoute).snapshot = { queryParamMap: query } as ActivatedRouteSnapshot;
   const fixture = TestBed.createComponent(OnboardingContainer);
   const router = TestBed.inject(Router);
   const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -522,6 +532,22 @@ describe('OnboardingContainer — motorista independente', () => {
     expect(r.host.querySelector('.onboarding-card')).toBeNull();
     expect(r.host.querySelector('[data-trial-line]')).toBeNull();
     expect(r.finish).not.toHaveBeenCalled();
+  });
+
+  it('quem veio da página do motorista cai direto no cadastro dele, e ainda pode voltar', async () => {
+    const r = render({ independentDriver: true, profile: 'motorista' });
+    await vi.runAllTimersAsync();
+    expect(r.host.querySelector('app-driver-signup')).not.toBeNull();
+    r.host.querySelector<HTMLButtonElement>('[data-onboarding-back]')!.click();
+    r.fixture.detectChanges();
+    expect(r.host.querySelector('app-step-choose')).not.toBeNull();
+  });
+
+  it('o perfil do endereço não abre nada sem a liberação, e um desconhecido não escolhe', () => {
+    const closed = render({ profile: 'motorista' });
+    expect(closed.host.querySelector('app-step-account')).not.toBeNull();
+    const unknown = render({ independentDriver: true, profile: 'x' });
+    expect(unknown.host.querySelector('app-step-choose')).not.toBeNull();
   });
 
   it('o "Voltar" do motorista leva de novo à escolha, e a locadora segue o caminho dela', async () => {

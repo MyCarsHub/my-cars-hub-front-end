@@ -8,17 +8,43 @@ export interface LandingContent {
   /** Nome da página na medição de cliques (`lp-<slug>-<seção>`). */
   readonly slug: string;
   readonly path: string;
-  readonly banner: {
-    readonly title: string;
-    readonly text: string;
-    readonly desktop: LandingShot;
-    readonly phone: LandingShot;
-  };
-  /** Um cartão por dia, na ordem de `WEEK_DAYS`. */
-  readonly week: readonly [WeekCard, WeekCard, WeekCard, WeekCard, WeekCard, WeekCard];
+  /** O botão de cadastro. Sem ele, o do teste grátis da locadora (`RENTAL_START`). */
+  readonly start?: LandingStartLink;
+  readonly banner: LandingSceneBanner | LandingStageBanner;
+  /** Um cartão por dia, na ordem de `WEEK_DAYS`. Sem ele, a página não tem a semana. */
+  readonly week?: readonly [WeekCard, WeekCard, WeekCard, WeekCard, WeekCard, WeekCard];
   readonly blocks: readonly LandingBlock[];
+  /** Um plano só, no lugar dos planos e do cupom da locadora. */
+  readonly singlePrice?: {
+    readonly title: string;
+    readonly monthlyCents: number;
+    readonly text: string;
+  };
   readonly questions: readonly LandingQuestion[];
   readonly closing: string;
+}
+
+/** Texto do botão e os parâmetros do `/login`, que dizem quem está chegando. */
+export interface LandingStartLink {
+  readonly label: string;
+  readonly query: Readonly<Record<string, string>>;
+}
+
+interface BannerText {
+  readonly title: string;
+  readonly text: string;
+}
+
+/** Computador, celular e carro sobre o preto. */
+export interface LandingSceneBanner extends BannerText {
+  readonly desktop: LandingShot;
+  readonly phone: LandingShot;
+}
+
+/** Foto que cobre o palco, com os celulares por cima. */
+export interface LandingStageBanner extends BannerText {
+  readonly photo: LandingShot;
+  readonly phones: readonly LandingShot[];
 }
 
 export interface LandingShot {
