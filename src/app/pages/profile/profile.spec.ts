@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { Profile } from './profile';
 import { AuthService } from '../../services/auth.service';
 import { BillingService } from '../../services/billing.service';
 import { SessionService } from '../../services/session.service';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { PlanResponse, SubscriptionResponse } from '../../types/billing.types';
 
 const plan = (over: Partial<PlanResponse>): PlanResponse => ({
@@ -84,6 +86,7 @@ describe('Profile — free vs paid classification', () => {
             // casos não renderizam o template, mas um stub incompleto vira
             // TypeError no dia em que alguém acrescentar `detectChanges()`.
             getCompanyRoleFromToken: vi.fn(() => 'OWNER'),
+            isPlatformAdmin: vi.fn(() => false),
           },
         },
         { provide: AuthService, useValue: { logout: vi.fn() } },
@@ -128,5 +131,48 @@ describe('Profile — free vs paid classification', () => {
     expect(c.isFreeActive()).toBe(false);
     expect(c.planEyebrow()).toBe('Plano atual');
     expect(c.billingStatusTone(paid)).toBe('healthy');
+  });
+
+  describe.each([
+    ['visual de hoje', false],
+    ['visual novo', true],
+  ])('o rótulo da data do plano (%s)', (_, next) => {
+    const planText = (over: Partial<SubscriptionResponse>): string => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideNoopAnimations(),
+          { provide: ActivatedRoute, useValue: {} },
+          next ? provideUiNextOn() : [],
+        ],
+      });
+      subscriptionSignal.set(sub(over));
+      const fixture = TestBed.createComponent(Profile);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-profile-next') !== null).toBe(next);
+      return (el.textContent ?? '').replace(/\s+/g, ' ').toLowerCase();
+    };
+    const MID_MONTH = '2026-08-15T12:00:00Z';
+
+    it('não vai renovar: "Acesso até", com a mesma data', () => {
+      const text = planText({ cancelAtPeriodEnd: true, currentPeriodEnd: MID_MONTH });
+      expect(text).toContain('acesso até 15 de agosto de 2026');
+      expect(text).not.toContain('próxima cobrança');
+    });
+
+    it('vai renovar: continua "Próxima cobrança"', () => {
+      const text = planText({ currentPeriodEnd: MID_MONTH });
+      expect(text).toContain('próxima cobrança 15 de agosto de 2026');
+      expect(text).not.toContain('acesso até');
+    });
+
+    it('teste: continua "Fim do teste", mesmo cancelado', () => {
+      const text = planText({
+        status: 'TRIALING',
+        trialEndsAt: MID_MONTH,
+        cancelAtPeriodEnd: true,
+      });
+      expect(text).toContain('fim do teste 15 de agosto de 2026');
+    });
   });
 });

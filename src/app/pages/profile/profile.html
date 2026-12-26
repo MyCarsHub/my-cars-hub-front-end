@@ -186,9 +186,7 @@
                         </div>
                         <div class="flex items-center justify-between text-sm">
                             <span class="text-fg-faint">
-                                @if (isFreeActive()) { Cobrança }
-                                @else if (sub.status === 'TRIALING') { Fim do teste }
-                                @else { Próxima cobrança }
+                                @if (isFreeActive()) { Cobrança } @else { {{ billingDateLabel(sub) }} }
                             </span>
                             <span class="text-white font-medium">
                                 @if (isFreeActive()) { Sem cobrança } @else { {{ billingNextDate(sub) }} }
