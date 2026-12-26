@@ -38,7 +38,7 @@ export const MANAGEMENT_COMPANY_LANDING: LandingContent = {
     {
       media: 'phone',
       tone: 'blue',
-      title: 'Cada carro com a sua taxa.',
+      title: 'Cada dono com a sua taxa.',
       text: 'Em porcentagem do aluguel ou em valor fixo.',
       shot: { image: 'proprietarios-celular', alt: 'Tela de proprietários' },
     },

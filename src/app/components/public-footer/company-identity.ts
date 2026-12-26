@@ -16,8 +16,9 @@ import { InjectionToken } from '@angular/core';
  * placeholder. Enquanto o token for `null` o rodapé não renderiza o bloco —
  * exatamente o que ele faz hoje — e nada de mentira vai ao ar.
  *
- * Ligar é uma edição só, aqui, e vale para as SEIS páginas que montam este
- * rodapé (landing, blog, post, termos, privacidade e 404).
+ * Ligar é uma edição só, aqui, e vale para os dois rodapés que a leem:
+ * `PublicFooter` (blog, post, termos e privacidade) e `LandingEnd` (as páginas
+ * públicas de venda).
  *
  * <h4>Estado atual</h4>
  * O dono forneceu o CNPJ (68.737.997/0001-09). Razão social e endereço ainda

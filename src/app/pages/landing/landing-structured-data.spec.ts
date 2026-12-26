@@ -75,6 +75,12 @@ describe('landing structured data', () => {
     }
   });
 
+  it('describes only what both pages show', () => {
+    const description = String((softwareApplicationJsonLd() as Node)['description']);
+    expect(description).toMatch(/cobranças, contratos, multas e vistorias/);
+    expect(description).not.toMatch(/manutenç|relatório|cadastro/);
+  });
+
   /** The pages only show monthly prices, so a yearly offer would advertise what is not there. */
   it('offers the trial and the monthly price of each plan on sale, in BRL', () => {
     expect(offers().map((offer) => offer.price)).toEqual(

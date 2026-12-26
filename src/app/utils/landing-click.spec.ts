@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  LP_CTA_KEY,
-  ctaLabel,
-  forgetRetiredVariant,
-  recordCta,
-  tagLoginVisit,
-} from './landing-click';
+import { LP_CTA_KEY, ctaLabel, recordCta, tagLoginVisit } from './landing-click';
 
 const LOGIN = 'https://www.mycarshub.app.br/login';
 
@@ -70,11 +64,5 @@ describe('landing-click', () => {
     );
     sessionStorage.setItem(LP_CTA_KEY, 'joao@mail.com');
     expect(tagLoginVisit(LOGIN, sessionStorage)).toBe(LOGIN);
-  });
-
-  it('apaga a letra do teste A/B que acabou', () => {
-    localStorage.setItem('mch:lp', 'b');
-    forgetRetiredVariant(localStorage);
-    expect(localStorage.getItem('mch:lp')).toBeNull();
   });
 });

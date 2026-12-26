@@ -147,6 +147,13 @@ describe('OauthSuccess routing (systemRole aware)', () => {
   });
 
   /** O `sign_up` do GA4 lê o `method` daqui; gravado DEPOIS do `clear()`, ou o wipe o apagaria. */
+  it('a escolha de plano das páginas antigas não atravessa o login', async () => {
+    const { store } = await setup(buildMe({ systemRole: 'USER', companies: [] }), {
+      planIntent: 'PRO',
+    });
+    expect(store['planIntent']).toBeUndefined();
+  });
+
   it('grava o meio do login (google) na sessão, depois do wipe', async () => {
     const { sessionService, store } = await setup(buildMe({ systemRole: 'USER', companies: [] }));
 

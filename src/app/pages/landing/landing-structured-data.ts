@@ -19,8 +19,7 @@ const PRICING_URL = `${SITE_ORIGIN}/#planos`;
 
 const SOFTWARE_DESCRIPTION =
   'Sistema para locadora de veículos que aluga carros para motoristas de aplicativo: ' +
-  'gestão de aluguel com cadastro de veículos e motoristas, contratos, cobranças ' +
-  'automáticas, multas, manutenções, vistorias e relatórios — de 1 carro a uma frota inteira.';
+  'cobranças, contratos, multas e vistorias com fotos.';
 
 export function organizationJsonLd(): unknown {
   return {

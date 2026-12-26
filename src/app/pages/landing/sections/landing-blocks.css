@@ -83,7 +83,7 @@ app-landing-image.photo {
   position: absolute;
   left: -27px;
   bottom: 10px;
-  width: 420px;
+  width: min(420px, 107.7cqi);
 }
 
 @container lp (min-width: 700px) {
@@ -150,17 +150,18 @@ app-landing-image.photo {
     padding: 52px;
   }
   .chart {
-    width: 600px;
-    height: 416px;
-    margin: 28px 0 0 -14px;
+    --h: min(416px, 28.9cqi);
+    width: min(600px, 41.7cqi);
+    height: var(--h);
+    margin: calc(444px - var(--h)) 0 0 -14px;
   }
   .chart app-landing-image {
-    width: 1130px;
-    margin: -30px 0 0 -40px;
+    width: min(1130px, 78.5cqi);
+    margin: max(-30px, -2.08cqi) 0 0 max(-40px, -2.78cqi);
   }
   .car {
     left: -26px;
     bottom: 20px;
-    width: 740px;
+    width: min(740px, 51.4cqi);
   }
 }

@@ -3,6 +3,9 @@
 }
 section {
   padding: 88px var(--x) 0;
+}
+/* Só recebe o foco para a leitura continuar daqui: contorno é para o que se aciona. */
+section:focus-visible {
   outline: none;
 }
 h2 {
@@ -128,10 +131,16 @@ small:first-child {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-inline: -14px;
+  padding-inline: 14px;
   font-size: 16px;
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+/* A área de toque entra na linha de cima; o contorno abraça só o texto. */
+.custom a:focus-visible {
+  outline-offset: -11px;
 }
 .note {
   margin-top: 18px;

@@ -642,7 +642,7 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
       'token', 'userCompanies', 'selectedCompanyId', 'selectedRole', 'features', 'authMethod',
       'onboardingCompleted', 'tourSeen', RETURN_AFTER_LOGIN_KEY, PENDING_INVITE_TOKEN_KEY,
       INVITE_ONBOARDING_TOKEN_KEY, ONBOARDING_DRAFT_PREFIX, CREATE_DRAFT_PREFIX, 'rentalDraft',
-      'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks', 'planIntent',
+      'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks',
       CHECKOUT_PENDING_KEY, CHECKOUT_PLAN_CODE_KEY, ADD_COMPANY_RETURN_KEY, 'fineLookupBatch',
       'ga4Campaign', LP_CTA_KEY, 'tipsLater', 'mch:paywall-shown', 'mch:past-due-later',
       'rental-detail', 'analyticsConsent', THEME_STORAGE_KEY, 'mch:tips-off',
@@ -656,5 +656,27 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     const text = await visit(lang);
     expect(text).not.toMatch(/mch:lp(?!-cta)/);
     expect(text).not.toMatch(/sorteada|drawn for you/);
+    expect(text).not.toMatch(/versão da página inicial|version of the home page/);
+  });
+
+  it.each([
+    [
+      'pt',
+      'Na visita ao login, podemos acrescentar de qual página pública do site você veio e em que parte dela clicou.',
+      'clique em uma página pública do site (mch:lp-cta)',
+    ],
+    [
+      'en',
+      'On the login visit, we may add which public page of the site you came from and which part of it you clicked.',
+      'click on a public page of the site (mch:lp-cta)',
+    ],
+  ] as const)('%s: diz o que a medição do clique faz de verdade', async (lang, sent, stored) => {
+    const text = await visit(lang);
+    expect(text).toContain(sent);
+    expect(text).toContain(stored);
+  });
+
+  it.each(['pt', 'en'] as const)('%s: não lista mais o plano escolhido', async (lang) => {
+    expect(await visit(lang)).not.toMatch(/planIntent|plano escolhido|chosen plan/);
   });
 });

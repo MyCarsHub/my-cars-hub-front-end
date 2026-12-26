@@ -14,7 +14,7 @@ export class PublicNav {
 
   /**
    * Seções da página inicial, com a barra na frente: daqui, um `#planos` sozinho não acharia
-   * nada. `landing.spec.ts` confere que cada uma existe lá.
+   * nada. `landing-page.spec.ts` confere que as duas existem lá.
    */
   readonly links = [
     { href: '/#planos', label: 'Planos' },

@@ -10,9 +10,6 @@
 /** Clique à espera da visita ao login (sessionStorage, morre com a aba). */
 export const LP_CTA_KEY = 'mch:lp-cta';
 
-/** Versão sorteada pelo teste A/B que acabou: só existe para ser apagada de quem já a recebeu. */
-const RETIRED_VARIANT_KEY = 'mch:lp';
-
 const LOGIN_PATHS = ['/login', '/signup'];
 
 function slug(value: string): string {
@@ -77,14 +74,5 @@ export function tagLoginVisit(url: string, storage: Storage | null | undefined):
     return parsed.toString();
   } catch {
     return url;
-  }
-}
-
-/** Apaga do navegador a letra que o teste A/B gravava. Nunca lança. */
-export function forgetRetiredVariant(storage: Storage | null | undefined): void {
-  try {
-    storage?.removeItem(RETIRED_VARIANT_KEY);
-  } catch {
-    /* storage bloqueado: não há o que apagar */
   }
 }

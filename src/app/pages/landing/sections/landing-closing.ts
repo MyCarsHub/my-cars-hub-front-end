@@ -30,7 +30,6 @@ import { LandingStart } from './landing-start';
       height: calc(330px + 230 * var(--s));
       margin-top: 88px;
       background:
-        linear-gradient(transparent calc(100% - 160px), black),
         radial-gradient(
           84% 44% at 16% 88%,
           var(--lp-glow) 0%,
@@ -45,6 +44,15 @@ import { LandingStart } from './landing-start';
         ),
         black;
       color: white;
+    }
+    /* O chão escurece por cima do carro também. */
+    :host::after {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      inset: auto 0 0;
+      height: 160px;
+      background: linear-gradient(transparent, black);
     }
     .text {
       position: relative;
@@ -84,7 +92,6 @@ import { LandingStart } from './landing-start';
         height: calc(860 * var(--s));
         margin-top: 130px;
         background:
-          linear-gradient(transparent calc(100% - 160px), black),
           radial-gradient(
             54% 52% at 34% 92%,
             var(--lp-glow) 0%,

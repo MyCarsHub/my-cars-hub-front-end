@@ -4,13 +4,12 @@ import {
   Component,
   OnDestroy,
   OnInit,
-  afterNextRender,
   inject,
   input,
 } from '@angular/core';
 
 import { SeoService } from '../../services/seo.service';
-import { ctaLabel, forgetRetiredVariant, recordCta } from '../../utils/landing-click';
+import { ctaLabel, recordCta } from '../../utils/landing-click';
 import type { LandingContent } from './landing-content';
 import {
   faqPageJsonLd,
@@ -66,10 +65,6 @@ export class LandingPage implements OnInit, OnDestroy {
 
   readonly content = input.required<LandingContent>();
 
-  constructor() {
-    afterNextRender(() => forgetRetiredVariant(this.storage('localStorage')));
-  }
-
   /** Antes do primeiro desenho, para o prerender já escrever os blocos no `<head>`. */
   ngOnInit(): void {
     const { path, questions } = this.content();
@@ -85,12 +80,12 @@ export class LandingPage implements OnInit, OnDestroy {
 
   /** De qual botão veio a visita ao login. Ver `utils/landing-click.ts`. */
   protected rememberClick(event: Event): void {
-    recordCta(this.content().slug, ctaLabel(event.target), this.storage('sessionStorage'));
+    recordCta(this.content().slug, ctaLabel(event.target), this.session());
   }
 
-  private storage(kind: 'localStorage' | 'sessionStorage'): Storage | null {
+  private session(): Storage | null {
     try {
-      return this.document.defaultView?.[kind] ?? null;
+      return this.document.defaultView?.sessionStorage ?? null;
     } catch {
       return null;
     }

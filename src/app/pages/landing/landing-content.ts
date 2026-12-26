@@ -46,7 +46,7 @@ export const CONTRACT_DAY: WeekCard = {
 };
 export const INSPECTION_DAY: WeekCard = {
   name: 'Vistoria',
-  text: '18 fotos com data, hora e endereço.',
+  text: '18 fotos por carro, com data, hora e endereço.',
   scene: 'inspection',
 };
 export const REST_DAY: WeekCard = {

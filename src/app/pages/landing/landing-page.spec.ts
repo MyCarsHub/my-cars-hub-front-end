@@ -14,6 +14,7 @@ import { RENTAL_COMPANY_LANDING } from './content/rental-company';
 import type { LandingContent } from './landing-content';
 import { LandingPage } from './landing-page';
 import { FINE_LOOKUP_PRICE_CENTS, FIRST_SUBSCRIPTION_COUPON, PLAN_PRICES } from './landing-plans';
+import { faqPageJsonLd } from './landing-structured-data';
 
 const PAGES: readonly LandingContent[] = [RENTAL_COMPANY_LANDING, MANAGEMENT_COMPANY_LANDING];
 
@@ -194,7 +195,22 @@ describe.each(PAGES)('página pública $path', (content) => {
   });
 });
 
-it('a resposta sobre as multas usa o preço da fonte', () => {
+it('a busca de multas é "até" o preço da fonte, na página e nos dados para o Google', () => {
   const answer = RENTAL_COMPANY_LANDING.questions.find((q) => q.title.includes('multas'))?.answer;
-  expect(answer).toContain(formatBrl(FINE_LOOKUP_PRICE_CENTS));
+  const price = `Até ${formatBrl(FINE_LOOKUP_PRICE_CENTS)} por veículo`;
+  expect(answer?.startsWith(price)).toBe(true);
+  expect(JSON.stringify(faqPageJsonLd(RENTAL_COMPANY_LANDING.questions, '/'))).toContain(price);
+});
+
+it('promete 18 fotos por carro (moto tem menos), em todo lugar que fala do número', () => {
+  for (const page of PAGES) {
+    const promises = JSON.stringify(page).match(/18 fotos[^"]*/g) ?? [];
+    expect(promises.length, page.path).toBeGreaterThan(0);
+    for (const promise of promises) expect(promise).toMatch(/^18 fotos por carro/);
+  }
+});
+
+it('a taxa é de cada dono, como no cadastro do proprietário', () => {
+  const titles = MANAGEMENT_COMPANY_LANDING.blocks.map((block) => block.title);
+  expect(titles).toContain('Cada dono com a sua taxa.');
 });

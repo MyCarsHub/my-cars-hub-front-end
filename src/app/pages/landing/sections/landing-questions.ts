@@ -26,6 +26,9 @@ import type { LandingQuestion } from '../landing-content';
     }
     section {
       padding: 88px var(--x) 0;
+    }
+    /* Só recebe o foco para a leitura continuar daqui: contorno é para o que se aciona. */
+    section:focus-visible {
       outline: none;
     }
     h2 {

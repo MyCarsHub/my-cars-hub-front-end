@@ -57,7 +57,7 @@ export const RENTAL_COMPANY_LANDING: LandingContent = {
     {
       media: 'phone',
       tone: 'white',
-      title: '18 fotos em cada vistoria.',
+      title: '18 fotos por carro.',
       text: 'Com data, hora e endereço. Na devolução, é só comparar.',
       shot: { image: 'vistoria-celular', alt: 'Tela de vistoria' },
     },
@@ -80,7 +80,7 @@ export const RENTAL_COMPANY_LANDING: LandingContent = {
     },
     {
       title: 'Quanto custa buscar as multas?',
-      answer: `${formatBrl(FINE_LOOKUP_PRICE_CENTS)} por veículo, a cada consulta. Vale nos planos mensais pagos com cartão, não no teste.`,
+      answer: `Até ${formatBrl(FINE_LOOKUP_PRICE_CENTS)} por veículo, a cada consulta. Vale nos planos mensais pagos com cartão, não no teste.`,
     },
     NO_CARD_QUESTION,
   ],

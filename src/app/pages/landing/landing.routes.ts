@@ -23,7 +23,7 @@ export const landingRoutes: Routes = [
       seo: {
         description:
           'Sistema de gestão de aluguel de veículos para quem aluga carro a ' +
-          'motorista de app: contratos, cobranças, multas, manutenção e vistoria. ' +
+          'motorista de app: cobranças, contratos, multas, prazos e vistoria. ' +
           'Teste grátis.',
         canonicalPath: '/',
       },
