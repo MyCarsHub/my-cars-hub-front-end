@@ -74,7 +74,8 @@ describe('página pública /motorista-dono', () => {
       ['planos', 'Criar conta'],
       ['final', 'Criar conta'],
     ]);
-    for (const a of starts) expect(a.getAttribute('href')).toBe('/login?modo=cadastro');
+    for (const a of starts)
+      expect(a.getAttribute('href')).toBe('/login?modo=cadastro&perfil=motorista');
 
     starts[1].addEventListener('click', (event) => event.preventDefault());
     starts[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

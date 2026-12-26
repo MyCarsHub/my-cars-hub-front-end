@@ -1,3 +1,4 @@
+import { DRIVER_SIGNUP_QUERY } from '../../google-login/login-mode';
 import { DRIVER_LANDING_PATH } from '../driver-landing-open';
 import { CAR_ALT, DRIVER_SHOT, type LandingContent } from '../landing-content';
 import { DRIVER_PLAN } from '../landing-plans';
@@ -8,7 +9,7 @@ const GOALS_SHOT = { image: 'metas-celular', alt: 'Tela de metas' } as const;
 export const DRIVER_OWNER_LANDING: LandingContent = {
   slug: 'motorista-dono',
   path: DRIVER_LANDING_PATH,
-  start: 'Criar conta',
+  start: { label: 'Criar conta', query: DRIVER_SIGNUP_QUERY },
   banner: {
     title: 'Saiba quanto sobrou antes de voltar pra casa.',
     text: 'Anote o que ganhou e o que gastou no dia. A conta sai na hora, no celular.',

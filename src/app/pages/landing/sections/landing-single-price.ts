@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { formatPtBrMoney } from '../../../utils/ptbr-number';
-import type { LandingContent } from '../landing-content';
+import type { LandingContent, LandingStartLink } from '../landing-content';
 import { LandingStart } from './landing-start';
 
 /** Um plano só, sem cupom: o preço grande e o botão. */
@@ -19,7 +19,7 @@ import { LandingStart } from './landing-start';
           </p>
           <p>{{ price().text }}</p>
         </div>
-        <app-landing-start cta="planos" tone="black" [label]="start()" />
+        <app-landing-start cta="planos" tone="black" [link]="start()" />
       </div>
     </section>
   `,
@@ -102,7 +102,7 @@ import { LandingStart } from './landing-start';
 })
 export class LandingSinglePrice {
   readonly price = input.required<NonNullable<LandingContent['singlePrice']>>();
-  readonly start = input.required<string>();
+  readonly start = input.required<LandingStartLink>();
 
   protected readonly amount = computed(() => {
     const [whole, decimals] = formatPtBrMoney(this.price().monthlyCents).split(',');

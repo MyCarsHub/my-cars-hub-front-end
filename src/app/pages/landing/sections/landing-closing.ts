@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { CAR_ALT } from '../landing-content';
+import { CAR_ALT, type LandingStartLink } from '../landing-content';
 import { LandingImage } from '../landing-image';
 import { LandingStart } from './landing-start';
 
@@ -12,7 +12,7 @@ import { LandingStart } from './landing-start';
   template: `
     <div class="text">
       <h2>{{ title() }}</h2>
-      <app-landing-start cta="final" [label]="start()" />
+      <app-landing-start cta="final" [link]="start()" />
     </div>
     <app-landing-image
       name="carro"
@@ -123,7 +123,7 @@ import { LandingStart } from './landing-start';
 })
 export class LandingClosing {
   readonly title = input.required<string>();
-  readonly start = input.required<string>();
+  readonly start = input.required<LandingStartLink>();
 
   protected readonly carAlt = CAR_ALT;
 }

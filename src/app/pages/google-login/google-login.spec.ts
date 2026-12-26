@@ -286,4 +286,44 @@ describe('GoogleLogin — modos cadastro e entrar', () => {
     const el = await open('/login');
     expect(el.querySelector('[data-login-error]')).toBeNull();
   });
+
+  describe('o motorista com carro próprio (`perfil=motorista`)', () => {
+    const DRIVER = '/login?modo=cadastro&perfil=motorista';
+    const chosen = () => sessionStorage.getItem('mch:signup-profile');
+    const google = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('button.login-google')!.click();
+
+    afterEach(() => sessionStorage.clear());
+
+    it('lê as palavras dele: 7 dias, sem cartão, e o preço do plano', async () => {
+      const el = await open(DRIVER);
+      expect(text(el, 'h1')).toBe('Comece seus 7 dias grátis');
+      expect(text(el, '.login-intro')).toBe(
+        'Use sua conta Google, sem cartão. Depois, o plano é R$ 24,90 por mês.',
+      );
+      expect(el.textContent).not.toMatch(/14 dias|empresa/);
+    });
+
+    it('um perfil que não é nosso é ignorado e não aparece na tela', async () => {
+      const el = await open('/login?modo=cadastro&perfil=ligue-para-ca');
+      expect(text(el, 'h1')).toBe('Comece seus 14 dias grátis');
+      expect(el.textContent).not.toContain('ligue');
+      google(el);
+      expect(chosen()).toBeNull();
+    });
+
+    it('sem o cadastro, é o entrar de sempre', async () => {
+      const el = await open('/login?perfil=motorista');
+      expect(text(el, 'h1')).toBe('Entre na sua conta');
+      google(el);
+      expect(chosen()).toBeNull();
+    });
+
+    it('guarda a escolha ao ir para o Google; outro cadastro na mesma aba a apaga', async () => {
+      google(await open(DRIVER));
+      expect(chosen()).toBe('motorista');
+      google(await open('/login?modo=cadastro'));
+      expect(chosen()).toBeNull();
+    });
+  });
 });

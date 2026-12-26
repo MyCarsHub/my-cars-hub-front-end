@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { SIGNUP_QUERY } from '../../google-login/login-mode';
+import type { LandingStartLink } from '../landing-content';
 
 /** O botão que leva ao cadastro. `cta` é o nome do lugar na medição de cliques. */
 @Component({
@@ -11,11 +11,11 @@ import { SIGNUP_QUERY } from '../../google-login/login-mode';
   template: `
     <a
       routerLink="/login"
-      [queryParams]="signup"
+      [queryParams]="link().query"
       [attr.data-cta]="cta()"
       [class.black]="tone() === 'black'"
     >
-      {{ label() }}
+      {{ link().label }}
       <span aria-hidden="true">
         <svg
           width="20"
@@ -82,9 +82,7 @@ import { SIGNUP_QUERY } from '../../google-login/login-mode';
 })
 export class LandingStart {
   readonly cta = input.required<string>();
-  readonly label = input.required<string>();
+  readonly link = input.required<LandingStartLink>();
   /** `black` é para fundo claro. */
   readonly tone = input<'white' | 'black'>('white');
-
-  protected readonly signup = SIGNUP_QUERY;
 }

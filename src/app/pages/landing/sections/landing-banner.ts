@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { CAR_ALT, type LandingContent } from '../landing-content';
+import { CAR_ALT, type LandingContent, type LandingStartLink } from '../landing-content';
 import { LandingImage } from '../landing-image';
 import { LandingStage } from './landing-stage';
 import { LandingStart } from './landing-start';
@@ -16,7 +16,7 @@ import { LandingStart } from './landing-start';
       <h1>{{ banner().title }}</h1>
       <div>
         <p>{{ banner().text }}</p>
-        <app-landing-start cta="hero" [label]="start()" />
+        <app-landing-start cta="hero" [link]="start()" />
       </div>
     </div>
     @if (stage(); as stage) {
@@ -54,7 +54,7 @@ import { LandingStart } from './landing-start';
 })
 export class LandingBanner {
   readonly banner = input.required<LandingContent['banner']>();
-  readonly start = input.required<string>();
+  readonly start = input.required<LandingStartLink>();
 
   protected readonly stage = computed(() => {
     const banner = this.banner();

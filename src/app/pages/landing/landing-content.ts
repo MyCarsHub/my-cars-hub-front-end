@@ -8,8 +8,8 @@ export interface LandingContent {
   /** Nome da página na medição de cliques (`lp-<slug>-<seção>`). */
   readonly slug: string;
   readonly path: string;
-  /** Texto do botão de cadastro. Sem ele, o do teste grátis da locadora (`START_LABEL`). */
-  readonly start?: string;
+  /** O botão de cadastro. Sem ele, o do teste grátis da locadora (`RENTAL_START`). */
+  readonly start?: LandingStartLink;
   readonly banner: LandingSceneBanner | LandingStageBanner;
   /** Um cartão por dia, na ordem de `WEEK_DAYS`. Sem ele, a página não tem a semana. */
   readonly week?: readonly [WeekCard, WeekCard, WeekCard, WeekCard, WeekCard, WeekCard];
@@ -22,6 +22,12 @@ export interface LandingContent {
   };
   readonly questions: readonly LandingQuestion[];
   readonly closing: string;
+}
+
+/** Texto do botão e os parâmetros do `/login`, que dizem quem está chegando. */
+export interface LandingStartLink {
+  readonly label: string;
+  readonly query: Readonly<Record<string, string>>;
 }
 
 interface BannerText {

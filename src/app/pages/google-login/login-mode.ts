@@ -12,3 +12,24 @@ export const SIGNUP_MODE = 'cadastro';
 
 /** Query params for a sign-up link: `[queryParams]="signupQuery"`. */
 export const SIGNUP_QUERY: Readonly<Record<string, string>> = { [LOGIN_MODE_PARAM]: SIGNUP_MODE };
+
+/**
+ * Who is signing up. One known value, the driver with his own car (`/motorista-dono`); anything
+ * else in the address is ignored and reads as the rental company of always.
+ */
+export const SIGNUP_PROFILE_PARAM = 'perfil';
+export const DRIVER_PROFILE = 'motorista';
+
+/** Carries the driver's choice to `/onboarding`, which then opens his sign-up straight away. */
+export const DRIVER_PROFILE_QUERY: Readonly<Record<string, string>> = {
+  [SIGNUP_PROFILE_PARAM]: DRIVER_PROFILE,
+};
+
+/** The sign-up link of the driver's page. */
+export const DRIVER_SIGNUP_QUERY: Readonly<Record<string, string>> = {
+  ...SIGNUP_QUERY,
+  ...DRIVER_PROFILE_QUERY,
+};
+
+/** Holds the profile in this tab while the person is at Google; the login that ends wipes it. */
+export const SIGNUP_PROFILE_KEY = 'mch:signup-profile';

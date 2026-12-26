@@ -11,7 +11,7 @@ import {
 
 import { SeoService } from '../../services/seo.service';
 import { ctaLabel, recordCta } from '../../utils/landing-click';
-import { START_LABEL } from './content/shared';
+import { RENTAL_START } from './content/shared';
 import { DRIVER_LANDING_PATH } from './driver-landing-open';
 import type { LandingContent } from './landing-content';
 import {
@@ -77,7 +77,7 @@ export class LandingPage implements OnInit, OnDestroy {
 
   readonly content = input.required<LandingContent>();
 
-  protected readonly start = computed(() => this.content().start ?? START_LABEL);
+  protected readonly start = computed(() => this.content().start ?? RENTAL_START);
 
   /** Antes do primeiro desenho, para o prerender já escrever os blocos no `<head>`. */
   ngOnInit(): void {

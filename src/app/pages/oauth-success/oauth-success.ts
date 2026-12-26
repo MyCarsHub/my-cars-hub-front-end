@@ -5,6 +5,12 @@ import { EmptyError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
+import {
+  DRIVER_PROFILE,
+  DRIVER_PROFILE_QUERY,
+  DRIVER_SIGNUP_QUERY,
+  SIGNUP_PROFILE_KEY,
+} from '../google-login/login-mode';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
@@ -57,11 +63,16 @@ export class OauthSuccess implements OnInit {
   private readonly invites = inject(UnfinishedInviteService);
   private readonly http = inject(HttpClient);
 
+  /** Left for Google from the driver's sign-up (`?perfil=motorista`). */
+  private driverSignup = false;
+
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
     const code = params.get('code');
 
     if (code) {
+      // Read before the session is wiped on the way in, or by a failure.
+      this.driverSignup = this.sessionService.getItem(SIGNUP_PROFILE_KEY) === DRIVER_PROFILE;
       this.exchangeCodeForToken(code);
       return;
     }
@@ -161,6 +172,10 @@ export class OauthSuccess implements OnInit {
           this.router.navigateByUrl(back);
           return;
         }
+        if (!isCompleted && this.driverSignup) {
+          this.router.navigate(['/onboarding'], { queryParams: DRIVER_PROFILE_QUERY });
+          return;
+        }
         this.router.navigate([isCompleted ? home : '/onboarding']);
       },
       error: (error: unknown) => {
@@ -190,7 +205,7 @@ export class OauthSuccess implements OnInit {
   /** Back to the login screen WITH the reason, so it can say what failed. */
   private failToLogin(reason: string = LOGIN_ERROR_GOOGLE): void {
     this.router.navigate(['/login'], {
-      queryParams: { [LOGIN_ERROR_PARAM]: reason },
+      queryParams: { ...(this.driverSignup && DRIVER_SIGNUP_QUERY), [LOGIN_ERROR_PARAM]: reason },
       replaceUrl: true,
     });
   }
