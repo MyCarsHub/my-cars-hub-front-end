@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
@@ -65,6 +65,10 @@ describe('Folha do Menu', () => {
   const names = (selector: string, root: ParentNode = el()) =>
     [...root.querySelectorAll(`${selector} [data-menu-name]`)].map((n) => n.textContent?.trim());
 
+  // Already loaded, the sheet opens at once, with the machine busy or not.
+  beforeAll(async () => {
+    await import('./menu-sheet');
+  });
   beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     fixture?.destroy();
