@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RentalService } from './rental.service';
 import { PermissionSet, STAFF_SETS, signInOwner, signInStaff } from '../../services/staff-access.testing';
 import type { RentalBillingFrequency, RentalResponseDto } from '../../types/rental.types';
-import { rentalFormLocks } from './rental-form-locks';
+import { DEPOSIT_KEPT, rentalFormLocks } from './rental-form-locks';
 
 const RENTAL = {
   id: 'r1',
@@ -123,5 +123,22 @@ describe('rentalFormLocks', () => {
     const { locks } = open(changes, true);
     expect(locks.money()).toBeNull();
     expect(locks.depositHint()).toBe('Só quem pode cancelar cobranças tira a caução.');
+  });
+
+  it('without that key the form refuses a deposit of zero or empty, and accepts another amount', () => {
+    const changes = { ...STAFF_SETS.Administrativo, CHARGES: 'MANAGE' };
+    const refused = (set: PermissionSet | null, editing = true) => {
+      const { caucaoReais } = open(set, editing).controls;
+      return ['', '0', '0,00', '400,00'].map((value) => {
+        caucaoReais.setValue(value);
+        return caucaoReais.hasError('depositKept');
+      });
+    };
+    expect(refused(changes)).toEqual([true, true, true, false]);
+    expect(DEPOSIT_KEPT).toBe('Só quem pode cancelar cobranças tira a caução.');
+    const none = [false, false, false, false];
+    expect(refused({ ...changes, CHARGE_DISCOUNT_CANCEL: 'ON' })).toEqual(none);
+    expect(refused(null)).toEqual(none);
+    expect(refused(changes, false)).toEqual(none);
   });
 });

@@ -36,6 +36,12 @@ describe('maintenanceLocks', () => {
     expect(rows).toContain('Total: R$ 140,00');
   });
 
+  it('a cost this access does not see is said once, not as empty amounts', () => {
+    signInStaff(STAFF_SETS.Oficina);
+    const hidden = { ...stored, items: [], labourCostCents: undefined, costCents: undefined } as unknown as Maintenance;
+    expect(locks(hidden).cost()?.rows).toEqual([{ label: 'Custo', value: 'Seu acesso não mostra' }]);
+  });
+
   it('who only corrects the cost reads the service', () => {
     signInStaff(STAFF_SETS.Financeiro);
     const { cost, service } = locks();

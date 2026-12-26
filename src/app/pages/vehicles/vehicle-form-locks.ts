@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 
-import { type FieldsLock, LOCKED_WHY } from '../../components/form-field/locked-fields';
+import { type FieldsLock, LOCKED_WHY, UNSEEN_VALUE } from '../../components/form-field/locked-fields';
 import { formatBrl } from '../../pipes/brl.pipe';
 import { recordRights } from '../../services/record-rights';
 import type { Vehicle } from '../../types/vehicle.types';
@@ -26,7 +26,9 @@ export function vehicleFormLocks() {
     price: computed<FieldsLock | null>(() => {
       const car = stored();
       if (!car || expenses.change()) return null;
-      const value = car.purchasePrice == null ? 'Não informado' : formatBrl(car.purchasePrice);
+      const paid = car.purchasePrice;
+      const value =
+        paid === undefined ? UNSEEN_VALUE : paid === null ? 'Não informado' : formatBrl(paid);
       return { rows: [{ label: 'Valor pago', value }], why: LOCKED_WHY.expenses };
     }),
     /** Whose document the car has; the name comes from the owners list, which may be hidden. */

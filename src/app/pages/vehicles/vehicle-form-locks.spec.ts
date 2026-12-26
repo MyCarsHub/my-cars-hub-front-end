@@ -25,6 +25,13 @@ describe('vehicleFormLocks', () => {
     expect(locks(car)).toEqual([null, 'De outra pessoa ou empresa']);
   });
 
+  it('an amount this access does not see is not told as missing', () => {
+    signInStaff(STAFF_SETS.Oficina);
+    expect(locks({ purchasePrice: undefined as unknown as null, documentOwnerIsCompany: true })[0]).toBe(
+      'Seu acesso não mostra',
+    );
+  });
+
   it('a new car and the owner have nothing locked', () => {
     signInStaff(STAFF_SETS.Administrativo);
     expect(locks()).toEqual([null, null]);

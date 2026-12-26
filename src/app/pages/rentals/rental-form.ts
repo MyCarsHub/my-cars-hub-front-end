@@ -66,7 +66,7 @@ import {
   toBrDate,
 } from './rental-form-rules';
 import { fromDateTimeLocalInput, toDateTimeLocalInput } from './rental-datetime-input';
-import { rentalFormLocks } from './rental-form-locks';
+import { DEPOSIT_KEPT, rentalFormLocks } from './rental-form-locks';
 import { isLiveRentalCharge } from './rental-live-charge';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from './open-rental';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
@@ -230,7 +230,7 @@ export class RentalForm implements OnInit {
     moneyFormat: 'Informe um percentual válido (ex.: 1,50).',
   };
   protected readonly caucaoMessages: Readonly<Record<string, string>> = {
-    moneyFormat: 'Informe um valor válido (ex.: 2.000,00).',
+    moneyFormat: 'Informe um valor válido (ex.: 2.000,00).', depositKept: DEPOSIT_KEPT,
   };
   protected readonly lateFineValueMessages: Readonly<Record<string, string>> = {
     required: 'Informe o valor da multa (0 se não cobrar).',

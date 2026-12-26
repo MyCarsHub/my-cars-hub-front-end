@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import type { AbstractControl } from '@angular/forms';
+import type { AbstractControl, ValidatorFn } from '@angular/forms';
 
 import { type FieldsLock, LOCKED_WHY, type LockedRow } from '../../components/form-field/locked-fields';
 import type {
@@ -8,6 +8,7 @@ import type {
   RentalResponseDto,
 } from '../../types/rental.types';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
+import { ptBrMoneyCents } from '../../utils/validators/ptbr-money.validator';
 import { basisPointsToPercent, toBrDate } from './rental-form-rules';
 import { rentalMoneyRows } from './rental-money-rows';
 import { rentalRights } from './rental-rights';
@@ -30,6 +31,10 @@ const LOCKED_ON_EDIT = [
   'lateInterestPercent',
   'extraKmPriceReais',
 ] as const;
+
+/** Taking the deposit away cancels its charge, which is a separate permission. */
+export const DEPOSIT_KEPT = 'Só quem pode cancelar cobranças tira a caução.';
+
 type LockableControls = Readonly<
   Record<(typeof LOCKED_ON_EDIT)[number] | 'automaticCharge', AbstractControl>
 > & {
@@ -92,6 +97,12 @@ export function rentalFormLocks(
     { label: 'Fim', value: toBrDate(r.endDate) ?? '' },
   ];
 
+  const keepsDeposit = computed(
+    () => editing() && can.charge() && !can.forgive() && (stored()?.caucaoAmount ?? 0) > 0,
+  );
+  const depositStays: ValidatorFn = ({ value }: AbstractControl<string>) =>
+    keepsDeposit() && (ptBrMoneyCents(value) ?? 0) <= 0 ? { depositKept: true } : null;
+
   const money = computed<MoneyLocks | null>(() => {
     const r = held();
     if (!r) return standard.locks();
@@ -130,18 +141,14 @@ export function rentalFormLocks(
         ? lock([{ label: 'Primeira cobrança', value: toBrDate(r.firstPaymentDate) ?? 'Sem data' }])
         : null;
     }),
-    /** Taking the deposit away cancels its charge, which is a separate permission. */
-    depositHint: computed(() =>
-      editing() && can.charge() && !can.forgive() && (stored()?.caucaoAmount ?? 0) > 0
-        ? 'Só quem pode cancelar cobranças tira a caução.'
-        : null,
-    ),
+    depositHint: computed(() => (keepsDeposit() ? DEPOSIT_KEPT : null)),
     problem: standard.problem,
     failed: standard.failed,
     retry: standard.retry,
     /** The stored rental arrived: what this access does not change stops being a field. */
     hold(rental: RentalResponseDto): void {
       stored.set(rental);
+      controls.caucaoReais.addValidators(depositStays);
       if (can.charge()) return;
       for (const name of LOCKED_ON_EDIT) controls[name].disable();
     },

@@ -13,6 +13,9 @@ export interface FieldsLock {
   readonly why: string;
 }
 
+/** In place of a value that the server left out: absent is not the same as empty. */
+export const UNSEEN_VALUE = 'Seu acesso não mostra';
+
 /** One line under the values: who may change them. The server refuses with the same reason. */
 export const LOCKED_WHY = {
   expenses: 'Só quem pode mexer em gastos muda isto.',

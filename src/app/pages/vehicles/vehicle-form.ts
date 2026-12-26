@@ -1572,6 +1572,7 @@ export class VehicleForm implements OnInit {
           this.storedRenavam = v.renavam ?? '';
           // Já gravado: um retry não reenvia o mesmo proprietário.
           this.rememberDetranFields(v);
+          this.locks.hold(v);
         }),
         switchMap((v) => this.financingStep(v)),
         switchMap((v) => this.insuranceStep(v)),

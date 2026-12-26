@@ -1,6 +1,11 @@
 import { type Signal, computed, inject } from '@angular/core';
 
-import { type FieldsLock, LOCKED_WHY, type LockedRow } from '../../../components/form-field/locked-fields';
+import {
+  type FieldsLock,
+  LOCKED_WHY,
+  type LockedRow,
+  UNSEEN_VALUE,
+} from '../../../components/form-field/locked-fields';
 import { formatBrl } from '../../../pipes/brl.pipe';
 import { AccessService } from '../../../services/access.service';
 import { EXPENSE_PAID_BY_LABELS, paidByOrDefault } from '../../../types/expense-paid-by.types';
@@ -12,6 +17,7 @@ import { formatQuantity } from '../maintenance-cost';
 import { maintenanceTypeName } from '../maintenance-words';
 
 function costRows(m: Maintenance): LockedRow[] {
+  if (m.costCents === undefined) return [{ label: 'Custo', value: UNSEEN_VALUE }];
   return [
     ...(m.items ?? []).map((part) => ({
       label: part.quantity === 1 ? part.name : `${part.name}, ${formatQuantity(part.quantity)} × ${formatBrl(part.unitPriceCents)}`,
