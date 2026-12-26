@@ -33,10 +33,9 @@ import { vi } from 'vitest';
  * ## O `localStorage` entra junto, e a assimetria de prova e deliberada
  *
  * O defeito medido foi no `sessionStorage`. O `localStorage` NAO tem defeito
- * observado — tem a mesma ESTRUTURA: tres specs escrevem nele e tres servicos
- * de producao leem (`rental-draft.service`, `consent.service`,
- * `plan-intent.service`), sob o MESMO mecanismo habilitante, porque `isolate`
- * tambem nao o resseta.
+ * observado — tem a mesma ESTRUTURA: specs escrevem nele e servicos de
+ * producao leem (`rental-draft.service`, `consent.service`), sob o MESMO
+ * mecanismo habilitante, porque `isolate` tambem nao o resseta.
  *
  * Normalmente "existe" nao justifica mexer — existencia nao e comportamento.
  * A excecao aqui foi decidida, e o criterio e este: a estrutura ja esta

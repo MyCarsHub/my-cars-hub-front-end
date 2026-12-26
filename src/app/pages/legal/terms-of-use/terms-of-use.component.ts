@@ -8,14 +8,14 @@ import {
   inject,
 } from '@angular/core';
 import { LegalNavComponent } from '../legal-nav/legal-nav.component';
-import { LandingFooterComponent } from '../../landing/components/landing-footer/landing-footer.component';
+import { PublicFooter } from '../../../components/public-footer/public-footer';
 import { HTML_LANG, LegalLang, legalLangSync } from '../legal-lang';
 import { SeoService } from '../../../services/seo.service';
 import { BREADCRUMB_JSONLD_ID, breadcrumbListJsonLd } from '../../../services/structured-data';
 
 @Component({
   selector: 'app-terms-of-use',
-  imports: [LegalNavComponent, LandingFooterComponent],
+  imports: [LegalNavComponent, PublicFooter],
   templateUrl: './terms-of-use.component.html',
   styleUrls: ['../legal.styles.css', './terms-of-use.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

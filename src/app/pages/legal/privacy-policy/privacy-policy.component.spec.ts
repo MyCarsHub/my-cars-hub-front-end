@@ -8,7 +8,7 @@ import { INVITE_ONBOARDING_TOKEN_KEY } from '../../../services/invite-onboarding
 import { RETURN_AFTER_LOGIN_KEY } from '../../../services/session.service';
 import { THEME_STORAGE_KEY } from '../../../services/theme.service';
 import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
-import { LP_CTA_KEY, LP_VARIANT_KEY } from '../../landing/ab/lp-variant';
+import { LP_CTA_KEY } from '../../../utils/landing-click';
 import { ONBOARDING_DRAFT_PREFIX } from '../../onboarding/components/step-account-draft';
 import { CREATE_DRAFT_PREFIX } from '../../rentals/rental-create/create-draft';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
@@ -326,7 +326,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-23');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-25');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -411,7 +411,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-23');
+    expect(text).toContain('Last updated: 2026-12-25');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
@@ -642,13 +642,41 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
       'token', 'userCompanies', 'selectedCompanyId', 'selectedRole', 'features', 'authMethod',
       'onboardingCompleted', 'tourSeen', RETURN_AFTER_LOGIN_KEY, PENDING_INVITE_TOKEN_KEY,
       INVITE_ONBOARDING_TOKEN_KEY, ONBOARDING_DRAFT_PREFIX, CREATE_DRAFT_PREFIX, 'rentalDraft',
-      'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks', 'planIntent',
+      'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks',
       CHECKOUT_PENDING_KEY, CHECKOUT_PLAN_CODE_KEY, ADD_COMPANY_RETURN_KEY, 'fineLookupBatch',
       'ga4Campaign', LP_CTA_KEY, 'tipsLater', 'mch:paywall-shown', 'mch:past-due-later',
-      'rental-detail', 'analyticsConsent', THEME_STORAGE_KEY, LP_VARIANT_KEY, 'mch:tips-off',
+      'rental-detail', 'analyticsConsent', THEME_STORAGE_KEY, 'mch:tips-off',
       'mch:tips-replay', 'firstVehicleSkipped', 'ga4Conversion', ACQUISITION_KEY,
     ]) {
       expect(text, key).toContain(key);
     }
+  });
+
+  it.each(['pt', 'en'] as const)('%s: não fala mais do sorteio da página inicial', async (lang) => {
+    const text = await visit(lang);
+    expect(text).not.toMatch(/mch:lp(?!-cta)/);
+    expect(text).not.toMatch(/sorteada|drawn for you/);
+    expect(text).not.toMatch(/versão da página inicial|version of the home page/);
+  });
+
+  it.each([
+    [
+      'pt',
+      'Na visita ao login, podemos acrescentar de qual página pública do site você veio e em que parte dela clicou.',
+      'clique em uma página pública do site (mch:lp-cta)',
+    ],
+    [
+      'en',
+      'On the login visit, we may add which public page of the site you came from and which part of it you clicked.',
+      'click on a public page of the site (mch:lp-cta)',
+    ],
+  ] as const)('%s: diz o que a medição do clique faz de verdade', async (lang, sent, stored) => {
+    const text = await visit(lang);
+    expect(text).toContain(sent);
+    expect(text).toContain(stored);
+  });
+
+  it.each(['pt', 'en'] as const)('%s: não lista mais o plano escolhido', async (lang) => {
+    expect(await visit(lang)).not.toMatch(/planIntent|plano escolhido|chosen plan/);
   });
 });

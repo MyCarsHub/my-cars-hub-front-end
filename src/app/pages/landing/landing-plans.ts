@@ -1,12 +1,12 @@
 /**
- * Single source of truth for the prices the landing ADVERTISES.
+ * Single source of truth for the prices the public pages ADVERTISE.
  *
- * Extracted from `landing-pricing.component.ts` so the JSON-LD `Product`/`Offer` blocks
- * cannot drift from the cards the visitor actually reads — a price that disagrees with
- * the page is a Google structured-data violation, not just a cosmetic bug.
+ * One list feeds the cards (`sections/landing-pricing.ts`) and the JSON-LD offers
+ * (`landing-structured-data.ts`), so they cannot drift — a price that disagrees with the
+ * page is a Google structured-data violation, not just a cosmetic bug.
  *
  * These are NOT derived from the API on purpose: `GET /v1/billing/plans` requires
- * authentication and the landing is public (see the note in `landing-pricing.component.ts`).
+ * authentication and these pages are public.
  *
  * <h4>Fonte de verdade</h4>
  * A tabela `plans` (migration `V59__plans_starter_pro_restructure.sql`). Cada
@@ -45,11 +45,16 @@ export const PLAN_PRICES = {
 } as const;
 
 /**
- * ENTERPRISE yearly total, TABELADO pela V59:183-184.
+ * Preço de UMA busca de multas por veículo, em centavos: soma das fontes ligadas mais a margem.
  *
- * Era `enterpriseMonthly * 12 * 0.85` (= 3049,80). O fator de 15% nunca esteve
- * na `plans`: era uma reconstrução da landing que por acaso batia com o valor
- * de então e deixou de bater na V59. Mantido como named export só porque
- * `landing-structured-data.ts` e `landing-pricing.component.ts` já o importam.
+ * Cópia da semente de `fine_lookup_pricing` / `fine_lookup_pricing_sources` (V210), pelo mesmo
+ * motivo dos preços de plano: só há leitura com login (`FineLookupUsageDto.manualUnitPriceCents`).
+ * O admin da plataforma pode mudar esse preço sem deploy; quando mudar, esta linha muda junto.
  */
-export const ENTERPRISE_YEARLY_TOTAL = PLAN_PRICES.enterpriseYearlyTotal;
+export const FINE_LOOKUP_PRICE_CENTS = 536;
+
+/**
+ * Cupom da primeira assinatura: vale no primeiro mês dos planos mensais. O código é criado no
+ * painel de cupons do admin; a página só o anuncia.
+ */
+export const FIRST_SUBSCRIPTION_COUPON = { code: 'BEMVINDO50', percentOff: 50 } as const;

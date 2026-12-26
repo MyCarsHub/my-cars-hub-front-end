@@ -48,6 +48,10 @@ aluguel ou como sair da planilha de aluguel de carros.
 
 - [Início](https://www.mycarshub.app.br/): apresentação do sistema, funcionalidades,
   planos e perguntas frequentes.
+- [Para administradoras](https://www.mycarshub.app.br/administradora): para quem administra
+  carros de outros donos. O repasse de cada dono sai calculado (aluguel menos taxa e
+  despesas) e o dono acompanha os carros dele com acesso só de consulta. O Pix do repasse é
+  feito pela administradora, no banco dela.
 - [Blog](https://www.mycarshub.app.br/blog): conteúdo prático sobre gestão de locadoras
   de veículos (contratos, cobrança, manutenção de frota e controle de motoristas). Os
   artigos ficam em `/blog/{slug}`.

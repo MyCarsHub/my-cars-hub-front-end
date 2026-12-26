@@ -6,7 +6,6 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
-import { PlanIntentService } from '../../services/plan-intent.service';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
@@ -47,7 +46,6 @@ export class OauthSuccess implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly sessionService = inject(SessionService);
-  private readonly planIntent = inject(PlanIntentService);
   private readonly http = inject(HttpClient);
 
   ngOnInit(): void {
@@ -87,11 +85,6 @@ export class OauthSuccess implements OnInit {
     // Read BEFORE the wipe: `clear()` takes sessionStorage down wholesale.
     const pendingInvite = this.sessionService.getItem(PENDING_INVITE_TOKEN_KEY);
 
-    // A intenção de plano escolhida na landing atravessa o mesmo wipe, pelo mesmo
-    // motivo e com o mesmo idioma do convite acima: ler antes, recolocar depois.
-    // Sem isto ela morreria exatamente no meio do trajeto que existe para
-    // atravessar (FIX-0291).
-    const restorePlanIntent = this.planIntent.preserveAcrossSessionWipe();
     // Idem para o que a sessão que CAIU deixou (`SessionService.clearForExpiry`): os rascunhos
     // do Novo aluguel e a tela para onde voltar.
     const restoreKept = this.sessionService.preserveAcrossRelogin();
@@ -103,7 +96,6 @@ export class OauthSuccess implements OnInit {
     this.sessionService.setToken(token);
     // Depois do wipe: o `sign_up` do GA4 le daqui o `method` se o cadastro terminar nesta sessao.
     this.sessionService.setItem(AUTH_METHOD_KEY, 'google');
-    restorePlanIntent();
     restoreKept();
 
     // Invite flow: this login exists only to accept an invitation. `/auth/me` is skipped

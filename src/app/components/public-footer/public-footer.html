@@ -1,0 +1,126 @@
+<footer
+  class="relative isolate overflow-hidden bg-ink-dark dark:bg-surface-muted text-white/70 px-5 md:px-8 pt-16 pb-6"
+>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 -z-10"
+    style="
+      background:
+        radial-gradient(ellipse 50% 40% at 10% 0%, rgba(235, 63, 0, 0.12), transparent 60%),
+        radial-gradient(ellipse 40% 30% at 90% 100%, rgba(255, 87, 34, 0.08), transparent 60%);
+    "
+  ></div>
+
+  <div
+    class="max-w-[1200px] mx-auto grid grid-cols-1 md:grid-cols-[1.2fr_2fr] gap-10 md:gap-16 pb-10 border-b border-white/10"
+  >
+    <div class="flex flex-col">
+      <a
+        class="inline-flex items-center self-start no-underline"
+        routerLink="/"
+        aria-label="MyCarsHub, início"
+        style="filter: brightness(0) invert(1)"
+      >
+        <img src="svg/logo-my-cars-hub-complete.svg" alt="" class="h-6 md:h-7 w-auto block" />
+      </a>
+      <p class="text-white/55 text-sm mt-3.5 max-w-[300px] leading-[1.55]">
+        O sistema de quem aluga carro pra motorista de aplicativo.
+      </p>
+    </div>
+
+    <nav
+      class="grid grid-cols-3 gap-4 sm:gap-8 max-[480px]:grid-cols-1 max-[480px]:gap-5"
+      aria-label="Links do rodapé"
+    >
+      <div>
+        <h3
+          class="font-display font-bold text-axis tracking-[0.12em] uppercase text-brand m-0 mb-4"
+        >
+          Produto
+        </h3>
+        <a
+          href="/#planos"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Planos</a
+        >
+        <a
+          href="/#duvidas"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Dúvidas</a
+        >
+        <a
+          routerLink="/login"
+          [queryParams]="signup"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Começar 14 dias grátis</a
+        >
+      </div>
+      <div>
+        <h3
+          class="font-display font-bold text-axis tracking-[0.12em] uppercase text-brand m-0 mb-4"
+        >
+          Empresa
+        </h3>
+        <!--
+          "Sobre" saiu porque a página não existe — um link para `#` recarrega o topo e
+          parece defeito. Volta quando a rota existir, não antes. "Contato" abre o mesmo
+          e-mail do rodapé da página inicial (`landing/sections/landing-end.ts`); se o endereço
+          mudar, os dois lugares mudam juntos.
+        -->
+        <a
+          href="mailto:mycarshubcompany@gmail.com"
+          aria-label="Contato por e-mail: mycarshubcompany&#64;gmail.com"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Contato</a
+        >
+        <a
+          routerLink="/blog"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Blog</a
+        >
+      </div>
+      <div>
+        <h3
+          class="font-display font-bold text-axis tracking-[0.12em] uppercase text-brand m-0 mb-4"
+        >
+          Legal
+        </h3>
+        <a
+          routerLink="/termos-de-uso"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Termos de Uso</a
+        >
+        <a
+          routerLink="/politica-de-privacidade"
+          class="block text-white/70 no-underline text-sm py-1.5 hover:text-white hover:translate-x-0.5 transition-all duration-200"
+          >Política de Privacidade</a
+        >
+      </div>
+    </nav>
+  </div>
+
+  <!-- Identidade legal (FIX-0294). Só sai quando os valores reais existem: ver
+       `company-identity.ts`. Um CNPJ de exemplo no ar seria documento falso. -->
+  @if (identity; as company) {
+    <address class="max-w-[1200px] mx-auto mt-6 not-italic text-hint text-white/50 leading-[1.6]">
+      @if (company.legalName) {
+        <span class="block">{{ company.legalName }}</span>
+      }
+      <span class="block">CNPJ {{ company.cnpj }}</span>
+      @if (company.address) {
+        <span class="block">{{ company.address }}</span>
+      }
+    </address>
+  }
+
+  <div
+    class="max-w-[1200px] mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 text-hint text-white/50"
+  >
+    <span>© {{ year }} MyCarsHub. Todos os direitos reservados.</span>
+    <a
+      routerLink="/login"
+      class="text-brand no-underline font-semibold hover:text-brand-light transition-colors duration-200"
+      >Entrar</a
+    >
+  </div>
+</footer>

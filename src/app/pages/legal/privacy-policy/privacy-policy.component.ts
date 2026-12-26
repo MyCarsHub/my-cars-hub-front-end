@@ -8,7 +8,7 @@ import {
   inject,
 } from '@angular/core';
 import { LegalNavComponent } from '../legal-nav/legal-nav.component';
-import { LandingFooterComponent } from '../../landing/components/landing-footer/landing-footer.component';
+import { PublicFooter } from '../../../components/public-footer/public-footer';
 import { HTML_LANG, LegalLang, legalLangSync } from '../legal-lang';
 import { SeoService } from '../../../services/seo.service';
 import { BREADCRUMB_JSONLD_ID, breadcrumbListJsonLd } from '../../../services/structured-data';
@@ -16,7 +16,7 @@ import { ConsentService } from '../../../services/consent.service';
 
 @Component({
   selector: 'app-privacy-policy',
-  imports: [LegalNavComponent, LandingFooterComponent],
+  imports: [LegalNavComponent, PublicFooter],
   templateUrl: './privacy-policy.component.html',
   styleUrls: ['../legal.styles.css', './privacy-policy.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,7 +47,7 @@ export class PrivacyPolicyComponent implements OnDestroy {
 
   /** Driven by `?lang` — `pt` when the param is absent. */
   protected readonly lang = this.langSync.lang;
-  protected readonly lastUpdated = '2026-12-23';
+  protected readonly lastUpdated = '2026-12-25';
 
   constructor() {
     effect(() => this.applyHtmlLang(this.lang()));

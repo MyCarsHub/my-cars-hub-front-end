@@ -49,7 +49,6 @@ import { BillingAccessService } from '../../services/billing-access.service';
 import { clearServerErrors } from '../../services/api-error';
 import { isValidCnpj } from '../../utils/validators/cnpj.validator';
 import { LoggerService } from '../../services/logger.service';
-import { PlanIntent, PlanIntentService } from '../../services/plan-intent.service';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { PLAN_PRICES } from '../landing/landing-plans';
 import { formatDayMonth, parseServerTime } from '../../utils/server-time';
@@ -72,13 +71,6 @@ function retryAfterSecondsOf(err: HttpErrorResponse): number | null {
   const parsed = header === null || header === undefined ? NaN : Number(header);
   return Number.isFinite(parsed) && parsed > 0 ? Math.ceil(parsed) : null;
 }
-
-/** Nome do plano como a landing o mostra — a mesma palavra que a pessoa clicou. */
-const PLAN_LABEL: Readonly<Record<PlanIntent, string>> = {
-  STARTER: 'Starter',
-  PRO: 'Pro',
-  SCALE: 'Scale',
-};
 
 /**
  * `account` = Passo 1 de 4 (the form); `welcome` = the account exists, Passo 2 de 4 next.
@@ -194,24 +186,6 @@ export class OnboardingContainer implements OnInit {
         ? `Passo ${this.journeyStep()} de 2: ${ONBOARDING_STEPS[this.journeyStep() - 1]}`
         : onboardingStepText(this.journeyStep()),
   );
-
-  /**
-   * O plano que a pessoa escolheu na landing, consumido UMA vez na entrada.
-   *
-   * Não vai para o backend: o plano de entrada é decidido no servidor e o
-   * `CompanyService` ignora `planId` do corpo de propósito. Isto existe para o
-   * produto não fingir que a pessoa não escolheu nada (FIX-0291).
-   *
-   * Lido no campo em vez de num `ngOnInit` porque `consume()` apaga: rodar duas
-   * vezes devolveria `null` na segunda e a mensagem sumiria no meio do fluxo.
-   */
-  protected readonly chosenPlan = signal<PlanIntent | null>(inject(PlanIntentService).consume());
-
-  /** Rótulo humano do plano escolhido, ou `null` quando não houve escolha paga. */
-  protected readonly chosenPlanLabel = computed(() => {
-    const plan = this.chosenPlan();
-    return plan === null ? null : PLAN_LABEL[plan];
-  });
 
   /**
    * Name of the Google account, from `GET /onboarding` (`googleName`). The back-end answers

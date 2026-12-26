@@ -1,0 +1,224 @@
+:host {
+  display: block;
+}
+section {
+  padding: 88px var(--x) 0;
+}
+/* Só recebe o foco para a leitura continuar daqui: contorno é para o que se aciona. */
+section:focus-visible {
+  outline: none;
+}
+h2 {
+  font-size: min(42px, 11cqi);
+}
+
+/* Cupom: bilhete com dois recortes e uma linha de picote onde o valor destaca */
+.coupon {
+  --cut: min(124px, 32cqi);
+  --notch: 11px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cut) 1fr;
+  margin-top: 24px;
+  border-radius: 24px;
+  background: var(--lp-green);
+  color: white;
+  mask:
+    radial-gradient(circle var(--notch) at var(--cut) 0, transparent 97%, black) top / 100% 51%
+      no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut) 100%, transparent 97%, black) bottom / 100%
+      51% no-repeat;
+}
+.coupon::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--cut) - 1.5px);
+  top: 22px;
+  bottom: 22px;
+  width: 3px;
+  background: radial-gradient(circle, white 1.5px, transparent 1.8px) center top / 3px 10px repeat-y;
+  opacity: 0.75;
+}
+.value {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 26px 6px;
+}
+.value strong {
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.value span {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.code {
+  align-self: center;
+  padding: 26px 20px 26px 26px;
+}
+.code b {
+  display: block;
+  font-size: min(28px, 7.2cqi);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.code p {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+ul {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+li {
+  padding: 24px;
+  border-radius: 28px;
+  background: white;
+}
+.dark {
+  background: var(--lp-dark);
+  color: white;
+}
+h3 {
+  display: grid;
+  gap: 2px;
+  font-size: 22px;
+}
+h3 span {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+li p {
+  margin-top: 10px;
+  font-size: 16px;
+  opacity: 0.8;
+}
+li .price {
+  margin-top: 30px;
+  font-size: 54px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 1;
+}
+small {
+  font-size: 0.42em;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+small:first-child {
+  margin-right: 0.2em;
+}
+.custom .price {
+  font-size: 38px;
+  line-height: 54px;
+}
+.custom p:not(.price) {
+  margin-bottom: -10px;
+}
+.custom a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline: -14px;
+  padding-inline: 14px;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* A área de toque entra na linha de cima; o contorno abraça só o texto. */
+.custom a:focus-visible {
+  outline-offset: -11px;
+}
+.note {
+  margin-top: 18px;
+  font-size: 16px;
+  color: var(--color-fg-muted);
+}
+
+@container lp (min-width: 700px) {
+  h2 {
+    font-size: 56px;
+  }
+  .coupon {
+    --cut: 200px;
+    --notch: 14px;
+  }
+  .value strong {
+    font-size: 64px;
+  }
+  .value span {
+    font-size: 17px;
+  }
+  .code {
+    padding: 32px 32px 32px 36px;
+  }
+  .code b {
+    font-size: 40px;
+  }
+  .code p {
+    font-size: 18px;
+  }
+  ul {
+    grid-template-columns: 1fr 1fr;
+  }
+  li .price {
+    font-size: 52px;
+  }
+  .custom .price {
+    font-size: 38px;
+  }
+}
+
+@container lp (min-width: 1100px) {
+  section {
+    padding-top: 140px;
+  }
+  h2 {
+    font-size: min(76px, 5.3cqi);
+  }
+  .head {
+    display: grid;
+    grid-template-columns: 1fr 560px;
+    align-items: end;
+    gap: 40px;
+  }
+  .coupon {
+    --cut: 190px;
+    margin: 0;
+  }
+  .code b {
+    font-size: 42px;
+  }
+  ul {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 40px;
+  }
+  li {
+    padding: 30px min(28px, 1.95cqi);
+    border-radius: 36px;
+  }
+  h3 {
+    font-size: 28px;
+  }
+  li .price {
+    margin-top: 64px;
+    font-size: min(54px, 3.75cqi);
+  }
+  .custom .price {
+    font-size: min(36px, 2.5cqi);
+  }
+}

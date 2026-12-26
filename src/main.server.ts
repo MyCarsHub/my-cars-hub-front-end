@@ -10,9 +10,9 @@ import { config } from './app/app.config.server';
  * No browser-API shims are needed, and none should be added: the two hazards this app
  * had were handled at the source instead.
  *  - `SessionService` already guards `sessionStorage`/`window` behind `typeof` checks.
- *  - The landing's scroll-reveal used `IntersectionObserver` and `NodeList.forEach` in
- *    `ngAfterViewInit`, which Angular DOES run on the server; those blocks now sit in
- *    `afterNextRender()`, which the server skips.
+ *  - The week drawings of the public pages (`LandingWeekScene`) start their motion with an
+ *    `IntersectionObserver` inside `afterNextRender()`, which the server skips. Keep it there:
+ *    `ngAfterViewInit` DOES run on the server.
  * Every other `window` reference on a public page is inside a DOM event handler, and
  * events never fire during prerender.
  */

@@ -1,0 +1,39 @@
+<section id="planos" tabindex="-1" aria-labelledby="planos-titulo">
+  <div class="head">
+    <h2 id="planos-titulo">Um preço para cada tamanho de frota.</h2>
+    <div class="coupon">
+      <div class="value">
+        <strong>{{ coupon.percentOff }}%</strong>
+        <span>de desconto</span>
+      </div>
+      <div class="code">
+        <b>{{ coupon.code }}</b>
+        <p>No primeiro mês da sua primeira assinatura, nos planos mensais.</p>
+      </div>
+    </div>
+  </div>
+  <ul>
+    @for (plan of plans; track plan.name) {
+      <li [class.dark]="plan.name === 'Pro'">
+        <h3>
+          {{ plan.name }} <span>até {{ plan.vehicles }} carros</span>
+        </h3>
+        <p class="price">
+          <small>R$</small>{{ plan.whole }}<small>{{ plan.decimals }}</small>
+        </p>
+        <p>por mês. Com o cupom, {{ plan.first }} no primeiro.</p>
+      </li>
+    }
+    <li class="custom">
+      <h3>
+        Enterprise <span>mais de {{ enterpriseFrom }} carros</span>
+      </h3>
+      <p class="price">Sob consulta</p>
+      <p>Preço conforme a sua frota.</p>
+      <a [href]="salesUrl" target="_blank" rel="noopener" data-cta="enterprise"
+        >Falar com a gente<span class="sr-only"> no WhatsApp, abre em outra aba</span></a
+      >
+    </li>
+  </ul>
+  <p class="note">{{ trialDays }} dias grátis, sem cartão, com {{ trialLimit }}.</p>
+</section>

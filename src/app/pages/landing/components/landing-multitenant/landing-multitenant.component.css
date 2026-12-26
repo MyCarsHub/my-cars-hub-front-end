@@ -1,4 +1,0 @@
-/* Multitenant 100% Tailwind — keyframe dash pra linhas SVG. */
-@keyframes mtDash {
-  to { stroke-dashoffset: -24; }
-}

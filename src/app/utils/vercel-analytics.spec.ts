@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { initVercelAnalytics, landingAbBeforeSend } from './vercel-analytics';
-import { LP_CTA_KEY, LP_VARIANT_ATTR } from '../pages/landing/ab/lp-variant';
+import { LP_CTA_KEY } from './landing-click';
+import { cleanBeforeSend, initVercelAnalytics } from './vercel-analytics';
 
 describe('vercel-analytics', () => {
   afterEach(() => {
-    document.documentElement.removeAttribute(LP_VARIANT_ATTR);
     sessionStorage.clear();
   });
 
@@ -35,28 +34,27 @@ describe('vercel-analytics', () => {
     );
   });
 
-  describe('beforeSend do teste A/B da landing', () => {
-    it('marca a visita à landing com a versão sorteada', () => {
-      document.documentElement.setAttribute(LP_VARIANT_ATTR, 'b');
-      const send = landingAbBeforeSend(window);
+  describe('clique nas páginas públicas', () => {
+    it('a visita à página inicial vai sem marca', () => {
+      const send = cleanBeforeSend(window);
 
       const out = send({ type: 'pageview', url: 'https://www.mycarshub.app.br/' });
 
-      expect(out).toEqual({ type: 'pageview', url: 'https://www.mycarshub.app.br/?utm_content=lp-b' });
+      expect(out).toEqual({ type: 'pageview', url: 'https://www.mycarshub.app.br/' });
     });
 
     it('marca a visita ao login com o clique guardado', () => {
-      sessionStorage.setItem(LP_CTA_KEY, 'lp-a-planos');
-      const send = landingAbBeforeSend(window);
+      sessionStorage.setItem(LP_CTA_KEY, 'lp-locadora-planos');
+      const send = cleanBeforeSend(window);
 
       const out = send({ type: 'pageview', url: 'https://www.mycarshub.app.br/login' });
 
-      expect(out?.url).toBe('https://www.mycarshub.app.br/login?utm_content=lp-a-planos');
+      expect(out?.url).toBe('https://www.mycarshub.app.br/login?utm_content=lp-locadora-planos');
     });
 
-    it('sem janela, não marca a versão mas limpa o endereço', () => {
+    it('sem janela, não marca o clique mas limpa o endereço', () => {
       const event = { type: 'pageview' as const, url: 'https://www.mycarshub.app.br/?token=SEGREDO' };
-      expect(landingAbBeforeSend(undefined)(event)).toEqual({
+      expect(cleanBeforeSend(undefined)(event)).toEqual({
         type: 'pageview',
         url: 'https://www.mycarshub.app.br/',
       });
@@ -66,7 +64,7 @@ describe('vercel-analytics', () => {
   describe('só campanha atravessa: o endereço vai sem query nem fragmento', () => {
     const base = 'https://www.mycarshub.app.br';
     const sent = (url: string, type: 'pageview' | 'event' = 'pageview') =>
-      landingAbBeforeSend(window)({ type, url });
+      cleanBeforeSend(window)({ type, url });
 
     it.each([
       ['token do convite na query', '/invite/accept?token=SEGREDO', '/invite/accept'],
@@ -81,10 +79,10 @@ describe('vercel-analytics', () => {
       expect(sent(base + from)?.url).toBe(base + to);
     });
 
-    it('na landing, tira o segredo e ainda marca a versão', () => {
-      document.documentElement.setAttribute(LP_VARIANT_ATTR, 'b');
-      expect(sent(`${base}/?token=SEGREDO&lp=b#token=SEGREDO`)?.url).toBe(
-        `${base}/?utm_content=lp-b`,
+    it('no login, tira o segredo e ainda marca o clique', () => {
+      sessionStorage.setItem(LP_CTA_KEY, 'lp-locadora-hero');
+      expect(sent(`${base}/login?token=SEGREDO#token=SEGREDO`)?.url).toBe(
+        `${base}/login?utm_content=lp-locadora-hero`,
       );
     });
 

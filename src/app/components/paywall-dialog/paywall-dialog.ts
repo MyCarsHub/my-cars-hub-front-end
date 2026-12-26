@@ -10,7 +10,6 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { BlockReason } from '../../types/billing-access.types';
 import { PLAN_CAPACITY } from '../../utils/plan-limits';
 import { PLAN_PRICES } from '../../pages/landing/landing-plans';
-import { PlanIntent, PlanIntentService } from '../../services/plan-intent.service';
 import { UiNext } from '../../services/ui-next.service';
 import { BottomSheet } from '../core/bottom-sheet/bottom-sheet';
 import { Button } from '../core/button/button';
@@ -23,7 +22,6 @@ interface PaywallCopy {
 
 /** One paid plan as the trial-over sheet lists it: "Starter · Até 15 carros · R$ 79,90 por mês". */
 interface PaywallPlanRow {
-  tier: PlanIntent;
   name: string;
   cap: string;
   price: string;
@@ -38,19 +36,16 @@ const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
  */
 const TRIAL_OVER_PLANS: readonly PaywallPlanRow[] = [
   {
-    tier: 'STARTER',
     name: 'Starter',
     cap: `Até ${PLAN_CAPACITY.STARTER.vehicles} carros`,
     price: BRL.format(PLAN_PRICES.starterMonthly),
   },
   {
-    tier: 'PRO',
     name: 'Pro',
     cap: `Até ${PLAN_CAPACITY.PRO.vehicles} carros`,
     price: BRL.format(PLAN_PRICES.proMonthly),
   },
   {
-    tier: 'SCALE',
     name: 'Scale',
     cap: `Até ${PLAN_CAPACITY.SCALE.vehicles} carros`,
     price: BRL.format(PLAN_PRICES.scaleMonthly),
@@ -205,17 +200,6 @@ export class PaywallDialog {
         };
     }
   });
-
-  private readonly planIntent = inject(PlanIntentService);
-
-  /**
-   * "Sua escolha" (canvas 7d): o plano pago que a pessoa escolheu na landing, lido do mesmo
-   * armazenamento da intenção (`PlanIntentService`), sem apagá-lo. Relido quando a folha
-   * abre ou o motivo muda. Sem intenção guardada, nenhuma linha é marcada.
-   */
-  protected readonly chosenTier = computed<PlanIntent | null>(() =>
-    this.open() && this.trialPlans().length ? this.planIntent.peek() : null,
-  );
 
   /** Dono com o teste vencido: a folha lista os planos reais acima de "Ver planos". */
   protected readonly trialPlans = computed<readonly PaywallPlanRow[]>(() =>

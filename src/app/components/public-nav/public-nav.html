@@ -1,0 +1,56 @@
+<header
+  class="sticky top-0 z-50 border-b backdrop-blur-md transition-[background,border-color] duration-300"
+  [class.bg-paper/72]="!scrolled()"
+  [class.bg-paper/95]="scrolled()"
+  [class.border-transparent]="!scrolled()"
+  [class.border-rule]="scrolled()"
+>
+  <div class="max-w-[1200px] mx-auto px-5 lg:px-8 py-3 flex items-center gap-4 lg:gap-8">
+    <a
+      routerLink="/"
+      class="inline-flex min-h-11 items-center shrink-0"
+      aria-label="MyCarsHub, início"
+    >
+      <img
+        src="svg/logo-my-cars-hub-complete.svg"
+        alt=""
+        width="196"
+        height="26"
+        class="h-6 lg:h-[26px] w-auto block"
+      />
+    </a>
+
+    <nav class="hidden md:flex mx-auto gap-7" aria-label="Seções da página inicial">
+      @for (link of links; track link.href) {
+        <a
+          [href]="link.href"
+          class="inline-flex min-h-11 items-center text-sm font-medium text-ink/70 whitespace-nowrap transition-colors duration-200 hover:text-brand"
+          >{{ link.label }}</a
+        >
+      }
+    </nav>
+
+    <a
+      routerLink="/login"
+      class="group ml-auto shrink-0 inline-flex items-center gap-2 whitespace-nowrap px-4 lg:px-[18px] py-2.5 rounded-full text-sm font-semibold text-white min-h-11 bg-primary-500 hover:bg-primary-600 transition-colors duration-200"
+    >
+      <span>Entrar</span>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        class="transition-transform duration-200 group-hover:translate-x-0.5"
+      >
+        <path
+          d="M5 12h14M13 6l6 6-6 6"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </a>
+  </div>
+</header>

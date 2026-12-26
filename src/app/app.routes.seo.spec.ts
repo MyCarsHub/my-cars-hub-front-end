@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Route } from '@angular/router';
 import { describe, it, expect } from 'vitest';
 
@@ -21,7 +22,9 @@ function publicPaths(): string[] {
 
 function hasSeo(route: Route): boolean {
   const seo: unknown = route.data?.['seo'];
-  return typeof seo === 'object' && seo !== null && typeof (seo as RouteSeo).description === 'string';
+  return (
+    typeof seo === 'object' && seo !== null && typeof (seo as RouteSeo).description === 'string'
+  );
 }
 
 /** Depth-first walk over the whole tree, yielding every route that declares `seo`. */
@@ -42,8 +45,42 @@ function allSeoRoutes(list: readonly Route[], prefix = ''): string[] {
 describe('public/private SEO boundary in app.routes', () => {
   it('marks exactly the intended public routes as indexable', () => {
     expect(publicPaths().sort()).toEqual(
-      ['/', '/blog', '/blog/:slug', '/politica-de-privacidade', '/termos-de-uso'].sort(),
+      [
+        '/',
+        '/administradora',
+        '/blog',
+        '/blog/:slug',
+        '/politica-de-privacidade',
+        '/termos-de-uso',
+      ].sort(),
     );
+  });
+
+  it('cada página pública fixa tem título e descrição próprios, canônico e endereço na Vercel, no sitemap e no llms.txt', () => {
+    const { rewrites } = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+      rewrites: { source: string; destination: string }[];
+    };
+    const fallback = rewrites.findIndex((rule) => rule.destination === '/index.csr.html');
+    const sitemap = readFileSync('public/sitemap.xml', 'utf8');
+    const llms = readFileSync('public/llms.txt', 'utf8');
+    const pages = routes.filter((route) => hasSeo(route) && !route.path?.includes(':'));
+    expect(pages.length).toBeGreaterThan(4);
+
+    for (const page of pages) {
+      const path = `/${page.path ?? ''}`;
+      const seo = page.data?.['seo'] as RouteSeo;
+      expect(seo.canonicalPath ?? path).toBe(path);
+      expect(seo.description.length, path).toBeLessThanOrEqual(160);
+      expect(sitemap).toContain(`<loc>https://www.mycarshub.app.br${path}</loc>`);
+      expect(llms).toContain(`(https://www.mycarshub.app.br${path})`);
+      if (path === '/') continue;
+      const rule = rewrites.findIndex((r) => r.source === path);
+      expect(rewrites[rule]?.destination, path).toBe(`${path}/index.html`);
+      expect(rule).toBeLessThan(fallback);
+    }
+    const unique = (values: unknown[]) => new Set(values).size === values.length;
+    expect(unique(pages.map((page) => page.data?.['pageTitle']))).toBe(true);
+    expect(unique(pages.map((page) => (page.data?.['seo'] as RouteSeo).description))).toBe(true);
   });
 
   it('never marks a route inside the authenticated AppShell tree as indexable', () => {
@@ -68,6 +105,7 @@ describe('public/private SEO boundary in app.routes', () => {
 
     expect(prerendered).toEqual([
       '',
+      'administradora',
       'blog',
       'blog/:slug',
       'politica-de-privacidade',

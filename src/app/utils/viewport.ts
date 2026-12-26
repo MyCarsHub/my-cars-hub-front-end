@@ -31,8 +31,8 @@ import { isPlatformBrowser } from '@angular/common';
  * silêncio, porque a contagem de nós bate e o Angular reivindica as views por
  * posição sem reclamar. Em rota prerenderizada, emita as duas ordens e esconda
  * uma com `display: none` (que também tira da ordem de Tab e da árvore de
- * acessibilidade); ver `landing-pricing.component.ts`. Rotas
- * `RenderMode.Client`, como o billing, não têm esse problema.
+ * acessibilidade). Rotas `RenderMode.Client`, como o billing, não têm esse
+ * problema.
  *
  * <h4>Contrato</h4>
  * Chame em contexto de injeção (inicializador de campo do componente). O signal
