@@ -221,6 +221,15 @@ describe('lists of a person of the team, new look', () => {
     expect(creates.creates).toBe(2);
   });
 
+  it('Veículos, empty: the sentence speaks of registering only to who registers', async () => {
+    const looks = await open(VehiclesList, STAFF_SETS.Financeiro, true);
+    expect(looks.el.textContent).toContain('Nenhum veículo cadastrado.');
+    expect(looks.el.textContent).not.toContain('Você ainda não cadastrou');
+    TestBed.resetTestingModule();
+    const owner = await open(VehiclesList, 'OWNER', true);
+    expect(owner.el.textContent).toContain('Você ainda não cadastrou nenhum veículo.');
+  });
+
   it.each([
     ['Aluguéis', RentalsList, 9],
     ['Veículos', VehiclesList, 4],

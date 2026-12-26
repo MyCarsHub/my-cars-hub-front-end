@@ -117,6 +117,13 @@ export class VehicleRecords {
   protected readonly canChange = computed(() => this.access.canChange('VEHICLES'));
   protected readonly canDelete = computed(() => this.access.meets(ACTION_ACCESS.vehicleDelete));
   protected readonly hasActions = (): boolean => this.canChange();
+  /** Quem só vê não cadastra: a frase não fala como se fosse tarefa dele. */
+  protected readonly emptyText = computed(() => {
+    if (this.sold()) return 'Nenhum veículo vendido ainda.';
+    return this.canChange()
+      ? 'Você ainda não cadastrou nenhum veículo.'
+      : 'Nenhum veículo cadastrado.';
+  });
 
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly columns: readonly DataListColumn<VehicleListItem>[] = [
