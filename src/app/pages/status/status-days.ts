@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 
 import type { StatusDay, StatusLevel } from '../../types/status.types';
 import { dayLabel } from './status.copy';
@@ -49,7 +49,10 @@ export const DAY_BAR: Record<StatusLevel, string> = {
         ></span>
       }
     </div>
-    <p class="mt-3 flex min-h-5 justify-between gap-3 text-sm text-fg-muted tabular-nums" aria-hidden="true">
+    <p
+      class="mt-3 flex min-h-5 justify-between gap-3 text-sm text-fg-muted tabular-nums"
+      aria-hidden="true"
+    >
       @if (picked() !== null) {
         <span data-picked-day class="text-fg">{{ currentText() }}</span>
       } @else {
@@ -64,13 +67,18 @@ export class StatusDays {
   readonly name = input.required<string>();
 
   protected readonly bar = DAY_BAR;
-  protected readonly picked = signal<number | null>(null);
-
-  /** O dia lido: o escolhido, ou hoje. A janela pode encolher (90 para 30) com um dia escolhido. */
-  protected readonly current = computed(() => {
-    const last = this.days().length - 1;
-    return Math.min(this.picked() ?? last, last);
+  /** Outra janela, outros dias: o escolhido se perde. A atualização de cada minuto traz os mesmos. */
+  private readonly window = computed(() => {
+    const days = this.days();
+    return `${days[0]?.date} ${days.at(-1)?.date} ${days.length}`;
   });
+  protected readonly picked = linkedSignal<string, number | null>({
+    source: this.window,
+    computation: () => null,
+  });
+
+  /** O dia lido: o escolhido, ou hoje. */
+  protected readonly current = computed(() => this.picked() ?? this.days().length - 1);
   protected readonly currentText = computed(() => {
     const day = this.days()[this.current()];
     return day ? dayLabel(day) : 'Sem registro';

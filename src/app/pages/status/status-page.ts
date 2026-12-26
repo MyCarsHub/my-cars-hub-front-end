@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { timeout } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Icon } from '../../components/core/icon/icon';
@@ -25,11 +26,22 @@ import type { PublicStatus, StatusComponentKey, StatusLevel } from '../../types/
 import { nowHhMmInBusinessTz } from '../../utils/business-clock';
 import { DAY_BAR, StatusDays } from './status-days';
 import { StatusHero } from './status-hero';
-import { CHECKING, COMPONENT_LABEL, incidentView, levelLabel, summaryOf, uptimeOf } from './status.copy';
+import {
+  CHECKING,
+  COMPONENT_LABEL,
+  incidentView,
+  levelLabel,
+  quietHistory,
+  summaryOf,
+  uptimeOf,
+} from './status.copy';
 import { StatusService } from './status.service';
 
 /** A página só atualiza sozinha 1x por minuto — o servidor já guarda a resposta por 60 s. */
 export const STATUS_REFRESH_MS = 60_000;
+
+/** Servidor calado por este tempo é falha: um «Tudo funcionando» velho não pode ficar na tela. */
+export const STATUS_TIMEOUT_MS = 10_000;
 
 type Range = 30 | 90;
 
@@ -68,7 +80,15 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
   selector: 'app-status-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'ui-next dark block min-h-dvh bg-canvas font-body text-fg antialiased' },
-  imports: [Icon, NgOptimizedImage, RouterLink, SegmentedToggle, StatusChip, StatusDays, StatusHero],
+  imports: [
+    Icon,
+    NgOptimizedImage,
+    RouterLink,
+    SegmentedToggle,
+    StatusChip,
+    StatusDays,
+    StatusHero,
+  ],
   template: `
     <header
       class="flex items-center justify-between gap-3 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 md:px-8 xl:px-12"
@@ -90,18 +110,21 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
     <main class="flex flex-col gap-12 px-5 pt-4 pb-12 md:px-8 lg:gap-16 xl:px-12">
       <div class="flex flex-col gap-5">
         <h1 class="text-lg text-fg-muted">Status do MyCarsHub</h1>
-        <app-status-hero
-          [summary]="summary()"
-          [status]="status()"
-          [range]="range()"
-          [checkedAt]="updatedAt()"
-          [failed]="failed()"
-          [loading]="loading()"
-          (retry)="load()"
-        />
-        @if (!failed()) {
-          <p data-summary-body class="text-lg text-fg-muted">{{ summary().body }}</p>
-        }
+        <!-- Mudou o estado: o leitor de tela diz a mensagem inteira. A hora fica de fora, senão falaria a cada minuto. -->
+        <div aria-live="polite" aria-atomic="true" class="flex flex-col gap-5">
+          <app-status-hero
+            [summary]="summary()"
+            [status]="status()"
+            [range]="range()"
+            [checkedAt]="updatedAt()"
+            [failed]="failed()"
+            [loading]="loading()"
+            (retry)="load()"
+          />
+          @if (!failed()) {
+            <p data-summary-body class="text-lg text-fg-muted">{{ summary().body }}</p>
+          }
+        </div>
       </div>
 
       @if (status(); as s) {
@@ -127,7 +150,10 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
                 [style.--stagger-i]="i + 1"
               >
                 <div class="flex items-center justify-between gap-3">
-                  <span aria-hidden="true" class="grid size-12 place-items-center rounded-full bg-fg text-canvas">
+                  <span
+                    aria-hidden="true"
+                    class="grid size-12 place-items-center rounded-full bg-fg text-canvas"
+                  >
                     <app-icon [name]="c.icon" [size]="24" />
                   </span>
                   <app-status-chip [tone]="c.tone">{{ c.state }}</app-status-chip>
@@ -140,7 +166,7 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
                     >
                     <span class="ml-1.5 text-base text-fg-muted">no ar</span>
                   } @else {
-                    <span class="text-2xl text-fg-muted">Sem medida ainda</span>
+                    <span class="text-2xl text-fg-muted">Histórico indisponível agora</span>
                   }
                 </p>
                 <app-status-days [days]="c.days" [name]="c.name" />
@@ -161,15 +187,20 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
         </section>
 
         <section aria-labelledby="incidentes" class="flex flex-col gap-5">
-          <h2 id="incidentes" class="text-2xl tracking-tight lg:text-3xl">O que aconteceu recentemente</h2>
+          <h2 id="incidentes" class="text-2xl tracking-tight lg:text-3xl">
+            O que aconteceu recentemente
+          </h2>
           @if (incidents().length === 0) {
-            <p
-              data-no-incidents
-              class="flex items-center gap-4 rounded-card bg-surface p-5 text-lg lg:p-6"
-            >
-              <app-icon name="check-circle" [size]="28" class="text-success-500" />
-              Nenhum problema nos últimos 90 dias.
-            </p>
+            @if (quiet(); as words) {
+              <p data-no-incidents [class]="note">
+                <app-icon name="check-circle" [size]="28" class="text-success-500" />{{ words }}
+              </p>
+            } @else {
+              <p data-no-history [class]="note">
+                <app-icon name="clock" [size]="28" class="text-fg-muted" />Histórico indisponível
+                agora.
+              </p>
+            }
           } @else {
             <ul class="flex flex-col gap-8 rounded-card bg-surface p-5 lg:p-8">
               @for (i of incidents(); track i.startedAt + i.parts) {
@@ -181,9 +212,11 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
                     <h3 class="text-lg leading-6">{{ i.parts }}</h3>
                     <p class="mt-1 text-base text-fg-muted">{{ i.start }}. {{ i.note }}</p>
                   </div>
-                  <app-status-chip class="justify-self-start" [tone]="i.kind === 'DOWN' ? 'orange' : 'amber'">{{
-                    i.kindLabel
-                  }}</app-status-chip>
+                  <app-status-chip
+                    class="justify-self-start"
+                    [tone]="i.kind === 'DOWN' ? 'orange' : 'amber'"
+                    >{{ i.kindLabel }}</app-status-chip
+                  >
                   <p class="text-right text-xl whitespace-nowrap tabular-nums">
                     @if (i.length) {
                       <span class="sr-only">Durou </span>{{ i.length }}
@@ -204,7 +237,9 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
         >
           @for (key of skeleton; track key) {
             <div class="h-72 rounded-card bg-surface p-5 lg:p-6">
-              <div class="flex h-full animate-pulse flex-col justify-between motion-reduce:animate-none">
+              <div
+                class="flex h-full animate-pulse flex-col justify-between motion-reduce:animate-none"
+              >
                 <span class="size-12 rounded-full bg-fg/[0.07]"></span>
                 <span class="h-12 w-2/5 rounded-inner bg-fg/[0.07]"></span>
                 <span class="h-14 rounded-inner bg-fg/[0.07]"></span>
@@ -219,7 +254,11 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
         @if (whatsappUrl) {
           <p class="flex flex-wrap items-center gap-x-2">
             Algo não funciona e não aparece aqui?
-            <a [href]="whatsappUrl" [class]="link + ' text-fg underline underline-offset-4'" rel="noopener" target="_blank"
+            <a
+              [href]="whatsappUrl"
+              [class]="link + ' text-fg underline underline-offset-4'"
+              rel="noopener"
+              target="_blank"
               >Fale com o suporte</a
             >
           </p>
@@ -242,6 +281,7 @@ export class StatusPage implements OnInit {
   protected readonly link =
     'inline-flex min-h-11 min-w-11 items-center gap-2 rounded-lg text-base focus-visible:outline-2 ' +
     'focus-visible:outline-offset-2 focus-visible:outline-brand-blue';
+  protected readonly note = 'flex items-center gap-4 rounded-card bg-surface p-5 text-lg lg:p-6';
   protected readonly bar = DAY_BAR;
   protected readonly legend = LEGEND;
   protected readonly skeleton = Object.keys(PART_ICON);
@@ -271,6 +311,10 @@ export class StatusPage implements OnInit {
   protected readonly incidents = computed(() =>
     (this.status()?.incidents ?? []).slice(0, 15).map((i) => incidentView(i)),
   );
+  protected readonly quiet = computed(() => {
+    const s = this.status();
+    return s && quietHistory(s);
+  });
 
   constructor() {
     holdDarkWhileAlive();
@@ -287,7 +331,7 @@ export class StatusPage implements OnInit {
   protected load(): void {
     this.service
       .get()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(timeout(STATUS_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (s) => {
           this.status.set(s);

@@ -4,7 +4,7 @@ import { Icon } from '../../components/core/icon/icon';
 import { PaintedCard, type PaintedTone } from '../../components/core/painted-card/painted-card';
 import { UnitBlocks } from '../../components/core/unit-blocks/unit-blocks';
 import type { PublicStatus } from '../../types/status.types';
-import { overallUptime, type Summary, type Tone } from './status.copy';
+import { measuredDays, overallUptime, type Summary, type Tone } from './status.copy';
 
 const PAINT: Record<Tone, PaintedTone> = {
   ok: 'green',
@@ -33,33 +33,40 @@ const PAINT: Record<Tone, PaintedTone> = {
       <div class="flex flex-col items-start gap-5 lg:h-full lg:justify-between">
         <p
           data-summary-title
-          aria-live="polite"
           class="text-4xl leading-tight tracking-tight text-balance sm:text-5xl sm:leading-tight xl:text-6xl xl:leading-tight"
         >
           {{ summary().title }}
         </p>
         @if (checkedAt(); as time) {
-          <p data-updated [class]="pill">
+          <p data-updated aria-live="off" [class]="pill">
             <app-icon name="clock" [size]="16" />Conferido às {{ time }}
           </p>
         }
       </div>
 
-      @if (uptime(); as value) {
+      @if (counted()) {
         <div class="flex flex-col gap-5 lg:items-end lg:justify-between">
-          <p class="lg:text-right">
-            <span
-              data-overall-uptime
-              class="block text-7xl leading-none tracking-tighter tabular-nums sm:text-8xl xl:text-9xl"
-              >{{ value.slice(0, -1) }}<span class="text-unit">%</span></span
-            >
-            <span class="mt-2 block text-2xl">no ar em {{ range() }} dias</span>
-          </p>
+          @if (uptime(); as value) {
+            <p class="lg:text-right">
+              <span data-overall-uptime [class]="figure"
+                >{{ value.slice(0, -1) }}<span class="text-unit">%</span></span
+              >
+              <span data-uptime-label class="mt-2 block text-2xl">{{ uptimeLabel() }}</span>
+            </p>
+          } @else {
+            <p data-working class="lg:text-right">
+              <span [class]="figure"
+                >{{ working() }} <span class="text-unit tracking-normal">de</span>
+                {{ total() }}</span
+              >
+              &ngsp;<span class="mt-2 block text-2xl">partes funcionando</span>
+            </p>
+          }
           <div class="flex w-full flex-col items-start gap-3 lg:max-w-md lg:items-end">
             <app-unit-blocks class="h-8 w-full" [total]="total()" [on]="working()" />
-            <p data-working [class]="pill">
-              {{ working() }} de {{ total() }} partes funcionando
-            </p>
+            @if (uptime()) {
+              <p data-working [class]="pill">{{ working() }} de {{ total() }} partes funcionando</p>
+            }
           </div>
         </div>
       } @else if (failed()) {
@@ -76,7 +83,10 @@ const PAINT: Record<Tone, PaintedTone> = {
           </button>
         </div>
       } @else if (loading()) {
-        <div aria-hidden="true" class="flex animate-pulse flex-col gap-4 motion-reduce:animate-none">
+        <div
+          aria-hidden="true"
+          class="flex animate-pulse flex-col gap-4 motion-reduce:animate-none"
+        >
           <span class="h-18 w-3/5 rounded-inner bg-fg/[0.07]"></span>
           <span class="h-8 rounded-inner bg-fg/[0.07]"></span>
         </div>
@@ -93,18 +103,29 @@ export class StatusHero {
   readonly loading = input(false);
   readonly retry = output<void>();
 
+  protected readonly figure =
+    'block text-7xl leading-none tracking-tighter tabular-nums sm:text-8xl xl:text-9xl';
   protected readonly pill =
     'inline-flex min-h-9 items-center gap-2 rounded-full bg-black px-4 text-sm text-white tabular-nums';
 
   protected readonly paint = computed(() => PAINT[this.summary().tone]);
   protected readonly total = computed(() => this.status()?.components.length ?? 0);
-  /** Lento ainda funciona; fora do ar e sem medida não contam. */
+  /** A mesma conta dos chips: só o que diz «Funcionando». */
   protected readonly working = computed(
-    () =>
-      this.status()?.components.filter((c) => c.status === 'OPERATIONAL' || c.status === 'SLOW')
-        .length ?? 0,
+    () => this.status()?.components.filter((c) => c.status === 'OPERATIONAL').length ?? 0,
   );
+  /** Sem nenhuma parte conferida, «0 de 6» soaria como tudo fora do ar. */
+  protected readonly counted = computed(
+    () => this.status()?.components.some((c) => c.status !== 'UNKNOWN') ?? false,
+  );
+  /** Só com tudo funcionando: 99,8% ao lado de «fora do ar» diria que está quase tudo bem. */
   protected readonly uptime = computed(() =>
-    overallUptime(this.status()?.components ?? [], this.range()),
+    this.summary().tone === 'ok'
+      ? overallUptime(this.status()?.components ?? [], this.range())
+      : null,
   );
+  protected readonly uptimeLabel = computed(() => {
+    const days = measuredDays(this.status()?.components ?? [], this.range());
+    return `no ar em ${days} ${days === 1 ? 'dia' : 'dias'}, na média das partes`;
+  });
 }

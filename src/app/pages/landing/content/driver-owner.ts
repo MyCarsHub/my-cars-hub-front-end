@@ -45,7 +45,7 @@ export const DRIVER_OWNER_LANDING: LandingContent = {
   singlePrice: {
     title: 'Um preço só.',
     monthlyCents: DRIVER_PLAN.monthlyCents,
-    text: `por mês, com uma busca de multa grátis todo mês. Cada busca a mais custa ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`,
+    text: `por mês, com uma busca de multa grátis todo mês. Cada busca a mais custa até ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`,
   },
   questions: [
     {

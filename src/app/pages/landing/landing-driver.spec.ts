@@ -64,7 +64,7 @@ describe('página pública /motorista-dono', () => {
 
   it('ao lado do preço, diz quanto custa a busca além da grátis', () => {
     expect(squash(host.querySelector('#planos')?.textContent)).toContain(
-      squash(`Cada busca a mais custa ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`),
+      squash(`Cada busca a mais custa até ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`),
     );
   });
 
