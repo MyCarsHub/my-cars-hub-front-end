@@ -1,5 +1,5 @@
 import type { AccessService } from '../../../services/access.service';
-import { change, either } from '../../../services/staff-permissions';
+import { ROUTE_ACCESS } from '../../../services/route-access';
 import type { NavItem } from '../../sidebar/nav-items';
 
 /** The bar has room for four places beside "Menu". */
@@ -25,8 +25,9 @@ const DRIVERS: Place = { name: 'Motoristas', pages: ['/motoristas'] };
  * from the permissions, never from the name of the access, which the owner writes as they like.
  */
 export function leadsWithMoney(access: AccessService): boolean {
-  const money = either(change('CHARGES'), change('EXPENSES'), change('PAYOUTS'));
-  return access.meets(money) && !access.canChange('RENTALS');
+  const { adjustmentForm, expenseForm, ownerForm, rentalForm } = ROUTE_ACCESS;
+  const changesMoney = [adjustmentForm, expenseForm, ownerForm].some((form) => access.admits(form));
+  return changesMoney && !access.admits(rentalForm);
 }
 
 /**

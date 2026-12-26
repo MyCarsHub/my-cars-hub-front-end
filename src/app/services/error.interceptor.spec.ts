@@ -481,7 +481,14 @@ describe('errorInterceptor — 403 DRIVER_SCOPE_FORBIDDEN', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: SessionService, useValue: { clear: sessionClear, clearForExpiry: sessionClearForExpiry } },
+        {
+          provide: SessionService,
+          useValue: {
+            clear: sessionClear,
+            clearForExpiry: sessionClearForExpiry,
+            getCompanyRoleFromToken: () => 'DRIVER',
+          },
+        },
         { provide: Router, useValue: { navigate: routerNavigate } },
         {
           provide: NotificationService,

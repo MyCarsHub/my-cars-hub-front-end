@@ -53,7 +53,7 @@ import { DRIVER_PROD_ROUTES } from './driver-nav';
  */
 
 /** Todo papel de empresa que o produto emite — o dominio que o teste varre. */
-const ROLES = ['OWNER', 'MANAGER', 'DRIVER'] as const;
+const ROLES = ['OWNER', 'MANAGER', 'DRIVER', 'VEHICLE_OWNER'] as const;
 
 interface GuardAtPath {
   readonly path: string;

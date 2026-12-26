@@ -2,6 +2,7 @@ import { RENTAL_INVOICES_FEATURE } from '../../services/features-session';
 import { ROUTE_ACCESS, RouteAccess } from '../../services/route-access';
 import type { IconName } from '../core/icon/icon-set';
 import { TOUR_ANCHORS } from '../tour/tour.types';
+import { AREAS } from './first-area';
 import { DRIVER_NAV, DriverNavEntry, DriverNavIcon, DriverNavRoutes } from './driver-nav';
 import {
   ICON_ADJUSTMENTS,
@@ -186,13 +187,12 @@ export const NAV_ITEMS: NavItem[] = [
   // responde 403 a um token de motorista). Sem `access` ela era o primeiro item
   // do menu dele e a landing pós-login.
   {
-    route: '/dashboard',
+    ...AREAS.dashboard,
     label: 'Dashboard',
     icon: ICON_DASHBOARD,
     glyph: 'home',
     dock: 'Início',
     create: { route: '/alugueis/novo', label: 'Novo aluguel', access: ROUTE_ACCESS.rentalForm },
-    access: ROUTE_ACCESS.dashboard,
     tourKey: TOUR_ANCHORS.dashboard,
   },
   // A CASA DO MOTORISTA. `/dashboard` (acima) é da frota e 403 para ele; este é o painel
@@ -211,21 +211,19 @@ export const NAV_ITEMS: NavItem[] = [
     // FEAT-0108 — DRIVER entra aqui: `/v1/rentals` e os sub-recursos do próprio
     // aluguel são EXATAMENTE o que o FIX-0360 libera para ele. Era o único item
     // do menu que servia ao motorista e o único que estava escondido dele.
-    route: '/alugueis',
+    ...AREAS.rentals,
     label: 'Aluguéis',
     icon: ICON_RENTALS,
     glyph: 'key',
     dock: 'Aluguéis',
     create: { route: '/alugueis/novo', label: 'Novo aluguel', access: ROUTE_ACCESS.rentalForm },
-    access: ROUTE_ACCESS.rentals,
     tourKey: TOUR_ANCHORS.rentals,
   },
   {
-    route: '/anotacoes',
+    ...AREAS.notes,
     label: 'Anotações',
     icon: ICON_NOTES,
     glyph: 'note',
-    access: ROUTE_ACCESS.notes,
   },
   /*
    * MENU NOVO (canvas "Menu novo", 13/11, aprovado pelo dono): Frota só com o que é do carro
@@ -243,17 +241,16 @@ export const NAV_ITEMS: NavItem[] = [
     tourKey: TOUR_ANCHORS.fleetGroup,
     children: [
       {
-        route: '/veiculos',
+        ...AREAS.vehicles,
         label: 'Veículos',
         icon: ICON_VEHICLES,
         glyph: 'car',
         create: { route: '/veiculos/novo', label: 'Novo veículo', access: ROUTE_ACCESS.vehicleForm },
-        access: ROUTE_ACCESS.vehicles,
         tourKey: TOUR_ANCHORS.vehicles,
       },
       // Proprietários (canvas de 11/12): donos dos carros administrados e o repasse do mês.
       {
-        route: '/proprietarios',
+        ...AREAS.owners,
         label: 'Proprietários',
         icon: ICON_OWNERS,
         glyph: 'users',
@@ -262,10 +259,9 @@ export const NAV_ITEMS: NavItem[] = [
           label: 'Novo proprietário',
           access: ROUTE_ACCESS.ownerForm,
         },
-        access: ROUTE_ACCESS.owners,
       },
       {
-        route: '/manutencoes',
+        ...AREAS.maintenances,
         label: 'Manutenções',
         icon: ICON_MAINT,
         glyph: 'wrench',
@@ -274,29 +270,26 @@ export const NAV_ITEMS: NavItem[] = [
           label: 'Nova manutenção',
           access: ROUTE_ACCESS.maintenanceNew,
         },
-        access: ROUTE_ACCESS.maintenances,
       },
       // FEAT-0142 — filha de Frota, entre Manutenções e Multas. O MOTORISTA também vê este item
       // (a entrada dele para continuar uma vistoria); como o resto do grupo não é dele,
       // `allowedItems` sobe o item para o primeiro nível em vez de desenhar "Frota" com um filho só.
       {
-        route: '/vistorias',
+        ...AREAS.inspections,
         label: 'Vistorias',
         icon: ICON_INSPECTION,
         glyph: 'camera',
-        access: ROUTE_ACCESS.inspections,
       },
       {
-        route: '/multas',
+        ...AREAS.fines,
         label: 'Multas',
         icon: ICON_FINES,
         glyph: 'alert',
         dock: 'Multas',
         create: { route: '/multas/novo', label: 'Nova multa', access: ROUTE_ACCESS.fineForm },
-        access: ROUTE_ACCESS.fines,
       },
       {
-        route: '/sinistros',
+        ...AREAS.incidents,
         label: 'Sinistros',
         icon: ICON_INCIDENTS,
         glyph: 'shield',
@@ -305,17 +298,15 @@ export const NAV_ITEMS: NavItem[] = [
           label: 'Registrar sinistro',
           access: ROUTE_ACCESS.incidentNew,
         },
-        access: ROUTE_ACCESS.incidents,
       },
     ],
   },
   {
-    route: '/motoristas',
+    ...AREAS.drivers,
     label: 'Motoristas',
     icon: ICON_DRIVERS,
     glyph: 'user',
     create: { route: '/motoristas/novo', label: 'Novo motorista', access: ROUTE_ACCESS.driverForm },
-    access: ROUTE_ACCESS.drivers,
     tourKey: TOUR_ANCHORS.drivers,
   },
   {
@@ -326,21 +317,19 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       // FEAT-0425 — Gastos da locadora.
       {
-        route: '/gastos',
+        ...AREAS.expenses,
         label: 'Gastos',
         icon: ICON_EXPENSES,
         glyph: 'wallet',
         create: { route: '/gastos/novo', label: 'Lançar gasto', access: ROUTE_ACCESS.expenseForm },
-        access: ROUTE_ACCESS.expenses,
       },
       // V141 — Ajustes (cobrança avulsa ao motorista).
       {
-        route: '/ajustes',
+        ...AREAS.adjustments,
         label: 'Ajustes',
         icon: ICON_ADJUSTMENTS,
         glyph: 'money',
         create: { route: '/ajustes/novo', label: 'Novo ajuste', access: ROUTE_ACCESS.adjustmentForm },
-        access: ROUTE_ACCESS.adjustments,
       },
       // Notas do aluguel: `rentalInvoicesGuard` pede o mesmo que `feature`.
       {
@@ -352,33 +341,29 @@ export const NAV_ITEMS: NavItem[] = [
         access: ROUTE_ACCESS.rentalInvoices,
       },
       {
-        route: '/relatorios',
+        ...AREAS.reports,
         label: 'Relatórios',
         icon: ICON_REPORTS,
         glyph: 'trend',
-        access: ROUTE_ACCESS.reports,
         tourKey: TOUR_ANCHORS.reports,
       },
       {
-        route: '/financiamentos',
+        ...AREAS.financings,
         label: 'Financiamentos',
         icon: ICON_FINANCING,
         glyph: 'bank',
-        access: ROUTE_ACCESS.expenses,
       },
       {
-        route: '/seguros',
+        ...AREAS.insurances,
         label: 'Seguros',
         icon: ICON_INSURANCE,
         glyph: 'shield',
-        access: ROUTE_ACCESS.expenses,
       },
       {
-        route: '/ipva',
+        ...AREAS.ipva,
         label: 'IPVA',
         icon: ICON_IPVA,
         glyph: 'file',
-        access: ROUTE_ACCESS.expenses,
       },
     ],
   },

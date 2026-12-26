@@ -17,6 +17,7 @@ import { DRIVER_SCOPE_ERROR_CODE } from './driver-scope.context';
 import { DriverIdentityRecoveryService } from './driver-identity-recovery.service';
 import { ImpersonationService } from './impersonation.service';
 import { AccessSyncService } from './access-sync.service';
+import { TEAM_ROLE } from './route-access';
 import { STAFF_SCOPE_ERROR_CODE, explainStaffRefusal } from './staff-access-session';
 import {
   IMPERSONATION_ERROR_CODES,
@@ -86,6 +87,15 @@ function isDriverIdentityRefusal(status: number, parsed: ParsedApiError): boolea
  */
 function isDriverScopeRefusal(status: number, parsed: ParsedApiError): boolean {
   return status === 403 && parsed.code === DRIVER_SCOPE_ERROR_CODE;
+}
+
+const VEHICLE_OWNER_SCOPE_ERROR_CODE = 'VEHICLE_OWNER_SCOPE_FORBIDDEN';
+
+/** The scope refusal of another role, answered to a token of the team (`STAFF`). */
+function isMovedOutOfTeam(status: number, parsed: ParsedApiError, session: SessionService): boolean {
+  const ofAnotherRole =
+    parsed.code === DRIVER_SCOPE_ERROR_CODE || parsed.code === VEHICLE_OWNER_SCOPE_ERROR_CODE;
+  return status === 403 && ofAnotherRole && session.getCompanyRoleFromToken() === TEAM_ROLE;
 }
 
 /**
@@ -202,6 +212,13 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       // Está ACIMA de `OWNED_HTTP_ERRORS` de propósito: a tela pode ser dona dos
       // erros de negócio dela, mas credencial incompleta é assunto de sessão,
       // como o 401.
+      // The token still says "team" and the server already treats the person as driver or vehicle
+      // owner: the role moved with the tab open. Reads it again, renews the token and leaves the page.
+      if (isMovedOutOfTeam(status, parsed, session)) {
+        injector.get(AccessSyncService).refresh().subscribe();
+        return throwError(() => error);
+      }
+
       // ANTES do desvio de identidade de propósito: são dois 403 de motorista
       // separados só pelo `code`, e este não tem recuperação possível. Sair
       // aqui garante que nenhuma reemissão de token seja disparada por ele.
