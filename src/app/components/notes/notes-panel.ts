@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
@@ -41,16 +42,20 @@ export const NOTES_PANEL_SIZE = 5;
   selector: 'app-notes-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Button, Icon, ListChevron, ListGroup, ListRow, PageCard, NoteRow, NoteFormSheet, NoteDetailSheet, NoteResolveSheet, RouterLink],
-  host: { class: 'block min-w-0' },
+  host: { class: 'min-w-0', '[class.block]': 'visible()', '[class.hidden]': '!visible()' },
   template: `
-    @if (next() && grouped()) {
+    @if (!visible()) {
+      <!-- Who does not see Anotações has no card of it in the record. -->
+    } @else if (next() && grouped()) {
       <app-list-group heading="Anotações" flushTop data-notes-panel>
         <span groupNote class="-mt-4 -mb-1 flex items-center gap-1">
           @if (total() > 0) {
             <a [routerLink]="['/anotacoes']" [queryParams]="{ vinculo: linkType(), id: linkId() }" [class]="noteLink" data-notes-see-all
               >Ver todas{{ total() > shown().length ? ' (' + total() + ')' : '' }}</a>
           }
-          <button type="button" [class]="noteLink" aria-label="Nova anotação" data-notes-add (click)="creating.set(true)">Nova</button>
+          @if (writable()) {
+            <button type="button" [class]="noteLink" aria-label="Nova anotação" data-notes-add (click)="creating.set(true)">Nova</button>
+          }
         </span>
         @if (loading() && shown().length === 0) {
           <div class="mx-card my-4 h-6 rounded-inner bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-busy="true"></div>
@@ -69,11 +74,15 @@ export const NOTES_PANEL_SIZE = 5;
               (opened)="detail.set($event)"
             />
           } @empty {
-            <button type="button" appListRow data-notes-empty (click)="creating.set(true)">
-              <app-icon class="w-8 flex-none justify-center text-fg" name="note" />
-              <span class="t"><b>Nenhuma anotação</b><small>Anote o que precisa lembrar</small></span>
-              <app-list-chevron />
-            </button>
+            @if (writable()) {
+              <button type="button" appListRow data-notes-empty (click)="creating.set(true)">
+                <app-icon class="w-8 flex-none justify-center text-fg" name="note" />
+                <span class="t"><b>Nenhuma anotação</b><small>Anote o que precisa lembrar</small></span>
+                <app-list-chevron />
+              </button>
+            } @else {
+              <p class="m-0 px-card py-3 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.</p>
+            }
           }
         }
       </app-list-group>
@@ -106,11 +115,13 @@ export const NOTES_PANEL_SIZE = 5;
               }
             </div>
           } @else {
-            <p class="mb-4 text-base text-fg-muted" data-notes-empty>Nenhuma anotação.{{ emptyHint() && ' ' + emptyHint() }}</p>
+            <p class="text-base text-fg-muted" [class.mb-4]="writable()" data-notes-empty>Nenhuma anotação.{{ writable() && emptyHint() ? ' ' + emptyHint() : '' }}</p>
           }
-          <button type="button" appButton="outline" small data-notes-add (click)="creating.set(true)">
-            <app-icon name="plus" [size]="20" />Nova anotação
-          </button>
+          @if (writable()) {
+            <button type="button" appButton="outline" small data-notes-add (click)="creating.set(true)">
+              <app-icon name="plus" [size]="20" />Nova anotação
+            </button>
+          }
         </div>
       </app-page-card>
     } @else {
@@ -144,6 +155,7 @@ export const NOTES_PANEL_SIZE = 5;
           <p class="px-4 pt-4 pb-1 text-sm text-fg-subtle" data-notes-empty>{{ emptyText() }}</p>
         }
       }
+      @if (writable()) {
       <button type="button" class="press w-full flex items-center gap-3 px-4 min-h-12 py-4 text-left text-[15px] font-semibold
                                    text-primary-700 dark:text-primary-300 focus:outline-none focus-visible:ring-2
                                    focus-visible:ring-inset focus-visible:ring-primary-400 [--press-scale:0.99]"
@@ -153,6 +165,7 @@ export const NOTES_PANEL_SIZE = 5;
         </span>
         Nova anotação
       </button>
+      }
     </app-list-group>
     }
 
@@ -193,6 +206,9 @@ export const NOTES_PANEL_SIZE = 5;
 })
 export class NotesPanel {
   protected readonly next = inject(UiNext).on;
+  private readonly access = inject(AccessService);
+  protected readonly visible = computed(() => this.access.canSee('NOTES'));
+  protected readonly writable = computed(() => this.access.canChange('NOTES'));
   private readonly notes = inject(NotesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly toasts = inject(NotificationService);
@@ -236,8 +252,8 @@ export class NotesPanel {
   }));
   protected readonly emptyText = computed(() =>
     this.linkType() === 'RENTAL' || this.linkType() === 'INSPECTION'
-      ? 'Nenhuma anotação. Registre combinados e reclamações aqui.'
-      : 'Nenhuma anotação. Anote o que precisa lembrar.',
+      ? `Nenhuma anotação.${this.writable() ? ' Registre combinados e reclamações aqui.' : ''}`
+      : `Nenhuma anotação.${this.writable() ? ' Anote o que precisa lembrar.' : ''}`,
   );
 
   constructor() {
@@ -249,6 +265,7 @@ export class NotesPanel {
   }
 
   load(): void {
+    if (!this.visible()) return;
     this.loading.set(true);
     this.error.set(null);
     this.notes.forEntity(this.linkType(), this.linkId(), NOTES_PANEL_SIZE).subscribe({

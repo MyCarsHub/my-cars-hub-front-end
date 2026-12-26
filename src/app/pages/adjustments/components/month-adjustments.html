@@ -4,7 +4,9 @@
       Cobranças avulsas ao motorista, pagas por Pix
     </p>
   }
-  <app-list-create pageActions link="/ajustes/novo" label="Novo ajuste" />
+  @if (can.change()) {
+    <app-list-create pageActions link="/ajustes/novo" label="Novo ajuste" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar

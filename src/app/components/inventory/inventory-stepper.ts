@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { recordRights } from '../../services/record-rights';
 import { InventorySource, VehicleInventoryItem } from '../../types/inventory.types';
 import {
   InventoryDraft,
@@ -201,6 +202,8 @@ export class InventoryStepper implements OnInit {
   readonly photoUndo = output<string>();
 
   private readonly tasks = inject(InventoryTaskCreator);
+  /** The task is a note: without that access the little box is not there. */
+  private readonly notes = recordRights('NOTES');
   private readonly destroyRef = inject(DestroyRef);
   /** Títulos das tarefas abertas do carro (vazio até ler, ou sem carro). */
   private readonly openTitles = signal<readonly string[]>([]);
@@ -251,7 +254,7 @@ export class InventoryStepper implements OnInit {
     return this.scope().filter((i) => !hasOpenTask(i, titles));
   });
   protected readonly taskLabel = computed(() =>
-    this.concluding() ? restockTaskLabel(this.taskScope(), this.draft()) : null,
+    this.notes.change() && this.concluding() ? restockTaskLabel(this.taskScope(), this.draft()) : null,
   );
   protected readonly openTaskNote = computed(() =>
     this.concluding() ? openTaskLine(this.scope(), this.draft(), this.openTitles()) : null,

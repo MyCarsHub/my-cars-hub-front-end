@@ -34,6 +34,7 @@ import {
   SellVehicleFormValue,
 } from './components/sell-vehicle-dialog/sell-vehicle-dialog';
 import { AccessService } from '../../services/access.service';
+import { ACTION_ACCESS } from '../../services/action-access';
 import { ROUTE_ACCESS } from '../../services/route-access';
 import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -98,6 +99,7 @@ export class VehicleDetail implements OnInit {
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly access = inject(AccessService);
+  protected readonly sells = computed(() => this.access.meets(ACTION_ACCESS.vehicleSell));
   protected readonly next = inject(UiNext).on;
 
   protected readonly transitioning = signal(false);

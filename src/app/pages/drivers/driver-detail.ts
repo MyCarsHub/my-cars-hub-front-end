@@ -22,6 +22,9 @@ import { DataListMenuItem } from '../../components/lists/data-list/data-list-men
 import { NgTemplateOutlet } from '@angular/common';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InviteShare } from '../../components/invite-share/invite-share';
+import { AccessService } from '../../services/access.service';
+import { recordRights } from '../../services/record-rights';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -90,6 +93,12 @@ export class DriverDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly access = inject(AccessService);
+  protected readonly can = recordRights('DRIVERS');
+  protected readonly editLink = computed(() => {
+    const id = this.driver()?.id;
+    return id && this.can.change() ? ['/motoristas', id, 'editar'] : null;
+  });
   protected readonly list = listReturn('/motoristas');
   protected readonly next = inject(UiNext).on;
   protected readonly today = signal(todayInBusinessTz());
@@ -143,6 +152,7 @@ export class DriverDetail implements OnInit {
    * pode convidar e o que fazer a respeito.
    */
   protected readonly inviteBlockedReason = computed<string | null>(() => {
+    if (!this.mayInvite()) return null;
     switch (this.inviteState()) {
       case 'no-email':
         return 'Este motorista não tem e-mail cadastrado no contato. Edite o cadastro e informe um e-mail para poder convidá-lo.';
@@ -152,6 +162,10 @@ export class DriverDetail implements OnInit {
         return null;
     }
   });
+
+  /** Inviting belongs to Membros, which no access of the team opens. */
+  private readonly mayInvite = computed(() => this.access.admits(ROUTE_ACCESS.settings));
+  protected readonly canInvite = computed(() => this.mayInvite() && this.inviteState() === 'ready');
 
   protected readonly rentals = signal<RentalListItemDto[]>([]);
   protected readonly rentalsLoading = signal(false);
@@ -383,7 +397,7 @@ export class DriverDetail implements OnInit {
 
   protected canToggleStatus(): boolean {
     const s = this.driver()?.status;
-    return s === 'AVAILABLE' || s === 'SUSPENDED';
+    return this.can.change() && (s === 'AVAILABLE' || s === 'SUSPENDED');
   }
 
   protected canDelete(): boolean {

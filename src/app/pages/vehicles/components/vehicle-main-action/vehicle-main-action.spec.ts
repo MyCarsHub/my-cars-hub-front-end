@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdleHero, RentedHero, VehicleHero } from '../../vehicle-page.model';
 import { VehicleMainActionBar, vehicleMainAction } from './vehicle-main-action';
 import { provideUiNextOn } from '../../../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const rented: RentedHero = {
   kind: 'rented',

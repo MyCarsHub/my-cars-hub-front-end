@@ -25,6 +25,11 @@ const CAR_TEXT: Readonly<Record<IncidentResolutionStatus, string>> = {
   WRITTEN_OFF: 'O carro não volta a rodar. Aqui a situação dele não muda mais.',
 };
 
+const CAR_READ_ONLY: Readonly<Partial<Record<IncidentResolutionStatus, string>>> = {
+  OPEN: 'O sinistro termina quando alguém que pode mexer em gastos informar o custo real.',
+  IN_REPAIR: 'Está na oficina. O sinistro termina quando alguém que pode mexer em gastos informar o custo real.',
+};
+
 /** O que cada passo do seguro diz no botão: o gesto, não o estado em que ele deixa o processo. */
 const INSURANCE_ACTION: Readonly<Partial<Record<string, string>>> = { FILED: 'Acionar o seguro', PAID: 'Marcar indenizado' };
 
@@ -83,13 +88,22 @@ export class IncidentStateCards {
   protected readonly words = INSURANCE_ACTION;
   protected readonly tone = computed(() => CAR_TONE[this.incident().resolutionStatus]);
   protected readonly car = computed(() => INCIDENT_RESOLUTION_META[this.incident().resolutionStatus].label);
-  protected readonly carText = computed(() => CAR_TEXT[this.incident().resolutionStatus]);
+  protected readonly carText = computed(() => {
+    const status = this.incident().resolutionStatus;
+    // Who has no way to end it here does not read an instruction to end it.
+    const ends = this.resolutionSteps().some((step) => step.target === 'RESOLVED');
+    return ends || INCIDENT_RESOLUTION_META[status].terminal ? CAR_TEXT[status] : CAR_READ_ONLY[status];
+  });
   protected readonly carSteps = computed(() => this.resolutionSteps().filter((step) => step.target !== 'RESOLVED'));
 
   protected readonly insurance = computed(() => INCIDENT_INSURANCE_META[this.incident().insuranceStatus].label);
   protected readonly insuranceText = computed(() => {
     const { insuranceStatus, insuranceClaimNumber } = this.incident();
     const claim = insuranceClaimNumber ? `Sinistro ${insuranceClaimNumber}. ` : '';
+    if (!this.insuranceSteps().length && !INCIDENT_INSURANCE_META[insuranceStatus].terminal) {
+      if (insuranceStatus === 'NOT_FILED') return 'Ninguém acionou a seguradora ainda.';
+      return `${claim}${insuranceStatus === 'FILED' ? 'A seguradora ainda não respondeu.' : 'A seguradora ainda não pagou.'}`;
+    }
     switch (insuranceStatus) {
       case 'NOT_FILED':
         return 'Vai usar a apólice? Acione a seguradora e guarde aqui o número do sinistro.';

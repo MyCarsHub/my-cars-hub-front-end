@@ -13,6 +13,9 @@ import { DriverService } from '../../services/driver.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
 import type { DriverDocument, DriverResponse } from '../../types/driver.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Documentos do motorista: GRADE DE SLOTS, um por tipo esperado.

@@ -19,24 +19,11 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  filter,
-  finalize,
-  map,
-  of,
-  startWith,
-  switchMap,
+  catchError, debounceTime, distinctUntilChanged, filter, finalize, map, of, startWith, switchMap,
   type Observable,
 } from 'rxjs';
 import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
+  AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators,
 } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../components/core/page-card/page-card';
@@ -45,6 +32,7 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { LockedFields } from '../../components/form-field/locked-fields';
 import { ApiErrorService } from '../../services/api-error.service';
 import { CompanyContactGate, isCompanyContactIncomplete } from '../../services/company-contact-gate.service';
 import { clearServerErrors } from '../../services/api-error';
@@ -78,6 +66,7 @@ import {
   toBrDate,
 } from './rental-form-rules';
 import { fromDateTimeLocalInput, toDateTimeLocalInput } from './rental-datetime-input';
+import { rentalFormLocks } from './rental-form-locks';
 import { isLiveRentalCharge } from './rental-live-charge';
 import { openRentalConflicts, openRentalMessage, openRentalReason } from './open-rental';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
@@ -88,10 +77,6 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { ChargePlanChange, ChargePlanEditor } from './charges-flex/charge-plan-editor';
 import { brl } from './charges-flex/charges-flex';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, planBlockerMessage } from './charges-flex/flex-errors';
-import {
-  RentalChargePreviewBlockerDto,
-  RentalChargePreviewItemDto,
-} from '../../types/rental.types';
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
 import { RentalService } from './rental.service';
 import { SessionService } from '../../services/session.service';
@@ -109,11 +94,9 @@ import {
   refusalFromError,
   uniqueMissing,
 } from './rental-readiness';
-import type { RentalMissing } from '../../types/rental.types';
 import {
-  BILLING_FREQUENCY_OPTIONS,
-  CreateRentalRequest,
-  RentalResponseDto,
+  BILLING_FREQUENCY_OPTIONS, CreateRentalRequest, RentalChargePreviewBlockerDto, RentalChargePreviewItemDto,
+  RentalMissing, RentalResponseDto,
   RENTAL_CHARGE_SYNC_STATE_KEY,
   RentalBillingFrequency,
   RentalLateFineType,
@@ -125,7 +108,7 @@ import {
 } from '../../types/rental.types';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { DriverListItem } from '../../types/driver.types';
-import { formatPlate } from '../../utils/display-format';
+import { formatPersonName, formatPlate, vehicleLine } from '../../utils/display-format';
 import { brlFromCents } from '../../utils/fine-display';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
@@ -151,6 +134,7 @@ const CONTACT_STILL_INCOMPLETE_COPY =
     LoadFailed,
     FormField,
     FieldControl,
+    LockedFields,
   ],
   templateUrl: './rental-form.html',
 })
@@ -367,6 +351,17 @@ export class RentalForm implements OnInit {
   protected readonly formValue = toSignal(
     this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
     { initialValue: this.form.getRawValue() },
+  );
+
+  /** What this access reads as text instead of editing; all `null` for who changes charges. */
+  protected readonly locks = rentalFormLocks(
+    this.form.controls,
+    () => this.isEdit(),
+    {
+      driver: () => formatPersonName(this.drivers().find((d) => d.id === this.formValue().driverId)?.name),
+      vehicle: () => vehicleLine(this.vehicles().find((v) => v.id === this.formValue().vehicleId)) ?? '',
+    },
+    (values) => this.form.patchValue(values),
   );
 
   /** N12 — o aluguel editado já tem cronograma emitido (a mesma regra do servidor). */
@@ -1165,6 +1160,7 @@ export class RentalForm implements OnInit {
               this.form.controls.billingFrequency.disable();
             }
           }
+          this.locks.hold(r);
         },
         error: (err: HttpErrorResponse) =>
           this.loadError.set(this.apiErrors.messageFor(err, 'Aluguel não encontrado.')),
@@ -1437,7 +1433,7 @@ export class RentalForm implements OnInit {
     }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set('Verifique os campos destacados.');
+      this.error.set(this.locks.problem() ?? 'Verifique os campos destacados.');
       return;
     }
     // Integration guards — mirror Asaas/Cobrança guard for the Contrato card.
@@ -1557,6 +1553,7 @@ export class RentalForm implements OnInit {
       // PUT parcial: o form sempre sabe o valor, então manda explícito — vazio ou sem
       // franquia vira 0 (limpa); nunca `null`, que manteria um preço que a tela não mostra.
       extraKmPrice: this.extraKmPriceCents() ?? 0,
+      ...this.locks.keptOnEdit(),
     };
   }
 
@@ -1629,6 +1626,7 @@ export class RentalForm implements OnInit {
       franchiseKm: raw.franchiseKm ?? null,
       returnFuelPolicy: raw.returnFuelPolicy?.trim() || null,
       extraKmPrice: this.extraKmPriceCents(),
+      ...this.locks.keptOnCreate(),
       contractSource: raw.useContractTemplate ? 'AUTO' : 'MANUAL',
       ...this.chargePlanField(),
     };

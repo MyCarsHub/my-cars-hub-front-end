@@ -21,7 +21,8 @@
         label="Ações do sinistro"
         [heading]="i.incidentTypeLabel"
         [subtitle]="vehicleLine()"
-        [editRouterLink]="['/sinistros', i.id, 'editar']"
+        [editRouterLink]="can.edit() ? ['/sinistros', i.id, 'editar'] : null"
+        [deletable]="can.remove()"
         (delete)="askDelete()"
       />
     </div>
@@ -120,8 +121,10 @@
         </div>
       </app-page-card>
 
-      <app-page-card title="Custos">
+      @if (can.seesValues() || i.insuranceClaimNumber) {
+      <app-page-card [title]="can.seesValues() ? 'Custos' : 'Seguro'">
         <div class="p-4 sm:p-6">
+          @if (can.seesValues()) {
           <dl class="grid grid-cols-2 lg:grid-cols-5 gap-4 text-sm">
             <div>
               <dt class="text-xs uppercase tracking-wide text-fg-subtle">Estimado</dt>
@@ -150,6 +153,7 @@
               </dd>
             </div>
           </dl>
+          }
           @if (i.insuranceClaimNumber) {
             <p class="text-sm text-fg-soft mt-4">
               <span class="text-xs uppercase tracking-wide text-fg-subtle">
@@ -160,6 +164,7 @@
           }
         </div>
       </app-page-card>
+      }
 
       <!-- Dado pessoal de terceiro. Só aqui, nunca na listagem. -->
       @if (hasThirdParty()) {
@@ -197,7 +202,8 @@
 
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-end gap-2">
         <app-detail-actions
-          [editRouterLink]="['/sinistros', i.id, 'editar']"
+          [editRouterLink]="can.edit() ? ['/sinistros', i.id, 'editar'] : null"
+          [deletable]="can.remove()"
           (delete)="askDelete()"
         />
       </div>

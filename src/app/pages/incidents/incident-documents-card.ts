@@ -7,6 +7,7 @@ import {
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
 import { ownedErrors } from '../../services/http-errors.context';
+import { recordRights } from '../../services/record-rights';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import {
   INCIDENT_DOCUMENT_KIND_META,
@@ -39,6 +40,8 @@ import {
       nounPlural="anexos"
       [slotDefs]="slotDefs"
       [ops]="ops"
+      [attachable]="can.change()"
+      [removable]="can.remove()"
       [maxPerKind]="maxPerKind"
       [description]="next() ? 'PDF, JPG, PNG, WebP ou HEIC, até ' + maxLabel + ' cada.' : 'Fotos do dano, boletim de ocorrência, orçamento de reparo. Aceitos PDF, JPG, PNG, WebP e HEIC/HEIF, até ' + maxLabel + ' por arquivo.'"
     />
@@ -46,6 +49,8 @@ import {
 })
 export class IncidentDocumentsCard {
   private readonly incidentsService = inject(VehicleIncidentsService);
+  /** The incidents live in the area of the inspections. */
+  protected readonly can = recordRights('INSPECTIONS');
 
   protected readonly next = inject(UiNext).on;
   protected readonly maxLabel = MAX_DOCUMENT_LABEL;

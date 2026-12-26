@@ -109,7 +109,9 @@ import { VehicleDriveFields } from './components/vehicle-drive-fields/vehicle-dr
 import { VehicleFipeValue } from './components/vehicle-fipe-value/vehicle-fipe-value';
 import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
-import { SessionService } from '../../services/session.service';
+import { LockedFields } from '../../components/form-field/locked-fields';
+import { recordRights } from '../../services/record-rights';
+import { vehicleFormLocks } from './vehicle-form-locks';
 import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { RETURN_PARAM, safeReturnUrl } from '../rentals/rental-readiness';
@@ -231,7 +233,7 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     VehiclePhotoField,
     OnboardingPathBar,
     StatusChip,
-    StepProgress, VehicleFormLoading, VehicleSoldNotice,
+    StepProgress, VehicleFormLoading, VehicleSoldNotice, LockedFields,
     VehicleDriveFields,
     VehicleFipeValue,
   ],
@@ -249,7 +251,6 @@ export class VehicleForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly session = inject(SessionService);
   private readonly companyContact = inject(CompanyContactService);
   private readonly injector = inject(Injector);
 
@@ -532,15 +533,10 @@ export class VehicleForm implements OnInit {
 
   // ---- Foto do veículo (opcional; anexo PHOTO) -----------------------------
 
-  /**
-   * Só dono e gerente veem o campo. A rota já é `roleGuard(['OWNER','MANAGER'])`
-   * e o servidor recusa o envio a quem não é operador; esta leitura (fail-closed:
-   * sem papel conhecido, sem campo) é a terceira camada, para o motorista nunca
-   * ver um controle que não é dele.
-   */
-  protected readonly canManagePhoto = ['OWNER', 'MANAGER'].includes(
-    this.session.getCompanyRoleFromToken() ?? '',
-  );
+  /** Só quem muda o carro vê o campo da foto (o motorista nunca): a mesma regra do servidor. */
+  protected readonly canManagePhoto = recordRights('VEHICLES').change();
+  /** O que este acesso só lê: valor pago, proprietário, IPVA, seguro e financiamento. */
+  protected readonly locks = vehicleFormLocks();
 
   /** Foto escolhida e ainda não enviada: cadastro, ou TROCA na edição. */
   protected readonly photoFile = signal<File | null>(null);
@@ -1102,6 +1098,7 @@ export class VehicleForm implements OnInit {
         this.storedChassis = v.chassis ?? '';
         this.storedRenavam = v.renavam ?? '';
         this.rememberDetranFields(v);
+        this.locks.hold(v);
         this.form.patchValue({
           plate: v.plate,
           type: v.type,
@@ -1151,6 +1148,7 @@ export class VehicleForm implements OnInit {
 
   /** Edição: traz as parcelas de todos os exercícios só para o resumo do card de IPVA. */
   private loadIpvaInstallments(vehicleId: string): void {
+    if (!this.locks.pays()) return;
     this.ipvaService.listYears(vehicleId).subscribe({
       next: (years) => {
         const all = years.flatMap((y) => y.installments);
@@ -1333,6 +1331,7 @@ export class VehicleForm implements OnInit {
    * Chamado depois do GET do veículo, só quando ele não foi vendido.
    */
   private openBlockFromQuery(value: string | null): void {
+    if (!this.locks.pays()) return;
     if (value === 'financiamento') this.showFinancing.set(true);
     if (value === 'seguro') this.showInsurance.set(true);
   }

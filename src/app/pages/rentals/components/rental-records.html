@@ -1,6 +1,6 @@
 @if (next()) {
   <app-data-list
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="rentals()"
     [rowId]="rowId"
     [gone]="gone()"
@@ -60,9 +60,11 @@
     <ng-template dataListCell="billing" let-row>
       @let r = asRental(row);
       <span class="block whitespace-nowrap">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
-      <span class="block mt-1 text-xs whitespace-nowrap text-fg-subtle">{{
-        r.automaticCharge ? 'Asaas' : 'Por fora'
-      }}</span>
+      @if (showsMoney()) {
+        <span class="block mt-1 text-xs whitespace-nowrap text-fg-subtle">{{
+          r.automaticCharge ? 'Asaas' : 'Por fora'
+        }}</span>
+      }
     </ng-template>
 
     <ng-template dataListCell="status" let-row let-card="card">
@@ -143,8 +145,10 @@
             </p>
           </div>
           <div>
+            @if (showsMoney()) {
             <span class="text-fg-faint uppercase tracking-wide text-[10px]">Total</span> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
             <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(r.totalAmount) }}</p>
+            }
             @if (r.billingFrequency) {
               <p class="text-fg-subtle text-[10px]"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
                 {{ billingFrequencyLabel(r.billingFrequency) }}
@@ -231,8 +235,10 @@
           <th class="py-2 pr-4 font-medium">Período</th>
           <th class="py-2 pr-4 font-medium">Dias</th>
           <th class="py-2 pr-4 font-medium">Cobrança</th>
-          <th class="py-2 pr-4 font-medium">Total</th>
-          <th class="py-2 pr-4 font-medium">Caução</th>
+          @if (showsMoney()) {
+            <th class="py-2 pr-4 font-medium">Total</th>
+            <th class="py-2 pr-4 font-medium">Caução</th>
+          }
           <th class="py-2 pr-4 font-medium">Status</th>
           <th class="py-2 pr-4 font-medium text-right">Ações</th>
         </tr>
@@ -278,6 +284,7 @@
                 }
               </div>
             </td>
+            @if (showsMoney()) {
             <td class="py-3 pr-4 font-semibold text-fg tabular-nums cursor-pointer" (click)="openDetail(r)">
               {{ formatCurrency(r.totalAmount) }}
             </td>
@@ -288,6 +295,7 @@
                 <span class="text-fg-faint">—</span>
               }
             </td>
+            }
             <td class="py-3 pr-4 cursor-pointer" (click)="openDetail(r)">
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
                 [class]="statusInfo(r.status).chip">

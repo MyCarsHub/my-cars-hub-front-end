@@ -82,11 +82,14 @@ export const STAFF_COMPANY = 'company-staff';
 export const staffToken = (companyId = STAFF_COMPANY): string =>
   jwt({ sub: 'user-1', role: 'STAFF', companyId });
 
+/** Puts the owner of a company in the session. */
+export function signInOwner(): void {
+  sessionStorage.setItem('token', jwt({ sub: 'user-1', role: 'OWNER', companyId: 'c1' }));
+}
+
 /** Every test of the spec runs as the owner of a company, unless it signs in someone else. */
 export function everyTestAsOwner(): void {
-  beforeEach(() =>
-    sessionStorage.setItem('token', jwt({ sub: 'user-1', role: 'OWNER', companyId: 'c1' })),
-  );
+  beforeEach(() => signInOwner());
   afterEach(() => sessionStorage.removeItem('token'));
 }
 

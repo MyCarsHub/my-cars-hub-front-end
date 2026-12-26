@@ -16,6 +16,9 @@ import { MaintenancesService } from '../../services/maintenances.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
 import type { MaintenanceDocument } from '../../types/maintenance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Anexos da manutenção: GRADE DE SLOTS, um por tipo esperado.

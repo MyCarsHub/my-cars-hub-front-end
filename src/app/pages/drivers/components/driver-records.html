@@ -11,6 +11,7 @@
     ariaLabel="Motoristas"
     cardsBelow="lg"
     [fit]="true"
+    [hasActions]="can.change"
     [rowTarget]="true"
     [actionsLabel]="actionsLabel"
     [menuHeader]="menuHeader"
@@ -97,19 +98,23 @@
       >
         {{ toggleStatusLabel(driver) }}
       </button>
-      <button
-        type="button"
-        role="menuitem"
-        dataListMenuItem="danger"
-        [disabled]="isWorking(driver)"
-        [attr.title]="deleteTooltip(driver)"
-        (click)="removed.emit(driver)"
-      >
-        Excluir
-      </button>
+      @if (can.remove()) {
+        <button
+          type="button"
+          role="menuitem"
+          dataListMenuItem="danger"
+          [disabled]="isWorking(driver)"
+          [attr.title]="deleteTooltip(driver)"
+          (click)="removed.emit(driver)"
+        >
+          Excluir
+        </button>
+      }
     </ng-template>
 
-    <a dataListEmptyAction appButton="neutral" routerLink="/motoristas/novo">Cadastrar primeiro motorista</a>
+    @if (can.change()) {
+      <a dataListEmptyAction appButton="neutral" routerLink="/motoristas/novo">Cadastrar primeiro motorista</a>
+    }
   </app-data-list>
 } @else {
   <div class="space-y-3 lg:hidden">
@@ -157,6 +162,7 @@
           </div>
         </div>
 
+        @if (can.change()) {
         <div class="flex items-center justify-end gap-2 pt-1 border-t border-edge-faint">
           <app-actions-menu label="Ações do motorista">
             <a
@@ -178,6 +184,7 @@
               [class.text-emerald-800]="driver.status === 'SUSPENDED'" [class.dark:text-emerald-200]="driver.status === 'SUSPENDED'">
               {{ toggleStatusLabel(driver) }}
             </button>
+            @if (can.remove()) {
             <button
               type="button"
               role="menuitem"
@@ -188,8 +195,10 @@
                      disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
               Excluir
             </button>
+            }
           </app-actions-menu>
         </div>
+        }
       </article>
     }
   </div>
@@ -237,6 +246,7 @@
               {{ formatDate(driver.licenseExpiry) }}
             </td>
             <td class="py-3 pr-4">
+              @if (can.change()) {
               <div class="flex items-center justify-end gap-1">
                 <app-actions-menu label="Ações do motorista" [menuWidth]="208">
                   <a
@@ -258,6 +268,7 @@
                     [class.text-emerald-800]="driver.status === 'SUSPENDED'" [class.dark:text-emerald-200]="driver.status === 'SUSPENDED'">
                     {{ toggleStatusLabel(driver) }}
                   </button>
+                  @if (can.remove()) {
                   <button
                     type="button"
                     role="menuitem"
@@ -268,8 +279,10 @@
                            disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
                     Excluir
                   </button>
+                  }
                 </app-actions-menu>
               </div>
+              }
             </td>
           </tr>
         }

@@ -16,6 +16,9 @@ import { RentalService } from '../rentals/rental.service';
 import { InvitesService } from '../../services/invites.service';
 import { FinesService } from '../../services/fines.service';
 import type { DriverResponse, ThirdPartyContact } from '../../types/driver.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** O que o histórico do visual novo também lê. */
 const historyProviders = [

@@ -16,6 +16,9 @@ import { DriverService } from '../../services/driver.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Guarantees the "novo aluguel" picker calls the backend with the correct

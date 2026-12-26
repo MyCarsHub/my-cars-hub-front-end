@@ -1,6 +1,8 @@
 @if (ui.on()) {
 <app-default-page-layout title="Sinistros">
-  <app-list-create pageActions link="/sinistros/novo" label="Registrar sinistro" />
+  @if (can.change()) {
+    <app-list-create pageActions link="/sinistros/novo" label="Registrar sinistro" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <!-- Sem busca: o servidor ainda não procura sinistro por placa ou local. -->
@@ -78,6 +80,7 @@
 >
   <app-page-card title="Lista">
     <div cardActions>
+      @if (can.change()) {
       <a
         appDockCreate
         routerLink="/sinistros/novo"
@@ -91,6 +94,7 @@
         </svg>
         Registrar sinistro
       </a>
+      }
     </div>
 
     <div class="p-3 sm:p-4 space-y-4">
@@ -241,10 +245,12 @@
             </svg>
           </div>
           <p class="text-sm text-fg-subtle">Nenhum sinistro encontrado com esses filtros.</p>
+          @if (can.change()) {
           <a routerLink="/sinistros/novo"
             class="inline-flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400">
             Registrar o primeiro sinistro
           </a>
+          }
         </div>
       }
 

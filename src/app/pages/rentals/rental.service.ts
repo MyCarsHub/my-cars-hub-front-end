@@ -261,8 +261,10 @@ export class RentalService {
       );
   }
 
+  /** Without access to charges they do not come at all: the pages read an empty list. */
   getById(id: string, context?: HttpContext): Observable<RentalResponseDto> {
-    return this.http.get<RentalResponseDto>(`${BASE}/${id}`, { context });
+    const read = this.http.get<RentalResponseDto>(`${BASE}/${id}`, { context });
+    return read.pipe(map((r) => (r.charges ? r : { ...r, charges: [] })));
   }
 
   create(payload: CreateRentalRequest, context?: HttpContext): Observable<RentalResponseDto> {
@@ -270,9 +272,7 @@ export class RentalService {
   }
 
   /**
-   * Prévia das cobranças que o create geraria. **Leitura pura**: o backend não
-   * grava nada e não chama gateway, então é seguro chamar antes de confirmar.
-   * Mesmo corpo do {@link create}.
+   * Prévia das cobranças que o create geraria, com o corpo dele. **Leitura pura**: nada é gravado.
    *
    * A resposta passa por {@link normalizeChargePreview} — ÚNICO ponto que conhece
    * o formato cru, de modo que uma mudança de contrato se corrige num lugar só.

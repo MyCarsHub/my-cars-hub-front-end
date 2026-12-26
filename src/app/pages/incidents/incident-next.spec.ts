@@ -12,6 +12,9 @@ import type { VehicleIncident } from '../../types/vehicle-incident.types';
 import type { IncidentAttachments } from './form/incident-attachments';
 import { IncidentDetail } from './incident-detail';
 import { IncidentForm } from './incident-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const INCIDENT: VehicleIncident = {
   id: 'a', createdDate: '2026-12-07T13:00:00', modifyDate: null, companyId: 'co', vehicleId: 'v1', rentalId: null,

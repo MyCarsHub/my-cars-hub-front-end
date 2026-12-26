@@ -348,14 +348,14 @@
           </div>
         }
 
+        @if (depositLeft()) {
+          <p class="text-sm text-fg-muted" data-testid="deposit-left">
+            A devolução da caução fica para decidir depois, por quem pode mexer em cobranças.
+          </p>
+        }
         <!--
-          CONSEQUÊNCIA, não decisão: o que acontece com as cobranças depois que
-          a data e a caução (acima) forem decididas. Antes isto abria o diálogo —
-          o lugar mais nobre — empurrando para baixo o que o dono precisa ler
-          para decidir, inclusive o valor da multa. Quanto mais texto antes,
-          menor a chance de ele chegar ao número que importa.
-
-          E só aparece quando há cobrança NO GATEWAY que a ação vai tocar.
+          CONSEQUÊNCIA, não decisão: o que acontece com as cobranças depois que a data e a caução
+          (acima) forem decididas. Só aparece quando há cobrança NO GATEWAY que a ação vai tocar.
         -->
         @if (chargesNotice()) {
           <p

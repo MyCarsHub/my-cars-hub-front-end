@@ -55,10 +55,11 @@ import {
   INCIDENT_TABS,
   type IncidentTab,
   type IncidentTotal,
-  carIncidentKpis,
+  incidentCountKpis,
   incidentKpis,
   incidentTotalSources,
 } from './incident-list-kpis';
+import { incidentRights } from './incident-rights';
 import { incidentRowView } from './incident-row';
 import { INCIDENT_WRITES, incidentName } from './incident-words';
 
@@ -127,7 +128,11 @@ export class IncidentsList implements OnInit {
   protected readonly typeOptions = INCIDENT_TYPE_FILTER_OPTIONS;
   protected readonly resolutionOptions = INCIDENT_RESOLUTION_FILTER_OPTIONS;
   protected readonly insuranceOptions = INCIDENT_INSURANCE_FILTER_OPTIONS;
-  protected readonly sortOptions = INCIDENT_SORT_OPTIONS;
+  protected readonly can = incidentRights();
+  /** Who does not see Gastos has no order by cost: it would tell which incident cost more. */
+  protected readonly sortOptions = INCIDENT_SORT_OPTIONS.filter(
+    (o) => this.can.seesValues() || !o.value.includes('cost'),
+  );
 
   protected readonly insuranceDimensionLabel = INSURANCE_DIMENSION_LABEL;
 
@@ -184,9 +189,11 @@ export class IncidentsList implements OnInit {
   });
   /** Visual novo: os números da empresa ou do carro escolhido. Só carregam com a chave ligada. */
   protected readonly totals = new ListTotals<IncidentTotal>();
-  protected readonly cards = computed(() =>
-    (this.vehicleFilter() ? carIncidentKpis : incidentKpis)((key) => this.totals.of(key)),
-  );
+  protected readonly cards = computed(() => {
+    const total = (key: IncidentTotal) => this.totals.of(key);
+    if (this.vehicleFilter()) return incidentCountKpis(total, 'deste carro');
+    return this.can.seesValues() ? incidentKpis(total) : incidentCountKpis(total, 'no total');
+  });
   /** O carro não entra: os números já são dele. */
   private readonly otherFilters = computed(
     () =>
@@ -217,7 +224,7 @@ export class IncidentsList implements OnInit {
       );
       if (isDay(url.text('de'))) this.from.set(url.text('de'));
       if (isDay(url.text('ate'))) this.to.set(url.text('ate'));
-      this.sort.set(url.oneOf('ordem', INCIDENT_SORT_OPTIONS.map((o) => o.value), DEFAULT_SORT));
+      this.sort.set(url.oneOf('ordem', this.sortOptions.map((o) => o.value), DEFAULT_SORT));
     },
     filters: () => ({
       [VEHICLE_QUERY_PARAM]: this.vehicleIdPrefilter() ? '' : this.vehicleFilter(),
@@ -261,7 +268,8 @@ export class IncidentsList implements OnInit {
 
   private loadTotals(): void {
     if (!this.ui.on()) return;
-    this.totals.load(incidentTotalSources(this.incidentsService, this.vehicleFilter() || undefined));
+    const car = this.vehicleFilter() || undefined;
+    this.totals.load(incidentTotalSources(this.incidentsService, car, !car && this.can.seesValues()));
   }
 
   protected onTab(tab: IncidentTab): void {

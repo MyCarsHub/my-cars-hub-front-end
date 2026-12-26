@@ -19,6 +19,9 @@ import { VehicleIncidentsService } from '../../services/vehicle-incidents.servic
 import { VehiclesService } from '../../services/vehicles.service';
 import type { VehicleIncidentFilters } from '../../types/vehicle-incident.types';
 import { IncidentsList } from './incidents-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CAR = '11111111-2222-4333-8444-555555555555';
 const SOLD = '77777777-2222-4333-8444-555555555555';

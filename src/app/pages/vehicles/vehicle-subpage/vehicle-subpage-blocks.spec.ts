@@ -13,6 +13,9 @@ import type {
   VehiclePendenciaType,
 } from '../../../types/vehicle-pendencia.types';
 import { VehicleSubpage } from './vehicle-subpage';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * O cartão do dinheiro e a lista de pendências saíram da aba Gerência (FEAT-0700): os testes

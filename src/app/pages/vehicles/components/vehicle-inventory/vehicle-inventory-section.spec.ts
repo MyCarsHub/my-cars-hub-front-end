@@ -11,6 +11,9 @@ import { NotificationService } from '../../../../services/notification.service';
 import { InventoryPhoto } from '../../../../types/inventory.types';
 import { environment } from '../../../../../environments/environment';
 import { INVENTORY_UNDO_MS, VehicleInventorySection } from './vehicle-inventory-section';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const API = environment.apiUrl;
 const flush = () => new Promise((r) => setTimeout(r, 0));

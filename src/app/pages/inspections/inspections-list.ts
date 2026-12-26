@@ -18,6 +18,9 @@ import { InspectionsService } from '../../services/inspections.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleListItem } from '../../types/vehicle.types';
 import { ApiErrorService } from '../../services/api-error.service';
+import { AccessService } from '../../services/access.service';
+import { recordRights } from '../../services/record-rights';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { SessionService } from '../../services/session.service';
 import { RentalService } from '../rentals/rental.service';
 import {
@@ -59,11 +62,9 @@ interface DriverVehicle {
  *
  * ## Dois papeis, duas telas
  *
- * OWNER/MANAGER veem as da empresa: tiles (`GET /inspections/summary`), o cartao de
- * vistorias automaticas, filtros e "Revisar vistoria". O MOTORISTA ve as DELAS (o servidor
- * escopa a listagem), com o MESMO cartao de vistoria, mas sem tiles, sem agendamento e sem
- * nenhum controle de revisao — e com uma porta propria: "Fazer vistoria" para o carro do
- * aluguel ATIVO dele. O papel vem do token, a mesma fonte do `roleGuard`.
+ * A empresa ve todas: tiles (`GET /inspections/summary`), vistorias automaticas (so quem
+ * configura a empresa), filtros e "Revisar vistoria" para quem muda vistorias. O MOTORISTA ve as
+ * DELE, sem nada disso, e com uma porta propria: "Fazer vistoria" para o carro do aluguel ATIVO.
  *
  * A DECISAO (aprovar/recusar) saiu daqui: vive em `/vistorias/:id`, onde as 14 fotos cabem.
  */
@@ -97,12 +98,10 @@ export class InspectionsList implements OnInit {
   /** `?vehicleId=` — the vehicle detail links here narrowed to one car (FEAT-0698). */
   protected readonly vehicleFilter = inject(VehicleQueryFilter);
 
-  /**
-   * O MOTORISTA. Lido do TOKEN uma vez: o papel nao muda sem trocar de empresa, e trocar
-   * de empresa remonta a tela. Decide o que NAO e carregado — `/v1/vehicles` e 403 para ele
-   * e o resumo e da empresa — alem do que e escondido.
-   */
+  /** O MOTORISTA, lido do TOKEN: decide o que NAO e carregado (`/v1/vehicles` e 403 para ele). */
   protected readonly isDriver = this.session.getCompanyRoleFromToken() === 'DRIVER';
+  protected readonly can = recordRights('INSPECTIONS');
+  protected readonly setsUp = inject(AccessService).admits(ROUTE_ACCESS.settings);
 
   /** New look: the company has its own component; a request of today still on its way is dropped. */
   private readonly ui = inject(UiNext);
@@ -111,7 +110,7 @@ export class InspectionsList implements OnInit {
 
   protected readonly pageDescription = this.isDriver
     ? 'Suas vistorias e o carro do seu aluguel ativo.'
-    : 'Fotos e hodômetro enviados pelos motoristas. Você aprova ou pede para refazer.';
+    : `Fotos e hodômetro enviados pelos motoristas.${this.can.change() ? ' Você aprova ou pede para refazer.' : ''}`;
 
   protected readonly searchPlaceholder = this.isDriver
     ? 'Buscar por placa ou modelo…'
@@ -433,7 +432,7 @@ export class InspectionsList implements OnInit {
       return { label: 'Ver detalhes', link: detail };
     }
     return {
-      label: card.status === 'SUBMITTED' ? 'Revisar vistoria' : 'Ver detalhes',
+      label: this.can.change() && card.status === 'SUBMITTED' ? 'Revisar vistoria' : 'Ver detalhes',
       link: detail,
     };
   }

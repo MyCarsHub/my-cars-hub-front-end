@@ -17,6 +17,7 @@ import { Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { PaintedCard } from '../../../components/core/painted-card/painted-card';
+import { LOCKED_WHY, LockedFields } from '../../../components/form-field/locked-fields';
 import { RentalResponseDto } from '../../../types/rental.types';
 import {
   RENEWAL_CODES,
@@ -31,6 +32,7 @@ import { brDate, brDayMonth, brl } from '../charges-flex/charges-flex';
 import { centsText } from '../rental-create/create-form';
 import { PreviewSheet } from '../rental-create/cards/preview-sheet';
 import { periodWords } from '../rental-wizard/wizard-format';
+import { rentalRights } from '../rental-rights';
 import { RenewActions } from './renew-actions';
 import { RentalRenewalService } from './rental-renewal.service';
 import {
@@ -77,7 +79,7 @@ type PreviewState =
 @Component({
   selector: 'app-renew-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, PaintedCard, PreviewSheet, ReactiveFormsModule, RenewActions],
+  imports: [BottomSheet, LockedFields, PaintedCard, PreviewSheet, ReactiveFormsModule, RenewActions],
   styles: `
     .rn-body { display: flex; flex-direction: column; gap: 14px; }
     .rn-lb { display: block; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--color-fg-soft); margin-bottom: 6px; }
@@ -165,6 +167,9 @@ type PreviewState =
             }
           </div>
 
+          @if (!can.charge()) {
+            <app-locked-fields [rows]="lockedRate()" [why]="lockedWhy" />
+          } @else {
           <div>
             <label class="rn-lb" for="rn-rate">Valor de cada {{ words().lower }} <span class="rn-req" aria-hidden="true">*</span></label>
             <div class="rn-mny" [class.bad]="!!rateError()">
@@ -189,6 +194,7 @@ type PreviewState =
               <p class="rn-h" id="rn-rate-hint">{{ currentRateHint() }}</p>
             }
           </div>
+          }
 
           @if (taken(); as t) {
             <div class="rn-warn" data-testid="renew-taken" role="status">
@@ -293,6 +299,13 @@ export class RenewSheet implements OnInit {
   protected readonly currentRateHint = computed(() =>
     rateHint(this.rental().periodRate, this.rental().billingFrequency),
   );
+
+  /** Who does not change charges renews at today's price. */
+  protected readonly can = rentalRights();
+  protected readonly lockedWhy = LOCKED_WHY.charges;
+  protected readonly lockedRate = computed(() => [
+    { label: `Valor de cada ${this.words().lower}`, value: brl(this.rental().periodRate) },
+  ]);
 
   /** O corpo de agora; `null` com campo inválido (sem prévia). */
   protected readonly request = computed<RenewRentalRequest | null>(() => {

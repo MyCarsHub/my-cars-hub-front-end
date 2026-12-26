@@ -117,6 +117,7 @@ import { RentalValuesCard } from './components/rental-values-card/rental-values-
 import { RentalKpiCards } from './components/rental-kpi-cards/rental-kpi-cards';
 import { RentalHistoryCard } from './components/rental-history-card/rental-history-card';
 import { openAsked, revealCharges } from './open-asked';
+import { rentalRights } from './rental-rights';
 import { RentalHeadActions } from './components/rental-head-actions/rental-head-actions';
 import { DepositPlan, RentalChargesCard } from './components/rental-charges-card/rental-charges-card';
 import { chargeBadge, progressUnits } from './components/rental-charges-card/rental-charge-rows';
@@ -139,11 +140,7 @@ import {
 } from './charges-flex/charges-flex';
 import { apiErrorCode, flexErrorMessage } from './charges-flex/flex-errors';
 import { RenewSheet, RenewedResult } from './renewal/renew-sheet';
-import {
-  RentalNotice,
-  endingNotice,
-  renewedNotice,
-} from './renewal/renewal';
+import { RentalNotice, endingNotice, renewedNotice } from './renewal/renewal';
 import {
   AgreementDto,
   RECEIVED_OUTSIDE_ERROR_MESSAGES,
@@ -273,7 +270,7 @@ export class RentalDetail implements OnInit {
       charges: () => revealCharges(this.document),
       renew: () => this.openRenew(),
       complete: () => this.canComplete() && this.askComplete(),
-      note: () => this.notesPanel()?.startCreate(),
+      note: () => this.can.note() && this.notesPanel()?.startCreate(),
     });
 
     /**
@@ -501,7 +498,7 @@ export class RentalDetail implements OnInit {
   protected readonly deleteRemoveOverdue = signal(false);
   /** O opt-in do excluir só aparece com vencida no gateway e fora da sessão de suporte. */
   protected readonly offerRemoveOverdue = computed(
-    () => this.hasOverdueUnpaidCharges() && !this.supportSession(),
+    () => this.hasOverdueUnpaidCharges() && !this.supportSession() && this.can.forgive(),
   );
 
   protected readonly statusInfo = computed(() => {
@@ -525,15 +522,14 @@ export class RentalDetail implements OnInit {
    */
   protected readonly supportSession = computed(() => this.impersonation.active?.() === true);
   protected readonly supportDeleteRemovals = signal<readonly RentalChargeRemovalDto[] | null>(null);
-  /**
-   * Cancelar, concluir e ativar são do operador: para o motorista o backend responde 403,
-   * então o botão nem existe. `isDriver` vem do token e não muda durante a tela.
-   */
+  /** O que a pessoa pode aqui: o servidor recusa o resto com 403, então o botão nem existe. */
+  protected readonly can = rentalRights();
+  protected readonly seesMoney = computed(() => this.isDriver || this.can.seesMoney());
   protected readonly canCancel = computed(
-    () => this.rental()?.status === 'RESERVED' && !this.editSession() && !this.isDriver,
+    () => this.rental()?.status === 'RESERVED' && !this.editSession() && this.can.cancel(),
   );
   protected readonly canComplete = computed(
-    () => this.rental()?.status === 'ACTIVE' && !this.isDriver,
+    () => this.rental()?.status === 'ACTIVE' && this.can.change(),
   );
   /**
    * Ativação é oferecida para TODO aluguel RESERVED — cobrança automática
@@ -544,7 +540,7 @@ export class RentalDetail implements OnInit {
    * assinatura), e essa recusa aparece no banner via `apiErrors.messageFor`.
    */
   protected readonly canActivate = computed(
-    () => this.rental()?.status === 'RESERVED' && !this.isDriver,
+    () => this.rental()?.status === 'RESERVED' && this.can.change(),
   );
   protected readonly activateBusy = signal(false);
   protected readonly activateLabel = computed(() =>
@@ -797,12 +793,12 @@ export class RentalDetail implements OnInit {
 
   /**
    * Em qual conta Asaas o aluguel cobra. Só aparece quando a empresa tem duas contas
-   * (`companyHasTwoAccounts`): com uma só, é sempre a atual e a linha seria ruído. O motorista
-   * não pede (o servidor responde 404 para ele); falha da leitura só esconde a linha.
+   * (`companyHasTwoAccounts`): com uma só, é sempre a atual e a linha seria ruído. Quem não vê
+   * cobranças não pede; falha da leitura só esconde a linha.
    */
   private loadAsaasAccount(rentalId: string): void {
     this.asaasAccount.set(null);
-    if (this.isDriver) return;
+    if (!this.can.seesMoney()) return;
     this.asaasIntegration.rentalAccount(rentalId).pipe(this.visit.whileOpen()).subscribe({
       next: (a) => this.asaasAccount.set(a ?? null),
       error: (err: unknown) => this.apiErrors.claim(err),
@@ -1120,11 +1116,13 @@ export class RentalDetail implements OnInit {
   protected chargeNoActionNote(charge: RentalChargeDto): string | null {
     if (this.isDriver) return null;
     if (charge.kind === 'CAUCAO' && this.caucaoReceivedOutside()) return null;
+    // Sem "Sincronizar", a frase não manda usar o que a pessoa não tem.
+    const sync = this.can.retry() ? ' Use “Sincronizar com o Asaas” para conferir a situação.' : '';
     if (charge.status === 'DISPUTED') {
       return 'Pagamento contestado no Asaas. Enquanto a contestação estiver aberta, esta cobrança não tem ação por aqui.';
     }
     if (this.PAYABLE_STATUSES.includes(charge.status) && !!charge.externalId && !charge.checkoutUrl) {
-      return 'Esta cobrança está no Asaas sem link de pagamento, por isso não há “Pagar”. Use “Sincronizar com o Asaas” para conferir a situação.';
+      return `Esta cobrança está no Asaas sem link de pagamento, por isso não há “Pagar”.${sync}`;
     }
     return null;
   }
@@ -1216,10 +1214,9 @@ export class RentalDetail implements OnInit {
   }
 
   protected canRetryCharge(charge: RentalChargeDto): boolean {
-    // O motorista só consulta: quem gera de novo é a locadora (o backend recusa também).
     // Ajuste (V141) nunca é gerado de novo: o backend responde 409 e o dono não quer o botão.
     if (charge.kind === 'ADJUSTMENT') return false;
-    if (charge.status !== 'FAILED' || this.isDriver) return false;
+    if (charge.status !== 'FAILED' || !this.can.retry()) return false;
     // Revisão 23/11 (L1) — aluguel encerrado não gera de novo (o servidor recusa), salvo a parcela
     // de acordo de aluguel concluído, que segue cobrável.
     const st = this.rental()?.status;
@@ -1250,7 +1247,7 @@ export class RentalDetail implements OnInit {
    */
   protected readonly canMarkCaucaoAsPaidPlaceholder = computed<boolean>(() => {
     const r = this.rental();
-    if (!r) return false;
+    if (!r || !this.can.charge()) return false;
     if (r.automaticCharge !== false) return false;
     if (r.caucaoAmount <= 0) return false;
     if (this.caucaoCharge()) return false;
@@ -1263,7 +1260,7 @@ export class RentalDetail implements OnInit {
    */
   protected readonly canUnmarkCaucaoPlaceholder = computed<boolean>(() => {
     const r = this.rental();
-    if (!r) return false;
+    if (!r || !this.can.charge()) return false;
     // N15 — aluguel encerrado: a caução já teve o seu desfecho (devolvida/retida); nada a desfazer.
     if (r.status !== 'ACTIVE' && r.status !== 'RESERVED') return false;
     if (r.automaticCharge !== false) return false;
@@ -1365,6 +1362,7 @@ export class RentalDetail implements OnInit {
   protected canSettleCaucaoRefund(charge: RentalChargeDto): boolean {
     return (
       this.caucaoRefundPending() &&
+      this.can.charge() &&
       !this.readOnlySession() &&
       // Revisão 23/11 (L7) — a rota não está liberada na sessão de suporte em modo edição (403).
       !this.editSession() &&
@@ -1443,8 +1441,7 @@ export class RentalDetail implements OnInit {
    * aluguel automático. `automaticCharge` ausente é tratado como automático.
    */
   private isManuallySettleable(charge: RentalChargeDto): boolean {
-    const r = this.rental();
-    if (!r) return false;
+    if (!this.rental() || !this.can.charge()) return false;
     // FIX-0727: cobrança com `externalId` ou link vivo é do gateway, em qualquer modo.
     return !charge.externalId && !charge.checkoutUrl;
   }
@@ -1621,13 +1618,9 @@ export class RentalDetail implements OnInit {
     message: string;
   } | null>(null);
 
-  /**
-   * Só OWNER/MANAGER consultam (o backend responde 403 ao resto) e só faz sentido
-   * para cobrança que EXISTE no gateway e ainda está em aberto. Negativo ("não é
-   * motorista") de propósito: o token de "Ver como empresa" não carrega papel.
-   */
+  /** Só faz sentido para cobrança que EXISTE no gateway e ainda está em aberto. */
   protected canReconcileCharge(charge: RentalChargeDto): boolean {
-    return !this.isDriver && !!charge.externalId && isOpenChargeStatus(charge.status);
+    return this.can.retry() && !!charge.externalId && isOpenChargeStatus(charge.status);
   }
 
   protected reconcileCharge(charge: RentalChargeDto): void {
@@ -1683,8 +1676,6 @@ export class RentalDetail implements OnInit {
   // PAST_DUE / FAILED — `isOpenChargeStatus`, a fonte única) e não contestada
   // (DISPUTED não é "aberta"). O DTO não traz `disputedAt`: uma cobrança
   // contestada que ainda conste como PENDING é recusada pelo servidor (409).
-  // Negativo ("não é motorista") de propósito: o token de "Ver como empresa"
-  // não carrega papel.
 
   /** Sessão "Ver como empresa" (leitura): cancelar/gerar ficam fora, com explicação. */
   protected readonly readOnlySession = this.impersonation.readOnly;
@@ -1704,7 +1695,7 @@ export class RentalDetail implements OnInit {
   // suportar, basta trocar a condição `charge.kind === 'CAUCAO'` abaixo.
   protected canCancelCaucaoCharge(charge: RentalChargeDto): boolean {
     return (
-      !this.isDriver &&
+      this.can.forgive() &&
       !this.readOnlySession() &&
       charge.kind === 'CAUCAO' &&
       isOpenChargeStatus(charge.status)
@@ -1718,7 +1709,7 @@ export class RentalDetail implements OnInit {
   protected readonly canGenerateCaucaoCharge = computed<boolean>(() => {
     const r = this.rental();
     const cc = this.caucaoCharge();
-    if (!r || !cc || this.isDriver || this.readOnlySession()) return false;
+    if (!r || !cc || !this.can.charge() || this.readOnlySession()) return false;
     // F7 (23/11) — aluguel manual não vai ao Asaas, nem a caução (o backend recusa).
     if (r.automaticCharge === false) return false;
     if (cc.status !== 'CANCELED') return false;
@@ -1966,9 +1957,9 @@ export class RentalDetail implements OnInit {
 
   // ------------------------------------------------------------------ V151 — renovação
   // (pranchas RenR1–R6 / RenD1). Só com `CHARGES_FLEX` (a mesma chave do `rental-new.ts`),
-  // aluguel ATIVO e quem opera (o backend recusa o motorista e a sessão de suporte com 403).
+  // aluguel ATIVO e quem mexe em aluguéis (o backend recusa os outros e o suporte com 403).
   protected readonly canRenew = computed(
-    () => this.chargesFlex() && !this.isDriver && !this.editSession() && this.rental()?.status === 'ACTIVE',
+    () => this.chargesFlex() && this.can.change() && !this.editSession() && this.rental()?.status === 'ACTIVE',
   );
   protected readonly renewOpen = signal(false);
   /** A trava fechou (relido como encerrado, troca de chave): a folha não fica "aberta" por baixo. */
@@ -2013,7 +2004,7 @@ export class RentalDetail implements OnInit {
   protected readonly agreements = signal<AgreementDto[]>([]);
 
   private loadAgreements(r: RentalResponseDto): void {
-    if (!this.chargesFlex() || this.isDriver) return;
+    if (!this.chargesFlex() || !this.can.seesMoney()) return;
     const hasAny = r.charges.some(
       (c) => c.kind === 'AGREEMENT' || c.status === 'RENEGOTIATED' || !!c.renegotiatedInAgreementId,
     );
@@ -2030,13 +2021,7 @@ export class RentalDetail implements OnInit {
 
   private flexActionsAllowed(): boolean {
     const r = this.rental();
-    return (
-      this.chargesFlex() &&
-      !!r &&
-      !this.isDriver &&
-      !this.readOnlySession() &&
-      r.status !== 'CANCELED'
-    );
+    return this.chargesFlex() && !!r && !this.readOnlySession() && r.status !== 'CANCELED';
   }
 
   /**
@@ -2046,7 +2031,7 @@ export class RentalDetail implements OnInit {
   protected canRenegotiate(charge: RentalChargeDto): boolean {
     const status = this.rental()?.status;
     if (status !== 'ACTIVE' && status !== 'RESERVED') return false;
-    return this.flexActionsAllowed() && isRenegotiableCharge(charge);
+    return this.can.forgive() && this.flexActionsAllowed() && isRenegotiableCharge(charge);
   }
 
   /**
@@ -2055,7 +2040,8 @@ export class RentalDetail implements OnInit {
    */
   protected canReceiveOutside(charge: RentalChargeDto): boolean {
     const r = this.rental();
-    if (!this.flexActionsAllowed() || !r || r.automaticCharge === false) return false;
+    if (!this.can.charge() || !this.flexActionsAllowed()) return false;
+    if (!r || r.automaticCharge === false) return false;
     if (charge.kind === 'CAUCAO' && this.caucaoReceivedOutside()) return false;
     return isReceivableOutsideCharge(charge);
   }

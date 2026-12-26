@@ -15,6 +15,7 @@ import { fullDate } from '../../../utils/owners-view';
 import { formatKm } from '../../inspections/inspection-view';
 import { BrlPipe } from '../../../pipes/brl.pipe';
 import { IncidentDocumentsCard } from '../incident-documents-card';
+import { incidentRights } from '../incident-rights';
 
 /** "07/12/2026, às 12:00": a hora é a do registro, sem passar por fuso. */
 export function incidentMoment(iso: string): string {
@@ -32,6 +33,7 @@ export function incidentMoment(iso: string): string {
   host: { class: 'block space-y-stack' },
   template: `
     @let i = incident();
+    @if (can.seesValues()) {
     <div class="grid grid-cols-2 gap-stack xl:grid-cols-4" data-card="figures">
       <div app-kpi-card data-kpi="estimated" label="Custo estimado" icon="wrench" placeholder="dash" numberFormat="brl-cents"
         detail="Orçamento inicial" [value]="i.estimatedCostCents" [stagger]="0"></div>
@@ -42,6 +44,7 @@ export function incidentMoment(iso: string): string {
       <div app-kpi-card data-kpi="net" variant="light" [plainIcon]="true" [label]="i.resolvedAt ? 'Prejuízo' : 'Prejuízo até agora'" icon="alert"
         placeholder="dash" numberFormat="brl-cents" [detail]="loss()" [value]="i.netCostCents" [stagger]="3"></div>
     </div>
+    }
 
     <div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]">
       <div class="min-w-0 space-y-stack">
@@ -58,12 +61,14 @@ export function incidentMoment(iso: string): string {
       </div>
 
       <div class="grid min-w-0 items-start gap-stack md:max-lg:grid-cols-2">
-        <app-list-group heading="Custos" headInside flushTop data-card="costs">
+        <app-list-group [heading]="can.seesValues() ? 'Custos' : 'Seguro'" headInside flushTop data-card="costs">
           <dl appKvList dense>
+            @if (can.seesValues()) {
             <div>
               <dt>Custo real</dt>
               <dd class="whitespace-nowrap">@if (i.actualCostCents !== null) {{{ i.actualCostCents | brl }}} @else {Ao encerrar}</dd>
             </div>
+            }
             <div><dt>Quem pagou</dt><dd>{{ payer() }}</dd></div>
             <div><dt>Nº na seguradora</dt><dd>{{ i.insuranceClaimNumber || 'Não informado' }}</dd></div>
           </dl>
@@ -100,6 +105,7 @@ export function incidentMoment(iso: string): string {
   `,
 })
 export class IncidentDetailBoard {
+  protected readonly can = incidentRights();
   readonly incident = input.required<VehicleIncident>();
   readonly vehicle = input<Vehicle | null>(null);
   readonly driverName = input<string | null>(null);

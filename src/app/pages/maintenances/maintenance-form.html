@@ -188,40 +188,20 @@
         <app-paid-by-field tone="brand" labelledby="maint-card-paid-by" [control]="form.controls.paidBy" />
       </ng-template>
       <ng-template #labour>
-        <app-form-field
-          [label]="next() ? 'Mão de obra' : 'Mão de obra (R$)'"
-          controlId="maint-labour"
-          [hint]="next() ? '' : moneyHint"
-          [control]="form.controls.labourReais"
-          [messages]="moneyMessages"
-        >
+        <app-form-field [label]="next() ? 'Mão de obra' : 'Mão de obra (R$)'" controlId="maint-labour"
+          [hint]="next() ? '' : moneyHint" [control]="form.controls.labourReais" [messages]="moneyMessages">
           <app-field-box [prefix]="next() ? 'R$' : ''">
-            <input
-              appFieldControl
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              formControlName="labourReais" appZeroClears
+            <input appFieldControl type="text" inputmode="decimal" autocomplete="off" formControlName="labourReais" appZeroClears
               class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
             />
           </app-field-box>
         </app-form-field>
       </ng-template>
       <ng-template #discount>
-        <app-form-field
-          [label]="next() ? 'Desconto' : 'Desconto (R$)'"
-          controlId="maint-discount"
-          [hint]="next() ? '' : moneyHint"
-          [control]="form.controls.discountReais"
-          [messages]="moneyMessages"
-        >
+        <app-form-field [label]="next() ? 'Desconto' : 'Desconto (R$)'" controlId="maint-discount"
+          [hint]="next() ? '' : moneyHint" [control]="form.controls.discountReais" [messages]="moneyMessages">
           <app-field-box [prefix]="next() ? 'R$' : ''">
-            <input
-              appFieldControl
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              formControlName="discountReais" appZeroClears
+            <input appFieldControl type="text" inputmode="decimal" autocomplete="off" formControlName="discountReais" appZeroClears
               class="w-full bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors"
             />
           </app-field-box>
@@ -379,7 +359,7 @@
 
       @if (next()) {
         <app-maintenance-form-board [parts]="{ vehicle, status, date, hodometer, type, description, items: pieces, paidBy, labour, discount, surcharge, surchargeNote, total, provider, invoice, documents, nextDate, nextHodometer, notes }"
-          [form]="form" [cost]="breakdown()" [cards]="cardsDone()" [creating]="showProgress()" [saved]="isEdit()" [plate]="plate()"
+          [form]="form" [costLock]="locks.cost()" [serviceLock]="locks.service()" [cost]="breakdown()" [cards]="cardsDone()" [creating]="showProgress()" [saved]="isEdit()" [plate]="plate()"
           [savedId]="showDocuments() ? null : editingId()" [saveLabel]="isEdit() ? 'Salvar alterações' : 'Cadastrar manutenção'"
           [saving]="saving()" [uploading]="upload.going()" (uploadingChange)="upload.going.set($event)" (save)="submit()" (cancelled)="cancel()" />
       } @else {
@@ -388,9 +368,11 @@
         <div class="rc-cb">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             <ng-container [ngTemplateOutlet]="vehicle" />
-            <ng-container [ngTemplateOutlet]="date" />
-            <ng-container [ngTemplateOutlet]="status" />
-            <ng-container [ngTemplateOutlet]="hodometer" />
+            @if (!locks.service()) {
+              <ng-container [ngTemplateOutlet]="date" />
+              <ng-container [ngTemplateOutlet]="status" />
+              <ng-container [ngTemplateOutlet]="hodometer" />
+            }
           </div>
         </div>
       </section>
@@ -398,14 +380,19 @@
       <section class="rc-card" aria-labelledby="maint-card-work" data-card="work">
         <h2 class="rc-ch" id="maint-card-work">O que foi feito</h2>
         <div class="rc-cb">
+          @if (locks.service(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             <ng-container [ngTemplateOutlet]="type" />
             <ng-container [ngTemplateOutlet]="description" />
           </div>
-          <ng-container [ngTemplateOutlet]="pieces" />
+          }
+          @if (!locks.cost()) { <ng-container [ngTemplateOutlet]="pieces" /> }
         </div>
       </section>
 
+      @if (!locks.cost()) {
       <section class="rc-card" aria-labelledby="maint-card-paid-by" data-card="paid-by">
         <h2 class="rc-ch" id="maint-card-paid-by">Quem pagou?</h2>
         <div class="rc-cb">
@@ -415,10 +402,14 @@
           </div>
         </div>
       </section>
+      }
 
       <section class="rc-card" aria-labelledby="maint-card-values" data-card="values">
         <h2 class="rc-ch" id="maint-card-values">Valores</h2>
         <div class="rc-cb">
+          @if (locks.cost(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             <ng-container [ngTemplateOutlet]="labour" />
             <ng-container [ngTemplateOutlet]="discount" />
@@ -426,9 +417,11 @@
             <ng-container [ngTemplateOutlet]="surchargeNote" />
           </div>
           <ng-container [ngTemplateOutlet]="total" />
+          }
         </div>
       </section>
 
+      @if (!locks.service()) {
       <section class="rc-card" aria-labelledby="maint-card-provider" data-card="provider">
         <h2 class="rc-ch" id="maint-card-provider">Fornecedor e comprovantes</h2>
         <div class="rc-cb">
@@ -460,6 +453,7 @@
           <ng-container [ngTemplateOutlet]="notes" />
         </div>
       </section>
+      }
 
       <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
         <button

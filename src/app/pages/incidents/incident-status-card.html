@@ -6,7 +6,7 @@
     (pick)="openTransition($event)" />
   @if (pending(); as step) {
     <app-incident-transition-sheet [option]="step" [saving]="saving()" [ready]="canConfirm()" [error]="sheetError()"
-      [(actualCost)]="actualCostReais" [(claimNumber)]="claimNumber" [(indemnified)]="indemnifiedReais"
+      [locked]="lockedValues()" [values]="can.values()" [report]="can.change()" [(actualCost)]="actualCostReais" [(claimNumber)]="claimNumber" [(indemnified)]="indemnifiedReais"
       [(deductible)]="deductibleReais" [(notes)]="notes" (closed)="closeSheet()" (confirmed)="confirm()" />
   }
 } @else {
@@ -80,7 +80,7 @@
               }
             </div>
           </div>
-        } @else {
+        } @else if (resolutionMeta().terminal) {
           <p class="text-xs text-fg-muted">
             Estado final: a situação do veículo não avança mais. Um novo evento com este carro
             deve ser registrado como outro sinistro.
@@ -140,7 +140,7 @@
               }
             </div>
           </div>
-        } @else {
+        } @else if (insuranceMeta().terminal) {
           <p class="text-xs text-fg-muted">
             Estado final: o processo com a seguradora está encerrado e não avança mais.
           </p>
@@ -172,7 +172,10 @@
         {{ sheetTitle() }}
       </h3>
 
-      @if (transition.needsActualCost) {
+      @if (lockedValues().length) {
+        <app-locked-fields [rows]="lockedValues()" [why]="lockedWhy" />
+      }
+      @if (transition.needsActualCost && can.values()) {
         <div>
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="incident-actual-cost">
             Custo real <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
@@ -195,7 +198,8 @@
             deixa o fechamento financeiro do sinistro sem resposta.
           </p>
         </div>
-
+      }
+      @if (transition.needsActualCost && can.change()) {
         <div>
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="incident-notes">
             Observação do encerramento
@@ -235,7 +239,7 @@
         </div>
       }
 
-      @if (transition.needsIndemnified) {
+      @if (transition.needsIndemnified && can.values()) {
         <div>
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="incident-indemnified">
             Valor indenizado <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span>
@@ -257,7 +261,7 @@
         </div>
       }
 
-      @if (transition.dimension === 'INSURANCE') {
+      @if (transition.dimension === 'INSURANCE' && can.values()) {
         <div>
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="incident-deductible">
             Franquia paga

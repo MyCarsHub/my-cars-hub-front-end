@@ -6,6 +6,7 @@ import { DockStore } from '../../../components/core/dock/dock.store';
 import { Icon } from '../../../components/core/icon/icon';
 import type { IconName } from '../../../components/core/icon/icon-set';
 import { PaintedCard, type PaintedTone } from '../../../components/core/painted-card/painted-card';
+import { AccessService } from '../../../services/access.service';
 import type { DriverResponse } from '../../../types/driver.types';
 import type { RentalListItemDto, RentalResponseDto } from '../../../types/rental.types';
 import { nationalPhone } from '../../../utils/phone-mask';
@@ -62,6 +63,7 @@ interface Hero {
 })
 export class DriverHero {
   private readonly router = inject(Router);
+  private readonly access = inject(AccessService);
 
   readonly driver = input.required<DriverResponse>();
   /** O aluguel em curso, ou o reservado. */
@@ -129,10 +131,13 @@ export class DriverHero {
       };
     }
     const d = this.driver();
+    const incomplete = d.status !== 'SUSPENDED' && (d.status === 'WORKING' || this.missing().length > 0);
+    // The three ways out are of two areas: the driver, or a new rental.
+    if (!this.access.canChange(d.status === 'SUSPENDED' || incomplete ? 'DRIVERS' : 'RENTALS')) return null;
     if (d.status === 'SUSPENDED') {
       return { label: 'Reativar', icon: 'check-circle', run: () => this.reactivate.emit() };
     }
-    if (d.status === 'WORKING' || this.missing().length) {
+    if (incomplete) {
       return {
         label: d.status === 'WORKING' ? 'Editar motorista' : 'Completar cadastro',
         icon: 'user',

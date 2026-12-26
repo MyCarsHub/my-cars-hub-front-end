@@ -105,7 +105,7 @@
         [expectedTotal]="expectedTotal()" [galleryTitle]="galleryTitle()" [canDecide]="canDecide()" [rejecting]="rejecting()"
         [deciding]="deciding()" [approveBlocked]="approveBlocked()" [decisionError]="decisionError()" [reasonControl]="reasonControl"
         [reasonMessages]="reasonMessages" [rejectedReason]="rejectedReason()" [pendingMessage]="pendingMessage()" [pdfName]="pdfName()"
-        [captureLink]="captureLink()" [plate]="plate()" [vehicle]="vehicle()" [colorYear]="colorYear()" [phone]="phone()"
+        [captureLink]="can.change() ? captureLink() : null" [plate]="plate()" [vehicle]="vehicle()" [colorYear]="colorYear()" [phone]="phone()"
         (openPhoto)="openViewer($event)" (openReport)="viewReport()" (retryPhotos)="loadPhotos()" (imageError)="onImageError()"
         (approve)="approve()" (startReject)="startReject()" (cancelReject)="cancelReject()" (reject)="askRejectConfirmation()" />
     } @else if (inspection(); as current) {
@@ -141,7 +141,7 @@
       @if (status() === 'PENDING') {
         <div class="space-y-3">
           <app-alert-banner variant="info" [message]="pendingMessage()" />
-          @if (isDriver || current.kind === 'FLEET') {
+          @if (isDriver || (can.change() && current.kind === 'FLEET')) {
             <a
               data-continue
               [routerLink]="[root, current.id, 'captura']"

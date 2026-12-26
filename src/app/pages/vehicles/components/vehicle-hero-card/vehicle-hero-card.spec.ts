@@ -14,6 +14,9 @@ import type { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.type
 import { VehicleHeroCard } from './vehicle-hero-card';
 import { heroSpecs } from './vehicle-hero.model';
 import { provideUiNextOn } from '../../../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const VEHICLE: Vehicle = {
   id: 'veh-1',

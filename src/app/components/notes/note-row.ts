@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AccessService } from '../../services/access.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NOTE_KIND_LABEL, NOTE_LINK_ROUTE, NoteDto, isCheckable } from '../../types/note.types';
 import { NOTE_KIND_TONE, authorLine } from '../../utils/note-view';
@@ -72,6 +73,7 @@ import { NoteCheck } from './note-check';
 })
 export class NoteRow {
   private readonly links = inject(NoteLinksService);
+  private readonly access = inject(AccessService);
 
   readonly note = input.required<NoteDto>();
   /** `yyyy-MM-dd` de hoje (o autor mostra a hora quando a nota é de hoje). */
@@ -85,7 +87,9 @@ export class NoteRow {
   readonly toggled = output<NoteDto>();
   readonly opened = output<NoteDto>();
 
-  protected readonly checkable = computed(() => isCheckable(this.note().kind));
+  protected readonly checkable = computed(
+    () => isCheckable(this.note().kind) && this.access.canChange('NOTES'),
+  );
   protected readonly done = computed(() => this.note().status === 'DONE');
   protected readonly kindLabel = computed(() => NOTE_KIND_LABEL[this.note().kind]);
   protected readonly kindTone = computed(() => NOTE_KIND_TONE[this.note().kind]);

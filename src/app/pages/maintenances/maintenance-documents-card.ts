@@ -7,6 +7,7 @@ import {
 } from '../../components/documents/documents-card';
 import { ownedErrors } from '../../services/http-errors.context';
 import { MaintenancesService } from '../../services/maintenances.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import {
   MAINTENANCE_DOCUMENT_KIND_META,
@@ -36,6 +37,8 @@ import {
       [title]="next() ? title() : 'Documentos anexados'"
       [slotDefs]="slotDefs"
       [ops]="ops"
+      [attachable]="can.change()"
+      [removable]="can.remove()"
       [showProgress]="!next()"
       (uploadingChange)="uploadingChange.emit($event)"
       [description]="next() ? 'JPG, PNG ou PDF, até ' + maxLabel + ' cada.' : 'Toque em um tipo para anexar os documentos da manutenção. São aceitos PDF, JPG ou PNG até ' + maxLabel + ' cada.'"
@@ -46,6 +49,7 @@ export class MaintenanceDocumentsCard {
   protected readonly next = inject(UiNext).on;
   protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   private readonly maintenancesService = inject(MaintenancesService);
+  protected readonly can = recordRights('MAINTENANCE');
 
   readonly maintenanceId = input.required<string>();
   /** O título no visual novo: "Documentos" no detalhe, "Comprovantes" na edição. */

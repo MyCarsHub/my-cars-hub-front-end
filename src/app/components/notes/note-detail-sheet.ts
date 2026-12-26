@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
@@ -158,7 +159,7 @@ const UNTRACKED: NoteTracker = (call) => call;
                       (click)="remove()">{{ deleting() ? 'Arquivando…' : 'Arquivar' }}</button>
             </div>
           </div>
-        } @else {
+        } @else if (writable()) {
           <!-- Mesmo lugar e cores do app-detail-actions (Editar laranja, Arquivar contornado). -->
           <div class="flex flex-col lg:flex-row gap-3 w-full lg:justify-end">
             <button type="button" data-note-edit (click)="edit.emit(current())"
@@ -184,6 +185,7 @@ const UNTRACKED: NoteTracker = (call) => call;
   `,
 })
 export class NoteDetailSheet implements OnInit {
+  private readonly access = inject(AccessService);
   private readonly notes = inject(NotesService);
   private readonly links = inject(NoteLinksService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -214,7 +216,8 @@ export class NoteDetailSheet implements OnInit {
 
   protected readonly done = computed(() => this.current().status === 'DONE');
   protected readonly resolution = computed(() => (this.done() ? this.current().resolution || null : null));
-  protected readonly checkable = computed(() => isCheckable(this.current().kind));
+  protected readonly writable = computed(() => this.access.canChange('NOTES'));
+  protected readonly checkable = computed(() => isCheckable(this.current().kind) && this.writable());
   protected readonly kindLabel = computed(() => NOTE_KIND_LABEL[this.current().kind]);
   protected readonly kindTone = computed(() => NOTE_KIND_TONE[this.current().kind]);
   protected readonly subtitle = computed(() => {

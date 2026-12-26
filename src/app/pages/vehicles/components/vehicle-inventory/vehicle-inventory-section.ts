@@ -19,9 +19,12 @@ import { InventoryRing } from '../../../../components/inventory/inventory-ring';
 import { InventoryStepper, InventoryStepperResult } from '../../../../components/inventory/inventory-stepper';
 import { InventoryTaskCreator } from '../../../../components/inventory/inventory-task-creator';
 import { InventoryTileFilter, InventoryTileGrid } from '../../../../components/inventory/inventory-tile-grid';
+import { AccessService } from '../../../../services/access.service';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { InventoryService } from '../../../../services/inventory.service';
 import { NotificationService } from '../../../../services/notification.service';
+import { recordRights } from '../../../../services/record-rights';
+import { ROUTE_ACCESS } from '../../../../services/route-access';
 import { VehicleInventory, VehicleInventoryItem } from '../../../../types/inventory.types';
 import {
   INVENTORY_GROUP_LABEL,
@@ -83,12 +86,14 @@ const SAVED = 'Inventário atualizado.';
       } @else if (tiles().length === 0) {
         <div class="flex flex-col items-start gap-2 rounded-2xl bg-surface p-4" data-inventory-empty>
           <p class="m-0 text-base font-semibold text-fg">Nenhum item no catálogo</p>
+          @if (setsCatalogue()) {
           <p class="m-0 text-sm text-fg-subtle [text-wrap:pretty]">
             Ligue os itens que vão com cada carro (estepe, macaco, chave reserva…) para conferir aqui.
           </p>
           <a routerLink="/configuracoes/inventario"
             class="press -mx-1 inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-primary-700 dark:text-primary-300
                    underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">Abrir o catálogo</a>
+          }
         </div>
       } @else {
         <div class="grid min-w-0 gap-3 @6xl:grid-cols-[280px_minmax(0,1fr)] @6xl:items-start @6xl:gap-x-6 @6xl:gap-y-4">
@@ -101,7 +106,7 @@ const SAVED = 'Inventário atualizado.';
                   {{ counts().checked }} de {{ counts().total }} conferidos
                 </h3>
                 <p class="m-0 text-sm leading-snug text-fg-subtle [text-wrap:pretty]" data-inventory-last>
-                  {{ lastLine() }}@if (!locked()) {<span class="hidden @2xl:inline">. Toque num item para mudar só ele.</span>}
+                  {{ lastLine() }}@if (!readOnly()) {<span class="hidden @2xl:inline">. Toque num item para mudar só ele.</span>}
                 </p>
                 @if (locked()) {
                   <p class="m-0 text-sm text-fg-subtle" data-inventory-locked>Carro vendido: só leitura.</p>
@@ -109,7 +114,7 @@ const SAVED = 'Inventário atualizado.';
               </div>
             </div>
             <div class="flex gap-2 @2xl:shrink-0">
-              @if (!locked()) {
+              @if (!readOnly()) {
                 <button type="button" (click)="openAll()" data-inventory-edit [disabled]="saving()"
                   class="press disabled:opacity-60 inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary-500 px-5 text-base font-semibold text-white
                          hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 @2xl:h-11 @2xl:flex-none @2xl:text-sm">
@@ -122,7 +127,7 @@ const SAVED = 'Inventário atualizado.';
               <button type="button" (click)="historyOpen.set(true)" data-inventory-history
                 class="press inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-canvas px-4 text-base font-medium text-fg
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 @2xl:h-11 @2xl:text-sm"
-                [class.flex-1]="locked()">
+                [class.flex-1]="readOnly()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3" />
                 </svg>
@@ -137,7 +142,7 @@ const SAVED = 'Inventário atualizado.';
             <div class="hidden @2xl:block">
               <app-filter-chip-group ariaLabel="Mostrar" [options]="filterOptions()" [value]="filter()" (selectionChange)="filter.set($event)" />
             </div>
-            <app-inventory-tile-grid [tiles]="tiles()" [filter]="filter()" [interactive]="!locked()" (opened)="openAt($event)" />
+            <app-inventory-tile-grid [tiles]="tiles()" [filter]="filter()" [interactive]="!readOnly()" (opened)="openAt($event)" />
           </div>
         </div>
       }
@@ -183,6 +188,11 @@ export class VehicleInventorySection {
   readonly vehicleId = input.required<string>();
   /** Carro vendido: só leitura. */
   readonly locked = input(false);
+  private readonly can = recordRights('VEHICLES');
+  private readonly access = inject(AccessService);
+  /** Sold, or an access that does not change cars. */
+  protected readonly readOnly = computed(() => this.locked() || !this.can.change());
+  protected readonly setsCatalogue = computed(() => this.access.admits(ROUTE_ACCESS.settings));
   /** «Onix LT · QWE1D23»: diz a que carro a tarefa em Anotações fica vinculada. */
   readonly vehicleLabel = input<string | null>(null);
 
@@ -249,7 +259,7 @@ export class VehicleInventorySection {
 
   /** Também chamado pelo menu do detalhe: carregando ou travado (vendido), não abre. */
   openAll(): void {
-    if (this.loading() || this.locked()) return;
+    if (this.loading() || this.readOnly()) return;
     this.open(null);
   }
 

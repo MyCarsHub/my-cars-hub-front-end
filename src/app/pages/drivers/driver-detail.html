@@ -12,11 +12,13 @@
   }
   @if (!loading() && !error() && driver(); as d) {
     <app-detail-actions pageActions menu label="Ações do motorista" [heading]="d.name | personName"
-      [subtitle]="statusInfo().label" [editRouterLink]="['/motoristas', d.id, 'editar']" [deleteDisabled]="!canDelete()"
+      [subtitle]="statusInfo().label" [editRouterLink]="editLink()" [deletable]="can.remove()" [deleteDisabled]="!canDelete()"
       [deleteDisabledReason]="canDelete() ? null : deleteBlocked" (delete)="askDelete()">
-      <a dataListMenuItem routerLink="/alugueis/novo" [queryParams]="{ driverId: d.id }" data-testid="driver-create-rental">
-        <app-icon name="key" [size]="24" /> Criar aluguel</a>
-      @if (!inviteBlockedReason()) {
+      @if (access.canChange('RENTALS')) {
+        <a dataListMenuItem routerLink="/alugueis/novo" [queryParams]="{ driverId: d.id }" data-testid="driver-create-rental">
+          <app-icon name="key" [size]="24" /> Criar aluguel</a>
+      }
+      @if (canInvite()) {
         <button type="button" dataListMenuItem [disabled]="inviting()" (click)="invite()">
           <app-icon name="mail" [size]="24" /> {{ inviting() ? 'Enviando convite…' : 'Convidar para o aplicativo' }}
         </button>
@@ -72,7 +74,7 @@
 
       <!-- Desktop actions (top-right) -->
       <div class="hidden lg:flex next:hidden shrink-0 items-center gap-2">
-        @if (!inviteBlockedReason()) {
+        @if (canInvite()) {
           <button
             type="button"
             (click)="invite()"
@@ -96,10 +98,7 @@
             {{ toggleStatusLabel() }}
           </button>
         }
-        <app-detail-actions
-          [editRouterLink]="['/motoristas', d.id, 'editar']"
-          (delete)="askDelete()"
-        />
+        <app-detail-actions [editRouterLink]="editLink()" [deletable]="can.remove()" (delete)="askDelete()" />
         <ng-container [ngTemplateOutlet]="kebab" [ngTemplateOutletContext]="{ $implicit: d.id }" />
       </div>
     </div>
@@ -173,7 +172,7 @@
               </p>
               <p class="text-sm font-medium tabular-nums" [class]="banner.body">
                 {{ formatDate(rental.startDate) }} → {{ formatDate(rental.endDate) }}
-                · Total {{ formatMoney(rental.totalAmount) }}
+                @if (rental.totalAmount != null) { · Total {{ formatMoney(rental.totalAmount) }} }
               </p>
             </div>
           </div>
@@ -224,9 +223,11 @@
                       <p class="text-sm font-medium text-fg tabular-nums">
                         {{ formatDate(rental.startDate) }} → {{ formatDate(rental.endDate) }}
                       </p>
+                      @if (rental.totalAmount != null) {
                       <p class="text-xs text-fg-subtle tabular-nums">
                         {{ formatMoney(rental.totalAmount) }}
                       </p>
+                      }
                     </div>
                     <span
                       class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide shrink-0"
@@ -246,7 +247,7 @@
     <div class="lg:hidden next:hidden mt-6 space-y-3">
       <!-- Convidar nasce do cadastro (o aceite vincula por `contacts.email`; ver `driver-detail.ts`).
            A razão de NÃO poder convidar é renderizada uma vez só, acima, para todas as larguras. -->
-      @if (!inviteBlockedReason()) {
+      @if (canInvite()) {
         <button
           type="button"
           (click)="invite()"
@@ -268,10 +269,7 @@
           {{ toggleStatusLabel() }}
         </button>
       }
-      <app-detail-actions
-        [editRouterLink]="['/motoristas', d.id, 'editar']"
-        (delete)="askDelete()"
-      />
+      <app-detail-actions [editRouterLink]="editLink()" [deletable]="can.remove()" (delete)="askDelete()" />
     </div>
 
     <app-back-link [link]="list.link" label="Voltar para a lista" />
@@ -301,8 +299,10 @@
 
 <!-- O ⋮ de hoje, no celular ao lado do nome e no computador junto dos botões. -->
 <ng-template #kebab let-id>
-  <app-actions-menu label="Ações do motorista">
-    <a role="menuitem" routerLink="/alugueis/novo" [queryParams]="{ driverId: id }" data-testid="driver-create-rental"
-      class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Criar aluguel</a>
-  </app-actions-menu>
+  @if (access.canChange('RENTALS')) {
+    <app-actions-menu label="Ações do motorista">
+      <a role="menuitem" routerLink="/alugueis/novo" [queryParams]="{ driverId: id }" data-testid="driver-create-rental"
+        class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Criar aluguel</a>
+    </app-actions-menu>
+  }
 </ng-template>

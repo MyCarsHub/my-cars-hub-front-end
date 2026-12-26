@@ -10,6 +10,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 
+import { type FieldsLock, LockedFields } from '../../../../components/form-field/locked-fields';
 import { InfoTip } from '../../../../components/info-tip/info-tip';
 import {
   SegmentedToggle,
@@ -40,7 +41,7 @@ export interface WeekItem {
 @Component({
   selector: 'app-rc-charges',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgTemplateOutlet, InfoTip, SegmentedToggle, PreviewSheet],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, InfoTip, LockedFields, SegmentedToggle, PreviewSheet],
   host: { class: 'rc-cb' },
   // Folha compartilhada com o outro card de dinheiro, sem encapsulamento (classes rc-*).
   styleUrl: './card-form.css',
@@ -73,6 +74,12 @@ export class CardCharges {
   readonly weeks = input<readonly WeekItem[]>([]);
   readonly errors = input<Readonly<Partial<Record<string, string>>>>({});
   readonly preview = input<PreviewModel | null>(null);
+  /** The value as text, for who does not change charges. `null` = the fields. */
+  readonly lock = input<FieldsLock | null>(null);
+  /** The value to repeat could not be read: offers to read again. */
+  readonly lockFailed = input(false);
+  /** Giving a discount is a separate permission. */
+  readonly canDiscount = input(true);
 
   readonly frequencyChange = output<RentalBillingFrequency>();
   readonly check = output<'full' | 'desc' | 'split'>();
@@ -84,6 +91,7 @@ export class CardCharges {
   /** Digitou o valor de uma parte (as partes param de se redividir sozinhas). */
   readonly partEdited = output<void>();
   readonly touched = output<string>();
+  readonly retryLock = output<void>();
 
   protected readonly freqOptions: SegmentedToggleOption<RentalBillingFrequency>[] = [
     { value: 'DAILY', label: 'Por dia', ...ON },

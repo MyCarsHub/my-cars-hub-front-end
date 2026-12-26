@@ -12,6 +12,9 @@ import { RentalService } from './rental.service';
 import { environment } from '../../../environments/environment';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import type { RentalChargeDto, RentalResponseDto } from '../../types/rental.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const BASE = `${environment.apiUrl}/rentals`;
 const RENTAL_ID = 'r-1';

@@ -23,6 +23,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverService } from '../../../services/driver.service';
 import { LoggerService } from '../../../services/logger.service';
 import { NotificationService } from '../../../services/notification.service';
+import { recordRights } from '../../../services/record-rights';
 import { SessionService } from '../../../services/session.service';
 import {
   RentalContractSource,
@@ -109,7 +110,7 @@ import { UploadBar } from './upload-bar';
         <app-rental-contract-next
           [loading]="loading()" [contract]="contract()" [status]="signatureStatus()" [fileType]="fileTypeLabel()"
           [uploading]="uploading()" [downloading]="downloading()" [markingSigned]="markingSigned()"
-          [canReplace]="canReplaceFile()" [canRequest]="canRequestSignature()" [canMarkSigned]="canMarkSigned()"
+          [canReplace]="canReplaceFile()" [canRemove]="canRemoveFile()" [canRequest]="canRequestSignature()" [canMarkSigned]="canMarkSigned()"
           (pick)="picker.click()" (cancelUpload)="cancelUpload()" (download)="downloadContract()" (open)="openContract()"
           (remove)="askDelete()" (request)="openSignatureModal()" (markSigned)="askMarkSigned()"
         />
@@ -168,7 +169,7 @@ import { UploadBar } from './upload-bar';
               >
                 Abrir contrato
               </button>
-              @if (canReplaceFile()) {
+              @if (canRemoveFile()) {
                 <button type="button" (click)="askDelete()"
                   class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl press hover:bg-surface-strong dark:hover:bg-transparent text-fg-subtle hover:text-rose-700 dark:hover:text-rose-300 text-sm font-medium transition-colors min-h-[44px]"
                 >
@@ -241,7 +242,7 @@ import { UploadBar } from './upload-bar';
         } @else {
           <div class="rounded-xl border-2 border-dashed border-edge-strong p-6 sm:p-8 text-center space-y-3">
             <p class="text-sm text-fg-muted">
-              Nenhum contrato enviado ainda. Anexe o contrato (PDF ou DOCX) para este aluguel.
+              Nenhum contrato enviado ainda.{{ canReplaceFile() ? ' Anexe o contrato (PDF ou DOCX) para este aluguel.' : '' }}
             </p>
             @if (uploading()) {
               <div class="rounded-xl bg-primary-50/60 dark:bg-primary-500/10 p-3 space-y-2">
@@ -254,7 +255,7 @@ import { UploadBar } from './upload-bar';
                 </div>
                 <app-upload-bar />
               </div>
-            } @else {
+            } @else if (canReplaceFile()) {
               <button type="button" (click)="picker.click()"
                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 press rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-sm transition-colors min-h-[48px]">
                 Enviar contrato (PDF ou DOCX)
@@ -402,6 +403,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
   private readonly preview = inject(DocumentPreviewService);
 
   protected readonly next = inject(UiNext).on;
+  private readonly can = recordRights('RENTALS');
   protected readonly accept = CONTRACT_ACCEPT;
 
   readonly rentalId = input.required<string>();
@@ -446,8 +448,9 @@ export class RentalContractCard implements OnInit, OnDestroy {
   /** Falha de operação do cartão: banner com a mensagem do servidor (+ atalho se couber). */
   private fail(err: HttpErrorResponse, fallback: string): void {
     const message = this.apiErrors.messageFor(err, fallback);
-    this.interestRequiredMessage.set(isLateInterestRequired(err) ? message : null);
-    this.requiredFieldInRentalMessage.set(isRequiredFieldFixedInRental(err) ? message : null);
+    const fixes = this.can.change();
+    this.interestRequiredMessage.set(fixes && isLateInterestRequired(err) ? message : null);
+    this.requiredFieldInRentalMessage.set(fixes && isRequiredFieldFixedInRental(err) ? message : null);
     this.error.set(message);
   }
 
@@ -483,14 +486,11 @@ export class RentalContractCard implements OnInit, OnDestroy {
    */
   protected readonly canReplaceFile = computed(() => {
     const s = this.signatureStatus();
-    return s !== 'SIGNED' && s !== 'PENDING';
+    return this.can.change() && s !== 'SIGNED' && s !== 'PENDING';
   });
+  protected readonly canRemoveFile = computed(() => this.canReplaceFile() && this.can.remove());
 
-  /**
-   * Rótulo do formato. SIGNED sempre é PDF. Nas linhas novas o `mimeType` já acompanha
-   * o PDF assinado, mas nas LEGADAS o backend sobrescreveu o arquivo com o PDF assinado
-   * sem atualizá-lo; o rótulo não pode depender disso.
-   */
+  /** SIGNED é sempre PDF: na linha LEGADA o arquivo virou PDF e o `mimeType` ficou o antigo. */
   protected readonly fileTypeLabel = computed(() => {
     if (this.signatureStatus() === 'SIGNED') return 'PDF';
     return this.contract()?.mimeType === DOCX_MIME ? 'DOCX' : 'PDF';
@@ -498,7 +498,7 @@ export class RentalContractCard implements OnInit, OnDestroy {
 
   protected readonly canRequestSignature = computed(() => {
     const s = this.signatureStatus();
-    return s === 'NOT_REQUIRED' || s === 'REFUSED' || s === 'EXPIRED';
+    return this.can.change() && (s === 'NOT_REQUIRED' || s === 'REFUSED' || s === 'EXPIRED');
   });
 
   /**
@@ -758,13 +758,12 @@ export class RentalContractCard implements OnInit, OnDestroy {
   }
 
   protected askDelete(): void {
-    if (!this.canReplaceFile()) return;
-    this.deleteOpen.set(true);
+    if (this.canRemoveFile()) this.deleteOpen.set(true);
   }
   protected closeDelete(): void { if (!this.deleting()) this.deleteOpen.set(false); }
   protected confirmDelete(): void {
     const doc = this.contract();
-    if (!doc || !this.canReplaceFile()) return;
+    if (!doc || !this.canRemoveFile()) return;
     this.error.set(null);
     this.deleting.set(true);
     this.rentalService.deleteDocument(this.rentalId(), doc.id).subscribe({

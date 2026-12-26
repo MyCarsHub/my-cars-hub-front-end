@@ -7,6 +7,7 @@ import { Icon } from '../../../../components/core/icon/icon';
 import type { IconName } from '../../../../components/core/icon/icon-set';
 import { LEGACY_ICONS } from '../../../../components/core/icon/legacy-icons';
 import { StatusChip, StatusChipTone } from '../../../../components/core/status-chip/status-chip';
+import { recordRights } from '../../../../services/record-rights';
 import { UiNext } from '../../../../services/ui-next.service';
 import type { Vehicle } from '../../../../types/vehicle.types';
 import { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
@@ -238,7 +239,11 @@ export class VehicleAttention {
 
   protected readonly next = inject(UiNext).on;
   protected readonly noAccess = 'Seu acesso não mostra as pendências';
-  protected readonly missing = computed(() => missingData(this.vehicle()));
+  private readonly can = recordRights('VEHICLES');
+  /** The row opens the form: who does not change the car has nothing to do with it. */
+  protected readonly missing = computed(() =>
+    this.can.change() ? missingData(this.vehicle()) : null,
+  );
 
   private readonly urgent = computed(() =>
     this.items().filter((p) => p.urgency === 'OVERDUE' || p.urgency === 'DUE_SOON'),

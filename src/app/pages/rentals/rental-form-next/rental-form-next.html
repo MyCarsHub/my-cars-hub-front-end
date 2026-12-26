@@ -119,7 +119,7 @@
       </app-page-card>
 
       <!-- Parcelas emitidas: datas, valor e frequência travados, com o texto que o servidor daria. -->
-      @if (scheduleEmitted()) {
+      @if (scheduleEmitted() && !locks.held()) {
         <app-alert-banner variant="info" data-testid="schedule-frozen-note" [message]="scheduleFrozenMessage" />
       }
 
@@ -132,6 +132,7 @@
           [end]="formValue().endDate"
           [pickup]="formValue().pickupDate"
           [locked]="readOnly()"
+          [dates]="locks.dates()"
           [length]="length()"
           [endBeforeStart]="endBeforeStart()"
           [pickupHint]="pickupPeriodHint()"
@@ -143,12 +144,16 @@
 
       <app-page-card title="Caução">
         <app-step-mark cardIcon [step]="3" [done]="done()[2]" />
+        @if (locks.money()?.deposit; as l) {
+        <app-locked-fields class="p-4 sm:p-6" data-testid="deposit-locked" [rows]="l.rows" [why]="l.why" />
+        } @else {
         <div class="@container space-y-4 p-4 sm:p-6">
           <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
             <app-form-field
               label="Valor da caução"
               controlId="rental-caucao"
               tip="Dinheiro que fica com você como garantia. Volta para ele no fim do aluguel, se estiver tudo certo. Deixe vazio para não cobrar."
+              [hint]="locks.depositHint() ?? ''"
               [control]="form.controls.caucaoReais"
               [messages]="caucaoMessages"
             >
@@ -184,12 +189,14 @@
             </p>
           }
         </div>
+        }
       </app-page-card>
 
       <app-page-card title="Cobranças">
         <app-step-mark cardIcon [step]="4" [done]="done()[3]" />
         <div class="@container space-y-6 p-4 sm:p-6">
           <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
+            @if (!locks.held()) {
             <app-rf-choice
               label="Frequência"
               controlId="rental-billing-frequency"
@@ -200,6 +207,21 @@
               [locked]="planLocked()"
               (picked)="setFrequency($event)"
             />
+            }
+            @if (locks.money()?.rate; as l) {
+            <div role="status">
+              <app-locked-fields data-testid="rate-locked" [rows]="l.rows" [why]="l.why" />
+              @if (locks.failed()) {
+                <button
+                  type="button"
+                  class="min-h-11 rounded-field text-base underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+                  (click)="locks.retry()"
+                >
+                  Tentar de novo
+                </button>
+              }
+            </div>
+            } @else {
             <app-form-field
               controlId="rental-daily"
               [label]="rateText()"
@@ -221,6 +243,7 @@
                 />
               </app-field-box>
             </app-form-field>
+            }
           </div>
           @if (scheduleSummary(); as summary) {
             <app-rf-schedule [summary]="summary" [rows]="chargeSchedule()" [expanded]="scheduleExpanded()" (toggled)="toggleSchedule()" />
@@ -240,6 +263,7 @@
           [texts]="termsTexts()"
           [messages]="termsMessages"
           [locked]="readOnly()"
+          [locks]="termsLocks()"
           (fineTypeChange)="setFineType($event)"
         />
       </app-page-card>
@@ -258,6 +282,9 @@
 
       <app-page-card title="Como cobrar">
         <app-step-mark cardIcon [step]="7" [done]="done()[6]" />
+        @if (locks.money()?.billing; as l) {
+        <app-locked-fields class="p-4 sm:p-6" data-testid="billing-locked" [rows]="l.rows" [why]="l.why" />
+        } @else {
         <app-rf-billing
           class="p-4 sm:p-6"
           [editing]="isEdit()"
@@ -267,6 +294,7 @@
           [isOwner]="isOwner"
           (switched)="setSwitch('automaticCharge', $event)"
         />
+        }
       </app-page-card>
 
       <app-page-card title="Observações">

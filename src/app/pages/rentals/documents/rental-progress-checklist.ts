@@ -338,6 +338,8 @@ export class RentalProgressChecklist implements OnInit {
     const snap = this.snapshot();
     const docs = snap?.documents ?? [];
     const status = this.status();
+    /** Who only follows reads what is missing, not an order to do it. */
+    const operator = this.canActivateAction();
     const contractDoc = docs.find((d) => d.kind === 'CONTRACT');
     const signature = snap?.contractSignature ?? null;
     const contractSigned = !!contractDoc && signature?.status === 'SIGNED';
@@ -385,8 +387,12 @@ export class RentalProgressChecklist implements OnInit {
             ? 'Link de assinatura expirou — reenvie para os signatários.'
             : 'Aguardando assinatura dos signatários…'
         : contractDoc
-          ? 'PDF enviado. Solicite a assinatura eletrônica.'
-          : 'Anexe o PDF assinado do contrato de locação.';
+          ? operator
+            ? 'PDF enviado. Solicite a assinatura eletrônica.'
+            : 'PDF enviado. Falta a assinatura.'
+          : operator
+            ? 'Anexe o PDF assinado do contrato de locação.'
+            : 'Nenhum contrato enviado ainda.';
 
     const contractBadge: StepBadge | null = !contractDoc
       ? null
@@ -464,8 +470,10 @@ export class RentalProgressChecklist implements OnInit {
         description: checkinPdfDone
           ? 'Laudo em PDF gerado.'
           : checkinPhotoCount > 0
-            ? `${checkinPhotoCount} de ${checkin.total} fotos enviadas. Gere o PDF quando terminar.`
-            : `Fotografe os ${checkin.total} ângulos do veículo e gere o laudo.`,
+            ? `${checkinPhotoCount} de ${checkin.total} fotos enviadas.${operator ? ' Gere o PDF quando terminar.' : ''}`
+            : operator
+              ? `Fotografe os ${checkin.total} ângulos do veículo e gere o laudo.`
+              : 'Nenhuma foto enviada ainda.',
         state: checkinState,
         visible: true,
         panel: 'checkin',
@@ -504,7 +512,9 @@ export class RentalProgressChecklist implements OnInit {
           ? 'Laudo em PDF gerado.'
           : checkoutPhotoCount > 0
             ? `${checkoutPhotoCount} de ${checkout.total} fotos enviadas.`
-            : 'Após a devolução do veículo, fotografe e gere o laudo de devolução.',
+            : operator
+              ? 'Após a devolução do veículo, fotografe e gere o laudo de devolução.'
+              : 'Fica para quando o veículo for devolvido.',
         state: checkoutState,
         visible: isActive,
         panel: 'checkout',

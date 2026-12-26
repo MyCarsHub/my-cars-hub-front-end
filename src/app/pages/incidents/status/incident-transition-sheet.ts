@@ -4,6 +4,7 @@ import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../components/core/button/button';
+import { LOCKED_WHY, LockedFields, type LockedRow } from '../../../components/form-field/locked-fields';
 import { IncidentMoneyField } from '../incident-money-field';
 import type { OfferedTransition } from '../incident-status-card';
 
@@ -26,14 +27,19 @@ const FIELD =
 @Component({
   selector: 'app-incident-transition-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, BannerInView, BottomSheet, Button, IncidentMoneyField],
+  imports: [AlertBanner, BannerInView, BottomSheet, Button, IncidentMoneyField, LockedFields],
   template: `
     @let step = option();
     <app-bottom-sheet comesBack [title]="words()[0]" [subtitle]="words()[1]" [closable]="false" [busy]="saving()" (closed)="closed.emit()">
       <div class="space-y-5">
-        @if (step.needsActualCost) {
+        @if (locked().length) {
+          <app-locked-fields [rows]="locked()" [why]="why" />
+        }
+        @if (step.needsActualCost && values()) {
           <app-incident-money-field label="Custo real" controlId="incident-actual-cost" hint="Quanto o reparo ou a perda custou de fato."
             [required]="true" [(value)]="actualCost" (refused)="refuse('cost', $event)" />
+        }
+        @if (step.needsActualCost && report()) {
           <div>
             <label class="mb-1.5 block text-sm font-medium text-fg-soft" for="incident-notes">Observação do encerramento</label>
             <textarea id="incident-notes" rows="3" [class]="field" [value]="notes()" (input)="notes.set(read($event))"
@@ -50,11 +56,11 @@ const FIELD =
               [value]="claimNumber()" (input)="claimNumber.set(read($event))" />
           </div>
         }
-        @if (step.needsIndemnified) {
+        @if (step.needsIndemnified && values()) {
           <app-incident-money-field label="Valor indenizado" controlId="incident-indemnified" hint="Quanto a seguradora pagou."
             [required]="true" [(value)]="indemnified" (refused)="refuse('indemnified', $event)" />
         }
-        @if (step.dimension === 'INSURANCE') {
+        @if (step.dimension === 'INSURANCE' && values()) {
           <app-incident-money-field label="Franquia paga" controlId="incident-deductible"
             hint="Opcional. Corrija se a seguradora cobrou outro valor." [(value)]="deductible" (refused)="refuse('deductible', $event)" />
         }
@@ -75,6 +81,12 @@ export class IncidentTransitionSheet {
   readonly saving = input(false);
   readonly ready = input(false);
   readonly error = input<string | null>(null);
+  /** Stored values that the person reads and does not write. */
+  readonly locked = input<readonly LockedRow[]>([]);
+  readonly values = input(true);
+  /** Without it, only the values of the step are sent. */
+  readonly report = input(true);
+  protected readonly why = LOCKED_WHY.expenses;
   readonly actualCost = model<number | null>(null);
   readonly claimNumber = model('');
   readonly indemnified = model<number | null>(null);

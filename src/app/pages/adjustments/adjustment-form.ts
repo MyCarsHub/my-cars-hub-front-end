@@ -35,6 +35,7 @@ import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import {
   ADJUSTMENT_DESCRIPTION_MAX,
   ADJUSTMENT_MAX_DUE_DAYS_AHEAD,
@@ -94,6 +95,7 @@ export class AdjustmentForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly createsDrivers = recordRights('DRIVERS').change;
   /** No visual de hoje motorista e motivo ocupam as duas colunas; no novo, cada campo a sua. */
   protected readonly wide = computed(() => (this.next() ? 'sm:col-span-2' : 'md:col-span-2'));
 

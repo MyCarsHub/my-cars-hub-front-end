@@ -14,6 +14,7 @@ import {
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { ListCount } from '../../../components/lists/list-count';
+import { recordRights } from '../../../services/record-rights';
 import type { Adjustment } from '../../../types/adjustment.types';
 import type { AdjustmentRowView } from '../adjustment-list-view';
 
@@ -99,7 +100,9 @@ import type { AdjustmentRowView } from '../adjustment-list-view';
         }
       </ng-template>
 
-      <a dataListEmptyAction appButton="neutral" routerLink="/ajustes/novo">Criar ajuste</a>
+      @if (can.change()) {
+        <a dataListEmptyAction appButton="neutral" routerLink="/ajustes/novo">Criar ajuste</a>
+      }
     </app-data-list>
     <app-list-count
       [total]="total()"
@@ -127,6 +130,7 @@ export class AdjustmentRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
+  protected readonly can = recordRights('CHARGES');
 
   protected readonly noun = ['ajuste', 'ajustes'] as const;
   protected readonly columns: readonly DataListColumn<AdjustmentRowView>[] = [

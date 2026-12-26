@@ -15,6 +15,9 @@ import { FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Pilot for the feedback standard (phase 1):
@@ -698,7 +701,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     if (!slot) throw new Error(`slot ${kind} não está na tela`);
     slot.click();
     fixture.detectChanges();
-    const input = host.querySelector<HTMLInputElement>('app-pending-documents-block input[type="file"]');
+    const input = [...host.querySelectorAll<HTMLInputElement>('app-pending-documents-block input[type="file"]')].find((field) => !field.closest('app-vehicle-photo-field'));
     if (!input) throw new Error('o seletor de arquivos não está na tela');
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
@@ -1277,7 +1280,7 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
 
     const campos = Array.from(
       host().querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-        'input, select, textarea',
+        'input:not([type="file"]), select, textarea',
       ),
     );
     // Sanidade: a tela realmente renderizou campos (senão a varredura é vazia

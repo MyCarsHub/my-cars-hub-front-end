@@ -17,6 +17,7 @@ import { DocumentPreviewService } from '../../../components/document-preview/doc
 import { ImageCompressionService } from '../../../services/image-compression.service';
 import { RENTAL_PHOTO_ANGLES, RentalPhotoDto } from '../../../types/rental.types';
 import type { InspectionPhotoSet } from '../../../types/inspection.types';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 const CAR_SET: InspectionPhotoSet = {
   vehicleType: 'CAR',
@@ -84,6 +85,7 @@ describe('RentalInspectionCard — roteiro de fotos pelo tipo do veículo', () =
 
   beforeEach(() => {
     sessionStorage.clear();
+    signInOwner();
     vi.clearAllMocks();
     state.set({
       documents: [],

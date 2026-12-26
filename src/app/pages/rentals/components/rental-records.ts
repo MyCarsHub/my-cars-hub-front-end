@@ -19,6 +19,7 @@ import {
 import { formatBrl } from '../../../pipes/brl.pipe';
 import { AccessService } from '../../../services/access.service';
 import { ACTION_ACCESS } from '../../../services/action-access';
+import { rowAmounts } from '../../../services/row-amounts';
 import { UiNext } from '../../../services/ui-next.service';
 import type { DriverListItem } from '../../../types/driver.types';
 import {
@@ -103,7 +104,12 @@ export class RentalRecords {
   );
 
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
-  protected readonly columns: readonly DataListColumn<RentalListItemDto>[] = [
+  /** Total, caução and how the rental is charged: the last one is hidden together with the money. */
+  protected readonly showsMoney = rowAmounts('CHARGES');
+  protected readonly columns = computed(() =>
+    this.allColumns.filter(({ key }) => this.showsMoney() || (key !== 'total' && key !== 'deposit')),
+  );
+  private readonly allColumns: readonly DataListColumn<RentalListItemDto>[] = [
     { key: 'vehicle', header: 'Veículo', value: (r) => this.vehiclePlate(r), primary: true },
     { key: 'driver', header: 'Motorista', value: (r) => this.driverName(r), card: 'below' },
     { key: 'period', header: 'Período', value: (r) => this.periodText(r), card: 'line' },
@@ -173,6 +179,7 @@ export class RentalRecords {
   protected pickupText(r: RentalListItemDto): string {
     const day = this.formatDate(r.startDate).slice(0, 5);
     const when = r.startDate < todayInBusinessTz() ? `Retirada era ${day}` : `Retira em ${day}`;
+    if (!this.showsMoney()) return when;
     return `${when}, ${this.isAwaitingPayment(r) ? 'aguardando pagamento' : 'cobrança por fora'}`;
   }
 
