@@ -127,7 +127,10 @@ describe('Billing: botão "Nota" nas Faturas', () => {
     const subscriptionSignal = signal<SubscriptionResponse | null>(subscription());
     serviceInvoiceUrl = vi.fn(() => of({ url: 'https://signed.example/nf.pdf' }));
     preview = { open: vi.fn() };
-    externalNav = { openExternal: vi.fn(), openPendingTab: vi.fn() };
+    externalNav = {
+      openExternal: vi.fn(),
+      openPendingTab: vi.fn(() => ({ blocked: false, navigate: vi.fn(), close: vi.fn() })),
+    };
     const billing = {
       plans: signal<PlanResponse[]>(PLANS).asReadonly(),
       subscription: subscriptionSignal.asReadonly(),

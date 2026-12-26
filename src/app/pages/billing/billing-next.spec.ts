@@ -200,7 +200,8 @@ describe('Billing: visual novo', () => {
   beforeEach(() => {
     loadError = signal<string | null>(null);
     plans = signal(PLANS);
-    vi.useFakeTimers({ toFake: ['Date'] });
+    // O `timeout()` dos pedidos sem resposta vive num setInterval: falso, ele morre com o teste.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'));
     current = signal<BillingSummary | null>(summary());
     sub = signal<SubscriptionResponse | null>(subscription());
@@ -240,7 +241,13 @@ describe('Billing: visual novo', () => {
           provide: BillingAccessService,
           useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null },
         },
-        { provide: ExternalNavigationService, useValue: { openExternal, openPendingTab: vi.fn() } },
+        {
+          provide: ExternalNavigationService,
+          useValue: {
+            openExternal,
+            openPendingTab: vi.fn(() => ({ blocked: false, navigate: vi.fn(), close: vi.fn() })),
+          },
+        },
         {
           provide: NotificationService,
           useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
