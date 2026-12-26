@@ -9,6 +9,9 @@ import { describe, expect, it } from 'vitest';
 
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { FineForm } from '../fine-form';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const STORED = {
   id: 'a', createdDate: '2026-12-01T09:00:00', vehicleId: 'v1', driverId: null, infractionCode: null, description: 'Avançar o sinal',

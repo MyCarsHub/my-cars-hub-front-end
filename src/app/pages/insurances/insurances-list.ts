@@ -27,6 +27,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { InsurancesService } from '../../services/insurances.service';
+import { recordRights } from '../../services/record-rights';
 import { VehiclesService } from '../../services/vehicles.service';
 import { FleetFinanceService } from '../../services/fleet-finance.service';
 import {
@@ -410,6 +411,7 @@ export class InsurancesList implements OnInit {
     this.router.navigate(['/seguros', i.id]);
   }
 
+  protected readonly can = recordRights('EXPENSES');
   protected readonly canModify = canModifyInsurance;
 
   protected askAction(action: PendingAction, i: InsuranceListItem, event?: Event): void {

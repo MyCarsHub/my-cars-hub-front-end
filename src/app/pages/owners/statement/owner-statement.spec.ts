@@ -21,6 +21,9 @@ import { amountField, locked, pickDay } from '../../../components/owner-payouts/
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { OwnerStatement } from './owner-statement';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
 const PREV = { key: '2026-11-30', frequency: 'WEEKLY' as const, start: '2026-11-30', end: '2026-12-06' };
@@ -190,7 +193,7 @@ describe('OwnerStatement', () => {
         { provide: OwnerPayoutEditService, useValue: edit },
         { provide: OwnerReimbursementsService, useValue: { remove: vi.fn().mockReturnValue(of(void 0)) } },
         { provide: NotificationService, useValue: toast },
-        { provide: SessionService, useValue: { getItem: () => 'Locadora Teste' } },
+        { provide: SessionService, useValue: { getItem: () => 'Locadora Teste', getCompanyRoleFromToken: () => 'OWNER' } },
         { provide: OwnerStatementEmailService, useValue: { owner: () => emailOwner, send: emailSend, status: emailStatus } },
       ],
     });

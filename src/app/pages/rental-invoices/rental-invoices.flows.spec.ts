@@ -19,6 +19,9 @@ import {
   month,
   result,
 } from './rental-invoices.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const ONLY_SEES = 'Seu acesso só permite ver as notas. Peça a quem cuida da conta para marcar.';
 const NO_CHARGES = 'Seu acesso não inclui as cobranças.';

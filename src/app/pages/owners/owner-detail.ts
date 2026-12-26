@@ -16,7 +16,10 @@ import { DataListMenuItem } from '../../components/lists/data-list/data-list-men
 import { Icon } from '../../components/core/icon/icon';
 import { NotesPanel } from '../../components/notes/notes-panel';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { recordRights } from '../../services/record-rights';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
@@ -154,8 +157,16 @@ export class OwnerDetail implements OnInit {
     const cars = carCountLabel(d.vehicles.length);
     return `${cars}${this.uiNext() ? ',' : ' ·'} cadastrado em ${fullDate(d.owner.createdDate)}`;
   });
+  protected readonly can = recordRights('PAYOUTS');
+  protected readonly editLink = computed(() =>
+    this.can.change() ? ['/proprietarios', this.detail()?.owner.id ?? this.id, 'editar'] : null,
+  );
+  /** O acesso do proprietário é um convite, e os convites moram em Membros. */
+  private readonly access = inject(AccessService);
+  protected readonly invites = computed(() => this.access.admits(ROUTE_ACCESS.settings));
+
   protected readonly deleteReason = computed(() =>
-    (this.detail()?.vehicles.length ?? 0) > 0 ? 'Tire os carros deste proprietário antes de excluir.' : null,
+    this.can.remove() && (this.detail()?.vehicles.length ?? 0) > 0 ? 'Tire os carros deste proprietário antes de excluir.' : null,
   );
 
   protected onStatement(s: PeriodStatement | null): void {

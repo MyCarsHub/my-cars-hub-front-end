@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { ListChevron, ListRow } from '../../../components/core/list-group/list-group';
+import { AccessService } from '../../../services/access.service';
 import { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { brlFromCents } from '../../../utils/fine-display';
 import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from './fine-lookup-usage-copy';
@@ -51,6 +52,7 @@ import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from '.
       <p class="text-sm text-fg-muted mt-2">O gasto entra na próxima fatura da assinatura.</p>
 
       <div class="-mx-5 lg:-mx-6 mt-2">
+        @if (!team) {
         <a appListRow routerLink="/billing" data-usage-billing>
           <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>
           <span class="t">
@@ -59,6 +61,7 @@ import { billedLookups, lastCheckRow, lookupsText, monthName, renewsOn } from '.
           </span>
           <app-list-chevron />
         </a>
+        }
         @if (isOwner()) {
           <button appListRow type="button" data-usage-change-cap aria-haspopup="dialog" (click)="changeCap()">
             <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
@@ -89,6 +92,8 @@ export class FineLookupUsageSheet {
   readonly changeCapRequested = output<void>();
 
   private readonly sheet = viewChild.required<BottomSheet>('sheetRef');
+  /** A Assinatura não abre para a equipe. */
+  protected readonly team = inject(AccessService).isTeam();
 
   protected readonly title = computed(() => `Buscas de ${monthName(this.usage().month)}`);
   protected readonly spent = computed(() => brlFromCents(this.usage().manualSpentCents));

@@ -11,6 +11,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import type { Fine } from '../../types/fine.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * FEAT-0596 — o detalhe da multa mostra a origem (campos do provedor, só leitura) e o

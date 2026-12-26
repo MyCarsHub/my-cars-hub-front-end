@@ -12,6 +12,7 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { Expense } from '../../types/expense.types';
 import { ExpensesList } from './expenses-list';
+import { signInOwner } from '../../services/staff-access.testing';
 
 /**
  * FEAT-0707: the vehicle page links to `/gastos?vehicleId=…`. The list asks the API for that
@@ -48,6 +49,7 @@ describe('ExpensesList: filtro ?vehicleId= (FEAT-0707)', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    signInOwner();
     TestBed.resetTestingModule();
     listMonth = vi.fn().mockReturnValue(of([ROW]));
     getOne = vi.fn().mockReturnValue(of({ plate: 'RIO2A18', brand: 'Fiat', model: 'Argo' }));

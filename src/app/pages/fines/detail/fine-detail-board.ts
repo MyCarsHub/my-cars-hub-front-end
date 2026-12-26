@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -23,8 +24,10 @@ import { FINE_SEVERITY_META } from '../../../utils/status-maps';
 import { FineUnlistedCard } from '../lookup/fine-unlisted-card';
 import { FineAppealsCard } from './fine-appeals-card';
 import { fineAmountDetail, fineSteps, fineWhoTile } from './fine-board-model';
-import type { FineNextAction } from './fine-detail-model';
+import { fineRights } from '../fine-rights';
+import { type FineNextAction, fineWhoPaysTile } from './fine-detail-model';
 import { FineHero } from './fine-hero';
+import { readerWhoTile } from './fine-reader-view';
 
 interface Fact {
   readonly label: string;
@@ -41,7 +44,7 @@ interface Fact {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FineAppealsCard, FineHero, FineUnlistedCard, Icon, KpiCard, KvList, ListChevron, ListGroup, ListRow,
-    RouterLink, StatusChip, VehicleThumb,
+    NgTemplateOutlet, RouterLink, StatusChip, VehicleThumb,
   ],
   host: { class: 'block' },
   template: `
@@ -54,8 +57,8 @@ interface Fact {
           <div app-kpi-card data-kpi="amount" size="compact" label="Valor" [class.max-md:col-span-2]="f.points !== null"
             [stagger]="0" numberFormat="brl-cents" [countTo]="f.amountCents" [detail]="amountDetail()"></div>
           <div app-kpi-card data-kpi="who-pays" size="compact" [label]="who().label" [stagger]="1" [value]="who().value"
-            [detail]="who().detail" [pressable]="true"
-            [ariaLabel]="who().label + ': ' + who().value + '. Decidir quem paga'" (pressed)="act.emit('decide')"></div>
+            [detail]="who().detail" [pressable]="can.decide()"
+            [ariaLabel]="can.decide() ? who().label + ': ' + who().value + '. Decidir quem paga' : null" (pressed)="act.emit('decide')"></div>
           @if (f.points !== null) {
             <div app-kpi-card data-kpi="points" size="compact" label="Pontos" [stagger]="2" numberFormat="integer"
               [countTo]="f.points" [detail]="'Gravidade ' + severity().toLowerCase()"></div>
@@ -123,7 +126,7 @@ interface Fact {
           } @else {
             <div appListRow data-link="driver-none">
               <span class="tile"><app-icon name="user" [size]="20" /></span>
-              <span class="t"><b>Motorista não informado</b><small>Escolha em Editar</small></span>
+              <span class="t"><b>Motorista não informado</b>@if (can.change()) { <small>Escolha em Editar</small> }</span>
             </div>
           }
           @if (f.rental; as rental) {
@@ -135,7 +138,7 @@ interface Fact {
           } @else {
             <div appListRow data-link="rental-none">
               <span class="tile"><app-icon name="key" [size]="20" /></span>
-              <span class="t"><b>Sem aluguel ligado</b><small>Ligue em Editar</small></span>
+              <span class="t"><b>Sem aluguel ligado</b>@if (can.change()) { <small>Ligue em Editar</small> }</span>
             </div>
           }
         </app-list-group>
@@ -154,15 +157,22 @@ interface Fact {
         </app-list-group>
 
         <app-list-group heading="Observações">
-          <a appListRow data-link="notes" [routerLink]="['/multas', f.id, 'editar']">
-            <span class="tile"><app-icon name="edit" [size]="20" /></span>
+          @if (can.change()) {
+            <a appListRow data-link="notes" [routerLink]="['/multas', f.id, 'editar']">
+              <span class="tile"><app-icon name="edit" [size]="20" /></span>
+              <ng-container [ngTemplateOutlet]="notes" />
+              <app-list-chevron />
+            </a>
+          } @else {
+            <div appListRow data-link="notes-read"><ng-container [ngTemplateOutlet]="notes" /></div>
+          }
+          <ng-template #notes>
             @if (f.notes) {
               <span class="t text-base whitespace-pre-wrap text-fg">{{ f.notes }}</span>
             } @else {
               <span class="t"><b>Sem observações</b><small>Texto que fica na multa</small></span>
             }
-            <app-list-chevron />
-          </a>
+          </ng-template>
         </app-list-group>
       </div>
     </div>
@@ -181,9 +191,15 @@ export class FineDetailBoard {
   readonly changed = output<Fine>();
 
   protected readonly amountDetail = computed(() => fineAmountDetail(this.fine(), this.today()));
-  protected readonly who = computed(() => fineWhoTile(this.fine(), this.payerName()));
+  protected readonly can = fineRights();
+  protected readonly who = computed(() => {
+    const [fine, payer] = [this.fine(), this.payerName()];
+    return fineWhoTile(fine, payer, readerWhoTile(fine, payer, fineWhoPaysTile(fine, payer), this.can));
+  });
   protected readonly severity = computed(() => FINE_SEVERITY_META[this.fine().severity].label);
-  protected readonly steps = computed(() => fineSteps(this.fine(), this.payerName(), this.today()));
+  protected readonly steps = computed(() =>
+    fineSteps(this.fine(), this.payerName(), this.today(), this.can.seesCharges()),
+  );
   protected readonly driver = computed(() => formatPersonName(this.driverName() ?? ''));
   protected readonly plate = computed(() => formatPlate(this.vehicle()?.plate, { empty: 'Abrir o veículo' }));
   protected readonly model = computed(() => {

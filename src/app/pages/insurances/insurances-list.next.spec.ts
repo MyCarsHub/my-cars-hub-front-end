@@ -20,6 +20,9 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { InsuranceFilters, InsuranceListItem } from '../../types/insurance.types';
 import { InsurancesList } from './insurances-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CAR = '11111111-2222-4333-8444-555555555555';
 const OTHER = '77777777-2222-4333-8444-555555555555';

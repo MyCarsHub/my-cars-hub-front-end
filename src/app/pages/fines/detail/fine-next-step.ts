@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { Fine } from '../../../types/fine.types';
+import { fineRights } from '../fine-rights';
 import { FineNextAction, fineNextStep } from './fine-detail-model';
+import { readerStep } from './fine-reader-view';
 
 /**
  * Próximo passo (canvas MultRedDetalhe): uma frase e UM botão laranja. Sem barra de passos —
@@ -37,5 +39,6 @@ export class FineNextStep {
   readonly fine = input.required<Fine>();
   readonly act = output<FineNextAction>();
 
-  protected readonly step = computed(() => fineNextStep(this.fine()));
+  private readonly can = fineRights();
+  protected readonly step = computed(() => readerStep(this.fine(), fineNextStep(this.fine()), this.can));
 }

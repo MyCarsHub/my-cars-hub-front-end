@@ -1,13 +1,15 @@
 @if (ui.on()) {
 <app-default-page-layout [title]="heading()" [description]="carLine()">
   <!-- Quem pode ligar a busca automática tem a ação laranja no bloco dela, e esta fica neutra. -->
-  <app-list-create
-    pageActions
-    link="/multas/novo"
-    [label]="lookupLeads() ? 'Cadastrar multa à mão' : 'Nova multa'"
-    [text]="lookupLeads() ? 'Cadastrar à mão' : null"
-    [tone]="lookupLeads() ? 'neutral' : 'primary'"
-  />
+  @if (can.change()) {
+    <app-list-create
+      pageActions
+      link="/multas/novo"
+      [label]="lookupLeads() ? 'Cadastrar multa à mão' : 'Nova multa'"
+      [text]="lookupLeads() ? 'Cadastrar à mão' : null"
+      [tone]="lookupLeads() ? 'neutral' : 'primary'"
+    />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
@@ -85,6 +87,7 @@
     <div class="flex items-center justify-between gap-2 pb-4 pt-1 md:pt-5 md:px-2">
       <h2 id="fines-list-title" class="text-[17px] leading-6 font-semibold text-fg-body">Lista</h2>
       <!-- O único botão laranja da página. -->
+      @if (can.change()) {
       <a
         appDockCreate
         routerLink="/multas/novo"
@@ -100,6 +103,7 @@
         </svg>
         Nova multa
       </a>
+      }
     </div>
 
     <div class="space-y-4">
@@ -149,7 +153,7 @@
           <p class="text-[15px] text-fg-subtle">
             {{ filters.query().trim() ? 'Nenhuma multa encontrada com essa busca.' : 'Nenhuma multa encontrada com esses filtros.' }}
           </p>
-          @if (!filters.query().trim()) {
+          @if (!filters.query().trim() && can.change()) {
             <a routerLink="/multas/novo"
               class="inline-flex items-center min-h-[44px] text-sm font-semibold text-primary-700 dark:text-primary-400 underline underline-offset-[3px]">
               Cadastrar multa

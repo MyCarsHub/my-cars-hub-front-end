@@ -22,7 +22,9 @@ import { InsuranceInstallment } from '../../types/insurance.types';
 import { todayIso } from '../../components/vehicles/insurance-form-fields/insurance-utils';
 import { UiNext } from '../../services/ui-next.service';
 import { InsuranceInstallmentsBoard } from './components/insurance-installments-board';
+import { recordRights } from '../../services/record-rights';
 import { InsuranceFirstDue } from './insurance-first-due';
+import { InsuranceInstallmentAction } from './insurance-installment-action';
 import { installmentChip, paidAmountDiverges, paidAmountOf } from './insurance-installments.view';
 
 /** Limite do backend para `installments` no POST do cronograma. */
@@ -43,7 +45,7 @@ const MAX_INSTALLMENTS = 120;
   selector: 'app-insurance-installments-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [ReactiveFormsModule, Button, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue, InsuranceInstallmentsBoard],
+  imports: [ReactiveFormsModule, Button, PageCard, ConfirmDialog, MarkPaidDialog, AlertBanner, InsuranceFirstDue, InsuranceInstallmentAction, InsuranceInstallmentsBoard],
   template: `
     @if (next() && hasSchedule()) {
       <div class="space-y-stack">
@@ -58,7 +60,9 @@ const MAX_INSTALLMENTS = 120;
           <app-alert-banner variant="error" [message]="cardError" />
         }
 
-        @if (!hasSchedule()) {
+        @if (!hasSchedule() && !can.change()) {
+          <p class="text-sm text-fg-muted" data-no-schedule>Nenhum cronograma gerado para este prêmio.</p>
+        } @else if (!hasSchedule()) {
           <!-- Geração do cronograma. Mobile-first: campos empilhados, botão
                full-width; só a partir de sm vira linha. -->
           <form [formGroup]="form" (ngSubmit)="generate()" class="space-y-4">
@@ -248,33 +252,8 @@ const MAX_INSTALLMENTS = 120;
                     {{ chipFor(row).label }}
                   </span>
                 </div>
-                @if (row.paid) {
-                  <button
-                    type="button"
-                    [disabled]="busyId() === row.id"
-                    (click)="askUnpay(row)"
-                    [attr.aria-label]="'Desfazer pagamento da parcela ' + row.number"
-                    class="w-full inline-flex items-center justify-center px-3 rounded-lg text-xs
-                           font-medium border border-edge-strong text-fg-soft hover:bg-surface-muted
-                           transition-colors min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                  >
-                    Desfazer pagamento
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    [disabled]="busyId() === row.id"
-                    (click)="askPay(row)"
-                    [attr.aria-label]="'Marcar parcela ' + row.number + ' como paga'"
-                    class="w-full inline-flex items-center justify-center px-3 rounded-lg text-xs
-                           font-semibold bg-emerald-700 hover:bg-emerald-800 text-white
-                           transition-colors min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700
-                           focus-visible:ring-offset-2"
-                  >
-                    Marcar como paga
-                  </button>
+                @if (can.change()) {
+                  <app-insurance-installment-action wide [row]="row" [busy]="busyId() === row.id" (pressed)="askMark($event)" />
                 }
               </li>
             }
@@ -294,7 +273,7 @@ const MAX_INSTALLMENTS = 120;
                   <th scope="col" class="py-2 pr-4 font-medium">Pago em</th>
                   <th scope="col" class="py-2 pr-4 font-medium">Valor pago</th>
                   <th scope="col" class="py-2 pr-4 font-medium">Situação</th>
-                  <th scope="col" class="py-2 pr-4 font-medium text-right">Ação</th>
+                  @if (can.change()) { <th scope="col" class="py-2 pr-4 font-medium text-right">Ação</th> }
                 </tr>
               </thead>
               <tbody>
@@ -323,42 +302,18 @@ const MAX_INSTALLMENTS = 120;
                         {{ chipFor(row).label }}
                       </span>
                     </td>
-                    <td class="py-2.5 pr-4 text-right">
-                      @if (row.paid) {
-                        <button
-                          type="button"
-                          [disabled]="busyId() === row.id"
-                          (click)="askUnpay(row)"
-                          [attr.aria-label]="'Desfazer pagamento da parcela ' + row.number"
-                          class="px-3 py-1.5 rounded-lg text-xs font-medium border border-edge-strong
-                                 text-fg-soft hover:bg-surface-muted transition-colors
-                                 disabled:opacity-60 disabled:cursor-not-allowed
-                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                        >
-                          Desfazer
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          [disabled]="busyId() === row.id"
-                          (click)="askPay(row)"
-                          [attr.aria-label]="'Marcar parcela ' + row.number + ' como paga'"
-                          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700
-                                 hover:bg-emerald-800 text-white transition-colors
-                                 disabled:opacity-60 disabled:cursor-not-allowed
-                                 focus-visible:outline-none focus-visible:ring-2
-                                 focus-visible:ring-emerald-700 focus-visible:ring-offset-2"
-                        >
-                          Marcar como paga
-                        </button>
-                      }
-                    </td>
+                    @if (can.change()) {
+                      <td class="py-2.5 pr-4 text-right">
+                        <app-insurance-installment-action [row]="row" [busy]="busyId() === row.id" (pressed)="askMark($event)" />
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
             </table>
           </div>
 
+          @if (can.remove()) {
           <div class="pt-1">
             <button
               type="button"
@@ -372,6 +327,7 @@ const MAX_INSTALLMENTS = 120;
               Apagar cronograma
             </button>
           </div>
+          }
         }
       </div>
     </app-page-card>
@@ -418,6 +374,7 @@ export class InsuranceInstallmentsCard {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('EXPENSES');
 
   readonly insuranceId = input.required<string>();
   /** Prêmio da apólice em centavos — base da conferência do total. */
@@ -568,6 +525,11 @@ export class InsuranceInstallmentsCard {
           this.error.set(formMessage);
         },
       });
+  }
+
+  protected askMark(row: InsuranceInstallment): void {
+    if (row.paid) this.askUnpay(row);
+    else this.askPay(row);
   }
 
   protected askPay(row: InsuranceInstallment): void {

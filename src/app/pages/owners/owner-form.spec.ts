@@ -9,6 +9,9 @@ import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { OwnerForm } from './owner-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
   let create: ReturnType<typeof vi.fn>;

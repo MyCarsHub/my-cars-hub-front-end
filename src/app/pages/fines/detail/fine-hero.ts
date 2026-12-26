@@ -7,6 +7,8 @@ import { PaintedCard } from '../../../components/core/painted-card/painted-card'
 import type { Fine } from '../../../types/fine.types';
 import { fineHero } from './fine-board-model';
 import type { FineNextAction } from './fine-detail-model';
+import { fineRights } from '../fine-rights';
+import { readerHero } from './fine-reader-view';
 
 /**
  * O próximo passo da multa no visual novo. A ação mora no cartão a partir de `lg`; no celular e no
@@ -40,7 +42,10 @@ export class FineHero {
   readonly today = input.required<string>();
   readonly act = output<FineNextAction>();
 
-  protected readonly hero = computed(() => fineHero(this.fine(), this.driverName(), this.today()));
+  private readonly can = fineRights();
+  protected readonly hero = computed(() =>
+    readerHero(this.fine(), fineHero(this.fine(), this.driverName(), this.today()), this.can),
+  );
 
   constructor() {
     const dock = inject(DockStore);

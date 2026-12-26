@@ -8,6 +8,9 @@ import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import type { Owner } from '../../types/owner.types';
 import { OwnerRemoveStored, type OwnerStoredField } from './owner-remove-stored';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const OWNER: Owner = {
   id: 'o1',

@@ -16,6 +16,9 @@ import type { Fine } from '../../../types/fine.types';
 import type { FineAppeal } from '../../../types/fine-appeal.types';
 import { appealRequest } from './fine-appeal-sheet';
 import { FINE_APPEAL_IN_PROGRESS } from './fine-appeal-model';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * FEAT-0674/0675 — Recorrer de verdade (canvas MultRedRecorrer): a folha registra e edita o

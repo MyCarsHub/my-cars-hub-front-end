@@ -1,5 +1,5 @@
 <app-default-page-layout title="Seguros" [description]="carLine()">
-  @if (!lockedCar()) {
+  @if (!lockedCar() && can.change()) {
     <app-list-create pageActions label="Novo seguro" (pressed)="adding.set(true)" />
   }
 
@@ -52,7 +52,7 @@
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"
-      [canCreate]="!lockedCar()"
+      [canCreate]="!lockedCar() && can.change()"
       [page]="page()"
       [totalPages]="totalPages()"
       [total]="total()"

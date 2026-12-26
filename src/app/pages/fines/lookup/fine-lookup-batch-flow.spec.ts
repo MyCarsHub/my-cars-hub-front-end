@@ -30,6 +30,9 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import type { FineLookupUsage, FineLookupVehicleStatus } from '../../../types/fine-lookup.types';
 import { lookupRun, lookupSettings, lookupUsage, vehicleStatus } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CARS = [
   { id: 'v-1', plate: 'RTA2C81', model: 'Onix 1.0', yearModel: 2022, sold: false },

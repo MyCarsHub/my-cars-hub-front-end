@@ -11,6 +11,9 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
 import { FleetFinanceService } from '../../services/fleet-finance.service';
 import type { FinancingListItem } from '../../types/vehicle.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Cobre a coluna de ações padronizada (menu de 3 pontos) da listagem de

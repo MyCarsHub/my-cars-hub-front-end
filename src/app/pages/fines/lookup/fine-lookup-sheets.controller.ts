@@ -2,6 +2,8 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
+import { AccessService } from '../../../services/access.service';
+import { ACTION_ACCESS } from '../../../services/action-access';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
@@ -36,6 +38,7 @@ export class FineLookupSheetsController {
   private readonly feed = inject(NotificationFeedService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly access = inject(AccessService);
 
   /** `undefined` = lendo; `null` = a leitura falhou. */
   readonly settings = signal<FineLookupSettings | null | undefined>(undefined);
@@ -65,11 +68,17 @@ export class FineLookupSheetsController {
    */
   readonly canEdit = computed(() => this.owner && !(this.newLook() && this.platformPaid()));
 
+  /** Cada busca é paga: na equipe, só quem recebeu essa permissão busca e vê preço, gasto e limite. */
+  private readonly paysLookup = computed(() => this.access.meets(ACTION_ACCESS.fineLookup));
+
   /** "Buscar agora": a mesma regra do botão do carro, com o extra disponível no billing. */
   readonly canLookupNow = computed(() => {
     const u = this.usage();
-    return !!u && u.lookupEnabled && u.manualAvailable;
+    return !!u && u.lookupEnabled && u.manualAvailable && this.paysLookup();
   });
+
+  /** "Ver buscas do mês" é a folha do gasto. */
+  readonly seesSpending = computed(() => !!this.usage() && this.paysLookup());
 
   readonly missingIds = computed(() => missingRenavam(this.settings())?.ids ?? null);
 
@@ -78,8 +87,10 @@ export class FineLookupSheetsController {
     const miss = missingRenavam(this.settings());
     if (!miss || miss.count <= 0) return null;
     const title = miss.count === 1 ? '1 carro sem RENAVAM' : `${miss.count} carros sem RENAVAM`;
-    return { title, ids: miss.ids };
+    // Completar é corrigir o carro; para quem não corrige, fica só a frase.
+    return { title, ids: this.fixesCars() ? miss.ids : [] };
   });
+  readonly fixesCars = computed(() => this.access.canChange('VEHICLES'));
 
   /** "Buscando 4 carros: 2 de 4 prontos · Ver" com a folha de progresso fechada. */
   readonly batchLine = computed(() => {

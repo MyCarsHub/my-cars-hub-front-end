@@ -8,6 +8,8 @@ import { formatBRL } from '../../../types/dashboard.types';
 import type { PeriodStatement } from '../../../types/owner-period.types';
 import { fullDate } from '../../../utils/owners-view';
 import {
+  READER_OPEN,
+  READER_READY,
   heroLook,
   nothingDueLine,
   periodWord,
@@ -40,9 +42,11 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
           Sem aluguel recebido não há repasse a marcar. Os reembolsos e descontos passam para o próximo período com
           aluguel recebido.
         </p>
-        <button type="button" appButton class="mt-3 max-lg:hidden!" data-not-received-dates (click)="changeDates.emit()">
-          <app-icon name="calendar" [size]="20" />Mudar datas
-        </button>
+        @if (!readOnly()) {
+          <button type="button" appButton class="mt-3 max-lg:hidden!" data-not-received-dates (click)="changeDates.emit()">
+            <app-icon name="calendar" [size]="20" />Mudar datas
+          </button>
+        }
       </section>
     } @else {
       <app-payout-hero
@@ -54,7 +58,7 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
       >
         <p class="mt-3 text-base text-pretty whitespace-pre-line" data-statement-hero-line>{{ line() }}</p>
         <div class="mt-4 flex flex-wrap gap-2 max-lg:hidden">
-          @if (state() === 'ready') {
+          @if (state() === 'ready' && !readOnly()) {
             <button type="button" appButton="black" data-statement-hero-mark (click)="mark.emit()">
               <app-icon name="check" [size]="20" />Marcar como repassado
             </button>
@@ -78,8 +82,7 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
       @if (statement().status === 'PAID') {
         <p class="flex items-start gap-2.5 px-2 text-sm text-fg-muted text-pretty" data-statement-closed>
           <app-icon class="mt-0.5 flex-none" name="lock" [size]="16" />
-          Os valores e as datas deste período estão fechados. Para corrigir o dia do Pix, o valor ou o comprovante, use
-          Editar repasse nos 3 pontos.
+          Os valores e as datas deste período estão fechados.{{ readOnly() ? '' : ' Para corrigir o dia do Pix, o valor ou o comprovante, use Editar repasse nos 3 pontos.' }}
         </p>
       }
     }
@@ -88,6 +91,8 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
 export class StatementHero {
   readonly statement = input.required<PeriodStatement>();
   readonly today = input.required<string>();
+  /** Quem só vê repasses: a linha diz o que falta e nenhum botão muda o período. */
+  readonly readOnly = input(false);
   readonly mark = output<void>();
   readonly share = output<void>();
   readonly changeDates = output<void>();
@@ -124,10 +129,13 @@ export class StatementHero {
       case 'paid':
         return `Pix em ${fullDate(s.paidOn)}\nMarcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}`;
       case 'ready':
-        return 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
+        return this.readOnly()
+          ? READER_READY
+          : 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':
         return nothingDueLine(s);
       default: {
+        if (this.readOnly()) return READER_OPEN;
         const word = periodWord(s.period);
         const subject = word.includes('/') ? 'O período' : word[0].toUpperCase() + word.slice(1);
         return (

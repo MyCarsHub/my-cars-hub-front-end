@@ -21,6 +21,7 @@ import { todayIso } from '../../components/vehicles/insurance-form-fields/insura
 import { ApiErrorService } from '../../services/api-error.service';
 import { FleetFinanceService } from '../../services/fleet-finance.service';
 import { IpvaFleetSummary } from '../../types/fleet-finance.types';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { mediaQuerySignal } from '../../utils/viewport';
 import {
@@ -68,6 +69,7 @@ export class IpvaFleet implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   /** Visual novo: a página é o `FleetIpva`; um pedido de hoje ainda a caminho é largado. */
   protected readonly newLook = inject(UiNext).on;
+  protected readonly can = recordRights('EXPENSES');
   private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
   /** `md`: daí para cima é tabela, abaixo é cartão. */
   protected readonly wide = mediaQuerySignal('(min-width: 48rem)');

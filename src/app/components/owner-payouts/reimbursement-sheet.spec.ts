@@ -14,6 +14,9 @@ import {
   ReimbursementSheet,
   ReimbursementVehicleOption,
 } from './reimbursement-sheet';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const SAVED: Reimbursement = {
   id: 'rb1',

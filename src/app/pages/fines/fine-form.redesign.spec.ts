@@ -11,6 +11,9 @@ import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Redesenho das multas (canvas "Multas: redesenho (15/12)", MultRedForm): Veículo e Motorista

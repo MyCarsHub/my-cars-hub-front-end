@@ -21,6 +21,9 @@ import {
   mark,
   month,
 } from './rental-invoices.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const API = '/rental-invoices';
 const LINKED = '7d0c1f52-3a6e-4b8f-9c1d-2e5a60b7c891';

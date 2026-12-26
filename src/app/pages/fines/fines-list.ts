@@ -29,6 +29,7 @@ import { FinesService } from '../../services/fines.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { DriverService } from '../../services/driver.service';
 import { ownedErrors } from '../../services/http-errors.context';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import {
   FilterChipGroup,
@@ -116,6 +117,7 @@ export class FinesList implements OnInit {
     () => !this.vehicleIdPrefilter() && (this.lookup()?.leads() ?? true),
   );
   protected readonly ui = inject(UiNext);
+  protected readonly can = recordRights('FINES');
 
   /**
    * When provided, the list is locked to a single vehicle: the vehicle filter dropdown

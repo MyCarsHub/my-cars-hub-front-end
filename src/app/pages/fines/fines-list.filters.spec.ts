@@ -12,6 +12,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Lista de multas (canvas "Multas: redesenho (15/12)"): os tiles filtram, a situação e o resto

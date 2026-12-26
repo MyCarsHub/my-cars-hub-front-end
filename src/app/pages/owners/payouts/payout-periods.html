@@ -7,13 +7,15 @@
       <div class="rounded-2xl bg-surface px-6 py-10 flex flex-col items-center text-center gap-3 enter-up" data-periods-empty>
         <h2 class="text-lg font-semibold text-fg text-balance">Nenhum proprietário ainda</h2>
         <p class="max-w-md text-sm text-fg-muted text-pretty">
-          Cadastre os donos dos carros que você administra. O repasse de cada um aparece aqui, na semana, quinzena ou mês combinado.
+          {{ can.change() ? 'Cadastre os donos dos carros que você administra. ' : '' }}O repasse de cada um aparece aqui, na semana, quinzena ou mês combinado.
         </p>
+        @if (can.change()) {
         <a
           routerLink="/proprietarios/novo"
           class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
                  inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
         >Novo proprietário</a>
+        }
       </div>
     } @else {
       <div class="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">

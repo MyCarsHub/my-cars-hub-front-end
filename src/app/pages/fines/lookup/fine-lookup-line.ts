@@ -104,6 +104,8 @@ export class FineLookupLine {
   readonly block = input.required<LookupBlock>();
   readonly usage = input<FineLookupUsage | null>(null);
   readonly canLookupNow = input(false);
+  /** Completar o RENAVAM é corrigir o carro; sem isso, a linha só conta quantos faltam. */
+  readonly fixesCars = input(true);
   readonly retry = output<void>();
   readonly lookupNow = output<void>();
   readonly complete = output<readonly string[]>();
@@ -152,6 +154,7 @@ export class FineLookupLine {
   protected readonly missing = computed(() => {
     const block = this.block();
     const miss = block.kind === 'on' ? missingRenavam(block.settings) : null;
-    return miss && miss.count > 0 ? miss : null;
+    if (!miss || miss.count <= 0) return null;
+    return this.fixesCars() ? miss : { ...miss, ids: [] };
   });
 }

@@ -22,6 +22,9 @@ import { FineDetail } from './fine-detail';
 import { FineForm } from './fine-form';
 import { FineResponsibilitySheet, LIVE_CHARGE_MESSAGE } from './responsibility/fine-responsibility-sheet';
 import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const APPEAL: FineAppeal = {
   id: 'ap', fineId: 'a', instance: 'JARI', agency: null, protocolNumber: null, filedDate: '2026-11-20', deadline: null,

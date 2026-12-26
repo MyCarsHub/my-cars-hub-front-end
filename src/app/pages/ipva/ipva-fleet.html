@@ -57,7 +57,7 @@
     <section class="md:bg-surface md:rounded-2xl md:border md:border-edge md:shadow-sm">
       <div class="py-4 md:px-6 md:py-5 flex items-center justify-between gap-2">
         <h2 class="font-semibold text-fg-body">Lista</h2>
-        @if (hasAny()) {
+        @if (hasAny() && can.change()) {
           <button
             type="button"
             data-testid="add-ipva"
@@ -152,6 +152,7 @@
         } @else if (rows().length === 0) {
           <div class="rounded-xl border border-dashed border-edge-strong p-5 text-center space-y-3">
             <p class="text-sm font-semibold text-fg" data-testid="empty">Nenhum IPVA lançado em {{ year() }}.</p>
+            @if (can.change()) {
             <button
               type="button"
               data-testid="empty-add"
@@ -162,6 +163,7 @@
             >
               Adicionar o primeiro IPVA
             </button>
+            }
           </div>
         } @else {
           @for (epoch of epochs(); track epoch.id) {

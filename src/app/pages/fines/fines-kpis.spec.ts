@@ -9,6 +9,9 @@ import { environment } from '../../../environments/environment';
 import { FinesService } from '../../services/fines.service';
 import type { FineSummary } from '../../types/fine.types';
 import { FineTileKey, FinesKpis, fineDriverProgress, fineKpiDetail, fineKpiValue } from './fines-kpis';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [FinesKpis],

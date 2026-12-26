@@ -12,6 +12,9 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerAccessCard } from './owner-access-card';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [OwnerAccessCard],

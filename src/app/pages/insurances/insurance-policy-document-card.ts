@@ -21,6 +21,7 @@ import { DocumentPreviewService } from '../../components/document-preview/docume
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
 import { InsurancesService } from '../../services/insurances.service';
+import { recordRights } from '../../services/record-rights';
 import { InsurancePolicyDocument } from '../../types/insurance.types';
 
 /**
@@ -107,27 +108,33 @@ import { InsurancePolicyDocument } from '../../types/insurance.types';
               >
                 Abrir apólice
               </button>
-              <button
-                type="button"
-                appButton="outline"
-                small
-                class="w-full sm:w-auto"
-                (click)="picker.click()"
-              >
-                Substituir
-              </button>
-              <button
-                type="button"
-                appButton="outline"
-                small
-                class="w-full sm:w-auto text-danger!"
-                [disabled]="deleting()"
-                (click)="askDelete()"
-              >
-                Remover
-              </button>
+              @if (can.change()) {
+                <button
+                  type="button"
+                  appButton="outline"
+                  small
+                  class="w-full sm:w-auto"
+                  (click)="picker.click()"
+                >
+                  Substituir
+                </button>
+              }
+              @if (can.remove()) {
+                <button
+                  type="button"
+                  appButton="outline"
+                  small
+                  class="w-full sm:w-auto text-danger!"
+                  [disabled]="deleting()"
+                  (click)="askDelete()"
+                >
+                  Remover
+                </button>
+              }
             </div>
           </div>
+        } @else if (!can.change()) {
+          <p class="text-sm text-fg-muted" data-no-policy>Nenhuma apólice anexada.</p>
         } @else {
           <div
             class="rounded-xl border-2 border-dashed border-edge-strong p-6 sm:p-8 text-center space-y-3"
@@ -177,6 +184,7 @@ export class InsurancePolicyDocumentCard implements OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly preview = inject(DocumentPreviewService);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('EXPENSES');
 
   readonly insuranceId = input.required<string>();
   /** Documento vindo do `GET /v1/insurances/{id}`. `null` = nada anexado. */

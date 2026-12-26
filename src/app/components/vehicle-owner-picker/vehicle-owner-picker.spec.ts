@@ -12,6 +12,9 @@ import { OwnerDocumentType } from '../../types/vehicle.types';
 import { VehicleOwnerPicker } from './vehicle-owner-picker';
 import { ownerSelect } from './owner-picker.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { STAFF_SETS, everyTestAsOwner, signInStaff } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function owner(id: string, name: string, cpf: string | null, cnpj: string | null = null): Owner {
   return {
@@ -121,6 +124,18 @@ describe.each(LOOKS)('VehicleOwnerPicker ($look)', ({ next }) => {
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(ownerSelect(fixture).labels().join()).toContain('Antônio Ribeiro');
+  });
+
+  it('quem não vê os repasses cadastra um proprietário novo, e a lista nem é pedida', () => {
+    signInStaff({ ...STAFF_SETS['Sem nada'], VEHICLES: 'MANAGE' });
+    setup();
+    const list = vi.spyOn(TestBed.inject(OwnersService), 'list');
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(list).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"], [data-owner-list-retry]')).toBeNull();
+    expect(el.querySelector('[data-owner-new], [data-quick-name]')).not.toBeNull();
   });
 
   it('carro com documento avulso antigo: avisa que continua valendo até escolher alguém', () => {

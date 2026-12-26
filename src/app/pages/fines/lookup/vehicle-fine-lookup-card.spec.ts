@@ -14,6 +14,9 @@ import type {
   FineManualLookupResult,
 } from '../../../types/fine-lookup.types';
 import { lookupRun, lookupUsage, vehicleStatus } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** FEAT-0617 + FEAT-0625 — "Busca deste carro" e o "Buscar agora" (canvas Fase 2, 11 a 13, 15). */
 describe('VehicleFineLookupCard', () => {

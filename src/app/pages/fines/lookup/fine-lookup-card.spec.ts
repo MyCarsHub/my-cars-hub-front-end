@@ -16,6 +16,9 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import type { FineLookupUsage } from '../../../types/fine-lookup.types';
 import { lookupSettings, lookupUsage } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** FEAT-0626 + FEAT-0617 + FEAT-0652 — cartão "Busca de multas" da página Multas (canvas Fase 2). */
 describe('FineLookupCard', () => {

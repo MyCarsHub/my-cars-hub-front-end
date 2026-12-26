@@ -2,7 +2,9 @@
   @if (dock.head() === 'place') {
     <p pageSubtitle class="mt-1 text-base text-fg-muted">{{ subtitle() }}</p>
   }
-  <app-list-create pageActions label="Novo IPVA" (pressed)="adding.set(true)" />
+  @if (can.change()) {
+    <app-list-create pageActions label="Novo IPVA" (pressed)="adding.set(true)" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar

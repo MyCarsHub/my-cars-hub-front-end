@@ -15,6 +15,9 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { IpvaFleetFilters, IpvaFleetRow } from '../../types/fleet-finance.types';
 import { IpvaFleet } from './ipva-fleet';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const row = (over: Partial<IpvaFleetRow>): IpvaFleetRow => ({
   vehicleId: 'v1', vehiclePlate: 'TST1B11', vehicleBrand: 'Hyundai', vehicleModel: 'HB20', year: 2026, totalCents: 210000,

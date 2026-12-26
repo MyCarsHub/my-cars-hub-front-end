@@ -13,6 +13,9 @@ import { NotificationService } from '../../services/notification.service';
 import { lookProviders } from '../../services/ui-next.testing';
 import { Expense } from '../../types/expense.types';
 import { ExpenseDetail } from './expense-detail';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const E: Expense = {
   id: 'e1',

@@ -13,9 +13,12 @@ import { RouterLink } from '@angular/router';
 
 import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { SwitchRow } from '../../components/access-row/switch-row';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
+import { recordRights } from '../../services/record-rights';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { UiNext } from '../../services/ui-next.service';
 import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.types';
 
@@ -33,14 +36,20 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
     @if (next()) {
       @if (state(); as s) {
         <div data-owner-statement-email>
-          <app-switch-row
-            label="Prestação de contas por e-mail"
-            [hint]="detail()"
-            [checked]="!s.optedOut"
-            [disabled]="saving()"
-            (checkedChange)="toggle()"
-          />
-          @if (!s.hasEmail) {
+          @if (can.change()) {
+            <app-switch-row
+              label="Prestação de contas por e-mail"
+              [hint]="detail()"
+              [checked]="!s.optedOut"
+              [disabled]="saving()"
+              (checkedChange)="toggle()"
+            />
+          } @else {
+            <p class="text-base text-fg" data-owner-statement-email-read>
+              Prestação de contas por e-mail<span class="block text-sm text-fg-subtle text-pretty">{{ detail() }}</span>
+            </p>
+          }
+          @if (!s.hasEmail && can.change()) {
             <p class="text-sm text-fg-muted text-pretty" data-owner-statement-email-no-email>
               Sem e-mail no cadastro, a prestação de contas não tem para onde ir.
               <a class="inline-flex min-h-11 items-center font-semibold text-fg underline" [routerLink]="['/proprietarios', ownerId(), 'editar']">Cadastrar e-mail</a>
@@ -49,7 +58,10 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
           @if (!s.companyEnabled) {
             <p class="text-sm text-fg-muted text-pretty" data-owner-statement-email-company-off>
               O envio automático está desligado nas
-              <a class="inline-flex min-h-11 items-center font-semibold text-fg underline" routerLink="/configuracoes">Configurações da empresa</a>. Dá para enviar cada período pelo extrato.
+              @if (opensSettings()) {
+                <a class="inline-flex min-h-11 items-center font-semibold text-fg underline" routerLink="/configuracoes">Configurações da empresa</a>.
+              } @else { Configurações da empresa. }
+              @if (can.change()) { Dá para enviar cada período pelo extrato. }
             </p>
           }
         </div>
@@ -61,6 +73,7 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
             <b id="owner-statement-email-label">Receber por e-mail</b>
             <small id="owner-statement-email-detail">{{ detail() }}</small>
           </span>
+          @if (can.change()) {
           <button
             type="button"
             role="switch"
@@ -89,9 +102,10 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
               ></span>
             </span>
           </button>
+          }
         </div>
         <div class="flex flex-col px-4 pb-3">
-          @if (!s.hasEmail) {
+          @if (!s.hasEmail && can.change()) {
             <p class="text-[13px] text-fg-subtle text-pretty" data-owner-statement-email-no-email>
               Sem e-mail no cadastro, a prestação de contas não tem para onde ir.
               <a
@@ -108,12 +122,15 @@ import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.type
               data-owner-statement-email-company-off
             >
               O envio automático está desligado nas
+              @if (opensSettings()) {
               <a
                 routerLink="/configuracoes"
                 class="inline-flex min-h-11 items-center font-semibold text-primary-700 dark:text-primary-300
                      underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
                 >Configurações da empresa</a
-              >. Dá para enviar cada período pelo extrato.
+              >.
+              } @else { Configurações da empresa. }
+              @if (can.change()) { Dá para enviar cada período pelo extrato. }
             </p>
           }
         </div>
@@ -132,7 +149,11 @@ export class OwnerStatementEmailCard implements OnInit {
 
   /** `null` enquanto não leu (ou se a leitura falhou): o cartão não aparece. */
   protected readonly state = signal<OwnerStatementEmailOwner | null>(null);
+  readonly shown = computed(() => this.state() !== null);
   protected readonly saving = signal(false);
+  protected readonly can = recordRights('PAYOUTS');
+  private readonly access = inject(AccessService);
+  protected readonly opensSettings = computed(() => this.access.admits(ROUTE_ACCESS.settings));
 
   protected readonly detail = computed(() => {
     const s = this.state();

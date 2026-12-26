@@ -50,12 +50,12 @@ import {
   firstName,
   isSeparate,
   leftLine,
-  missingNotice,
   noteMoment,
   noteTitle,
   originalNotesWarning,
   separateKind,
 } from '../../utils/rental-invoices-view';
+import { invoiceFixes } from './invoice-fixes';
 import { InvoiceGreenCard } from './invoice-green-card';
 import { InvoiceMarkForm, type MarkValue } from './invoice-mark-form';
 import { InvoiceSkipForm, type SkipValue } from './invoice-skip-form';
@@ -105,6 +105,7 @@ export class InvoiceNote {
   private readonly writes = inject(InvoiceWrites);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly missingNotice = invoiceFixes();
 
   readonly target = input.required<RentalInvoiceRef>();
   /** Muda a cada vez que a pessoa abre uma nota, mesmo que seja a mesma: tudo recomeça. */
@@ -165,7 +166,7 @@ export class InvoiceNote {
     const item = this.current();
     const data = this.data();
     if (!item || !data || item.mark) return null;
-    return missingNotice(item, data.missing);
+    return this.missingNotice(item, data.missing);
   });
   protected readonly stateText = computed(() => {
     const item = this.current();
