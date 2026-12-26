@@ -8,7 +8,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
   viewChild,
@@ -70,7 +69,7 @@ const ENTERS: Readonly<Record<Exclude<ListedInviteRole, 'STAFF'>, string>> = {
   template: `
     <app-bottom-sheet
       [title]="title()"
-      [subtitle]="step() === 'person' ? 'A pessoa confere ao aceitar. * obrigatório' : null"
+      [subtitle]="step() === 'person' ? 'A pessoa confere ao aceitar. * obrigatório' : null"
       [size]="wide() ? (step() === 'access' ? 'panel' : 'wide') : 'md'"
       [busy]="sending()"
       (closed)="closed.emit()"
@@ -208,7 +207,7 @@ export class TeamInvite implements OnInit {
   protected readonly wide = computed(() => !this.isMobile() && this.next());
 
   /** Rebuilt only when the starting point changes: Back and forth keeps what was marked. */
-  protected readonly draft = linkedSignal(() => {
+  protected readonly draft = computed(() => {
     const options = this.catalog.options();
     if (!options) return null;
     const from = options.startingPoints.find((point) => point.name === this.start());

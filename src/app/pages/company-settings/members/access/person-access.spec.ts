@@ -41,6 +41,9 @@ describe('accessRights', () => {
     ['STAFF', 'STAFF', false, false, false],
     [null, 'STAFF', false, false, false],
     ['OWNER', 'OWNER', true, false, false],
+    // The role in the session is older than the list: the own row still offers nothing.
+    ['OWNER', 'STAFF', true, false, false],
+    ['OWNER', 'MANAGER', true, false, false],
     ['OWNER', 'DRIVER', false, false, false],
     ['OWNER', 'VEHICLE_OWNER', false, false, false],
   ])('%s over %s (self: %s): edits %s, swaps %s', (caller, role, isSelf, edit, swap) => {
