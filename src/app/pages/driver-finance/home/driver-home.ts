@@ -188,7 +188,7 @@ export class DriverHome {
     const from = history?.visibleFrom;
     return from && this.view().calendarMonth < from ? history : null;
   });
-  protected readonly describeDay =(date: string, day: number): string => {
+  protected readonly describeDay = (date: string, day: number): string => {
     const own = this.view().calendar?.days.find((d) => d.date === date);
     const out = (own?.outflowCents ?? 0) + (own?.dueCents ?? 0);
     return (

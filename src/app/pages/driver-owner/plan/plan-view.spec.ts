@@ -15,7 +15,11 @@ const trial = (over: object) => ({
 describe('what the plan page says in each state', () => {
   it('free with the trial open: starts with no card, and promises no charge', () => {
     const view = planView(driverPlan(), TODAY);
-    expect(view.main).toEqual({ act: 'trial', label: 'Testar 7 dias grátis' });
+    expect(view.main).toEqual({
+      act: 'trial',
+      label: 'Testar 7 dias grátis',
+      short: 'Testar grátis',
+    });
     expect(view.other?.act).toBe('subscribe');
     expect(view.text).toContain('sem cartão');
   });

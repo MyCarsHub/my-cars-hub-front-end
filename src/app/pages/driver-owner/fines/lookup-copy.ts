@@ -33,25 +33,31 @@ export const LOOKUP_BUSY: ReadonlySet<string> = new Set([
 export const isLookupOpen = (lookup: DriverLookup): boolean =>
   lookup.result === 'RUNNING' || lookup.result === 'WAITING';
 
+/** Only the server's word counts: a row left without an end is not one running. */
+export const isLookupRunning = (status: DriverLookupStatus): boolean =>
+  LOOKUP_BUSY.has(status.blockedReason ?? '');
+
 /**
- * Is one running? Another reason may come before it in `blockedReason`, so the last lookup counts
- * too. When the server would take a new one, or only refuses by a limit, it gave up on the last.
+ * The last one has no end, and the server gives a reason that comes before "one is running" (no plan,
+ * provider down): it may be running still. By a limit, or if it would take another, it is over.
  */
-export function isLookupRunning(status: DriverLookupStatus): boolean {
-  const reason = status.blockedReason ?? '';
-  if (LOOKUP_BUSY.has(reason)) return true;
-  const open = status.last !== null && isLookupOpen(status.last);
-  return open && !status.canLookupNow && !reason.startsWith('FINES_MANUAL_');
+export function mayStillRun(status: DriverLookupStatus): boolean {
+  if (!status.last || !isLookupOpen(status.last) || status.canLookupNow) return false;
+  return !status.blockedReason?.startsWith('FINES_MANUAL_');
 }
 
-/** "Última busca em 21/12: 2 multas encontradas. R$ 5,36, na próxima fatura do plano." */
+/**
+ * "Última busca em 21/12: 2 multas encontradas. Custou R$ 5,36." Never on which invoice: the plan
+ * closes one each month, and this may be of a closed one.
+ */
 export function lastLookupLine(status: DriverLookupStatus): string | null {
   const { last } = status;
   if (!last) return null;
   const when = `Última busca em ${ddmm(last.date)}`;
   if (isLookupOpen(last)) return `${when}: não terminou.`;
   const { title, price } = lookupResult(last);
-  return `${when}: ${title.charAt(0).toLowerCase()}${title.slice(1)}. ${price ?? ''}`.trim();
+  const cost = last.priceCents > 0 ? `Custou ${brl(last.priceCents)}.` : (price ?? '');
+  return `${when}: ${title.charAt(0).toLowerCase()}${title.slice(1)}. ${cost}`.trim();
 }
 
 export function lookupBlock(reason: string, status: DriverLookupStatus | null): LookupBlock {
@@ -121,14 +127,18 @@ export interface LookupResultText {
   readonly warning: string | null;
 }
 
-export function lookupResult(lookup: DriverLookup): LookupResultText {
-  const price = isLookupOpen(lookup)
-    ? null
-    : lookup.priceCents > 0
-      ? `${brl(lookup.priceCents)}, na próxima fatura do plano.`
-      : lookup.free && lookup.result !== 'FAILED'
-        ? 'Foi a grátis do mês.'
-        : 'Esta busca não foi cobrada.';
+/** What this lookup cost. Asked again in a short time (`replayed`), the server gives the same one back. */
+function priceText(lookup: DriverLookup, replayed: boolean): string | null {
+  if (isLookupOpen(lookup)) return null;
+  if (replayed) return 'Nada novo foi cobrado.';
+  if (lookup.priceCents > 0) return `${brl(lookup.priceCents)}, na próxima fatura do plano.`;
+  return lookup.free && lookup.result !== 'FAILED'
+    ? 'Foi a grátis do mês.'
+    : 'Esta busca não foi cobrada.';
+}
+
+export function lookupResult(lookup: DriverLookup, replayed = false): LookupResultText {
+  const price = priceText(lookup, replayed);
   const unlisted = lookup.unlistedFines.length;
   const warning =
     [

@@ -113,9 +113,7 @@ export class PlanPage {
   protected readonly barLabel = computed(() => {
     const main = this.view().main;
     if (!main || this.desk.confirming()) return null;
-    if (main.act === 'trial') return 'Testar grátis';
-    // The long label would cut the price beside it.
-    return this.desk.plan()?.checkoutPending ? 'Continuar' : main.label;
+    return main.short ?? main.label;
   });
   protected readonly card = computed(() => {
     const plan = this.desk.plan();

@@ -12,6 +12,7 @@ import {
   isLookupOpen,
   isLookupRunning,
   lookupBlock,
+  mayStillRun,
 } from './lookup-copy';
 
 /** The confirmation takes the place of "Continuar": a second tap in this time is not a yes. */
@@ -22,6 +23,8 @@ const SLOW_AFTER_MS = 5 * 60_000;
 const SLOW_CHECK_MS = 60_000;
 /** A lost request may still be on its way: only after this a read with nothing new is an answer. */
 export const SETTLED_MS = 60_000;
+/** A lookup without an end after this is dead: it is when the server gives up on it too. */
+export const GIVE_UP_MS = 20 * 60_000;
 
 /**
  * `waiting`: the server says that one is running, and the page asks for its end.
@@ -47,6 +50,12 @@ export class LookupDesk {
   /** The yes to the price counts from now on. */
   readonly armed = signal(false);
   readonly result = signal<DriverLookup | null>(null);
+  /** The lookup that the server gave back instead of doing another: it charged nothing new. */
+  private readonly repeated = signal<string | null>(null);
+  readonly replayed = computed(() => {
+    const result = this.result();
+    return result !== null && result.id === this.repeated();
+  });
   readonly note = signal<string | null>(null);
   /** Each finished lookup, for the list to read again. */
   readonly finished = signal(0);
@@ -144,7 +153,8 @@ export class LookupDesk {
       .lookup(price)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ lookup }) => {
+        next: ({ lookup, replayed }) => {
+          this.repeated.set(replayed ? lookup.id : null);
           if (isLookupOpen(lookup)) this.follow();
           else this.finish(lookup);
           this.read();
@@ -190,22 +200,21 @@ export class LookupDesk {
   private settle(status: DriverLookupStatus): void {
     const phase = this.phase();
     if (phase === 'running') return;
-    if (isLookupRunning(status)) {
+    const { last } = status;
+    const isNew = last !== null && last.id !== this.before;
+    const mine = phase === 'waiting' || (phase === 'lost' && isNew);
+    // One that he saw start is followed even behind another reason; one found like that is not.
+    const unsure = mine && mayStillRun(status) && Date.now() - this.checkingSince < GIVE_UP_MS;
+    if (isLookupRunning(status) || unsure) {
       this.follow();
       this.checkLater();
-      return;
-    }
-    const { last } = status;
-    if (phase === 'waiting') {
-      // The server gave up on it: it never answered, and another one can be asked.
-      if (!last || isLookupOpen(last)) this.release('A busca de antes não terminou.');
+    } else if (mine) {
+      // Without an end by now, it never answered.
+      if (!last || isLookupOpen(last)) this.release('A busca de antes não terminou.', status);
       else this.finish(last);
     } else if (phase === 'lost') {
-      if (last && last.id !== this.before) {
-        if (isLookupOpen(last)) this.release('A busca de antes não terminou.');
-        else this.finish(last);
-      } else if (Date.now() - this.sentAt >= SETTLED_MS) {
-        this.release('A busca de antes não começou.');
+      if (Date.now() - this.sentAt >= SETTLED_MS) {
+        this.release('A busca de antes não começou.', status);
       } else {
         this.checkLater();
       }
@@ -217,10 +226,10 @@ export class LookupDesk {
     this.phase.set('waiting');
   }
 
-  private release(note: string): void {
+  private release(note: string, { canLookupNow }: DriverLookupStatus): void {
     clearTimeout(this.check);
     this.phase.set('idle');
-    this.note.set(`${note} Você pode buscar agora.`);
+    this.note.set(canLookupNow ? `${note} Você pode buscar agora.` : note);
   }
 
   private checkLater(): void {

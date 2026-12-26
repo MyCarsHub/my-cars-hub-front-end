@@ -54,6 +54,9 @@ import { LookupDesk } from './lookup-desk';
           @case ('done') {
             @if (result(); as r) {
               <div role="status" class="grid gap-2">
+                @if (desk.replayed()) {
+                  <p class="m-0" data-lookup-replayed>Esta é a sua busca de antes, feita há pouco.</p>
+                }
                 <p class="m-0 text-2xl tracking-tight">{{ r.title }}</p>
                 <p class="m-0 text-fg-muted">{{ r.text }}</p>
                 @if (r.price; as price) {
@@ -166,7 +169,7 @@ export class LookupSheet {
   });
   protected readonly result = computed(() => {
     const lookup = this.desk.result();
-    return lookup && lookupResult(lookup);
+    return lookup && lookupResult(lookup, this.desk.replayed());
   });
   protected readonly freeAgain = computed(() => {
     const day = this.desk.status()?.freeAgainOn;

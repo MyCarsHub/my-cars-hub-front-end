@@ -10,7 +10,7 @@ import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type { DriverFine, DriverLookup, DriverLookupStatus } from '../../../types/driver-fine.types';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { lookup, lookupStatus } from '../plan/plan.testing';
-import { CHECK_EVERY_MS, CONFIRM_AFTER_MS, SETTLED_MS } from './lookup-desk';
+import { CHECK_EVERY_MS, CONFIRM_AFTER_MS, GIVE_UP_MS, SETTLED_MS } from './lookup-desk';
 import { OwnFinesPage } from './own-fines-page';
 import { PAID_FINE, driverFine } from './own-fines.testing';
 
@@ -277,7 +277,7 @@ describe('fines of his own car', () => {
     open([driverFine()], status);
     openLookup(status);
     expect(q('[data-lookup-last]')!.textContent).toMatch(
-      /Última busca em 21\/12: 2 multas encontradas\. R\$\s5,36/,
+      /Última busca em 21\/12: 2 multas encontradas\. Custou R\$\s5,36\./,
     );
   });
 
@@ -303,6 +303,118 @@ describe('fines of his own car', () => {
     expect(q('[data-lookup-lost]')).toBeNull();
     expect(text()).toContain('A busca de antes não começou.');
     expect(q('[data-lookup-go]')).not.toBeNull();
+  });
+
+  it('his first lookup ever, lost: with none at the server it is too early to say anything', () => {
+    open([driverFine()]);
+    openLookup(lookupStatus());
+    press('[data-lookup-go]');
+    loseTheAnswer();
+    flushStatus(lookupStatus());
+    expect(q('[data-lookup-lost]')).not.toBeNull();
+    expect(q('[data-lookup-go]')).toBeNull();
+  });
+
+  it('the same lookup again (`replayed`): says that it is the one of before, and charged nothing new', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    yes();
+    const same = lookup({ id: 'old', finesFound: 2 });
+    http.expectOne({ method: 'POST', url: LOOKUP }).flush({ lookup: same, replayed: true });
+    flushStatus({ ...PAID_NEXT, last: same });
+    flushList([driverFine()]);
+    expect(q('[data-lookup-replayed]')!.textContent).toContain('Esta é a sua busca de antes');
+    expect(text()).toContain('2 multas encontradas');
+    expect(q('[data-lookup-cost]')!.textContent).toContain('Nada novo foi cobrado.');
+    expect(q('[data-lookup-cost]')!.textContent).not.toContain('R$');
+  });
+
+  it('`replayed` and still waiting: its end does not look like a new charge either', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    yes();
+    http.expectOne({ method: 'POST', url: LOOKUP }).flush({
+      lookup: lookup({ id: 'new', result: 'WAITING', priceCents: 0 }),
+      replayed: true,
+    });
+    flushStatus(busyWith({ result: 'WAITING' }, 'FINES_LOOKUP_PENDING'));
+    wait(CHECK_EVERY_MS);
+    flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new' }) });
+    flushList([driverFine()]);
+    expect(q('[data-lookup-cost]')!.textContent).toContain('Nada novo foi cobrado.');
+    // The next one is another lookup: its price shows again.
+    press('[data-lookup-another]');
+    press('[data-lookup-go]');
+    yes();
+    http
+      .expectOne({ method: 'POST', url: LOOKUP })
+      .flush({ lookup: lookup({ id: 'newer' }), replayed: false });
+    flushStatus({ ...PAID_NEXT, last: lookup({ id: 'newer' }) });
+    flushList([driverFine()]);
+    expect(q('[data-lookup-replayed]')).toBeNull();
+    expect(q('[data-lookup-cost]')!.textContent).toMatch(/R\$\s5,36, na próxima fatura/);
+  });
+
+  it.each([
+    ['not started', undefined, 'A busca de antes não começou.'],
+    ['not finished', 'RUNNING', 'A busca de antes não terminou.'],
+  ] as const)(
+    'one %s: "Você pode buscar agora" only when the server would take another',
+    (_, result, sentence) => {
+      for (const canLookupNow of [true, false]) {
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        open([driverFine()], PAID_NEXT);
+        openLookup(PAID_NEXT);
+        press('[data-lookup-go]');
+        yes();
+        loseTheAnswer();
+        flushStatus(PAID_NEXT);
+        wait(SETTLED_MS);
+        const last = result ? lookup({ id: 'new', result }) : PAID_NEXT.last;
+        const blockedReason = canLookupNow ? null : 'FINES_MANUAL_VEHICLE_LIMIT';
+        flushStatus({ ...PAID_NEXT, last, canLookupNow, blockedReason });
+        expect(text()).toContain(sentence);
+        expect(text().includes('Você pode buscar agora.')).toBe(canLookupNow);
+        expect(q('[data-lookup-block]') === null).toBe(canLookupNow);
+        fixture.destroy();
+      }
+    },
+  );
+
+  it('a past lookup says what it cost, not on which invoice: that one may be closed', () => {
+    const status = { ...PAID_NEXT, last: lookup({ date: '2026-10-02' }) };
+    open([driverFine()], status);
+    openLookup(status);
+    expect(q('[data-lookup-last]')!.textContent).toMatch(/Última busca em 02\/10: .*Custou R\$\s5,36\./);
+    expect(q('[data-lookup-last]')!.textContent).not.toContain('fatura');
+  });
+
+  it.each([
+    ['DRIVER_PLAN_REQUIRED', 'A busca vem com o plano'],
+    ['FINES_LOOKUP_UNAVAILABLE', 'A busca está fora do ar'],
+  ])('a row left RUNNING does not hide %s', (blockedReason, title) => {
+    const status = busyWith({ result: 'RUNNING' }, blockedReason);
+    open([driverFine()], status);
+    expect(q('[data-lookup-line]')!.textContent).not.toContain('Busca em andamento');
+    openLookup(status);
+    expect(q('[data-lookup-block]')!.textContent).toContain(title);
+  });
+
+  it('one that he saw running is still followed when another reason comes first, but not for ever', () => {
+    open([driverFine()], busyWith({ result: 'RUNNING' }));
+    openLookup(busyWith({ result: 'RUNNING' }));
+    const masked = busyWith({ result: 'RUNNING' }, 'FINES_LOOKUP_UNAVAILABLE');
+    wait(CHECK_EVERY_MS);
+    flushStatus(masked);
+    expect(text()).toContain('Uma busca está em andamento');
+    vi.setSystemTime(Date.now() + GIVE_UP_MS);
+    press('[data-lookup-check]');
+    flushStatus(masked);
+    expect(q('[data-lookup-block]')!.textContent).toContain('A busca está fora do ar');
+    expect(text()).toContain('A busca de antes não terminou.');
   });
 
   it('one the server gave up on does not lock the page', () => {

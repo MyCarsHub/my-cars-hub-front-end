@@ -7,7 +7,13 @@ export type PlanAct = 'trial' | 'subscribe' | 'reactivate' | 'pay' | 'card';
 export interface PlanButton {
   readonly act: PlanAct;
   readonly label: string;
+  /** For the bar at the foot of the phone, where a long label would cut the price beside it. */
+  readonly short?: string;
 }
+
+/** The payment page is still open at the server: he goes on with it, in the trial or not. */
+const GO_ON: PlanButton = { act: 'subscribe', label: 'Continuar pagamento', short: 'Continuar' };
+const PENDING = 'O pagamento que você abriu ainda não foi confirmado. Se já pagou, não pague de novo.';
 
 export interface PlanView {
   readonly chip: string | null;
@@ -100,8 +106,9 @@ export function planView(plan: DriverPlan, today: string): PlanView {
       text:
         (last ? `Seu teste vai até ${ddmmyyyy(last)}. ` : 'Seu teste está valendo. ') +
         'Depois você volta para o grátis, sem cobrança.' +
-        (sale === 'OPEN' ? ' Se assinar agora, a cobrança é feita na hora e o teste acaba.' : ''),
-      main: sale === 'OPEN' ? subscribe : null,
+        (sale === 'OPEN' ? ' Se assinar agora, a cobrança é feita na hora e o teste acaba.' : '') +
+        (plan.checkoutPending ? ` ${PENDING}` : ''),
+      main: sale !== 'OPEN' ? null : plan.checkoutPending ? GO_ON : subscribe,
       bar:
         left === null
           ? 'Teste grátis'
@@ -117,8 +124,8 @@ export function planView(plan: DriverPlan, today: string): PlanView {
   if (plan.checkoutPending) {
     return {
       ...base,
-      text: 'O pagamento que você abriu ainda não foi confirmado. Se já pagou, não pague de novo.',
-      main: { act: 'subscribe', label: 'Continuar pagamento' },
+      text: PENDING,
+      main: GO_ON,
       bar: 'Pagamento não terminado',
     };
   }
@@ -128,7 +135,7 @@ export function planView(plan: DriverPlan, today: string): PlanView {
     return {
       ...base,
       text: `${trial.days} dias grátis, sem cartão. Depois você decide se assina.`,
-      main: { act: 'trial', label: `Testar ${trial.days} dias grátis` },
+      main: { act: 'trial', label: `Testar ${trial.days} dias grátis`, short: 'Testar grátis' },
       other: { act: 'subscribe', label: 'Assinar agora' },
       bar: `Depois de ${trial.days} dias grátis`,
       trial: true,

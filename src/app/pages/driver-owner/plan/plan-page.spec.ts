@@ -137,6 +137,26 @@ describe('plan of the driver', () => {
     expect(q('[data-plan-main]')!.textContent).toContain('Continuar pagamento');
   });
 
+  it('in the trial with a payment left open, the card and the bar both go on with it', () => {
+    open(
+      driverPlan({
+        status: 'TRIAL',
+        checkoutPending: true,
+        trial: { state: 'RUNNING', days: 7, endsAt: '2026-12-28T15:00:00', cardRequired: false },
+      }),
+    );
+    expect(q('[data-plan-main]')!.textContent).toContain('Continuar pagamento');
+    expect(q('app-sticky-action-bar [data-action]')!.textContent).toContain('Continuar');
+    expect(text()).toContain('Se já pagou, não pague de novo');
+    expect(text()).toContain('a cobrança é feita na hora');
+  });
+
+  it('a refused payment keeps its own button in the bar, even with a payment left open', () => {
+    open({ ...FAILED_PLAN, checkoutPending: true });
+    expect(q('[data-plan-main]')!.textContent).toContain('Pagar agora');
+    expect(q('app-sticky-action-bar [data-action]')!.textContent).toContain('Pagar agora');
+  });
+
   it('places taken in the last second: the refusal of the server, and the button goes', () => {
     open(driverPlan({ trial: undefined }));
     press('[data-plan-main]');
