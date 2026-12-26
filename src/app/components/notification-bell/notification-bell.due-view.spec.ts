@@ -10,7 +10,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { of } from 'rxjs';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationBell } from './notification-bell';
 import { BellPanel } from './bell-panel';
@@ -23,9 +23,6 @@ import { AlertSettingsService } from '../../services/alert-settings.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { routes } from '../../app.routes';
 import { isRoleGuard } from '../../services/role.guard';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 /** JWT com o claim `role`, como o backend emite (o sino lê o papel do token). */
 function signInAs(role: string): void {

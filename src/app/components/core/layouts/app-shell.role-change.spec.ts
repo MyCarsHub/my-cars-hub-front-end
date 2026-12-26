@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../environments/environment';
 import { BillingAccessService } from '../../../services/billing-access.service';
@@ -15,9 +15,6 @@ import { PermissionSet, STAFF_SETS, jwt } from '../../../services/staff-access.t
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { AppShell } from './app-shell';
 import { LayoutStore } from './layout.store';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 /**
  * The owner changes the role with the tab open. The server already answers by the new role and

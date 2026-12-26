@@ -2,13 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { BlockView } from './ai/contract-ai.types';
 import { ContractEsteira } from './contract-esteira';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 const mocks = vi.hoisted(() => ({ renderAsync: vi.fn() }));
 vi.mock('docx-preview', () => ({ renderAsync: mocks.renderAsync }));

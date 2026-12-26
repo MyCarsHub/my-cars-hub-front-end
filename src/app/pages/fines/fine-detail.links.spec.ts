@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FineDetail } from './fine-detail';
 import { FinesService } from '../../services/fines.service';
@@ -12,9 +12,6 @@ import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import type { Fine } from '../../types/fine.types';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 everyTestAsOwner();
 

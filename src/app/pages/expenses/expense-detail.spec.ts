@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
@@ -14,9 +14,6 @@ import { lookProviders } from '../../services/ui-next.testing';
 import { Expense } from '../../types/expense.types';
 import { ExpenseDetail } from './expense-detail';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 everyTestAsOwner();
 

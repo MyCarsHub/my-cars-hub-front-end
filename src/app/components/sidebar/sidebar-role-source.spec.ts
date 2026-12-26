@@ -9,14 +9,11 @@ import {
   Routes,
   provideRouter,
 } from '@angular/router';
-import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { Sidebar } from './sidebar';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
 import { routes as APP_ROUTES } from '../../app.routes';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 /**
  * FIX-0456 — o menu e o `roleGuard` precisam decidir pelo MESMO papel.

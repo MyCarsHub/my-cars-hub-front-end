@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationCancel, Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../services/auth.interceptor';
@@ -14,9 +14,6 @@ import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-to
 import { LoginService } from '../../services/loginService';
 import { environment } from '../../../environments/environment';
 import { PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 const API = environment.apiUrl;
 

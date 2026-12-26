@@ -10,14 +10,11 @@ import {
   UrlTree,
   provideRouter,
 } from '@angular/router';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { routes } from './app.routes';
 import { NotificationService } from './services/notification.service';
 import { SessionService } from './services/session.service';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 /**
  * A area do MOTORISTA na arvore de rotas: o painel dele (`/meu-painel`), o redirect

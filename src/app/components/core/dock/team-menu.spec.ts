@@ -4,15 +4,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionSet, STAFF_SETS, signInStaff } from '../../../services/staff-access.testing';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { LayoutStore } from '../layouts/layout.store';
 import { ShellDock } from './shell-dock';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubPage {}
@@ -38,6 +35,10 @@ describe('phone menu of the team', () => {
       names('[data-menu-pill]', title.nextElementSibling as Element),
     ]);
 
+  // Already loaded, the sheet opens at once, with the machine busy or not.
+  beforeAll(async () => {
+    await import('./menu-sheet');
+  });
   beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     fixture?.destroy();

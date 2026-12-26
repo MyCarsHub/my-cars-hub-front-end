@@ -8,7 +8,7 @@ import {
   UrlTree,
   provideRouter,
 } from '@angular/router';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { routes } from './app.routes';
 import { NotificationService } from './services/notification.service';
@@ -17,9 +17,6 @@ import { isRoleGuard } from './services/role.guard';
 import { notVehicleOwnerGuard, ownerAreaGuard } from './services/vehicle-owner.guard';
 import { homeRouteForRole } from './utils/home-route';
 import { companyRoleLabel } from './utils/role-labels';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 /**
  * A área do PROPRIETÁRIO DE VEÍCULO na árvore de rotas. Os guards são EXECUTADOS com um JWT na

@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
@@ -23,9 +23,6 @@ import { LayoutStore } from '../layouts/layout.store';
 import { dueLine } from './menu-lines';
 import { currentPage, placeMenu } from './menu-plan';
 import { ShellDock } from './shell-dock';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubPage {}
@@ -68,6 +65,10 @@ describe('Folha do Menu', () => {
   const names = (selector: string, root: ParentNode = el()) =>
     [...root.querySelectorAll(`${selector} [data-menu-name]`)].map((n) => n.textContent?.trim());
 
+  // Already loaded, the sheet opens at once, with the machine busy or not.
+  beforeAll(async () => {
+    await import('./menu-sheet');
+  });
   beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     fixture?.destroy();

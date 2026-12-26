@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Sidebar } from './sidebar';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
@@ -12,9 +12,6 @@ import { ChecklistSheetStore } from '../achievements/checklist-sheet.store';
 import { BOTTOM_SHEET_LEAVE_MS } from '../core/bottom-sheet/bottom-sheet';
 import { environment } from '../../../environments/environment';
 import type { CompanyAchievements } from '../../types/achievements.types';
-
-// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
-afterAll(() => vi.dynamicImportSettled());
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
 
