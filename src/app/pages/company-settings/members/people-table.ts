@@ -254,8 +254,9 @@ export class PeopleTable {
 
   protected readonly isTeam = isTeam;
   protected readonly rightsOf = accessRights;
+  /** `gap-2!`: the menu widens the lines with an `app-icon`, and these would leave the column. */
   protected readonly item =
-    'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-body hover:bg-surface-muted min-h-[44px] text-left ' +
+    'w-full flex items-center gap-2! px-3 py-3 text-sm text-fg-body hover:bg-surface-muted min-h-[44px] text-left ' +
     'focus:outline-none focus-visible:bg-surface-muted';
   protected readonly chip = CHIP;
   protected readonly tone = CHIP_TONE;
