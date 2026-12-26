@@ -182,6 +182,19 @@ describe('fines of his own car', () => {
     http.expectOne({ method: 'POST', url: LOOKUP });
   });
 
+  it('two quick taps on "Confirmar" buy one lookup, not two', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    wait(CONFIRM_AFTER_MS);
+    // Both land before the screen changes, on the same button.
+    const button = q('[data-lookup-yes]')!;
+    button.click();
+    button.click();
+    fixture.detectChanges();
+    expect(http.match({ method: 'POST', url: LOOKUP })).toHaveLength(1);
+  });
+
   it.each(['RUNNING', 'WAITING'] as const)(
     'after a lost answer, a lookup still %s is not finished: goes on checking until it is',
     (result) => {
