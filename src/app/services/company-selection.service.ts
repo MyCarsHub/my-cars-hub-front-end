@@ -9,6 +9,7 @@ import { MeResponse } from '../types/me-response.type';
 import { UserCompanies } from '../types/user-companies';
 import { markFeaturesChanged } from './features-session';
 import { whileSameSession } from './same-session';
+import { writeStaffAccess } from './staff-access-session';
 
 export interface SelectCompanyResponse {
   token?: string;
@@ -131,6 +132,7 @@ export class CompanySelectionService {
           JSON.stringify(Array.isArray(me?.features) ? me.features : []),
         );
         markFeaturesChanged();
+        writeStaffAccess(this.session, me?.access);
       }),
       // `Array.isArray` e nao um `?? []` solto: uma resposta com `companies`
       // em outra forma (uma string, por exemplo) passaria pelo `.length` abaixo

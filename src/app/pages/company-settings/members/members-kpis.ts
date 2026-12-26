@@ -35,7 +35,7 @@ import { KpiCard } from '../../../components/kpi-card/kpi-card';
         label="Gestão"
         [loading]="loading()"
         [value]="management()"
-        detail="dono e gerenciadores"
+        [detail]="team() ? 'dono, gerenciadores e equipe' : 'dono e gerenciadores'"
       ></div>
       <div
         app-kpi-card
@@ -62,6 +62,8 @@ export class MembersKpis {
   readonly loading = input(false);
   readonly total = input.required<number>();
   readonly management = input.required<number>();
+  /** The people of the team are in `management` too. */
+  readonly team = input(false);
   readonly drivers = input.required<number>();
   /** `null` while the invites have not loaded. */
   readonly pending = input<number | null>(null);

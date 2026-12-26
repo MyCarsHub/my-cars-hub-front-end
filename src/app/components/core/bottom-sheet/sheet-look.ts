@@ -1,4 +1,4 @@
-export type SheetSize = 'sm' | 'md' | 'lg' | 'wide' | 'xl';
+export type SheetSize = 'sm' | 'md' | 'lg' | 'wide' | 'panel' | 'xl';
 
 /**
  * A forma no visual novo, como nas pranchas "Luxo":
@@ -48,6 +48,7 @@ export const SHEET_TODAY: SheetLook = {
     md: 'lg:max-w-md',
     lg: 'lg:max-w-2xl',
     wide: 'lg:max-w-[820px]',
+    panel: 'lg:max-w-[1010px]',
     xl: 'lg:max-w-[1220px]',
   },
   bareBody: 'overflow-y-auto overscroll-contain grow',
@@ -92,6 +93,7 @@ const SHEET: SheetLook = {
     md: 'max-w-xl md:max-w-[480px]',
     lg: 'max-w-3xl md:max-w-2xl',
     wide: 'max-w-3xl md:max-w-[820px]',
+    panel: 'max-w-3xl md:max-w-[820px] lg:max-w-[1010px]',
     xl: 'md:max-w-[1220px]',
   },
   bareBody: 'overflow-y-auto overscroll-contain grow pb-[env(safe-area-inset-bottom)] md:pb-0',
@@ -115,6 +117,7 @@ const everySize = (width: string): Record<SheetSize, string> => ({
   md: width,
   lg: width,
   wide: width,
+  panel: width,
   xl: width,
 });
 
@@ -170,6 +173,7 @@ export const SHEET_EDGE: SheetLook = {
     md: 'md:max-w-[460px]',
     lg: 'md:max-w-2xl',
     wide: 'md:max-w-[820px]',
+    panel: 'md:max-w-[820px] lg:max-w-[1010px]',
     xl: 'md:max-w-[1220px]',
   },
   header: 'px-4 pt-3 shrink-0 touch-none select-none',

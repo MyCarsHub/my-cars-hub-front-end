@@ -6,6 +6,8 @@ import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { RentalsList } from './rentals-list';
 import { RentalService } from './rental.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -22,6 +24,8 @@ import type { RentalListItemDto } from '../../types/rental.types';
  * O menu antigo era um popover `absolute` recortado pelo `overflow-hidden` do
  * `app-page-card`; `<app-actions-menu>` renderiza `fixed` e resolve isso.
  */
+everyTestAsOwner();
+
 describe('RentalsList — menu de ações', () => {
   const rental: RentalListItemDto = {
     id: 'r-1',

@@ -6,6 +6,8 @@ import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { MaintenancesList } from './maintenances-list';
 import { DashboardService } from '../../services/dashboard.service';
 import { MaintenancesService } from '../../services/maintenances.service';
@@ -19,6 +21,8 @@ import type { MaintenanceListItem } from '../../types/maintenance.types';
  *  - "Excluir" só chama o service depois da confirmação no diálogo;
  *  - erro do servidor mantém a manutenção na lista e mostra a mensagem inline.
  */
+everyTestAsOwner();
+
 describe('MaintenancesList — menu de ações', () => {
   const maintenance: MaintenanceListItem = {
     id: 'm-1',

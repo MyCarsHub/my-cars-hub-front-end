@@ -15,6 +15,7 @@
   [animateRows]="true"
   [actionsLabel]="actionsLabel"
   [menuHeader]="menuHeader"
+  [hasActions]="can.edit"
   [page]="page()"
   [totalPages]="totalPages()"
   [total]="total()"
@@ -62,17 +63,21 @@
 
   <ng-template dataListActions let-row>
     @let r = asRow(row);
-    @if (r.canTransition) {
+    @if (r.canTransition && can.change()) {
       <button type="button" role="menuitem" dataListMenuItem="success" (click)="conclude.emit(r.item)">Concluir</button>
     }
     <a role="menuitem" dataListMenuItem [routerLink]="['/manutencoes', r.item.id, 'editar']">Editar</a>
-    @if (r.canTransition) {
+    @if (r.canTransition && can.change()) {
       <button type="button" role="menuitem" dataListMenuItem="danger" (click)="canceled.emit(r.item)">Cancelar manutenção</button>
     }
-    <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+    @if (can.remove()) {
+      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+    }
   </ng-template>
 
-  <a dataListEmptyAction appButton="neutral" routerLink="/manutencoes/novo">Cadastrar manutenção</a>
+  @if (can.change()) {
+    <a dataListEmptyAction appButton="neutral" routerLink="/manutencoes/novo">Cadastrar manutenção</a>
+  }
 </app-data-list>
 <app-list-count
   [total]="total()"

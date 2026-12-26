@@ -1,6 +1,8 @@
 import { Router, Routes } from '@angular/router';
 import { authGuard } from './services/auth-guard';
-import { roleGuard } from './services/role.guard';
+import { accessGuard } from './services/role.guard';
+import { ROUTE_ACCESS } from './services/route-access';
+import { teamHomeGuard } from './services/team-home.guard';
 import { billingRoleGuard } from './pages/billing/billing-role.guard';
 import { openDueAlertsGuard } from './components/notification-bell/open-due-alerts.guard';
 import { adminGuard } from './services/admin.guard';
@@ -177,7 +179,7 @@ export const routes: Routes = [
                 // "Adicionar locadora" (canvas 08/12): fora do `billingAccessGuard` de propósito,
                 // para quem está numa locadora bloqueada também poder adicionar outra.
                 path: 'adicionar-locadora',
-                canActivate: [onboardingGuard, roleGuard(['OWNER', 'MANAGER'])],
+                canActivate: [onboardingGuard, accessGuard(ROUTE_ACCESS.addCompany)],
                 loadComponent: () =>
                     import('./pages/add-company/add-company').then((m) => m.AddCompany),
                 data: { pageTitle: 'Adicionar locadora' },
@@ -213,8 +215,18 @@ export const routes: Routes = [
                         data: { pageTitle: 'Trocando de empresa' },
                     },
                     {
+                        // O INÍCIO DA EQUIPE (`STAFF`): o guard leva para a primeira área que a
+                        // pessoa vê. A tela só abre para quem não tem nenhuma, ou para um papel que
+                        // o app não conhece, e por isso não tem guard de papel: nada a recusa.
+                        path: 'inicio',
+                        canActivate: [teamHomeGuard],
+                        loadComponent: () =>
+                            import('./pages/no-access/no-access').then((m) => m.NoAccess),
+                        data: { pageTitle: 'Início' },
+                    },
+                    {
                         path: 'dashboard',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.dashboard)],
                         loadComponent: () =>
                             import('./pages/dashboard/dashboard-home').then(
                                 (m) => m.DashboardHome
@@ -232,7 +244,7 @@ export const routes: Routes = [
                          * Os filhos herdam o guard do pai — nao repetem.
                          */
                         path: 'meu-painel',
-                        canActivate: [roleGuard(['DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.driverPanel)],
                         children: [
                             // ---- driver finance screens (feat/driver-finance-screens) ----
                             // Dashboard, Ganhos, Custos e Metas do prototipo do dono
@@ -290,7 +302,7 @@ export const routes: Routes = [
                         // abre o sino nessa aba; `openDueAlertsGuard` nunca deixa a rota
                         // ativar, por isso ela não tem tela, só `children` vazio.
                         path: 'alertas',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER']), openDueAlertsGuard],
+                        canActivate: [accessGuard(ROUTE_ACCESS.dueAlerts), openDueAlertsGuard],
                         children: [],
                         data: { pageTitle: 'Alertas' },
                     },
@@ -300,7 +312,7 @@ export const routes: Routes = [
                         // escolhe o publico pelo papel do token (motorista so ve o que foi
                         // escrito para motoristas) e `DriverReadScopePolicy` libera o GET a ele.
                         path: 'novidades',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.news)],
                         loadComponent: () =>
                             import('./pages/novidades/news-feed-page').then(
                                 (m) => m.NewsFeedPage
@@ -309,7 +321,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'veiculos',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.vehicles)],
                         children: [
                             {
                                 path: '',
@@ -322,6 +334,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-form'
@@ -353,6 +366,7 @@ export const routes: Routes = [
                             {
                                 // A lista completa da frota, com busca e filtros, presa a este carro.
                                 path: ':id/multas/lista',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleFines)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-fines'
@@ -361,6 +375,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/gerencia/manutencoes',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleMaintenances)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-maintenances'
@@ -369,6 +384,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/gerencia/financiamentos',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleCosts)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-financings'
@@ -377,6 +393,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/gerencia/reembolsos',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleReimbursements)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-reimbursements'
@@ -385,6 +402,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/gerencia/seguros',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleCosts)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-gerencia/gerencia-insurances'
@@ -410,6 +428,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/ipva',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleCosts)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-subpage/vehicle-subpage'
@@ -418,6 +437,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/retorno',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleResult)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-subpage/vehicle-subpage'
@@ -426,6 +446,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/pendencias',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleCosts)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-subpage/vehicle-subpage'
@@ -434,6 +455,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/multas',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleFines)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-subpage/vehicle-subpage'
@@ -442,6 +464,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.vehicleForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/vehicles/vehicle-form'
@@ -452,7 +475,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'motoristas',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.drivers)],
                         children: [
                             {
                                 path: '',
@@ -465,6 +488,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.driverForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/drivers/driver-form'
@@ -481,6 +505,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.driverForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/drivers/driver-form'
@@ -492,7 +517,7 @@ export const routes: Routes = [
                     {
                         path: 'alugueis',
                         // FEAT-0108 — a única área que o FIX-0360 libera ao DRIVER.
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.rentals)],
                         children: [
                             {
                                 // FEAT-0361 — o MOTORISTA tem a propria lista e o proprio
@@ -524,7 +549,7 @@ export const routes: Routes = [
                                 // continua OWNER/MANAGER. Sem este guard o motorista
                                 // alcançaria um formulário que não tem como salvar.
                                 path: 'novo',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.rentalForm)],
                                 // Com `CHARGES_FLEX`, o passo a passo; sem, o formulário de hoje.
                                 loadComponent: () =>
                                     import(
@@ -551,7 +576,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.rentalForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/rentals/rental-form-page'
@@ -562,7 +587,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'manutencoes',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.maintenances)],
                         children: [
                             {
                                 path: '',
@@ -575,6 +600,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.maintenanceNew)],
                                 loadComponent: () =>
                                     import(
                                         './pages/maintenances/maintenance-form'
@@ -591,6 +617,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.maintenanceEdit)],
                                 loadComponent: () =>
                                     import(
                                         './pages/maintenances/maintenance-form'
@@ -610,7 +637,7 @@ export const routes: Routes = [
                         // O que e da EMPRESA (aprovar, agendar, filtrar frota) a tela
                         // esconde por papel — e o servidor nega do mesmo jeito.
                         path: 'vistorias',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.inspections)],
                         loadComponent: () =>
                             import('./pages/inspections/inspections-list').then(
                                 (m) => m.InspectionsList
@@ -620,7 +647,7 @@ export const routes: Routes = [
                     {
                         // Anotações: tarefas, recados e reclamações (`/v1/notes`, só gestão).
                         path: 'anotacoes',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.notes)],
                         loadComponent: () =>
                             import('./pages/notes/notes-page').then((m) => m.NotesPage),
                         data: { pageTitle: 'Anotações' },
@@ -631,7 +658,7 @@ export const routes: Routes = [
                         // decide e o backend (motorista so o carro de um aluguel ATIVO
                         // dele), e a tela trata o 403 explicando a regra.
                         path: 'vistorias/nova',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.inspectionCapture)],
                         loadComponent: () =>
                             import('./pages/inspections/inspection-capture').then(
                                 (m) => m.InspectionCapture
@@ -642,7 +669,7 @@ export const routes: Routes = [
                         // RETOMADA: a captura reabre pelo id e `capturedAngles` diz o que
                         // falta. Sem isto, uma ligacao no meio das 14 fotos custaria todas.
                         path: 'vistorias/:id/captura',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.inspectionCapture)],
                         loadComponent: () =>
                             import('./pages/inspections/inspection-capture').then(
                                 (m) => m.InspectionCapture
@@ -658,7 +685,7 @@ export const routes: Routes = [
                         // (o motorista le so a PROPRIA) e nega aprovar/recusar a quem nao e
                         // dono ou gerente — a tela esconde a decisao do motorista do mesmo jeito.
                         path: 'vistorias/:id',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.inspections)],
                         loadComponent: () =>
                             import('./pages/inspections/inspection-review').then(
                                 (m) => m.InspectionReview
@@ -668,7 +695,7 @@ export const routes: Routes = [
                     {
                         // Proprietários e repasse (canvas de 11/12). Motorista nunca vê.
                         path: 'proprietarios',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.owners)],
                         children: [
                             {
                                 path: '',
@@ -688,6 +715,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.ownerForm)],
                                 loadComponent: () =>
                                     import('./pages/owners/owner-form').then((m) => m.OwnerForm),
                                 data: { pageTitle: 'Novo proprietário' },
@@ -700,6 +728,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.ownerForm)],
                                 loadComponent: () =>
                                     import('./pages/owners/owner-form').then((m) => m.OwnerForm),
                                 data: { pageTitle: 'Editar proprietário' },
@@ -717,7 +746,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'multas',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.fines)],
                         children: [
                             {
                                 path: '',
@@ -730,6 +759,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.fineForm)],
                                 loadComponent: () =>
                                     import('./pages/fines/fine-form').then(
                                         (m) => m.FineForm
@@ -746,6 +776,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.fineForm)],
                                 loadComponent: () =>
                                     import('./pages/fines/fine-form').then(
                                         (m) => m.FineForm
@@ -759,7 +790,7 @@ export const routes: Routes = [
                         // pontuação na CNH; sinistro tem seguradora, franquia e
                         // um veículo potencialmente parado. Rota própria.
                         path: 'sinistros',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.incidents)],
                         children: [
                             {
                                 path: '',
@@ -772,6 +803,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.incidentNew)],
                                 loadComponent: () =>
                                     import('./pages/incidents/incident-form').then(
                                         (m) => m.IncidentForm
@@ -788,6 +820,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.incidentEdit)],
                                 loadComponent: () =>
                                     import('./pages/incidents/incident-form').then(
                                         (m) => m.IncidentForm
@@ -798,7 +831,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'financiamentos',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.expenses)],
                         children: [
                             {
                                 path: '',
@@ -821,7 +854,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'seguros',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.expenses)],
                         children: [
                             {
                                 path: '',
@@ -834,6 +867,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.expenseForm)],
                                 loadComponent: () =>
                                     import(
                                         './pages/insurances/insurance-form'
@@ -854,7 +888,7 @@ export const routes: Routes = [
                         // STORY-VEHICLE-FINANCE — IPVA da frota inteira, por exercício. Mesmo
                         // `roleGuard` de Financiamentos e Seguros, e do item "Frota → IPVA".
                         path: 'ipva',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.expenses)],
                         loadComponent: () =>
                             import('./pages/ipva/ipva-fleet').then((m) => m.IpvaFleet),
                         data: { pageTitle: 'IPVA' },
@@ -863,7 +897,7 @@ export const routes: Routes = [
                         // FEAT-0425 — Gastos da locadora (primeiro nível do menu, antes de
                         // Relatórios). O back-end nega tudo ao DRIVER; o `roleGuard` casa com o item.
                         path: 'gastos',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.expenses)],
                         children: [
                             {
                                 path: '',
@@ -876,6 +910,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.expenseForm)],
                                 loadComponent: () =>
                                     import('./pages/expenses/expense-form').then(
                                         (m) => m.ExpenseForm
@@ -892,6 +927,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: ':id/editar',
+                                canActivate: [accessGuard(ROUTE_ACCESS.expenseForm)],
                                 loadComponent: () =>
                                     import('./pages/expenses/expense-form').then(
                                         (m) => m.ExpenseForm
@@ -905,7 +941,7 @@ export const routes: Routes = [
                         // de Gastos. `/v1/adjustments` é OWNER + MANAGER; o DRIVER leva 403 no filtro.
                         // Sem rota de edição: um ajuste emitido não se edita.
                         path: 'ajustes',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.adjustments)],
                         children: [
                             {
                                 path: '',
@@ -918,6 +954,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'novo',
+                                canActivate: [accessGuard(ROUTE_ACCESS.adjustmentForm)],
                                 loadComponent: () =>
                                     import('./pages/adjustments/adjustment-form').then(
                                         (m) => m.AdjustmentForm
@@ -938,7 +975,7 @@ export const routes: Routes = [
                         // Notas do aluguel. A chave é conferida lá dentro: aqui o serviço das
                         // chaves entraria no bundle inicial.
                         path: 'notas-do-aluguel',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.rentalInvoices)],
                         loadChildren: () =>
                             import('./pages/rental-invoices/rental-invoices.routes').then(
                                 (m) => m.RENTAL_INVOICES_ROUTES
@@ -946,7 +983,7 @@ export const routes: Routes = [
                     },
                     {
                         path: 'relatorios',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.reports)],
                         loadComponent: () =>
                             import('./pages/relatorios/relatorios').then(
                                 (m) => m.Relatorios
@@ -985,7 +1022,7 @@ export const routes: Routes = [
                          * FEAT-0228-BE, reportado como `depends-on`.
                          */
                         path: 'configuracoes',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                         children: [
                             {
                                 path: '',
@@ -996,12 +1033,12 @@ export const routes: Routes = [
                                     import('./pages/company-settings/company-settings').then(
                                         (m) => m.CompanySettings
                                     ),
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 data: { pageTitle: 'Configurações' },
                             },
                             {
                                 path: 'integracoes',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/integrations/integrations-hub'
@@ -1010,7 +1047,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'integracoes/asaas',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/integrations/asaas-integration'
@@ -1020,7 +1057,7 @@ export const routes: Routes = [
                             {
                                 // FEAT-0678: o Buscador de multas como app das Integrações.
                                 path: 'integracoes/buscador-de-multas',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/integrations/fines-finder-integration'
@@ -1047,7 +1084,7 @@ export const routes: Routes = [
                                 // `RoleGuard.assertCompanyOwnerRole`): o gerente
                                 // lê, e salvar responde 403 até FEAT-0228-BE.
                                 path: 'contato',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/company-contact/company-contact'
@@ -1059,7 +1096,7 @@ export const routes: Routes = [
                                 // devolução (estepe, macaco, chave reserva...). OWNER/MANAGER,
                                 // como as rotas `/v1/inventory-items`.
                                 path: 'inventario',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/inventory-items/inventory-items'
@@ -1068,7 +1105,7 @@ export const routes: Routes = [
                             },
                             {
                                 path: 'contratos',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/contract-template/contract-template'
@@ -1080,7 +1117,7 @@ export const routes: Routes = [
                                 // E acompanhado em Membros. A tela Convites era só o formulário de
                                 // envio; o link antigo continua valendo e abre o diálogo
                                 // "Convidar pessoa" lá. Sem guard próprio: um redirect não pode
-                                // tê-lo, e o destino já é `roleGuard(['OWNER', 'MANAGER'])`.
+                                // tê-lo, e o destino já tem o acesso de `ROUTE_ACCESS`.
                                 path: 'convites',
                                 pathMatch: 'full',
                                 redirectTo: () =>
@@ -1097,7 +1134,7 @@ export const routes: Routes = [
                                 // admite os dois em `MEMBER_MANAGEMENT_ROLES` e responde 403
                                 // ao motorista. O guard le o papel do TOKEN, a mesma fonte.
                                 path: 'membros',
-                                canActivate: [roleGuard(['OWNER', 'MANAGER'])],
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
                                 loadComponent: () =>
                                     import(
                                         './pages/company-settings/members/members'
@@ -1156,7 +1193,7 @@ export const routes: Routes = [
                         // faz essas duas chamadas. O guard casa com o item do menu (`roles`
                         // em `sidebar.ts`), que e o que a paridade mede.
                         path: 'suporte',
-                        canActivate: [roleGuard(['OWNER', 'MANAGER', 'DRIVER'])],
+                        canActivate: [accessGuard(ROUTE_ACCESS.support)],
                         loadComponent: () =>
                             import('./pages/support/support').then(
                                 (m) => m.SupportPage,

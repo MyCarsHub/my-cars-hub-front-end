@@ -17,6 +17,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AuthService } from '../../services/auth.service';
+import { AccessService } from '../../services/access.service';
 import { SessionService } from '../../services/session.service';
 import { BillingService, isFreePlanInForce } from '../../services/billing.service';
 import { LoggerService } from '../../services/logger.service';
@@ -56,6 +57,7 @@ export class Profile implements OnInit, OnDestroy {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tour = inject(TourService);
+  protected readonly access = inject(AccessService);
   private meSub: Subscription | null = null;
 
   protected readonly next = inject(UiNext).on;
@@ -215,6 +217,8 @@ export class Profile implements OnInit, OnDestroy {
       },
       error: () => void 0,
     });
+    // The subscription is never of the team: the server refuses it.
+    if (this.access.isTeam()) return;
     // `/plans` is what turns `isFreeActive` from "unknown" into a fact.
     this.billingService
       .loadPlans()

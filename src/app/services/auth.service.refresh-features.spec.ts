@@ -33,6 +33,8 @@ describe('AuthService.refreshFeaturesOnce', () => {
             setItem: vi.fn((k: string, v: string) => (store[k] = v)),
             getItem: vi.fn((k: string) => store[k] ?? null),
             getToken: vi.fn(() => store['token'] ?? null),
+            getCompanyRoleFromToken: () => null,
+            getCompanyIdFromToken: () => null,
           },
         },
         { provide: HttpClient, useValue: { get: httpGet, post: vi.fn() } },

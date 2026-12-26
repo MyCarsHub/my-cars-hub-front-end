@@ -16,7 +16,7 @@ describe('dicas × menu', () => {
     for (const tip of TOUR_TIPS) {
       const item = routes.find((i) => i.route === tip.path);
       expect(item, tip.id).toBeDefined();
-      for (const role of tip.roles) expect(item?.roles ?? [role], tip.id).toContain(role);
+      for (const role of tip.roles) expect(item?.access?.roles ?? [role], tip.id).toContain(role);
     }
   });
 

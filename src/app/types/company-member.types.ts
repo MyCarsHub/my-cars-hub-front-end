@@ -8,13 +8,14 @@
  *    every row. Whoever is still INVITED shows up in the INVITES screen, which is a
  *    different surface with a different guard. Do not add a situation column here — there
  *    is nothing to put in it.
- * 2. **There is no role-change endpoint.** The controller exposes exactly `GET` (list) and
- *    `DELETE /{userId}`. Promoting or demoting a member is not possible against this API;
- *    see `FEAT-0266` notes. Do not build a role selector that has nowhere to POST.
+ * 2. **Only the team changes role.** `PUT /{userId}/access` changes the permissions of a `STAFF`
+ *    person and swaps `STAFF` and `MANAGER` (the swap only by the owner). There is still no way to
+ *    make an owner, a driver or a vehicle owner out of someone.
  */
+import type { AccessSet } from './staff-access-options.types';
 
 /** Roles a membership row may carry. Same vocabulary as the token claim and the invites. */
-export type CompanyMemberRole = 'OWNER' | 'MANAGER' | 'DRIVER';
+export type CompanyMemberRole = 'OWNER' | 'MANAGER' | 'STAFF' | 'DRIVER' | 'VEHICLE_OWNER';
 
 /**
  * One row of `GET /v1/companies/{companyId}/members`.
@@ -30,4 +31,6 @@ export interface CompanyMemberResponse {
   email: string;
   role: CompanyMemberRole;
   memberSince: string;
+  /** `STAFF` only: the name of the access and what the person may do. */
+  access?: { readonly name: string; readonly permissions: AccessSet } | null;
 }

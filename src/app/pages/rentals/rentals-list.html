@@ -1,6 +1,6 @@
 @if (ui.on()) {
 <app-default-page-layout title="Aluguéis">
-  @if (!isDriver) {
+  @if (access.canChange('RENTALS')) {
     <app-list-create pageActions link="/alugueis/novo" label="Novo aluguel" />
   }
 
@@ -23,7 +23,7 @@
           <option [value]="opt.value" [selected]="opt.value === periodKey()">{{ opt.label }}</option>
         }
       </select>
-      @if (!isDriver) {
+      @if (access.canSee('REPORTS')) {
         <app-list-kpis listSummary ariaLabel="Resumo dos aluguéis" [cards]="kpis()" [loading]="totals.loading()" />
       }
     </app-list-toolbar>
@@ -58,7 +58,7 @@
 >
   <app-page-card title="Lista">
     <div cardActions>
-      @if (!isDriver) {
+      @if (access.canChange('RENTALS')) {
         <a
           routerLink="/alugueis/novo"
           class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white
@@ -110,7 +110,7 @@
 
       <!-- Desktop-inline extra filters (hidden on mobile — mobile uses the sheet). -->
       <div class="hidden lg:grid grid-cols-4 gap-3 pb-1">
-        @if (!isDriver) {
+        @if (access.canSee('VEHICLES')) {
           <label class="flex flex-col text-xs text-fg-subtle gap-1">
             Veículo
             <select
@@ -124,6 +124,8 @@
               }
             </select>
           </label>
+        }
+        @if (access.canSee('DRIVERS')) {
           <label class="flex flex-col text-xs text-fg-subtle gap-1">
             Motorista
             <select
@@ -184,7 +186,7 @@
             </svg>
           </div>
           <p class="text-sm text-fg-subtle">Nenhum aluguel encontrado.</p>
-          @if (!isDriver) {
+          @if (access.canChange('RENTALS')) {
             <a routerLink="/alugueis/novo"
               class="inline-flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400">
               Cadastrar primeiro aluguel
@@ -248,7 +250,7 @@
       </label>
       }
 
-      @if (!isDriver) {
+      @if (access.canSee('VEHICLES')) {
         <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           Veículo
           <select
@@ -262,7 +264,8 @@
             }
           </select>
         </label>
-
+      }
+      @if (access.canSee('DRIVERS')) {
         <label class="flex flex-col gap-1.5 text-sm font-medium text-fg-soft">
           Motorista
           <select

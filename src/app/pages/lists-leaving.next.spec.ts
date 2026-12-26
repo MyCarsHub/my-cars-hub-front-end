@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackLink } from '../components/core/back-link/back-link';
 import { listReturn } from '../components/lists/list-return';
 import { DriverService } from '../services/driver.service';
+import { everyTestAsOwner } from '../services/staff-access.testing';
 import { TenantResetRegistry } from '../services/tenant-reset.registry';
 import { UiNext } from '../services/ui-next.service';
 import { VehiclesService } from '../services/vehicles.service';
@@ -92,6 +93,7 @@ async function start(url: string, key = signal(true)) {
 }
 
 beforeEach(() => sessionStorage.clear());
+everyTestAsOwner();
 afterEach(() => {
   vi.useRealTimers();
   TestBed.resetTestingModule();

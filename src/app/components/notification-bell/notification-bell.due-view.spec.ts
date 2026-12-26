@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationBell } from './notification-bell';
 import { BellPanel } from './bell-panel';
-import { DUE_ALERTS_ROLES, NotificationBellStore } from './notification-bell.store';
+import { ROUTE_ACCESS } from '../../services/route-access';
+import { NotificationBellStore } from './notification-bell.store';
 import { openDueAlertsGuard } from './open-due-alerts.guard';
 import { NotificationFeedService } from '../../services/notification-feed.service';
 import { AlertsService } from '../../services/alerts.service';
@@ -295,7 +296,7 @@ describe('/alertas abre o sino em Vencimentos', () => {
         TestBed.runInInjectionContext(() =>
           guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
         ) === true;
-      expect(allowed, role).toBe(DUE_ALERTS_ROLES.includes(role));
+      expect(allowed, role).toBe((ROUTE_ACCESS.dueAlerts.roles as readonly string[]).includes(role));
     }
   });
 });

@@ -24,10 +24,13 @@ export type MaintenanceDay = 'inProgress' | 'scheduled' | 'done' | 'next';
 
 type Queries = Pick<MaintenancesService, 'query'>;
 
-/** Um carro, com o resumo dele; ou a empresa, com o painel (`null` = o gasto não é pedido de novo). */
+/**
+ * Um carro, com o resumo dele; ou a empresa, com o painel (`null` = o gasto não é pedido). `car`: as
+ * mesmas contagens de um carro só, para quem não vê o resumo dele.
+ */
 export type MaintenanceScope =
   | { readonly id: string; readonly summary: Observable<GerenciaSummary> }
-  | { readonly dashboard: Pick<DashboardService, 'loadOverview'> | null };
+  | { readonly dashboard: Pick<DashboardService, 'loadOverview'> | null; readonly car?: string };
 
 export interface MaintenanceSources {
   readonly totals: Partial<Record<MaintenanceTotal, Observable<number | null>>>;
@@ -41,9 +44,10 @@ export interface MaintenanceSources {
  */
 export function maintenanceSources(service: Queries, scope: MaintenanceScope): MaintenanceSources {
   const car = 'id' in scope ? scope : null;
+  const vehicleId = 'id' in scope ? scope.id : scope.car || undefined;
   const ask = (status: MaintenanceTab, sort?: string) =>
     service
-      .query({ vehicleId: car?.id, status, sort, page: 0, size: 1 }, ownedErrors())
+      .query({ vehicleId, status, sort, page: 0, size: 1 }, ownedErrors())
       .pipe(shareReplay({ bufferSize: 1, refCount: true }));
   const count = (answer: ReturnType<typeof ask>) => answer.pipe(map((res) => res.total ?? null));
   const day = (answer: ReturnType<typeof ask>) =>

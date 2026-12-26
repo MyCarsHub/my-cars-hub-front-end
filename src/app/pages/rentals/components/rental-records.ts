@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
@@ -17,6 +17,8 @@ import {
   type VehicleThumbSource,
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { formatBrl } from '../../../pipes/brl.pipe';
+import { AccessService } from '../../../services/access.service';
+import { ACTION_ACCESS } from '../../../services/action-access';
 import { UiNext } from '../../../services/ui-next.service';
 import type { DriverListItem } from '../../../types/driver.types';
 import {
@@ -95,6 +97,10 @@ export class RentalRecords {
 
   protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
+  private readonly access = inject(AccessService);
+  protected readonly canChange = computed(
+    () => !this.readOnly() && this.access.canChange('RENTALS'),
+  );
 
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
   protected readonly columns: readonly DataListColumn<RentalListItemDto>[] = [
@@ -135,7 +141,8 @@ export class RentalRecords {
     subtitle: [this.vehicleModel(r), this.vehiclePlate(r)].filter((t) => t && t !== '—').join(', '),
     cover: { photo: this.picture(r).photoUrl, color: this.picture(r).color },
   });
-  protected readonly hasActions = (r: RentalListItemDto): boolean => this.canDelete(r);
+  /** O menu do visual novo também leva às partes do aluguel: quem só vê o tem. */
+  protected readonly hasActions = (): boolean => !this.readOnly();
 
   /** O contexto do `ng-template` não carrega o tipo da linha. */
   protected asRental(row: unknown): RentalListItemDto {
@@ -232,17 +239,21 @@ export class RentalRecords {
   }
 
   protected canEdit(r: RentalListItemDto): boolean {
-    return !this.readOnly() && (r.status === 'RESERVED' || r.status === 'ACTIVE');
+    return this.canChange() && (r.status === 'RESERVED' || r.status === 'ACTIVE');
   }
 
   protected canDelete(_r: RentalListItemDto): boolean {
     // Backend agora libera delete em qualquer status (RentalService.delete()).
     // O motorista nao gerencia aluguel: o servidor nega, entao o menu nem oferece.
-    return !this.readOnly();
+    return !this.readOnly() && this.access.meets(ACTION_ACCESS.rentalDelete);
   }
 
   protected canCancel(r: RentalListItemDto): boolean {
-    return !this.readOnly() && r.status === 'RESERVED';
+    return (
+      !this.readOnly() &&
+      r.status === 'RESERVED' &&
+      this.access.meets(ACTION_ACCESS.rentalCancel)
+    );
   }
 
   /**
@@ -250,7 +261,7 @@ export class RentalRecords {
    * Aligns with backend `RentalService.activate` guard (isAutomaticCharge ⇒ 409).
    */
   protected canActivate(r: RentalListItemDto): boolean {
-    return !this.readOnly() && r.status === 'RESERVED' && r.automaticCharge === false;
+    return this.canChange() && r.status === 'RESERVED' && r.automaticCharge === false;
   }
 
   /**

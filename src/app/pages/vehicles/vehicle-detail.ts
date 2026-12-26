@@ -33,6 +33,8 @@ import {
   SellVehicleDialog,
   SellVehicleFormValue,
 } from './components/sell-vehicle-dialog/sell-vehicle-dialog';
+import { AccessService } from '../../services/access.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -95,6 +97,7 @@ export class VehicleDetail implements OnInit {
   protected readonly list = listReturn('/veiculos');
   private readonly notify = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly access = inject(AccessService);
   protected readonly next = inject(UiNext).on;
 
   protected readonly transitioning = signal(false);
@@ -254,6 +257,8 @@ export class VehicleDetail implements OnInit {
 
   /** Sem o resumo as seções ficam, só sem os números: a falha não derruba a página. */
   private loadSummary(id: string): void {
+    // O servidor negaria: a página já abre como fica depois dessa resposta.
+    if (!this.access.admits(ROUTE_ACCESS.vehicleResult)) return this.summaryRead.set('denied');
     this.summaryRead.set('loading');
     this.vehiclesService.getGerenciaSummary(id).pipe(this.visit.whileOpen()).subscribe({
       next: (s) => {
@@ -271,6 +276,7 @@ export class VehicleDetail implements OnInit {
   }
 
   private loadPendencias(id: string): void {
+    if (!this.access.admits(ROUTE_ACCESS.vehicleCosts)) return this.pendenciasDenied.set(true);
     this.pendenciasError.set(null);
     this.pendenciasDenied.set(false);
     this.vehiclesService.getPendencias(id).pipe(this.visit.whileOpen()).subscribe({

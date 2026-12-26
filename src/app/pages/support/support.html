@@ -93,14 +93,16 @@
             }
           </app-list-group>
         }
-        <app-list-group heading="Resolva agora">
-          @for (shortcut of shortcuts; track shortcut.link) {
-            <a appListRow [routerLink]="shortcut.link">
-              <app-icon-row class="flex-1" [icon]="shortcut.icon" [title]="shortcut.title" [detail]="shortcut.detail" />
-              <app-list-chevron />
-            </a>
-          }
-        </app-list-group>
+        @if (shortcuts.length) {
+          <app-list-group heading="Resolva agora">
+            @for (shortcut of shortcuts; track shortcut.link) {
+              <a appListRow [routerLink]="shortcut.link">
+                <app-icon-row class="flex-1" [icon]="shortcut.icon" [title]="shortcut.title" [detail]="shortcut.detail" />
+                <app-list-chevron />
+              </a>
+            }
+          </app-list-group>
+        }
       </div>
     </div>
   </app-default-page-layout>

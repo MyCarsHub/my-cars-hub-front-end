@@ -13,6 +13,8 @@ import { RouterLink } from '@angular/router';
 import { MenuRound } from '../../../components/core/actions-menu/menu-round';
 import { Icon } from '../../../components/core/icon/icon';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { AccessService } from '../../../services/access.service';
+import { ACTION_ACCESS } from '../../../services/action-access';
 import { DriverService } from '../../../services/driver.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { ownedErrors } from '../../../services/http-errors.context';
@@ -34,7 +36,9 @@ import { askedState } from '../open-asked';
   template: `
     @let r = rental();
     @let page = ['/alugueis', r.id];
-    <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
+    @if (access.canSee('CHARGES')) {
+      <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
+    }
     @if (asking() || whatsApp()) {
       <!-- Apagado até o telefone chegar: guarda o lugar, e as outras não andam. -->
       <a
@@ -51,9 +55,11 @@ import { askedState } from '../open-asked';
       >
     }
     <a menuRound="file" [routerLink]="page" [queryParams]="{ step: 'contract' }">Contrato</a>
-    <a menuRound="camera" [routerLink]="page" [queryParams]="{ step: inspection() }">Vistoria</a>
+    @if (access.canSee('INSPECTIONS')) {
+      <a menuRound="camera" [routerLink]="page" [queryParams]="{ step: inspection() }">Vistoria</a>
+    }
 
-    @if (r.status === 'RESERVED' || r.status === 'ACTIVE') {
+    @if (canChange() && (r.status === 'RESERVED' || r.status === 'ACTIVE')) {
       <a dataListMenuItem [routerLink]="['/alugueis', r.id, 'editar']"
         ><app-icon name="edit" [size]="24" /> Editar</a
       >
@@ -68,20 +74,22 @@ import { askedState } from '../open-asked';
         ><app-icon name="refresh" [size]="24" /> Renovar aluguel</a
       >
     }
-    @if (r.status === 'ACTIVE') {
+    @if (canChange() && r.status === 'ACTIVE') {
       <a dataListMenuItem [routerLink]="page" [state]="asked.complete"
         ><app-icon name="check" [size]="24" /> Concluir aluguel</a
       >
     }
-    <a dataListMenuItem [routerLink]="page" [state]="asked.note"
-      ><app-icon name="note" [size]="24" /> Nova anotação</a
-    >
-    @if (r.status === 'RESERVED') {
+    @if (access.canChange('NOTES')) {
+      <a dataListMenuItem [routerLink]="page" [state]="asked.note"
+        ><app-icon name="note" [size]="24" /> Nova anotação</a
+      >
+    }
+    @if (r.status === 'RESERVED' && access.meets(needs.rentalCancel)) {
       <button type="button" dataListMenuItem (click)="act.emit('cancel')">
         <app-icon name="ban" [size]="24" /> Cancelar
       </button>
     }
-    @if (!onlyLooking()) {
+    @if (!onlyLooking() && access.meets(needs.rentalDelete)) {
       <button type="button" dataListMenuItem="danger" (click)="act.emit('delete')">
         <app-icon name="trash" [size]="24" /> Excluir
       </button>
@@ -100,6 +108,9 @@ export class RentalRowActions {
 
   private readonly drivers = inject(DriverService);
   private readonly flags = inject(FeatureFlagsService);
+  protected readonly access = inject(AccessService);
+  protected readonly needs = ACTION_ACCESS;
+  protected readonly canChange = computed(() => this.access.canChange('RENTALS'));
   /** O suporte que só olha: excluir seria recusado depois de cinco segundos de "excluído". */
   protected readonly onlyLooking = inject(ImpersonationService).readOnly;
 
@@ -112,10 +123,13 @@ export class RentalRowActions {
 
   /** Cobrança automática ativa sozinha quando o pagamento cai; o servidor recusa à mão. */
   protected readonly canActivate = computed(
-    () => this.rental().status === 'RESERVED' && this.rental().automaticCharge === false,
+    () =>
+      this.canChange() &&
+      this.rental().status === 'RESERVED' &&
+      this.rental().automaticCharge === false,
   );
   protected readonly canRenew = computed(
-    () => this.flags.chargesFlex() && this.rental().status === 'ACTIVE',
+    () => this.canChange() && this.flags.chargesFlex() && this.rental().status === 'ACTIVE',
   );
   /** A vistoria da vez: a de devolução só existe depois que o aluguel começou. */
   protected readonly inspection = computed(() =>
@@ -130,9 +144,11 @@ export class RentalRowActions {
     source: this.driverId,
     computation: () => undefined,
   });
-  private readonly known = computed(() =>
-    this.phone() === undefined ? this.read() : this.phone(),
-  );
+  private readonly known = computed(() => {
+    // O telefone é do cadastro do motorista: quem não vê motoristas não o lê.
+    if (!this.access.canSee('DRIVERS')) return null;
+    return this.phone() === undefined ? this.read() : this.phone();
+  });
   protected readonly asking = computed(() => this.known() === undefined);
   protected readonly whatsApp = computed(() => {
     const digits = nationalPhone(this.known());

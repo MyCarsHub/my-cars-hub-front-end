@@ -27,6 +27,8 @@ describe('AuthService', () => {
     setOnboardingCompleted: ReturnType<typeof vi.fn>;
     setTourSeen: ReturnType<typeof vi.fn>;
     getToken: ReturnType<typeof vi.fn>;
+    getCompanyRoleFromToken: () => string | null;
+    getCompanyIdFromToken: () => string | null;
     clear: ReturnType<typeof vi.fn>;
     dropOtherUsersLeftovers: ReturnType<typeof vi.fn>;
   };
@@ -50,6 +52,8 @@ describe('AuthService', () => {
         store['tourSeen'] = seen ? 'true' : 'false';
       }),
       getToken: vi.fn(() => store['token'] ?? null),
+      getCompanyRoleFromToken: () => null,
+      getCompanyIdFromToken: () => null,
       clear: vi.fn(() => {
         store = {};
       }),

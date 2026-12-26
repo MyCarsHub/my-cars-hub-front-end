@@ -9,9 +9,10 @@
  *    only inside the invitation e-mail; the list screen can resend but can never
  *    rebuild the link.
  */
+import type { AccessSet } from './staff-access-options.types';
 
 /** Roles an invite may grant. `OWNER` is rejected by the backend with a 400. */
-export type InviteRole = 'MANAGER' | 'DRIVER';
+export type InviteRole = 'MANAGER' | 'STAFF' | 'DRIVER';
 
 /**
  * Roles a LISTED invite may carry. `GET /v1/invites` also returns the owner invites
@@ -51,9 +52,9 @@ export const INVITE_TTL_LABEL = `${INVITE_TTL_DAYS} ${INVITE_TTL_DAYS === 1 ? 'd
 /**
  * Body of `POST /v1/invites`. The backend lowercases `email` before storing it.
  *
- * FEAT-0167 — `name`, `cpf` and `phone` are REQUIRED when `role` is MANAGER and IGNORED
+ * FEAT-0167 — `name`, `cpf` and `phone` are REQUIRED when `role` is MANAGER or STAFF and IGNORED
  * when DRIVER, so they are optional here and the caller decides by role. CPF and phone may
- * go masked: the backend normalizes both.
+ * go masked: the backend normalizes both. `accessName` and `permissions` go only with STAFF.
  */
 export interface CreateInviteRequest {
   email: string;
@@ -61,6 +62,8 @@ export interface CreateInviteRequest {
   name?: string;
   cpf?: string;
   phone?: string;
+  accessName?: string;
+  permissions?: AccessSet;
 }
 
 /** Item of `GET /v1/invites`. The creation response is `CreateInviteResponse`. */
@@ -90,6 +93,8 @@ export interface InviteResponse {
    * guesses "sent".
    */
   emailDelivery?: InviteEmailDelivery;
+  /** `STAFF` invites only: the name of the access the person receives. */
+  accessName?: string | null;
 }
 
 /**

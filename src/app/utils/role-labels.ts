@@ -9,7 +9,7 @@
  * said "Gerente" for MANAGER.
  *
  * Translation is presentation ONLY: the enum, the token claim and every API
- * payload stay in English (OWNER | MANAGER | DRIVER).
+ * payload stay in English (OWNER | MANAGER | STAFF | DRIVER).
  *
  * NOT the same axis as **SystemRole** (`USER | PLATFORM_ADMIN`, see
  * `types/me-response.type.ts`), which drives `admin.guard`. The two are both
@@ -23,6 +23,8 @@
 export const COMPANY_ROLE_LABELS: Readonly<Record<string, string>> = {
   OWNER: 'Dono',
   MANAGER: 'Gerenciador',
+  // Pessoa com permissões escolhidas uma a uma; o nome do acesso dela vem de `AccessService.roleLabel`.
+  STAFF: 'Equipe',
   DRIVER: 'Motorista',
   // Dono dos carros que a locadora administra (área só de leitura). Não é o OWNER da locadora.
   VEHICLE_OWNER: 'Proprietário',

@@ -6,6 +6,8 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STAFF_SETS, everyTestAsOwner, signInStaff } from '../../services/staff-access.testing';
+
 import { ApiErrorService } from '../../services/api-error.service';
 import { staffNoAccess } from '../../services/api-error.testing';
 import { NotesService } from '../../services/notes.service';
@@ -94,6 +96,8 @@ const ACTIVE = {
   status: 'ACTIVE',
   billingFrequency: 'WEEKLY',
 };
+
+everyTestAsOwner();
 
 describe.each([
   ['visual de hoje', false],
@@ -190,6 +194,23 @@ describe.each([
   }
 
   beforeEach(() => TestBed.resetTestingModule());
+
+  it('quem não vê o dinheiro do carro: o resumo e as pendências nem são pedidos', async () => {
+    signInStaff(STAFF_SETS.Oficina);
+    await setup();
+    expect(api['getOne']).toHaveBeenCalledTimes(1);
+    expect(api['getGerenciaSummary']).not.toHaveBeenCalled();
+    expect(api['getPendencias']).not.toHaveBeenCalled();
+    expect(fixture.componentInstance['summaryRead']()).toBe('denied');
+    expect(fixture.componentInstance['pendenciasDenied']()).toBe(true);
+  });
+
+  it('quem vê cobranças e gastos lê os dois', async () => {
+    signInStaff(STAFF_SETS.Administrativo);
+    await setup();
+    expect(api['getGerenciaSummary']).toHaveBeenCalledTimes(1);
+    expect(api['getPendencias']).toHaveBeenCalledTimes(1);
+  });
 
   it('de um carro para outro: lê o novo e fecha o que estava aberto', async () => {
     await setup();

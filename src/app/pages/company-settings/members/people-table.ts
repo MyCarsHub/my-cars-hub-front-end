@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { Icon } from '../../../components/core/icon/icon';
 import {
   CHIP_TONE,
   InviteRow,
@@ -10,6 +11,8 @@ import {
   ROLE_CHANGE_NOTE,
   validityTextTone,
 } from './members.model';
+import { accessRights, isTeam } from './access/access-rights';
+import type { PersonTarget } from './access/team-access';
 import { MembersIcon } from './members-icon';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
 
@@ -20,7 +23,7 @@ const CHIP =
 @Component({
   selector: 'app-people-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, DatePipe, ActionsMenu, MembersIcon, RouterLink],
+  imports: [PersonNamePipe, DatePipe, ActionsMenu, Icon, MembersIcon, RouterLink],
   host: { class: 'block' },
   template: `
     <table class="w-full text-sm">
@@ -110,6 +113,25 @@ const CHIP =
                     [label]="'Ações para ' + (member.name | personName)"
                     [menuWidth]="256"
                   >
+                    @if (team() && isTeam(member)) {
+                      @let rights = rightsOf(member, callerRole());
+                      <button type="button" role="menuitem" data-see-access [disabled]="busyId() !== null" [class]="item"
+                        (click)="access.emit({ row: member, start: 'view' })">
+                        <app-members-icon name="users" [size]="16" />Ver acesso
+                      </button>
+                      @if (rights.edit) {
+                        <button type="button" role="menuitem" data-edit-access [disabled]="busyId() !== null" [class]="item"
+                          (click)="access.emit({ row: member, start: 'access' })">
+                          <app-icon name="edit" [size]="16" />Mudar permissões
+                        </button>
+                      }
+                      @if (rights.swap) {
+                        <button type="button" role="menuitem" data-swap-access [disabled]="busyId() !== null" [class]="item"
+                          (click)="access.emit({ row: member, start: 'swap' })">
+                          <app-icon name="undo" [size]="16" />Trocar perfil
+                        </button>
+                      }
+                    }
                     <button
                       type="button"
                       role="menuitem"
@@ -120,9 +142,11 @@ const CHIP =
                     >
                       <app-members-icon name="userMinus" [size]="16" />{{ member.removeLabel }}
                     </button>
+                    @if (!team()) {
                     <p class="px-3 pb-2 pt-1 text-xs text-fg-subtle border-t border-edge-soft">
                       {{ note }}
                     </p>
+                    }
                   </app-actions-menu>
                 } @else {
                   <span class="text-xs text-fg-subtle block max-w-[14rem] ml-auto text-right">{{
@@ -218,12 +242,22 @@ const CHIP =
 export class PeopleTable {
   readonly rows = input.required<readonly PersonRow[]>();
   readonly busyId = input<string | null>(null);
+  /** `STAFF_ACCESS` on: the access changes here, without removing and inviting again. */
+  readonly team = input(false);
+  readonly callerRole = input<string | null>(null);
+  readonly access = output<PersonTarget>();
   readonly remove = output<MemberRow>();
   readonly resend = output<InviteRow>();
   readonly copyLink = output<InviteRow>();
   readonly sendWhatsApp = output<InviteRow>();
   readonly cancel = output<InviteRow>();
 
+  protected readonly isTeam = isTeam;
+  protected readonly rightsOf = accessRights;
+  /** `gap-2!`: the menu widens the lines with an `app-icon`, and these would leave the column. */
+  protected readonly item =
+    'w-full flex items-center gap-2! px-3 py-3 text-sm text-fg-body hover:bg-surface-muted min-h-[44px] text-left ' +
+    'focus:outline-none focus-visible:bg-surface-muted';
   protected readonly chip = CHIP;
   protected readonly tone = CHIP_TONE;
   protected readonly validityTone = validityTextTone;

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, switchMap } from 'rxjs';
 
@@ -47,11 +47,19 @@ export class OwnerAccessService {
    * ÚNICO lugar com o link de aceite (`acceptUrl`), que o diálogo de Membros oferece para
    * copiar ou mandar pelo WhatsApp. Um convite pendente do mesmo proprietário é substituído
    * pelo backend (reconvidar com o e-mail corrigido).
+   *
+   * `context`: `ownedErrors()` na tela que mostra ela mesma cada falha.
    */
-  inviteWithLink(ownerId: string, email: string): Observable<CreateInviteResponse> {
-    return this.http.post<CreateInviteResponse>(`${this.url(ownerId)}/invite`, {
-      email: email.trim(),
-    });
+  inviteWithLink(
+    ownerId: string,
+    email: string,
+    context?: HttpContext,
+  ): Observable<CreateInviteResponse> {
+    return this.http.post<CreateInviteResponse>(
+      `${this.url(ownerId)}/invite`,
+      { email: email.trim() },
+      { context },
+    );
   }
 
   /**

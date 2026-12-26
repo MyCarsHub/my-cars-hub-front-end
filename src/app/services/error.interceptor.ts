@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { SessionService } from './session.service';
@@ -16,6 +16,9 @@ import {
 import { DRIVER_SCOPE_ERROR_CODE } from './driver-scope.context';
 import { DriverIdentityRecoveryService } from './driver-identity-recovery.service';
 import { ImpersonationService } from './impersonation.service';
+import { AccessSyncService } from './access-sync.service';
+import { TEAM_ROLE } from './route-access';
+import { STAFF_SCOPE_ERROR_CODE, explainStaffRefusal } from './staff-access-session';
 import {
   IMPERSONATION_ERROR_CODES,
   IMPERSONATION_READ_ONLY_MESSAGE,
@@ -86,6 +89,15 @@ function isDriverScopeRefusal(status: number, parsed: ParsedApiError): boolean {
   return status === 403 && parsed.code === DRIVER_SCOPE_ERROR_CODE;
 }
 
+const VEHICLE_OWNER_SCOPE_ERROR_CODE = 'VEHICLE_OWNER_SCOPE_FORBIDDEN';
+
+/** The scope refusal of another role, answered to a token of the team (`STAFF`). */
+function isMovedOutOfTeam(status: number, parsed: ParsedApiError, session: SessionService): boolean {
+  const ofAnotherRole =
+    parsed.code === DRIVER_SCOPE_ERROR_CODE || parsed.code === VEHICLE_OWNER_SCOPE_ERROR_CODE;
+  return status === 403 && ofAnotherRole && session.getCompanyRoleFromToken() === TEAM_ROLE;
+}
+
 /**
  * Global HTTP error interceptor. It owns EXACTLY ONE class of feedback: the toast for
  * problems the screen cannot meaningfully explain or recover from.
@@ -126,6 +138,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const apiErrors = inject(ApiErrorService);
   const impersonation = inject(ImpersonationService);
   const driverIdentity = inject(DriverIdentityRecoveryService);
+  const injector = inject(Injector);
   const clears = session.clears;
 
   return next(req).pipe(
@@ -186,6 +199,21 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         notifications.warning(
           backendMessage ?? 'Rota indisponível durante uma sessão de impersonação.',
         );
+        return throwError(() => error);
+      }
+
+      // The token still says "team" and the server already treats the person as driver or vehicle
+      // owner: the role moved with the tab open. Reads it again, renews the token and leaves the page.
+      if (isMovedOutOfTeam(status, parsed, session)) {
+        injector.get(AccessSyncService).refresh().subscribe();
+        return throwError(() => error);
+      }
+
+      // A pessoa da equipe pediu o que o acesso dela não permite: diz a frase e relê o acesso, que o
+      // dono pode ter mudado agora. A tela dona dos próprios erros mostra o dela.
+      if (status === 403 && parsed.code === STAFF_SCOPE_ERROR_CODE) {
+        if (!req.context.get(OWNED_HTTP_ERRORS)) explainStaffRefusal(notifications);
+        injector.get(AccessSyncService).refresh().subscribe();
         return throwError(() => error);
       }
 

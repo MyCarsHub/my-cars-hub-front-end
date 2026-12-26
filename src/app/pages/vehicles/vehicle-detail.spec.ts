@@ -5,6 +5,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { VehicleDetail } from './vehicle-detail';
 import { ApiErrorService } from '../../services/api-error.service';
 import { flatErrorMessage, parseApiError } from '../../services/api-error';
@@ -29,6 +31,8 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
  *  3. o 409 de desfazer venda vira mensagem com SAÍDA (a vaga do plano foi
  *     reocupada), não um "não foi possível" genérico.
  */
+everyTestAsOwner();
+
 describe.each([
   { look: 'visual de hoje', on: false },
   { look: 'visual novo', on: true },

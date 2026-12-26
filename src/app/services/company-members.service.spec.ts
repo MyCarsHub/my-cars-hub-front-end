@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyMembersService } from './company-members.service';
+import { OWNED_HTTP_ERRORS } from './http-errors.context';
 import { SessionService } from './session.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 import { environment } from '../../environments/environment';
@@ -30,16 +31,18 @@ describe('CompanyMembersService', () => {
 
   let httpGet: ReturnType<typeof vi.fn>;
   let httpDelete: ReturnType<typeof vi.fn>;
+  let httpPut: ReturnType<typeof vi.fn>;
   let service: CompanyMembersService;
 
   function build(companyId: string | null = COMPANY): CompanyMembersService {
     TestBed.resetTestingModule();
     httpGet = vi.fn(() => of([manager, driver]));
     httpDelete = vi.fn(() => of(undefined));
+    httpPut = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({
       providers: [
         CompanyMembersService,
-        { provide: HttpClient, useValue: { get: httpGet, delete: httpDelete } },
+        { provide: HttpClient, useValue: { get: httpGet, delete: httpDelete, put: httpPut } },
         {
           provide: SessionService,
           useValue: { getCompanyIdFromToken: vi.fn(() => companyId) },
@@ -57,7 +60,7 @@ describe('CompanyMembersService', () => {
   it('pede o roster da empresa do TOKEN, nao do espelho do sessionStorage', () => {
     service.list().subscribe();
 
-    expect(httpGet).toHaveBeenCalledWith(BASE);
+    expect(httpGet).toHaveBeenCalledWith(BASE, { context: undefined });
     expect(service.members()).toEqual([manager, driver]);
     expect(service.loaded()).toBe(true);
   });
@@ -99,6 +102,47 @@ describe('CompanyMembersService', () => {
     service.remove('user-motorista').subscribe({ error: () => undefined });
 
     expect(service.members()).toEqual([manager, driver]);
+  });
+
+  it('le do servidor o que pode ser liberado, sem copia na tela', () => {
+    httpGet.mockReturnValueOnce(of({ permissions: [], startingPoints: [] }));
+    service.accessOptions().subscribe();
+    expect(httpGet).toHaveBeenCalledWith(`${BASE}/access-options`);
+  });
+
+  it('muda o acesso da pessoa e so depois rele a lista, que traz o acesso novo', () => {
+    service.list().subscribe();
+    const body = { role: 'STAFF', accessName: 'Caixa', permissions: { CHARGES: 'VIEW' } } as const;
+    const answer = new Subject<void>();
+    httpPut.mockReturnValueOnce(answer);
+    const done = vi.fn();
+    service.changeAccess('user-gerente', body).subscribe(done);
+    expect(httpPut.mock.calls[0].slice(0, 2)).toEqual([`${BASE}/user-gerente/access`, body]);
+    expect(httpGet).toHaveBeenCalledTimes(1);
+
+    const caixa = { ...manager, role: 'STAFF' as const };
+    httpGet.mockReturnValueOnce(of([caixa]));
+    answer.next();
+    answer.complete();
+    expect(service.members()).toEqual([caixa]);
+    expect(done.mock.calls).toEqual([[true]]);
+  });
+
+  it('acesso mudado e lista que nao voltou: a mudanca valeu, e quem chamou sabe que a lista e a antiga', () => {
+    service.list().subscribe();
+    httpGet.mockReturnValueOnce(throwError(() => new Error('rede')));
+    const done = vi.fn();
+    const failed = vi.fn();
+    service.changeAccess('user-gerente', { role: 'MANAGER' }).subscribe({ next: done, error: failed });
+    expect(done.mock.calls).toEqual([[false]]);
+    expect(failed).not.toHaveBeenCalled();
+    expect(service.members()).toEqual([manager, driver]);
+  });
+
+  it('mudar o acesso e reler a lista: a tela mostra a falha, sem o aviso generico por cima', () => {
+    service.changeAccess('user-gerente', { role: 'MANAGER' }).subscribe();
+    const contexts = [httpPut.mock.calls[0][2], httpGet.mock.calls[0][1]] as { context: HttpContext }[];
+    expect(contexts.map(({ context }) => context.get(OWNED_HTTP_ERRORS))).toEqual([true, true]);
   });
 
   it('reset zera o cache por empresa — ele nao atravessa troca de tenant', () => {

@@ -17,6 +17,7 @@ import { PageCard } from '../../components/core/page-card/page-card';
 import { everyDriver, everyVehicle } from '../../components/lists/every-record';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
@@ -100,6 +101,7 @@ export class RentalsList implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
+  protected readonly access = inject(AccessService);
   protected readonly ui = inject(UiNext);
   protected readonly removal = inject(RentalRemovalService);
   private readonly life = inject(DestroyRef);
@@ -108,8 +110,8 @@ export class RentalsList implements OnInit {
   /**
    * O MOTORISTA enxerga os proprios alugueis e nada da frota: `/v1/vehicles` e
    * `/v1/drivers` sao 403 para ele, entao a tela nao os chama (a linha ja traz placa,
-   * modelo e nome) e nao oferece o que e do dono — filtros de frota, novo aluguel e o
-   * menu de acoes. O papel vem do token, a mesma fonte do `roleGuard`.
+   * modelo e nome) e nao oferece o que e do dono. O papel vem do token, a mesma fonte do
+   * `roleGuard`; o que cada pessoa da equipe ve e muda responde o `AccessService`.
    */
   protected readonly isDriver = this.session.getCompanyRoleFromToken() === 'DRIVER';
 
@@ -333,7 +335,8 @@ export class RentalsList implements OnInit {
 
   ngOnInit(): void {
     this.life.onDestroy(() => this.removal.leave(this.removalPage));
-    if (!this.isDriver) {
+    // Cada cadastro só para quem o vê: o servidor nega ao motorista e a quem da equipe não tem a área.
+    if (this.access.canSee('VEHICLES')) {
       // Só para os seletores e os nomes: fora do estado das listas de Veículos e de Motoristas.
       // A foto do carro é do visual novo: hoje a lista não a mostra.
       everyVehicle(this.vehiclesService, { sort: 'plate_asc', ...(this.ui.on() && { includePhoto: true }) })
@@ -342,6 +345,8 @@ export class RentalsList implements OnInit {
           next: (res) => this.vehicles.set(res.content ?? []),
           error: () => this.vehicles.set([]),
         });
+    }
+    if (this.access.canSee('DRIVERS')) {
       everyDriver(this.driverService, { sort: 'name_asc' })
         .pipe(takeUntilDestroyed(this.life))
         .subscribe({
@@ -371,9 +376,9 @@ export class RentalsList implements OnInit {
     this.syncDraftFromActive();
   }
 
-  /** O motorista não alcança o resumo da empresa (403): para ele, nem cartões nem contagens. */
+  /** Quem não alcança o resumo da empresa (403) fica sem cartões nem contagens. */
   private loadTotals(): void {
-    if (!this.ui.on() || this.isDriver) return;
+    if (!this.ui.on() || !this.access.canSee('REPORTS')) return;
     this.totals.load(rentalTotalSources(this.injector.get(DashboardService)));
   }
 
