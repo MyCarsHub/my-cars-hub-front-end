@@ -94,6 +94,7 @@ export class OwnFinesPage {
   protected readonly lookupText = computed(() => {
     const phase = this.desk.phase();
     if (phase === 'running') return 'Buscando agora';
+    if (phase === 'waiting') return 'Busca em andamento';
     if (phase === 'lost') return 'Sem resposta. Toque para conferir';
     return lookupLine(this.desk.status());
   });

@@ -3,13 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../environments/environment';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
-import type { DriverFine, DriverLookupStatus } from '../../../types/driver-fine.types';
+import type { DriverFine, DriverLookup, DriverLookupStatus } from '../../../types/driver-fine.types';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { lookup, lookupStatus } from '../plan/plan.testing';
+import { CHECK_EVERY_MS, CONFIRM_AFTER_MS, SETTLED_MS } from './lookup-desk';
 import { OwnFinesPage } from './own-fines-page';
 import { PAID_FINE, driverFine } from './own-fines.testing';
 
@@ -43,7 +44,31 @@ describe('fines of his own car', () => {
     fixture.detectChanges();
   };
 
-  afterEach(() => fixture.destroy());
+  const wait = (ms: number) => {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  };
+  /** The yes to the price, after the moment in which a double tap is ignored. */
+  const yes = () => {
+    wait(CONFIRM_AFTER_MS);
+    press('[data-lookup-yes]');
+  };
+  const loseTheAnswer = () =>
+    http
+      .expectOne({ method: 'POST', url: LOOKUP })
+      .error(new ProgressEvent('error'), { status: 0 });
+  const busyWith = (over: Partial<DriverLookup>, blockedReason = 'FINES_LOOKUP_IN_PROGRESS') => ({
+    ...PAID_NEXT,
+    canLookupNow: false,
+    blockedReason,
+    last: lookup({ id: 'new', ...over }),
+  });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
 
   function open(fines: DriverFine[], status = lookupStatus()): void {
     TestBed.configureTestingModule({
@@ -105,7 +130,7 @@ describe('fines of his own car', () => {
     press('[data-lookup-go]');
     http.expectNone({ method: 'POST', url: LOOKUP });
     expect(q('[data-lookup-confirm]')!.textContent).toContain('próxima fatura');
-    press('[data-lookup-yes]');
+    yes();
     const req = http.expectOne({ method: 'POST', url: LOOKUP });
     expect(req.request.body).toEqual({ acceptedPriceCents: 536 });
     req.flush({ lookup: lookup({ free: false, priceCents: 536 }), replayed: false });
@@ -119,7 +144,7 @@ describe('fines of his own car', () => {
     open([driverFine()], PAID_NEXT);
     openLookup(PAID_NEXT);
     press('[data-lookup-go]');
-    press('[data-lookup-yes]');
+    yes();
     http
       .expectOne({ method: 'POST', url: LOOKUP })
       .flush({ code: 'FINES_PRICE_NOT_CONFIRMED', message: 'x' }, { status: 409, statusText: 'x' });
@@ -132,10 +157,8 @@ describe('fines of his own car', () => {
     open([driverFine()], PAID_NEXT);
     openLookup(PAID_NEXT);
     press('[data-lookup-go]');
-    press('[data-lookup-yes]');
-    http
-      .expectOne({ method: 'POST', url: LOOKUP })
-      .error(new ProgressEvent('error'), { status: 0 });
+    yes();
+    loseTheAnswer();
     flushStatus(PAID_NEXT);
     expect(q('[data-lookup-lost]')!.textContent).toContain('Não sabemos');
     expect(text()).not.toMatch(/não foi cobrad|nada foi cobrado/i);
@@ -144,6 +167,150 @@ describe('fines of his own car', () => {
     flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new', free: false, priceCents: 536 }) });
     expect(q('[data-lookup-cost]')!.textContent).toMatch(/R\$\s5,36/);
     flushList([driverFine()]);
+  });
+
+  it('two quick taps on "Continuar" do not buy: the yes only counts after a moment', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    press('[data-lookup-yes]');
+    wait(CONFIRM_AFTER_MS - 1);
+    press('[data-lookup-yes]');
+    http.expectNone({ method: 'POST', url: LOOKUP });
+    wait(1);
+    press('[data-lookup-yes]');
+    http.expectOne({ method: 'POST', url: LOOKUP });
+  });
+
+  it.each(['RUNNING', 'WAITING'] as const)(
+    'after a lost answer, a lookup still %s is not finished: goes on checking until it is',
+    (result) => {
+      open([driverFine()], PAID_NEXT);
+      openLookup(PAID_NEXT);
+      press('[data-lookup-go]');
+      yes();
+      loseTheAnswer();
+      flushStatus(busyWith({ result, priceCents: 0 }));
+      expect(text()).toContain('Uma busca está em andamento');
+      expect(q('[data-lookup-cost]')).toBeNull();
+      expect(q('[data-lookup-go]')).toBeNull();
+      http.expectNone((r) => r.url === FINES);
+      wait(CHECK_EVERY_MS);
+      flushStatus(busyWith({ result, priceCents: 0 }));
+      expect(text()).toContain('Uma busca está em andamento');
+      wait(CHECK_EVERY_MS);
+      flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new', finesFound: 1, finesCreated: 1 }) });
+      expect(text()).toContain('1 multa encontrada');
+      expect(q('[data-lookup-cost]')!.textContent).toMatch(/R\$\s5,36/);
+      flushList([driverFine(), PAID_FINE]);
+      wait(CHECK_EVERY_MS * 3);
+      http.expectNone({ method: 'GET', url: LOOKUP });
+    },
+  );
+
+  it('an answer that says it is still waiting is followed until the end too', () => {
+    open([driverFine()]);
+    openLookup(lookupStatus());
+    press('[data-lookup-go]');
+    http.expectOne({ method: 'POST', url: LOOKUP }).flush({
+      lookup: lookup({ id: 'new', result: 'WAITING', free: true, priceCents: 0 }),
+      replayed: false,
+    });
+    flushStatus(busyWith({ result: 'WAITING' }, 'FINES_LOOKUP_PENDING'));
+    expect(text()).toContain('Uma busca está em andamento');
+    wait(CHECK_EVERY_MS);
+    flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new', free: true, priceCents: 0 }) });
+    expect(q('[data-lookup-cost]')!.textContent).toContain('Foi a grátis do mês.');
+    flushList([driverFine()]);
+  });
+
+  it('opened with one running (another visit): says so, and shows its end', () => {
+    const busy = busyWith({ result: 'RUNNING' });
+    open([driverFine()], busy);
+    expect(q('[data-lookup-line]')!.textContent).toContain('Busca em andamento');
+    openLookup(busy);
+    expect(text()).toContain('Uma busca está em andamento');
+    expect(q('[data-lookup-go]')).toBeNull();
+    press('[data-lookup-check]');
+    flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new' }) });
+    expect(text()).toContain('Nenhuma multa encontrada');
+    flushList([driverFine()]);
+  });
+
+  it('refused because one is running: follows it instead of only refusing', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    yes();
+    http
+      .expectOne({ method: 'POST', url: LOOKUP })
+      .flush({ code: 'FINES_LOOKUP_IN_PROGRESS', message: 'x' }, { status: 400, statusText: 'x' });
+    flushStatus(busyWith({ result: 'RUNNING' }));
+    wait(CHECK_EVERY_MS);
+    flushStatus({ ...PAID_NEXT, last: lookup({ id: 'new' }) });
+    expect(text()).toContain('Nenhuma multa encontrada');
+    flushList([driverFine()]);
+  });
+
+  it('reopened after it finished: the result is still there, and another one takes a step more', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    yes();
+    const done = { ...PAID_NEXT, last: lookup({ id: 'new' }) };
+    http
+      .expectOne({ method: 'POST', url: LOOKUP })
+      .flush({ lookup: lookup({ id: 'new' }), replayed: false });
+    flushStatus(done);
+    flushList([driverFine()]);
+    fixture.componentInstance['looking'].set(false);
+    fixture.detectChanges();
+    openLookup(done);
+    expect(q('[data-lookup-cost]')!.textContent).toMatch(/R\$\s5,36/);
+    expect(q('[data-lookup-go]')).toBeNull();
+    press('[data-lookup-another]');
+    expect(q('[data-lookup-go]')!.textContent).toContain('Continuar');
+  });
+
+  it('before another one, says what the last one brought and cost', () => {
+    const status = { ...PAID_NEXT, last: lookup({ date: '2026-12-21', finesFound: 2 }) };
+    open([driverFine()], status);
+    openLookup(status);
+    expect(q('[data-lookup-last]')!.textContent).toMatch(
+      /Última busca em 21\/12: 2 multas encontradas\. R\$\s5,36/,
+    );
+  });
+
+  it('one that never reached the server: only a good read, late enough, lets him try again', () => {
+    open([driverFine()], PAID_NEXT);
+    openLookup(PAID_NEXT);
+    press('[data-lookup-go]');
+    yes();
+    loseTheAnswer();
+    flushStatus(PAID_NEXT);
+    expect(q('[data-lookup-lost]'), 'too early to know').not.toBeNull();
+    wait(SETTLED_MS);
+    // The timer asked in the meantime; this read fails, and proves nothing.
+    http
+      .expectOne({ method: 'GET', url: LOOKUP })
+      .error(new ProgressEvent('error'), { status: 0 });
+    fixture.detectChanges();
+    expect(q('[data-lookup-lost]')).not.toBeNull();
+    expect(q('[data-lookup-go]')).toBeNull();
+    expect(text()).toContain('Não deu para conferir agora');
+    press('[data-lookup-check]');
+    flushStatus(PAID_NEXT);
+    expect(q('[data-lookup-lost]')).toBeNull();
+    expect(text()).toContain('A busca de antes não começou.');
+    expect(q('[data-lookup-go]')).not.toBeNull();
+  });
+
+  it('one the server gave up on does not lock the page', () => {
+    const abandoned = { ...PAID_NEXT, last: lookup({ id: 'new', result: 'RUNNING' }) };
+    open([driverFine()], abandoned);
+    openLookup(abandoned);
+    expect(q('[data-lookup-go]')).not.toBeNull();
+    expect(q('[data-lookup-last]')!.textContent).toContain('não terminou');
   });
 
   it('a failed lookup says what the server charged', () => {

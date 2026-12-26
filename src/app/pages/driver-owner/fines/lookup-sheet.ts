@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  output,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
@@ -7,7 +15,7 @@ import { Button } from '../../../components/core/button/button';
 import { LoadFailed } from '../../../components/core/load-failed/load-failed';
 import { BrlPipe } from '../../../pipes/brl.pipe';
 import { ddmm } from '../../driver-finance/driver-finance.calc';
-import { lookupResult } from './lookup-copy';
+import { lastLookupLine, lookupResult } from './lookup-copy';
 import { LookupDesk } from './lookup-desk';
 
 /** "Buscar multas do carro": free, or the price first and then his yes. It can be closed while it runs. */
@@ -31,6 +39,18 @@ import { LookupDesk } from './lookup-desk';
               </div>
             </div>
           }
+          @case ('waiting') {
+            <div role="status" class="grid gap-3" data-lookup-waiting>
+              <p class="m-0 text-2xl tracking-tight">Uma busca está em andamento</p>
+              <p class="m-0 text-fg-muted">Ela pode levar alguns minutos. O resultado e o valor aparecem aqui. Não precisa buscar de novo.</p>
+              <div class="h-2 overflow-hidden rounded-full bg-chip-neutral" aria-hidden="true">
+                <i class="block h-full w-1/2 animate-pulse rounded-full bg-primary-500"></i>
+              </div>
+            </div>
+            @if (desk.unread()) {
+              <p class="m-0 text-fg-muted" role="status">{{ unreadText }}</p>
+            }
+          }
           @case ('done') {
             @if (result(); as r) {
               <div role="status" class="grid gap-2">
@@ -52,8 +72,11 @@ import { LookupDesk } from './lookup-desk';
               data-lookup-lost
             />
             <p class="m-0 text-fg-muted">
-              Confira antes de buscar de novo. Se ela terminou, o resultado e o valor aparecem aqui.
+              Estamos conferindo. O resultado e o valor aparecem aqui. Se ela não começou, avisamos em cerca de um minuto.
             </p>
+            @if (desk.unread()) {
+              <p class="m-0 text-fg-muted" role="status">{{ unreadText }}</p>
+            }
           }
           @case ('confirm') {
             <div class="grid gap-2" data-lookup-confirm>
@@ -85,6 +108,9 @@ import { LookupDesk } from './lookup-desk';
                   <p class="m-0 text-fg-muted">A grátis deste mês já foi usada.{{ freeAgain() }}</p>
                 </div>
               }
+              @if (last(); as line) {
+                <p class="m-0 text-fg-muted tabular-nums" data-lookup-last>{{ line }}</p>
+              }
             } @else {
               <div class="h-24 animate-pulse rounded-card bg-placeholder-fill" role="status" aria-label="Abrindo a busca"></div>
             }
@@ -97,12 +123,18 @@ import { LookupDesk } from './lookup-desk';
         </button>
         @switch (desk.phase()) {
           @case ('confirm') {
-            <button type="button" appButton full data-lookup-yes (click)="desk.confirm()">
+            <button type="button" appButton full data-lookup-yes [disabled]="!desk.armed()" (click)="desk.confirm()">
               Confirmar {{ desk.status()?.nextPriceCents | brl }}
             </button>
           }
+          @case ('waiting') {
+            <button type="button" appButton full data-lookup-check [phase]="desk.reading() ? 'busy' : 'idle'" (click)="desk.read()">Conferir agora</button>
+          }
           @case ('lost') {
             <button type="button" appButton full data-lookup-check [phase]="desk.reading() ? 'busy' : 'idle'" (click)="desk.read()">Conferir agora</button>
+          }
+          @case ('done') {
+            <button type="button" appButton="neutral" full data-lookup-another (click)="desk.another()">Fazer outra busca</button>
           }
           @case ('idle') {
             @if (desk.block(); as block) {
@@ -127,6 +159,11 @@ export class LookupSheet {
   protected readonly desk = inject(LookupDesk);
   private readonly sheet = viewChild.required(BottomSheet);
 
+  protected readonly unreadText = 'Não deu para conferir agora. Vamos conferir de novo em instantes.';
+  protected readonly last = computed(() => {
+    const status = this.desk.status();
+    return status && lastLookupLine(status);
+  });
   protected readonly result = computed(() => {
     const lookup = this.desk.result();
     return lookup && lookupResult(lookup);
@@ -138,6 +175,7 @@ export class LookupSheet {
 
   constructor() {
     this.desk.open();
+    inject(DestroyRef).onDestroy(() => this.desk.close());
   }
 
   protected back(): void {

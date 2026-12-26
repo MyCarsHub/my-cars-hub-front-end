@@ -23,6 +23,37 @@ const RUNNING: LookupBlock = {
   again: true,
 };
 
+/** The reasons that say that one is still waiting for its answer. */
+export const LOOKUP_BUSY: ReadonlySet<string> = new Set([
+  'FINES_LOOKUP_PENDING',
+  'FINES_LOOKUP_IN_PROGRESS',
+]);
+
+/** It has no end yet: what it brought and what it cost are not known. */
+export const isLookupOpen = (lookup: DriverLookup): boolean =>
+  lookup.result === 'RUNNING' || lookup.result === 'WAITING';
+
+/**
+ * Is one running? Another reason may come before it in `blockedReason`, so the last lookup counts
+ * too. When the server would take a new one, or only refuses by a limit, it gave up on the last.
+ */
+export function isLookupRunning(status: DriverLookupStatus): boolean {
+  const reason = status.blockedReason ?? '';
+  if (LOOKUP_BUSY.has(reason)) return true;
+  const open = status.last !== null && isLookupOpen(status.last);
+  return open && !status.canLookupNow && !reason.startsWith('FINES_MANUAL_');
+}
+
+/** "Última busca em 21/12: 2 multas encontradas. R$ 5,36, na próxima fatura do plano." */
+export function lastLookupLine(status: DriverLookupStatus): string | null {
+  const { last } = status;
+  if (!last) return null;
+  const when = `Última busca em ${ddmm(last.date)}`;
+  if (isLookupOpen(last)) return `${when}: não terminou.`;
+  const { title, price } = lookupResult(last);
+  return `${when}: ${title.charAt(0).toLowerCase()}${title.slice(1)}. ${price ?? ''}`.trim();
+}
+
 export function lookupBlock(reason: string, status: DriverLookupStatus | null): LookupBlock {
   switch (reason) {
     case 'OWN_CAR_REQUIRED':
@@ -91,8 +122,7 @@ export interface LookupResultText {
 }
 
 export function lookupResult(lookup: DriverLookup): LookupResultText {
-  const settled = lookup.result !== 'WAITING' && lookup.result !== 'RUNNING';
-  const price = !settled
+  const price = isLookupOpen(lookup)
     ? null
     : lookup.priceCents > 0
       ? `${brl(lookup.priceCents)}, na próxima fatura do plano.`
