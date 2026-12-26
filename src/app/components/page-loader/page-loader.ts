@@ -28,7 +28,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         <div class="relative w-16 h-16 mb-8" aria-hidden="true">
           <div class="absolute inset-0 rounded-full border-4 border-primary-100 dark:border-primary-500/20"></div>
           <div
-            class="absolute inset-0 rounded-full border-4 border-transparent border-t-primary-500 animate-spin"
+            class="absolute inset-0 rounded-full border-4 border-transparent border-t-primary-500 animate-spin motion-reduce:animate-pulse"
           ></div>
         </div>
 
