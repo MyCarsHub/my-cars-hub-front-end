@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NEVER, Subject, TimeoutError, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Billing } from './billing';
 import { BillingAccessService } from '../../services/billing-access.service';
@@ -225,7 +225,11 @@ describe('Billing: upgrade decidido pelo servidor', () => {
   let notifications: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
   let tab: { blocked: boolean; navigate: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
+    // O `timeout()` dos pedidos sem resposta vive num setInterval: falso, ele morre com o teste.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     subscriptionSignal = signal<SubscriptionResponse | null>(subscription());
     summarySignal = signal<BillingSummary | null>(summary());
     plansSignal = signal<PlanResponse[]>(PLANS);
