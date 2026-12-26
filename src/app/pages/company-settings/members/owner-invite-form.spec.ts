@@ -27,7 +27,10 @@ class Host {
   readonly created: CreateInviteResponse[] = [];
   /** As the sheet does, with the form always on screen. */
   protected send(invite: OwnerInvite): void {
-    this.invite.send(invite, { created: (created) => this.created.push(created) });
+    this.invite.send(invite, {
+      opening: { who: invite.name, current: () => true, replaced: () => false },
+      created: (created) => this.created.push(created),
+    });
   }
 }
 

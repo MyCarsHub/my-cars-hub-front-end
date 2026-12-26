@@ -50,6 +50,7 @@ import {
 import { isTeam } from './access/access-rights';
 import { TeamAccess } from './access/team-access';
 import { TeamSheets } from './access/team-sheets';
+import { inviteSentTo } from './invite-failure';
 import { InviteLinkSheet } from './invite-link-sheet';
 import { InviteSheet, InviteStart } from './invite-sheet';
 import { MembersOwnerInvites } from './members-owner-invites';
@@ -550,16 +551,15 @@ export class CompanyMembers implements OnInit {
    */
   /** An expired driver invite resent from the invite sheet: same toast as a row resend. */
   protected onInviteResent(email: string): void {
-    this.notifications.success(
-      'Novo convite enviado para ' + email + '. O link anterior deixou de valer.',
-    );
+    const words = 'Novo convite enviado para ' + email + '. O link anterior deixou de valer.';
+    if (!this.inviteSheet()?.scene()) this.notifications.success(words);
     this.clearFilters();
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }
 
   protected onInviteSent(who: string, late = false): void {
     // New look: the scene on screen already says it, unless it is of a later invite.
-    if (late || !this.inviteSheet()?.scene()) this.notifications.success(`Convite enviado para «${who}».`);
+    if (late || !this.inviteSheet()?.scene()) this.notifications.success(inviteSentTo(who));
     this.clearFilters();
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }

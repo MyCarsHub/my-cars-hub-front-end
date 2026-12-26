@@ -51,9 +51,10 @@ describe.each(LOOKS)('Membros: the answer of an earlier opening ($look)', ({ nex
   const listInvites = vi.fn(() => of([]));
   let answer: Subject<object>;
   let driver: InvitableDriver;
+  const invitableDrivers = vi.fn(() => of([driver]));
   beforeEach(() => {
     stubMedia('(prefers-reduced-motion: reduce)');
-    [success, error, listInvites].forEach((fn) => fn.mockClear());
+    [success, error, listInvites, invitableDrivers].forEach((fn) => fn.mockClear());
     answer = new Subject();
     driver = NEW_DRIVER;
   });
@@ -93,7 +94,7 @@ describe.each(LOOKS)('Membros: the answer of an earlier opening ($look)', ({ nex
             loading: signal(false),
             loaded: signal(true),
             list: listInvites,
-            invitableDrivers: () => of([driver]),
+            invitableDrivers,
             create: held,
             resend: held,
           },
@@ -292,14 +293,146 @@ describe.each(LOOKS)('Membros: the answer of an earlier opening ($look)', ({ nex
     expect(typed(f)).toEqual(['', '']);
   });
 
-  it('team: the sheet does not close while it sends, so the answer finds its opening', async () => {
-    const f = await render(true);
+  async function sendTeam(f: Page): Promise<void> {
     await open(f);
     await click(f, '[data-team-next]');
     await click(f, '[data-team-next]');
     writeManager(f);
     await click(f, '[data-team-next]');
     if (!answer.observed) await click(f, '[data-team-next]');
+  }
+
+  describe('one message for each invite, wherever the person is', () => {
+    const stay = async (): Promise<void> => undefined;
+    const toRole = (role: string) => (f: Page) => click(f, `[data-role-option="${role}"]`);
+    const reopen =
+      (...steps: string[]) =>
+      async (f: Page) => {
+        await close(f);
+        await open(f);
+        for (const css of steps) await click(f, css);
+      };
+    const MANAGER = '[data-role-option="MANAGER"]';
+    const DRIVERS = '[data-role-option="DRIVER"]';
+    const OWNERS = ['[data-role-option="VEHICLE_OWNER"]', '[data-owner-id="ow1"]'];
+    const leavePage = async (f: Page): Promise<void> => f.destroy();
+    /** Everywhere the sheet lets the person go while the invite is on its way. */
+    const WHERE: Record<string, Record<string, (f: Page) => Promise<void>>> = {
+      manager: {
+        'same screen': stay,
+        'sheet closed': close,
+        'reopened on the same screen': reopen(MANAGER),
+        'reopened on another': reopen(DRIVERS),
+        'page left': leavePage,
+      },
+      driver: {
+        'same screen': stay,
+        'on Gerenciador': toRole('MANAGER'),
+        'on Proprietário': toRole('VEHICLE_OWNER'),
+        'sheet closed': close,
+        'reopened on the same screen': reopen(DRIVERS),
+        'reopened on another': reopen(MANAGER),
+        'page left': leavePage,
+      },
+      owner: {
+        'same screen': stay,
+        'sheet closed': close,
+        'reopened on the same screen': reopen(...OWNERS),
+        'reopened on another': reopen(DRIVERS),
+        'page left': leavePage,
+      },
+      team: { 'same screen': stay, 'page left': leavePage },
+    };
+    WHERE['driver with an expired invite'] = WHERE['driver'];
+
+    const cells = Object.entries(WHERE).flatMap(([kind, places]) =>
+      Object.keys(places).flatMap((place) =>
+        ([0, 503, 403, 'sent'] as const).map((how) => ({ kind, place, how })),
+      ),
+    );
+
+    /** What the person can read: the toasts, the alerts of the sheets and the sent screen. */
+    function messages(f: Page, left: boolean): string[] {
+      const toasts = [...success.mock.calls, ...error.mock.calls].map(([words]) => String(words));
+      if (left) return toasts;
+      const alerts = [
+        ...root(f).querySelectorAll(
+          'app-invite-sheet [role="alert"], app-team-invite [role="alert"]',
+        ),
+      ].map((alert) => alert.textContent ?? '');
+      // In the look of before, the step with the link comes with a toast.
+      const screens = next && sentScreen(f) ? ['sent screen'] : [];
+      return [...toasts, ...alerts, ...screens];
+    }
+
+    it.each(cells)('$kind, $place: $how', async ({ kind, place, how }) => {
+      const f = await render(kind === 'team');
+      await (kind === 'team' ? sendTeam(f) : SEND[kind].send(f));
+      expect(answer.observed).toBe(true);
+      await WHERE[kind][place](f);
+      const left = place === 'page left';
+      if (how === 'sent') {
+        answer.next({ id: 'i1', email: 'x@exemplo.test', role: 'MANAGER', acceptUrl: LINK });
+      } else {
+        answer.error(new HttpErrorResponse({ status: how, error: { message: 'Recusado.' } }));
+      }
+      if (!left) await settle(f);
+      expect(messages(f, left)).toHaveLength(1);
+      if (how === 'sent') expect(sentScreen(f) !== null && !left).toBe(place === 'same screen');
+    });
+
+    it.each(['manager', 'owner'])('%s: no other step is open while it sends', async (kind) => {
+      const f = await render();
+      await SEND[kind].send(f);
+      expect(root(f).querySelector('[data-role-option]')).toBeNull();
+      expect(
+        root(f).querySelector<HTMLButtonElement>('app-members-sheet [aria-label="Voltar"]')
+          ?.disabled,
+      ).toBe(true);
+    });
+  });
+
+  it.runIf(next)('a driver refused after "Convidar outra pessoa": the toast says it', async () => {
+    const f = await render();
+    await SEND['driver'].send(f);
+    const first = answer;
+    answer = new Subject();
+    await click(f, '[data-role-option="MANAGER"]');
+    writeManager(f);
+    await submit(f, '#invite-manager-form');
+    await sent(f);
+    const again = [...root(f).querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Convidar outra pessoa'),
+    );
+    again?.click();
+    await vi.waitFor(() => expect(sentScreen(f)).toBeNull());
+    await settle(f);
+    expect(root(f).querySelector('[data-role-option]')).not.toBeNull();
+    first.error(new HttpErrorResponse({ status: 503 }));
+    await settle(f);
+    expect(error.mock.calls).toEqual([[`Convite para Ana Exemplo: ${INVITE_UNKNOWN}`]]);
+  });
+
+  it.each(['driver', 'driver with an expired invite'])(
+    '%s: the list opened again is read after the late success',
+    async (kind) => {
+      const f = await render();
+      await SEND[kind].send(f);
+      await close(f);
+      await open(f);
+      await click(f, '[data-role-option="DRIVER"]');
+      expect(invitableDrivers).toHaveBeenCalledTimes(2);
+      invitableDrivers.mockReturnValueOnce(of([]));
+      answer.next({ id: 'i1', email: 'ana@exemplo.test', role: 'DRIVER', acceptUrl: LINK });
+      await settle(f);
+      expect(invitableDrivers).toHaveBeenCalledTimes(3);
+      expect(root(f).querySelector('[data-invitable-driver]')).toBeNull();
+    },
+  );
+
+  it('team: the sheet does not close while it sends, so the answer finds its opening', async () => {
+    const f = await render(true);
+    await sendTeam(f);
     expect(answer.observed).toBe(true);
     root(f)
       .querySelectorAll<HTMLElement>('app-team-invite [aria-label="Fechar"]')

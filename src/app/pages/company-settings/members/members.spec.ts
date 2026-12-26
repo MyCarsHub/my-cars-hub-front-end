@@ -2544,12 +2544,12 @@ describe('CompanyMembers — pessoas da empresa', () => {
       },
     );
 
-    it('enviado depois de sair da pagina ou de trocar de empresa: nao diz nada', () => {
+    it('enviado depois de sair da pagina: um aviso; depois de trocar de empresa: nada', () => {
       const left = render('OWNER');
       const first = sendAndHold(left);
       left.destroy();
       first.answer();
-      expect(success).not.toHaveBeenCalled();
+      expect(success.mock.calls).toEqual([['Convite enviado para «Antônio Ribeiro».']]);
 
       const f = render('OWNER');
       const { answer } = sendAndHold(f);

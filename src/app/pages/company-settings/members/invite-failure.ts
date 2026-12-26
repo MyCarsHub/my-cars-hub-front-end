@@ -16,20 +16,28 @@ export const INVITE_UNKNOWN =
   'Não recebemos a resposta do servidor. O convite pode ter sido enviado. ' +
   'Confira a lista de Membros antes de repetir.';
 
-/** The opening of the sheet that sent an invite. The sheet can close, and open again, before the answer. */
+export const inviteSentTo = (who: string): string => `Convite enviado para «${who}».`;
+
+/** Where an invite was sent from. The person can go elsewhere before the answer. */
 export interface InviteOpening {
   /** The person invited: their name, or the e-mail. */
   readonly who: string;
-  /** It is still the one on screen. */
+  /** The screen that sent it, and that shows its message, is on screen, in the same opening. */
   current(): boolean;
-  /** A later one is on screen. */
+  /** Another screen of the sheet is there instead. */
   replaced(): boolean;
 }
 
+/** Each answers `true` when the caller has nothing left to say. */
+export interface InviteWatch {
+  sent(): boolean;
+  failed(err: HttpErrorResponse): boolean;
+}
+
 /**
- * How an invite of any role tells that it failed, in one message: in its form while the form is on
- * screen, in a toast after that. The requests use `ownedErrors()`, or the general toast would speak
- * too. Create it in an injection context.
+ * How the answer of an invite of any role is told, in one message: where it was sent from while that
+ * is on screen, in a toast after that. The requests use `ownedErrors()`, or the general toast would
+ * speak too. Create it in an injection context.
  */
 export class InviteFailures {
   private readonly invites = inject(InvitesService);
@@ -47,26 +55,33 @@ export class InviteFailures {
     return INVITE_UNKNOWN;
   }
 
-  /**
-   * Take one when sending. Called with the failure, it answers `true` when the opening that sent the
-   * invite is over and there is nothing left to say. Without `opening`, the page is the opening.
-   */
-  watch(opening?: InviteOpening): (err: HttpErrorResponse) => boolean {
+  /** Take one when sending. */
+  watch(opening: InviteOpening): InviteWatch {
     const same = this.sameSession();
-    return (err) => {
-      if (!this.destroyRef.destroyed && (opening?.current() ?? true)) return false;
-      // An expired or read-only session has its own message, and another company did not send this.
-      const told = parseApiError(err).code === IMPERSONATION_ERROR_CODES.readOnly;
-      if (err.status === 401 || told || !same()) {
-        this.apiErrors.claim(err);
+    return {
+      sent: () => {
+        // Another company did not send this invite.
+        if (!same()) return true;
+        // The sheet, while it exists, tells it and reads the list again.
+        if (!this.destroyRef.destroyed) return false;
+        this.notifications.success(inviteSentTo(opening.who));
         return true;
-      }
-      const words = this.lost(err) ?? this.apiErrors.messageFor(err, INVITE_REFUSED);
-      // With another invite on screen, the person has to know which one failed.
-      this.notifications.error(
-        opening?.replaced() ? `Convite para ${opening.who}: ${words}` : words,
-      );
-      return true;
+      },
+      failed: (err) => {
+        if (!this.destroyRef.destroyed && opening.current()) return false;
+        // An expired or read-only session has its own message.
+        const told = parseApiError(err).code === IMPERSONATION_ERROR_CODES.readOnly;
+        if (err.status === 401 || told || !same()) {
+          this.apiErrors.claim(err);
+          return true;
+        }
+        const words = this.lost(err) ?? this.apiErrors.messageFor(err, INVITE_REFUSED);
+        // With another invite on screen, the person has to know which one failed.
+        this.notifications.error(
+          opening.replaced() ? `Convite para ${opening.who}: ${words}` : words,
+        );
+        return true;
+      },
     };
   }
 }

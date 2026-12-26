@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
 
@@ -37,7 +37,6 @@ export interface InviteAnswer {
 export class InvitePersonDraft {
   private readonly invites = inject(InvitesService);
   private readonly apiErrors = inject(ApiErrorService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly failures = new InviteFailures();
 
   readonly sending = signal(false);
@@ -82,7 +81,9 @@ export class InvitePersonDraft {
     if (this.sending() || !this.check()) return;
     const raw = this.form.getRawValue();
     const written = JSON.stringify(raw);
-    const toldElsewhere = this.failures.watch(answer.opening);
+    const always = { who: raw.name.trim(), current: () => true, replaced: () => false };
+    const opening: InviteOpening = answer.opening ?? always;
+    const watch = this.failures.watch(opening);
     this.sending.set(true);
     this.invites
       .create(
@@ -101,12 +102,12 @@ export class InvitePersonDraft {
           this.sending.set(false);
           // In a later opening the person may be writing the next invite over this one.
           const untouched = JSON.stringify(this.form.getRawValue()) === written;
-          if (untouched || (answer.opening?.current() ?? true)) this.form.reset();
-          if (!this.destroyRef.destroyed) answer.created(invite);
+          if (untouched || opening.current()) this.form.reset();
+          if (!watch.sent()) answer.created(invite);
         },
         error: (err: HttpErrorResponse) => {
           this.sending.set(false);
-          if (toldElsewhere(err)) return;
+          if (watch.failed(err)) return;
           this.error.set(this.failures.lost(err) ?? this.refusal(err, raw.email, ownWords));
           answer.failed?.();
         },

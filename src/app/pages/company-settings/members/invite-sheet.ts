@@ -249,7 +249,7 @@ export class InviteSheet {
    */
   readonly resent = output<string>();
 
-  /** An invite whose opening is over was sent: who it went to. No link: the screen is of another. */
+  /** An invite was sent with the person already elsewhere: who it went to, without the link. */
   readonly late = output<string>();
 
   /** Moves at each opening and closing. */
@@ -385,19 +385,20 @@ export class InviteSheet {
     this.createError.set(null);
     this.sendingDriverId.set(driver.id);
     const opening = this.opening(driver.name || email);
-    const toldElsewhere = this.failures.watch(opening);
+    const watch = this.failures.watch(opening);
 
     const expiredId = driver.lastInviteStatus === 'EXPIRED' ? driver.lastInviteId : null;
     if (expiredId) {
       this.invites.resend(expiredId, ownedErrors()).subscribe({
         next: (response) => {
           this.sendingDriverId.set(null);
-          if (!opening.current()) return this.late.emit(opening.who);
+          if (watch.sent()) return;
+          if (!opening.current()) return this.onLate(opening, 'DRIVER');
           this.onResent({ email, name: driver.name }, response?.acceptUrl);
         },
         error: (err: HttpErrorResponse) => {
           this.sendingDriverId.set(null);
-          if (toldElsewhere(err)) return;
+          if (watch.failed(err)) return;
           const specific = this.failures.lost(err) ?? inviteErrorCopy(err, 'manage');
           if (specific) {
             this.apiErrors.claim(err);
@@ -414,11 +415,11 @@ export class InviteSheet {
     this.invites.create({ email, role: 'DRIVER', name: driver.name }, ownedErrors()).subscribe({
       next: (invite) => {
         this.sendingDriverId.set(null);
-        this.onCreated(invite, opening);
+        if (!watch.sent()) this.onCreated(invite, opening);
       },
       error: (err: HttpErrorResponse) => {
         this.sendingDriverId.set(null);
-        if (toldElsewhere(err)) return;
+        if (watch.failed(err)) return;
         // The server's own text: a creation 409 names its cause (pending invite / member).
         this.createError.set(this.failures.lost(err) ?? this.apiErrors.messageFor(err, INVITE_REFUSED));
       },
@@ -441,19 +442,26 @@ export class InviteSheet {
     this.closed.emit();
   }
 
-  /** Taken at a send, so that its answer never lands on another opening. */
+  /** Taken at a send, so that its answer never lands on another opening or on another screen. */
   private opening(who: string): InviteOpening {
-    const mine = this.openings;
+    const screen = () => [this.openings, this.step(), this.driverChosen(), this.ownerId()].join();
+    const mine = screen();
     return {
       who,
-      current: () => this.open() && this.openings === mine,
-      replaced: () => this.open() && this.openings !== mine,
+      current: () => this.open() && screen() === mine,
+      replaced: () => this.open() && screen() !== mine,
     };
+  }
+
+  /** The person is elsewhere: only a toast. A list of drivers on screen still offers who was invited. */
+  private onLate(opening: InviteOpening, role: ListedInviteRole): void {
+    if (role === 'DRIVER' && this.open() && this.driverChosen()) this.loadInvitableDrivers();
+    this.late.emit(opening.who);
   }
 
   /** Every path (manager form, driver list, owner e-mail) ends here once the invite exists. */
   private onCreated(invite: CreateInviteResponse, opening?: InviteOpening): void {
-    if (opening && !opening.current()) return this.late.emit(opening.who);
+    if (opening && !opening.current()) return this.onLate(opening, invite.role);
     const link = invite.acceptUrl?.trim();
     const stored = withoutAcceptUrl(invite);
     if (link) {
