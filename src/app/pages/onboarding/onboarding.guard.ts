@@ -131,9 +131,9 @@ export const onboardingCompleteGuard: CanActivateFn = () => {
   const resumeInvite = inviteResumer();
 
   return onboardingService.loadState().pipe(
-    // Aqui manter fail-open é OK: rota é /onboarding, deixar passar quando
-    // /v1/onboarding falhar significa "vamos deixar o user tentar o
-    // onboarding". O oposto (redirecionar pra /dashboard mudo) é pior.
+    // `/v1/onboarding` que falha conta como "não concluído", e não abre a página sozinho: antes vem
+    // o convite pela metade. Só quem não tem convite cria a empresa. Convite recusado ou
+    // `/auth/me` que não respondeu vai para o login, com o motivo.
     catchError(() => of({ isCompleted: false })),
     switchMap((state) => {
       if (state.isCompleted) return of(router.createUrlTree([home]));

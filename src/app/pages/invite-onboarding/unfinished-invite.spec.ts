@@ -11,6 +11,7 @@ import { authInterceptor } from '../../services/auth.interceptor';
 import { errorInterceptor } from '../../services/error.interceptor';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../services/invite-onboarding-token.store';
 import { jwt } from '../../services/staff-access.testing';
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { GoogleLogin } from '../google-login/google-login';
 import { onboardingCompleteGuard, onboardingGuard } from '../onboarding/onboarding.guard';
 import { inviteOnboardingGuard } from './invite-onboarding.guard';
@@ -92,7 +93,8 @@ describe('an invite left halfway', () => {
     await settle();
   }
 
-  const one = (path: string) => http.expectOne((r) => r.url.split('?')[0] === `${API}${path}`, path);
+  const one = (path: string) =>
+    http.expectOne((r) => r.url.split('?')[0] === `${API}${path}`, path);
   async function answer(path: string, body: object, status = 200): Promise<void> {
     one(path).flush(body, { status, statusText: status === 200 ? 'OK' : 'x' });
     await settle();
@@ -104,7 +106,9 @@ describe('an invite left halfway', () => {
       systemRole: 'USER',
       hasCompletedOnboarding: false,
       companies: [],
-      memberships: [{ companyId: COMPANY, companyName: 'Locadora Alfa', role, status: 'ONBOARDING' }],
+      memberships: [
+        { companyId: COMPANY, companyName: 'Locadora Alfa', role, status: 'ONBOARDING' },
+      ],
     });
   const newToken = (n: number) =>
     answer(`/auth/select-company/${COMPANY}`, {
@@ -272,6 +276,56 @@ describe('an invite left halfway', () => {
       });
       expect(text()).toContain('Seu cadastro já foi concluído');
       expect(slot()).toBeNull();
+    });
+
+    describe('it was finished somewhere else by who already owns another company', () => {
+      const OWNER = jwt({ sub: 'u1', companyId: 'c-own', role: 'OWNER' });
+      const JOINED = jwt({ sub: 'u1', companyId: COMPANY, role: 'MANAGER' });
+      const selected = () => ({
+        id: sessionStorage.getItem('selectedCompanyId'),
+        name: sessionStorage.getItem('selectedCompanyName'),
+        role: sessionStorage.getItem('selectedRole'),
+      });
+      let dropped: (string | null)[];
+
+      beforeEach(async () => {
+        sessionStorage.setItem('token', OWNER);
+        sessionStorage.setItem('selectedCompanyId', 'c-own');
+        sessionStorage.setItem('selectedCompanyName', 'Minha locadora');
+        sessionStorage.setItem('selectedRole', 'OWNER');
+        dropped = [];
+        TestBed.inject(TenantResetRegistry).register(() => dropped.push(selected().id));
+        await late();
+        await answer(`/auth/select-company/${COMPANY}`, { token: JOINED, kind: 'ACCESS' });
+      });
+
+      it('the company on the screen is the one of the token, with nothing of the other', async () => {
+        await answer('/auth/me', {
+          id: 'u1',
+          systemRole: 'USER',
+          defaultCompanyId: 'c-own',
+          companies: [
+            { companyId: 'c-own', companyName: 'Minha locadora', role: 'OWNER' },
+            { companyId: COMPANY, companyName: 'Locadora Alfa', role: 'MANAGER' },
+          ],
+        });
+        expect(text()).toContain('Seu cadastro já foi concluído');
+        expect(sessionStorage.getItem('token')).toBe(JOINED);
+        expect(selected()).toEqual({ id: COMPANY, name: 'Locadora Alfa', role: 'MANAGER' });
+        expect(dropped).toHaveLength(1);
+      });
+
+      it('the companies could not be read: the session stays in the company it was', async () => {
+        await answer('/auth/me', {}, 503);
+        expect(sessionStorage.getItem('token')).toBe(OWNER);
+        expect(selected()).toEqual({ id: 'c-own', name: 'Minha locadora', role: 'OWNER' });
+        expect(dropped).toEqual([]);
+      });
+
+      it('the session ended in the meantime: the old one does not come back', async () => {
+        await answer('/auth/me', { code: 'TOKEN_EXPIRED' }, 401);
+        expect(sessionStorage.getItem('token')).toBeNull();
+      });
     });
   });
 });
