@@ -1,5 +1,5 @@
 import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -15,13 +15,23 @@ import type { CreateInviteResponse } from '../../../types/invite.types';
 import type { OwnerAccessStatus } from '../../../types/owner-access.types';
 import { INVITE_UNKNOWN } from './invite-failure';
 import { OwnerInviteForm } from './owner-invite-form';
+import { type OwnerInvite, OwnerInviteSend } from './owner-invite-send';
 
 @Component({
   imports: [OwnerInviteForm],
-  template: `<app-owner-invite-form ownerId="ow1" (created)="created.push($event)" />`,
+  providers: [OwnerInviteSend],
+  template: `<app-owner-invite-form ownerId="ow1" (submitted)="send($event)" />`,
 })
 class Host {
+  private readonly invite = inject(OwnerInviteSend);
   readonly created: CreateInviteResponse[] = [];
+  /** As the sheet does, with the form always on screen. */
+  protected send(invite: OwnerInvite): void {
+    this.invite.send(invite, {
+      shown: () => true,
+      created: (created) => this.created.push(created),
+    });
+  }
 }
 
 const OWNER = {

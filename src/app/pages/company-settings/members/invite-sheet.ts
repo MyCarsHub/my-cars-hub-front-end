@@ -9,7 +9,6 @@ import {
   output,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -41,6 +40,7 @@ import { InviteSentScene } from './invite-sent-scene';
 import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
 import { OwnerInviteForm } from './owner-invite-form';
+import { type OwnerInvite, OwnerInviteSend } from './owner-invite-send';
 
 const INVITABLE_LOAD_FALLBACK = 'Não foi possível carregar os motoristas agora.';
 
@@ -111,7 +111,7 @@ interface SentInvite {
     OwnerInvitePicker,
     OwnerInviteForm,
   ],
-  providers: [InvitePersonDraft],
+  providers: [InvitePersonDraft, OwnerInviteSend],
   template: `
     <app-members-sheet
       [open]="open() && !scene()"
@@ -154,7 +154,7 @@ interface SentInvite {
         <app-owner-invite-picker class="px-4 pb-4" (picked)="pickOwner($event)" />
       } @else if (step() === 'ownerEmail') {
         @if (ownerId(); as id) {
-          <app-owner-invite-form class="px-4 pb-4" [ownerId]="id" (created)="onCreated($event)" />
+          <app-owner-invite-form class="px-4 pb-4" [ownerId]="id" (submitted)="sendOwner($event)" />
         }
       } @else if (step() === 'sent') {
         @if (sentInvite(); as invite) {
@@ -256,7 +256,7 @@ export class InviteSheet {
   /** The manager being written. It is of the sheet: Back and closing lose nothing of what was typed. */
   protected readonly person = inject(InvitePersonDraft);
   private readonly failures = new InviteFailures();
-  private readonly ownerForm = viewChild(OwnerInviteForm);
+  private readonly ownerInvite = inject(OwnerInviteSend);
   protected readonly createError = signal<string | null>(null);
   protected readonly sentInvite = signal<SentInvite | null>(null);
   protected readonly invitable = signal<InvitableDriver[]>([]);
@@ -265,7 +265,7 @@ export class InviteSheet {
   protected readonly sendingDriverId = signal<string | null>(null);
   /** An invite of any kind is on its way: Back waits, so that its answer finds this step. */
   protected readonly sending = computed(
-    () => this.person.sending() || this.sendingDriverId() !== null || !!this.ownerForm()?.sending(),
+    () => this.person.sending() || this.sendingDriverId() !== null || this.ownerInvite.sending(),
   );
   protected readonly ttlLabel = INVITE_TTL_LABEL;
   private readonly next = inject(UiNext).on;
@@ -322,6 +322,7 @@ export class InviteSheet {
       this.step.set('role');
       this.driverChosen.set(false);
       this.createError.set(null);
+      this.ownerInvite.error.set(null);
       untracked(() => this.person.forgetRefusal());
       // Tracked: a link that arrives while the sheet is open moves it to its step.
       const start = this.start();
@@ -483,8 +484,17 @@ export class InviteSheet {
 
   /** The e-mail and the send happen right here, in the same sheet: nothing navigates away. */
   protected pickOwner(ownerId: string): void {
+    this.ownerInvite.error.set(null);
     this.ownerId.set(ownerId);
     this.step.set('ownerEmail');
+  }
+
+  protected sendOwner(invite: OwnerInvite): void {
+    this.ownerInvite.send(invite, {
+      shown: () =>
+        this.open() && this.step() === 'ownerEmail' && this.ownerId() === invite.ownerId,
+      created: (created) => this.onCreated(created),
+    });
   }
 
   /** E-mail step → owner list → access levels. */

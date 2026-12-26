@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
 
+import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ownedErrors } from '../../../services/http-errors.context';
+import { IMPERSONATION_ERROR_CODES } from '../../../services/impersonation.context';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { isAnswerLost } from '../../../services/record-write';
@@ -43,8 +45,9 @@ export class InviteFailures {
     const same = this.sameSession();
     return (err) => {
       if (!this.destroyRef.destroyed && shown()) return false;
-      // An expired session has its own message, and another company did not send this invite.
-      if (err.status === 401 || !same()) this.apiErrors.claim(err);
+      // An expired or read-only session has its own message, and another company did not send this.
+      const told = parseApiError(err).code === IMPERSONATION_ERROR_CODES.readOnly;
+      if (err.status === 401 || told || !same()) this.apiErrors.claim(err);
       else
         this.notifications.error(this.lost(err) ?? this.apiErrors.messageFor(err, INVITE_REFUSED));
       return true;

@@ -2422,6 +2422,144 @@ describe('CompanyMembers — pessoas da empresa', () => {
     });
   });
 
+  describe('o envio ao proprietario dura mais que o formulario', () => {
+    type Page = ComponentFixture<CompanyMembers>;
+    const close = (f: Page): void => {
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+    };
+    const goToOwner = (f: Page): void => {
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+    };
+    const alerts = (f: Page): string =>
+      [...host(f).querySelectorAll('[role="alert"]')].map((a) => a.textContent?.trim()).join();
+
+    /** Envia e segura a resposta. */
+    function sendAndHold(f: Page) {
+      const pending = new Subject<InviteResponse>();
+      ownerInvite.mockReturnValue(pending.asObservable());
+      goToOwner(f);
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).toHaveBeenCalled();
+      return {
+        fail: (err: HttpErrorResponse) => {
+          pending.error(err);
+          f.detectChanges();
+        },
+        answer: () => {
+          pending.next(ownerInvitePending);
+          f.detectChanges();
+        },
+      };
+    }
+
+    const LEAVE: Record<string, (f: Page) => void> = {
+      'a folha fechada': close,
+      'a folha fechada e reaberta': (f) => {
+        close(f);
+        openInvite(f);
+      },
+      'a pagina deixada': (f) => f.destroy(),
+    };
+
+    describe.each(Object.keys(LEAVE))('com %s', (where) => {
+      it.each([
+        [0, INVITE_UNKNOWN, 2],
+        [503, INVITE_UNKNOWN, 2],
+        [403, 'O servidor disse o motivo.', 1],
+      ])('%s: um aviso so', (status, words, reads) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        LEAVE[where](f);
+        fail(error(status, 'O servidor disse o motivo.'));
+        expect(toast.mock.calls).toEqual([[words]]);
+        expect(inviteList).toHaveBeenCalledTimes(reads);
+        expect(alerts(f)).toBe('');
+      });
+
+      it('sessao vencida, ou outra empresa: nao diz nada', () => {
+        const expired = render('OWNER');
+        const first = sendAndHold(expired);
+        LEAVE[where](expired);
+        first.fail(error(401));
+        expect(toast).not.toHaveBeenCalled();
+
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        LEAVE[where](f);
+        companyId = 'c2';
+        fail(error(0));
+        expect(toast).not.toHaveBeenCalled();
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it.each([
+      [0, 'Não recebemos a resposta'],
+      [403, 'permissão'],
+    ])('%s com a folha aberta: so o formulario diz', (status, words) => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(status, 'x'));
+      expect(alerts(f)).toContain(words);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('reaberta no mesmo proprietario: so o formulario diz, e abrir de novo tira a recusa', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      goToOwner(f);
+      fail(error(503));
+      expect(alerts(f)).toContain(INVITE_UNKNOWN);
+      expect(toast).not.toHaveBeenCalled();
+      close(f);
+      goToOwner(f);
+      expect(alerts(f)).toBe('');
+    });
+
+    it.each(['a folha fechada', 'a folha fechada e reaberta'])(
+      'com %s, o convite enviado avisa e atualiza a lista',
+      (where) => {
+        const f = render('OWNER');
+        const { answer } = sendAndHold(f);
+        LEAVE[where](f);
+        answer();
+        expect(success).toHaveBeenCalledTimes(1);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('enviado depois de sair da pagina ou de trocar de empresa: nao diz nada', () => {
+      const left = render('OWNER');
+      const first = sendAndHold(left);
+      left.destroy();
+      first.answer();
+      expect(success).not.toHaveBeenCalled();
+
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      companyId = 'c2';
+      answer();
+      expect(success).not.toHaveBeenCalled();
+      expect(inviteList).toHaveBeenCalledTimes(1);
+    });
+
+    it('sessao de suporte: a recusa que o aviso de suporte ja disse nao se repete', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      fail(error(403, 'Sessão somente leitura', 'IMPERSONATION_READ_ONLY'));
+      expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Proprietário no diálogo "Quem você quer convidar?"', () => {
     it.each(['OWNER', 'MANAGER'])(
       '%s vê três opções: Gerenciador, Motorista e Proprietário',

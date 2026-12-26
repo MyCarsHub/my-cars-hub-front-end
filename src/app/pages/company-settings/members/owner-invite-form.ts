@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,27 +17,23 @@ import { forkJoin } from 'rxjs';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { ApiErrorService } from '../../../services/api-error.service';
-import { ownedErrors } from '../../../services/http-errors.context';
-import { inviteErrorCopy } from '../../../services/invite-errors';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
-import { CreateInviteResponse, INVITE_TTL_LABEL } from '../../../types/invite.types';
+import { INVITE_TTL_LABEL } from '../../../types/invite.types';
 import { OwnerAccessStatus } from '../../../types/owner-access.types';
 import { Owner } from '../../../types/owner.types';
 import { OWNER_ACCESS_CHIP, ownerAccessScope } from '../../../utils/owner-access-view';
 import { documentLabel, fullDate } from '../../../utils/owners-view';
-import { InviteFailures } from './invite-failure';
 import { MembersIcon } from './members-icon';
+import { type OwnerInvite, OwnerInviteSend } from './owner-invite-send';
 
 const LOAD_FALLBACK = 'Não foi possível abrir este proprietário agora.';
-const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
 
 /**
  * The owner step of "Convidar pessoa" in Members, after the owner is picked: who, the state
- * of his access, the e-mail (the registration's, editable) and the send. It calls the
- * EXISTING `POST /v1/owners/{id}/access/invite`, the same one the owner detail used, and
- * hands the creation answer (with the one-time link) to the sheet, which shows the "sent"
- * step. An owner who already has access gets no form: his detail is where access is revoked.
+ * of his access and the e-mail (the registration's, editable). The sheet sends it with
+ * `OwnerInviteSend`, which it provides: the answer outlives this form. An owner who already has
+ * access gets no form: his detail is where access is revoked.
  */
 @Component({
   selector: 'app-owner-invite-form',
@@ -171,11 +166,11 @@ export class OwnerInviteForm implements OnInit {
   private readonly access = inject(OwnerAccessService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly failures = new InviteFailures();
+  private readonly invite = inject(OwnerInviteSend);
 
   readonly ownerId = input.required<string>();
-  /** The creation answer, link included: the sheet moves to its "sent" step with it. */
-  readonly created = output<CreateInviteResponse>();
+  /** The address is fine: the sheet sends it, and the answer goes to the sheet. */
+  readonly submitted = output<OwnerInvite>();
 
   protected readonly document = documentLabel;
   protected readonly owner = signal<Owner | null>(null);
@@ -183,9 +178,8 @@ export class OwnerInviteForm implements OnInit {
   protected readonly status = signal<OwnerAccessStatus | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  /** Read by the sheet: Back waits for the answer. */
-  readonly sending = signal(false);
-  protected readonly sendError = signal<string | null>(null);
+  protected readonly sending = this.invite.sending;
+  protected readonly sendError = this.invite.error;
   protected readonly emailError = signal<string | null>(null);
 
   protected readonly email = new FormControl('', {
@@ -258,27 +252,6 @@ export class OwnerInviteForm implements OnInit {
       return;
     }
     this.emailError.set(null);
-    this.sending.set(true);
-    this.access
-      .inviteWithLink(owner.id, trimmed, ownedErrors())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (invite) => {
-          this.sending.set(false);
-          this.created.emit(invite);
-        },
-        error: (err: HttpErrorResponse) => {
-          this.sending.set(false);
-          this.apiErrors.claim(err);
-          // 403 and 429 read the same for every invite. The owner's 404 / 409 carry their own
-          // cause (owner gone, already active, e-mail already a member), so the server says it.
-          const shared = err.status === 403 || err.status === 429;
-          this.sendError.set(
-            this.failures.lost(err) ??
-              (shared ? inviteErrorCopy(err, 'manage') : null) ??
-              this.apiErrors.messageFor(err, SEND_FALLBACK),
-          );
-        },
-      });
+    this.submitted.emit({ ownerId: owner.id, email: trimmed });
   }
 }
