@@ -100,7 +100,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
           }
         }
 
-        @if (next() && (c.canEdit() || c.usage())) {
+        @if (next() && (c.canEdit() || c.seesSpending())) {
           <div cardAction class="flex flex-wrap gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
             @if (c.canEdit()) {
               <button type="button" appButton="neutral" class="min-w-fit grow basis-2/5 @min-[592px]:basis-auto" data-lookup-frequency
@@ -114,7 +114,7 @@ const NOW_BUTTON = `${LOOKUP_NOW_LOOK} ${SAME_WIDTH}`;
                 aria-haspopup="dialog" (click)="c.openLookupNow()"><app-icon name="search" /> Buscar agora</button>
             }
           </div>
-        } @else if (c.canEdit() || c.usage()) {
+        } @else if (c.canEdit() || c.seesSpending()) {
           <div cardAction class="flex gap-2 shrink-0 w-full @min-[592px]:w-auto" data-lookup-actions>
             @if (c.canEdit()) {
               <button

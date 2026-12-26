@@ -14,6 +14,7 @@ import {
 import { AbstractControl, FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { CalendarField } from '../../../../components/calendar-field/calendar-field';
+import { type FieldsLock, LockedFields } from '../../../../components/form-field/locked-fields';
 import { InfoTip } from '../../../../components/info-tip/info-tip';
 import {
   SegmentedToggle,
@@ -55,7 +56,7 @@ export interface FuelOption {
 @Component({
   selector: 'app-rc-terms',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, CalendarField, InfoTip, SegmentedToggle],
+  imports: [ReactiveFormsModule, CalendarField, InfoTip, LockedFields, SegmentedToggle],
   host: {
     class: 'rc-cb',
     '(document:pointerdown)': 'onOutside($event)',
@@ -109,6 +110,10 @@ export class CardTerms {
   readonly frequency = input<RentalBillingFrequency>('WEEKLY');
   /** Valor de cada cobrança, em centavos: a base das frases da multa e dos juros. */
   readonly chargeCents = input(0);
+  /** Late fees and the price of the extra km as text, for who does not change charges. `null` = the fields. */
+  readonly locks = input<{ readonly late: FieldsLock; readonly extraKm: FieldsLock } | null>(null);
+  /** A price per extra km only exists with a limit: with it locked, the limit stays on. */
+  protected readonly extraKmLocked = computed(() => (this.locks()?.extraKm.rows.length ?? 0) > 0);
 
   /** Um campo foi visitado (a página passa a mostrar o erro dele). */
   readonly touched = output<string>();

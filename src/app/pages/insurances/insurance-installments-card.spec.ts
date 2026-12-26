@@ -9,6 +9,9 @@ import { InsurancesService } from '../../services/insurances.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import type { InsuranceInstallment } from '../../types/insurance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Parcelamento do prêmio: geração do cronograma, pagar/desfazer, e o caso em

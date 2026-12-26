@@ -4,7 +4,9 @@ import { KpiGlyph } from '../../../components/kpi-card/kpi-glyph';
 import { Fine } from '../../../types/fine.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { FINE_SEVERITY_META } from '../../../utils/status-maps';
+import { fineRights } from '../fine-rights';
 import { fineAmountCaption, fineWhoPaysTile } from './fine-detail-model';
+import { readerWhoTile } from './fine-reader-view';
 
 /**
  * Os cartões do topo do detalhe (canvas MultRedDetalhe): Valor em laranja, quem paga em verde
@@ -42,8 +44,8 @@ import { fineAmountCaption, fineWhoPaysTile } from './fine-detail-model';
         [value]="who().value"
         [detail]="who().detail"
         [progress]="who().progress"
-        [pressable]="true"
-        [ariaLabel]="who().label + ': ' + who().value + '. Decidir quem paga'"
+        [pressable]="can.decide()"
+        [ariaLabel]="can.decide() ? who().label + ': ' + who().value + '. Decidir quem paga' : null"
         (pressed)="decide.emit()"
       >
         <app-kpi-glyph kpiIcon name="user" />
@@ -74,7 +76,11 @@ export class FineDetailTiles {
   readonly decide = output<void>();
 
   protected readonly amountCaption = computed(() => fineAmountCaption(this.fine(), todayInBusinessTz()));
-  protected readonly who = computed(() => fineWhoPaysTile(this.fine(), this.driverName()));
+  protected readonly can = fineRights();
+  protected readonly who = computed(() => {
+    const [fine, driver] = [this.fine(), this.driverName()];
+    return readerWhoTile(fine, driver, fineWhoPaysTile(fine, driver), this.can);
+  });
   protected readonly severity = computed(() =>
     FINE_SEVERITY_META[this.fine().severity].label.toLowerCase(),
   );

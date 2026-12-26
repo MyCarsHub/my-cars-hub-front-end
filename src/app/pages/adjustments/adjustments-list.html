@@ -95,6 +95,7 @@
             {{ monthTitle() }} · {{ countLabel(monthCount(), 'ajuste', 'ajustes') }}
           </p>
         </div>
+        @if (can.change()) {
         <a
           appDockCreate
           routerLink="/ajustes/novo"
@@ -104,6 +105,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo ajuste
         </a>
+        }
       </div>
 
       @if (error(); as listError) {
@@ -116,6 +118,7 @@
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" /></svg>
           </span>
           <h3 class="text-lg font-semibold text-fg mt-1">Nenhum ajuste em {{ monthLower() }}</h3>
+          @if (can.change()) {
           <p class="max-w-md text-sm leading-[21px] text-fg-muted">
             Cobre de um motorista um valor fora das parcelas do aluguel, como combustível na devolução ou uma chave perdida. Ele paga por Pix.
           </p>
@@ -126,6 +129,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             Criar primeiro ajuste
           </a>
+          }
         </div>
       } @else {
         <div class="flex flex-col gap-3">

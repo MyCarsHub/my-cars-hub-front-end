@@ -21,6 +21,7 @@ import type {
   RentalInvoiceMonth,
 } from '../../types/rental-invoice.types';
 import { RentalInvoices } from './rental-invoices';
+import { signInOwner } from '../../services/staff-access.testing';
 
 const API = '/rental-invoices';
 
@@ -160,6 +161,7 @@ export function invoicesPage() {
     vi.useFakeTimers({ now: new Date('2027-01-25T15:00:00Z') });
     sessionStorage.clear();
     localStorage.clear();
+    signInOwner();
     sessionStorage.setItem('features', '["RENTAL_INVOICES","NEW_INTERFACE"]');
     markFeaturesChanged();
   });

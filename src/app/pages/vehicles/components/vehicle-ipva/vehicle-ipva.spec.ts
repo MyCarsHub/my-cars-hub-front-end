@@ -8,6 +8,9 @@ import { VehicleIpva } from './vehicle-ipva';
 import { VehicleIpvaService } from '../../../../services/vehicle-ipva.service';
 import { NotificationService } from '../../../../services/notification.service';
 import type { IpvaInstallment, IpvaYear } from '../../../../types/vehicle-ipva.types';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * IPVA por exercício (FEAT-0422): ano vazio → gerar três parcelas → editar uma.

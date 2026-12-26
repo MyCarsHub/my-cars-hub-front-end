@@ -8,6 +8,9 @@ import { InsurancesService } from '../../services/insurances.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * FIX-0261 — o prêmio da apólice deixou de ser `input type="number"` e passou a

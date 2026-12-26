@@ -156,7 +156,7 @@ export class ActionsMenu {
   /** Visual novo: ao lado do X de um painel, os pontos têm a mesma tinta dele. */
   readonly strong = input(false, { transform: booleanAttribute });
   private readonly dock = inject(DockStore);
-  protected readonly inDock = computed(() => this.page() && this.dock.head() === 'detail');
+  protected readonly inDock = computed(() => this.page() && (this.dock.head() === 'detail' || this.dock.menuInPlace()));
   /** O da página é um botão cheio, com os pontos claros; o de uma linha são só os pontos. */
   protected readonly face = computed(() => {
     if (!this.next()) return 'text-fg-subtle';

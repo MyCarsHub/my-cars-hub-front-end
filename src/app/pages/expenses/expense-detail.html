@@ -18,7 +18,8 @@
       label="Ações do gasto"
       [heading]="e.description"
       [subtitle]="subtitle()"
-      [editRouterLink]="['/gastos', e.id, 'editar']"
+      [editRouterLink]="can.change() ? ['/gastos', e.id, 'editar'] : null"
+      [deletable]="can.remove()"
       (delete)="askDelete()"
     />
   }
@@ -45,7 +46,7 @@
     <div class="space-y-4 sm:space-y-6">
       <!-- Editar e Excluir: no topo no computador, no fim da página no celular. -->
       <div class="hidden lg:flex next:hidden justify-end gap-3" data-actions-top>
-        <app-detail-actions [editRouterLink]="['/gastos', e.id, 'editar']" (delete)="askDelete()" />
+        <app-detail-actions [editRouterLink]="can.change() ? ['/gastos', e.id, 'editar'] : null" [deletable]="can.remove()" (delete)="askDelete()" />
       </div>
 
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -130,7 +131,7 @@
       </div>
 
       <div class="lg:hidden next:hidden w-full" data-actions-bottom>
-        <app-detail-actions [editRouterLink]="['/gastos', e.id, 'editar']" (delete)="askDelete()" />
+        <app-detail-actions [editRouterLink]="can.change() ? ['/gastos', e.id, 'editar'] : null" [deletable]="can.remove()" (delete)="askDelete()" />
       </div>
     </div>
   }

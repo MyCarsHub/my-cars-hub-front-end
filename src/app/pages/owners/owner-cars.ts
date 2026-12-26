@@ -11,6 +11,7 @@ import { CarSinceSheet } from '../../components/owner-payouts/car-since-sheet';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclePictures } from '../../services/vehicle-pictures';
 import { formatBRL } from '../../types/dashboard.types';
@@ -58,7 +59,9 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
                     <span class="mt-0.5 block text-sm text-fg-muted">{{ v.name }}</span>
                   </div>
                   <app-actions-menu class="relative z-[1] -mt-2.5 -mr-1.5 shrink-0" [label]="'Ações do ' + v.plate" [menuWidth]="220" [pop]="true">
-                    <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem"><app-icon name="calendar" [size]="24" />Mudar a data</button>
+                    @if (can.change()) {
+                      <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem"><app-icon name="calendar" [size]="24" />Mudar a data</button>
+                    }
                     <a role="menuitem" [routerLink]="['/veiculos', v.id]" [class]="menuItem"><app-icon name="car" [size]="24" />Ver o carro</a>
                   </app-actions-menu>
                 </div>
@@ -71,7 +74,7 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
                 </div>
               </li>
             } @empty {
-              <li class="col-span-full text-base text-fg-muted">Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</li>
+              <li class="col-span-full text-base text-fg-muted">{{ empty() }}</li>
             }
           </ul>
         </div>
@@ -95,12 +98,14 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
           </span>
           <app-status-chip [tone]="v.tone" size="sm">{{ v.status }}</app-status-chip>
           <app-actions-menu class="relative z-[1] -mr-2" [label]="'Ações do ' + v.plate" [menuWidth]="220" [pop]="true">
-            <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem">Mudar a data</button>
+            @if (can.change()) {
+              <button type="button" role="menuitem" data-car-change-since (click)="changing.set(v.id)" [class]="menuItem">Mudar a data</button>
+            }
             <a role="menuitem" [routerLink]="['/veiculos', v.id]" [class]="menuItem">Ver o carro</a>
           </app-actions-menu>
         </div>
       } @empty {
-        <div appListRow><span class="t"><small>Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.</small></span></div>
+        <div appListRow><span class="t"><small>{{ empty() }}</small></span></div>
       }
     </app-list-group>
     }
@@ -125,6 +130,14 @@ const MENU_ITEM = 'w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft
 })
 export class OwnerCars {
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('PAYOUTS');
+  /** The owner of a car is chosen in the car, by who changes the owner and the car. */
+  private readonly vehicleForm = recordRights('VEHICLES');
+  protected readonly empty = computed(() =>
+    this.can.change() && this.vehicleForm.change()
+      ? 'Nenhum carro ligado a este proprietário. Escolha-o no cadastro do veículo.'
+      : 'Nenhum carro ligado a este proprietário.',
+  );
   private readonly service = inject(OwnerPayoutEditService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly pictures = inject(VehiclePictures);

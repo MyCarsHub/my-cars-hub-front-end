@@ -40,6 +40,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NoteLinksService } from '../../services/note-links.service';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import {
   NOTE_LINK_LABEL,
   NOTE_PAGE_MAX,
@@ -129,6 +130,7 @@ export class NotesPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  protected readonly can = recordRights('NOTES');
   protected readonly today = todayInBusinessTz();
   protected readonly searchMax = NOTE_SEARCH_MAX;
   /** Alturas dos cartões fantasmas enquanto o mural carrega (o desenho do mural, não uma lista). */
@@ -284,6 +286,7 @@ export class NotesPage {
   });
   protected readonly emptyHint = computed(() => {
     if (this.query().trim() || this.filtered()) return 'Tente outra palavra ou volte para Todas.';
+    if (!this.can.change()) return 'As anotações da equipe aparecem aqui.';
     if (this.archived()) return 'O que você arquivar fica aqui, com o histórico.';
     return 'Anote uma tarefa, um combinado ou uma reclamação de cliente.';
   });

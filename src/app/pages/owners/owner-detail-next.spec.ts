@@ -18,6 +18,9 @@ import type { PeriodStatement } from '../../types/owner-period.types';
 import type { OwnerDetail as Detail, OwnerPayoutRow, PeriodBreakdown } from '../../types/owner.types';
 import { periodFromKey } from '../../utils/payout-periods';
 import { OwnerDetail } from './owner-detail';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const DETAIL: Detail = {
   owner: {

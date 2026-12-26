@@ -17,6 +17,9 @@ import { IncidentDetail } from './incident-detail';
 import { IncidentForm } from './incident-form';
 import { IncidentStatusCard } from './incident-status-card';
 import { openSaved } from '../../components/core/result-sheet/saved-moment.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const INCIDENT: VehicleIncident = {
   id: 'a', createdDate: '2026-12-07T13:00:00', modifyDate: null, companyId: 'co', vehicleId: 'v1', rentalId: null,

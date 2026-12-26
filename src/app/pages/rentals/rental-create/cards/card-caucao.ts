@@ -11,6 +11,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 
 import { CalendarField } from '../../../../components/calendar-field/calendar-field';
+import { type FieldsLock, LockedFields } from '../../../../components/form-field/locked-fields';
 import { InfoTip } from '../../../../components/info-tip/info-tip';
 import { applyPtBrMoneyMaskToControl } from '../../../../utils/ptbr-money-mask';
 import { brl, dShort } from '../../rental-wizard/wizard-format';
@@ -25,7 +26,7 @@ import { PreviewModel, PreviewSheet } from './preview-sheet';
 @Component({
   selector: 'app-rc-caucao',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgTemplateOutlet, CalendarField, InfoTip, PreviewSheet],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, CalendarField, InfoTip, LockedFields, PreviewSheet],
   host: { class: 'rc-cb' },
   // Folha compartilhada com o outro card de dinheiro, sem encapsulamento (classes rc-*).
   styleUrl: './card-form.css',
@@ -53,6 +54,10 @@ export class CardCaucao {
    * ativação), então "Parcelar" não é oferecido e o card diz o porquê.
    */
   readonly manual = input(false);
+  /** The deposit as text, for who does not change charges. `null` = the fields. */
+  readonly lock = input<FieldsLock | null>(null);
+  /** Giving a discount is a separate permission. */
+  readonly canDiscount = input(true);
 
   readonly check = output<'full' | 'desc' | 'split'>();
   readonly togglePaid = output<void>();

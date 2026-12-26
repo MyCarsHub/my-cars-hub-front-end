@@ -27,6 +27,7 @@ import { PeriodStepper } from '../../../components/owner-payouts/period-stepper'
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FleetFinanceService } from '../../../services/fleet-finance.service';
 import { ownedErrors } from '../../../services/http-errors.context';
+import { recordRights } from '../../../services/record-rights';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { IpvaFleetRow } from '../../../types/fleet-finance.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
@@ -77,6 +78,7 @@ export class FleetIpva implements OnInit {
   /** The years of today's page, from the newest to the oldest. */
   private readonly years = ipvaYearOptions(this.currentYear);
 
+  protected readonly can = recordRights('EXPENSES');
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly year = signal(this.currentYear);
   protected readonly direction = signal(0);

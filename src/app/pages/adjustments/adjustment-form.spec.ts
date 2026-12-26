@@ -12,6 +12,9 @@ import { ADJUSTMENT_MAX_DUE_DAYS_AHEAD } from '../../types/adjustment.types';
 import { IdempotencyKeyKeeper, addDaysIso } from '../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { AdjustmentForm } from './adjustment-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const TODAY = todayInBusinessTz();
 

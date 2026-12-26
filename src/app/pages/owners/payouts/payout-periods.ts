@@ -26,6 +26,7 @@ import { PeriodStepper } from '../../../components/owner-payouts/period-stepper'
 import { ApiErrorService } from '../../../services/api-error.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnersService } from '../../../services/owners.service';
+import { recordRights } from '../../../services/record-rights';
 import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { Owner, PayoutFrequency } from '../../../types/owner.types';
@@ -80,6 +81,7 @@ export class PayoutPeriods implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly uiNext = inject(UiNext).on;
+  protected readonly can = recordRights('PAYOUTS');
 
   protected readonly today = todayInBusinessTz();
   protected readonly owners = signal<Owner[]>([]);
@@ -286,7 +288,7 @@ export class PayoutPeriods implements OnInit {
   }
 
   protected canMark(row: PeriodOwnerRow): boolean {
-    return canMarkPeriod(row.period, this.today);
+    return this.can.change() && canMarkPeriod(row.period, this.today);
   }
 
   protected money(cents: number): string {

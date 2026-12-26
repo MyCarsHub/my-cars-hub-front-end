@@ -20,6 +20,9 @@ import type {
 import { periodFromKey } from '../../utils/payout-periods';
 import { OwnersList } from './owners-list';
 import { PayoutPeriods } from './payouts/payout-periods';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function owner(id: string, name: string, freq: PayoutFrequency, extra: Partial<Owner> = {}): Owner {
   return {

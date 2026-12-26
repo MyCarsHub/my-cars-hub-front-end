@@ -38,6 +38,7 @@ import {
 import { FINANCING_STATUS_FILTER_OPTIONS } from '../../utils/status-maps';
 import { formatPlate } from '../../utils/display-format';
 import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { FleetFinancings } from './components/fleet-financings';
 import { FINANCING_SORT_OPTIONS } from './financing-sorts';
@@ -80,6 +81,7 @@ export class FinancingsList implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   /** Visual novo: a página é o `FleetFinancings`; um pedido de hoje ainda a caminho é largado. */
+  protected readonly can = recordRights('EXPENSES');
   protected readonly newLook = inject(UiNext).on;
   private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
 

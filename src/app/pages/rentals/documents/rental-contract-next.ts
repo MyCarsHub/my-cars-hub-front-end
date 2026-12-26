@@ -125,13 +125,15 @@ const BLOCK: Partial<Record<SignatureStatus, ContractBlock>> = {
                 <app-icon name="check" [size]="24" />Já Assinado
               </button>
             }
-            @if (canReplace()) {
+            @if (canRemove()) {
               <button type="button" dataListMenuItem="danger" (click)="remove.emit()">
                 <app-icon name="trash" [size]="24" />Remover
               </button>
             }
           </app-actions-menu>
         </div>
+      } @else if (!uploading() && !canReplace()) {
+        <p class="text-sm text-fg-muted">Nenhum contrato enviado ainda.</p>
       } @else if (!uploading()) {
         <p class="text-sm text-fg-muted">Anexe o contrato (PDF ou DOCX) para este aluguel.</p>
         <button
@@ -197,6 +199,7 @@ export class RentalContractNext {
   readonly uploading = input(false);
   readonly downloading = input(false);
   readonly canReplace = input(false);
+  readonly canRemove = input(false);
   readonly canRequest = input(false);
   readonly canMarkSigned = input(false);
   readonly markingSigned = input(false);

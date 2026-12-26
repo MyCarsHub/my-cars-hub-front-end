@@ -11,6 +11,9 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { InsuranceListItem } from '../../types/insurance.types';
 import { InsurancesList } from './insurances-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * STORY-VEHICLE-FINANCE — topo com os números da frota (do servidor, janela de 30 dias) e

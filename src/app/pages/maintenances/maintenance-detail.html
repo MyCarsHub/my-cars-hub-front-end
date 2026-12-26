@@ -12,7 +12,8 @@
       label="Ações da manutenção"
       [heading]="m.description"
       [subtitle]="vehicleLine()"
-      [editRouterLink]="['/manutencoes', m.id, 'editar']"
+      [editRouterLink]="editLink()"
+      [deletable]="can.remove()"
       (delete)="askDelete()"
     >
       @if (canTransition()) {
@@ -80,7 +81,8 @@
           </button>
         }
         <app-detail-actions
-          [editRouterLink]="['/manutencoes', m.id, 'editar']"
+          [editRouterLink]="editLink()"
+          [deletable]="can.remove()"
           (delete)="askDelete()"
         />
       </div>
@@ -131,10 +133,12 @@
                 }
               </p>
             </div>
+            @if (seesCost()) {
             <div>
               <p class="text-xs uppercase tracking-wide text-fg-faint">Custo</p>
               <p class="font-semibold text-fg tabular-nums">{{ formatCurrency(m.costCents) }}</p>
             </div>
+            }
             <div>
               <p class="text-xs uppercase tracking-wide text-fg-faint">Fornecedor</p>
               <p class="font-medium text-fg-body">{{ m.provider || '—' }}</p>
@@ -169,6 +173,7 @@
         Detalhamento de custo em modo LEITURA. Os valores vêm do backend já calculados
         (`totalCents` de cada peça e o `costCents` total); esta tela não recalcula nada.
       -->
+      @if (seesCost()) {
       <app-page-card title="Custos">
         <div class="p-4 sm:p-6 space-y-4">
           @if (costItems().length) {
@@ -244,6 +249,15 @@
           </dl>
         </div>
       </app-page-card>
+      } @else if (costItems().length) {
+      <app-page-card title="Peças">
+        <ul class="space-y-2 p-4 text-sm text-fg sm:p-6" data-card="parts">
+          @for (it of costItems(); track it.id) {
+            <li>{{ it.name }}@if (it.quantity !== 1) {, {{ formatQuantity(it.quantity) }}}</li>
+          }
+        </ul>
+      </app-page-card>
+      }
 
       <!--
         Anexos da manutenção. SEM `lg:col-span-2` de propósito: esta página é
@@ -282,7 +296,8 @@
           </button>
         }
         <app-detail-actions
-          [editRouterLink]="['/manutencoes', m.id, 'editar']"
+          [editRouterLink]="editLink()"
+          [deletable]="can.remove()"
           (delete)="askDelete()"
         />
       </div>

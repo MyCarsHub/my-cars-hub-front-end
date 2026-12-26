@@ -15,6 +15,9 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { IpvaInstallment, IpvaYear } from '../../types/vehicle-ipva.types';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * IPVA em série no formulário do veículo (cadastro e edição): Valor da parcela, Parcelas,
@@ -110,7 +113,7 @@ describe.each(LOOKS)('VehicleForm — IPVA em parcelas ($look)', ({ next }) => {
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create,
             update,
             getOne: vi.fn().mockReturnValue(of(vehicle())),

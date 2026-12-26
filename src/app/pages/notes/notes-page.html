@@ -43,19 +43,21 @@
                placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-primary-400"
       />
     </div>
-    <!-- O único botão laranja do topo; no celular, o "+" flutuante faz o papel. -->
-    <button
-      type="button"
-      data-notes-new
-      class="press hidden lg:inline-flex shrink-0 items-center justify-center gap-2 h-11 px-5 rounded-full
-             bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
-             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-      (click)="creating.set(true)"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-           stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      Nova anotação
-    </button>
+    @if (can.change()) {
+      <!-- O único botão laranja do topo; no celular, o "+" flutuante faz o papel. -->
+      <button
+        type="button"
+        data-notes-new
+        class="press hidden lg:inline-flex shrink-0 items-center justify-center gap-2 h-11 px-5 rounded-full
+               bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+        (click)="creating.set(true)"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Nova anotação
+      </button>
+    }
   </div>
 
   <div class="grid gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-start
@@ -174,7 +176,7 @@
           </span>
           <p class="mt-2 text-[17px] font-semibold text-fg">{{ emptyTitle() }}</p>
           <p class="text-sm text-fg-subtle max-w-xs [text-wrap:pretty]">{{ emptyHint() }}</p>
-          @if (!query().trim() && !filtered()) {
+          @if (can.change() && !query().trim() && !filtered()) {
             <button type="button" class="press mt-1 min-h-11 px-4 text-sm font-semibold text-primary-700 dark:text-primary-300
                                          underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg"
                     (click)="creating.set(true)">Criar a primeira</button>
@@ -205,20 +207,22 @@
     </section>
   </div>
 
-  <!-- Celular: criar é o "+" redondo, acima da área segura e do aviso de cookies. -->
-  <button
-    type="button"
-    data-notes-fab
-    appDockAction="Nova anotação"
-    aria-label="Nova anotação"
-    class="fab press lg:hidden fixed right-4 z-30 size-14 rounded-full bg-primary-500 text-white grid place-items-center
-           bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--consent-banner-h,0px))]
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 [--press-scale:0.92]"
-    (click)="creating.set(true)"
-  >
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-         stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-  </button>
+  @if (can.change()) {
+    <!-- Celular: criar é o "+" redondo, acima da área segura e do aviso de cookies. -->
+    <button
+      type="button"
+      data-notes-fab
+      appDockAction="Nova anotação"
+      aria-label="Nova anotação"
+      class="fab press lg:hidden fixed right-4 z-30 size-14 rounded-full bg-primary-500 text-white grid place-items-center
+             bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--consent-banner-h,0px))]
+             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 [--press-scale:0.92]"
+      (click)="creating.set(true)"
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+           stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+    </button>
+  }
 </app-default-page-layout>
 
 @if (creating()) {

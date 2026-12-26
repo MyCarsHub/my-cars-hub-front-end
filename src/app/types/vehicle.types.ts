@@ -181,6 +181,7 @@ export interface Vehicle {
    * É o custo de aquisição do VEÍCULO — não confundir com `Financing.purchasePrice`,
    * que é o preço do contrato de financiamento. A Gerência prefere este campo e
    * cai no financiamento quando ele é nulo (regra do backend; o FE só exibe).
+   * Nulo = não informado; AUSENTE = o acesso da pessoa não mostra os gastos.
    */
   purchasePrice: number | null;
   ipvaAmount: number | null;

@@ -20,6 +20,9 @@ import { UiNext } from '../../services/ui-next.service';
 import { RentalVisit } from '../../services/rental-visit';
 import { IncidentStateCards } from './status/incident-state-cards';
 import { IncidentTransitionSheet } from './status/incident-transition-sheet';
+import { LOCKED_WHY, LockedFields, type LockedRow } from '../../components/form-field/locked-fields';
+import { formatBrl } from '../../pipes/brl.pipe';
+import { incidentRights } from './incident-rights';
 import { INCIDENT_WRITES, incidentName } from './incident-words';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
@@ -86,7 +89,7 @@ export const OPTIMISTIC_LOCK_MESSAGE =
   selector: 'app-incident-status-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [FormsModule, PageCard, AlertBanner, BannerInView, IncidentStateCards, IncidentTransitionSheet],
+  imports: [FormsModule, PageCard, AlertBanner, BannerInView, IncidentStateCards, IncidentTransitionSheet, LockedFields],
   templateUrl: './incident-status-card.html',
   animations: [
     trigger('sheetBackdrop', [
@@ -110,6 +113,8 @@ export class IncidentStatusCard {
   private readonly notifications = inject(NotificationService);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly can = incidentRights();
+  protected readonly lockedWhy = LOCKED_WHY.expenses;
   /** Saiu do sinistro com a resposta no caminho: ela não age no seguinte. */
   private readonly visit = new RentalVisit();
   private readonly writes = new RecordWrites(this.visit);
@@ -145,7 +150,7 @@ export class IncidentStatusCard {
       needsActualCost: resolutionRequiresActualCost(target),
       needsClaimNumber: false,
       needsIndemnified: false,
-    })),
+    })).filter((step) => this.can.step(this.current(), step)),
   );
 
   /** Transições do processo alcançáveis AGORA. Vazio = estado terminal. */
@@ -158,8 +163,19 @@ export class IncidentStatusCard {
       needsActualCost: false,
       needsClaimNumber: insuranceRequiresClaimNumber(target),
       needsIndemnified: insuranceRequiresIndemnified(target),
-    })),
+    })).filter((step) => this.can.step(this.current(), step)),
   );
+
+  /** The values of the open step, read as text by who does not write them. */
+  protected readonly lockedValues = computed<LockedRow[]>(() => {
+    const step = this.pending();
+    if (!step || this.can.values()) return [];
+    const { actualCostCents, indemnifiedAmountCents } = this.current();
+    return [
+      ...(step.needsActualCost ? [{ label: 'Custo real', value: formatBrl(actualCostCents) }] : []),
+      ...(step.needsIndemnified ? [{ label: 'Valor indenizado', value: formatBrl(indemnifiedAmountCents) }] : []),
+    ];
+  });
 
   // ------------------------------------------------------------ folha aberta
 
@@ -222,6 +238,8 @@ export class IncidentStatusCard {
     this.notes.set('');
     this.pending.set(option);
   }
+
+  readonly canResolve = computed(() => this.resolutionOptions().some((step) => step.target === 'RESOLVED'));
 
   /** O "Marcar resolvido" da página: abre a folha desse passo, se ele ainda existir. */
   resolve(): void {

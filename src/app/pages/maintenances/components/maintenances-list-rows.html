@@ -38,10 +38,12 @@
             </span>
           </p>
         </div>
+        @if (showsCost()) {
         <div>
           <span class="text-fg-faint uppercase tracking-wide text-[10px]"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->Custo</span>
           <p class="font-semibold text-fg tabular-nums">{{ m.costCents | brl }}</p>
         </div>
+        }
         <div>
           <span class="text-fg-faint uppercase tracking-wide text-[10px]"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->Serviço</span>
           <p class="tabular-nums">{{ formatDate(m.serviceDate) }}</p>
@@ -102,9 +104,9 @@
         <th class="py-2 pr-4 font-medium">Descrição</th>
         <th class="py-2 pr-4 font-medium">Serviço</th>
         <th class="py-2 pr-4 font-medium">Próximo</th>
-        <th class="py-2 pr-4 font-medium">Custo</th>
+        @if (showsCost()) { <th class="py-2 pr-4 font-medium">Custo</th> }
         <th class="py-2 pr-4 font-medium">Status</th>
-        <th class="py-2 pr-4 font-medium text-right">Ações</th>
+        @if (can.edit()) { <th class="py-2 pr-4 font-medium text-right">Ações</th> }
       </tr>
     </thead>
     <tbody>
@@ -137,7 +139,7 @@
               }
             </div>
           </td>
-          <td class="py-3 pr-4 font-semibold text-fg tabular-nums">{{ m.costCents | brl }}</td>
+          @if (showsCost()) { <td class="py-3 pr-4 font-semibold text-fg tabular-nums">{{ m.costCents | brl }}</td> }
           <td class="py-3 pr-4">
             <div class="flex flex-wrap items-center gap-1">
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
@@ -147,9 +149,9 @@
               <app-paid-by-badge [paidBy]="m.paidBy" />
             </div>
           </td>
+          @if (can.edit()) {
           <td class="py-3 pr-4">
             <div class="flex items-center justify-end gap-1">
-              @if (can.edit()) {
               <app-actions-menu label="Ações da manutenção" [menuWidth]="208">
                 <a
                   role="menuitem"
@@ -183,9 +185,9 @@
                 </button>
                 }
               </app-actions-menu>
-              }
             </div>
           </td>
+          }
         </tr>
       }
     </tbody>

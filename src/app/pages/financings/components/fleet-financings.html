@@ -1,5 +1,5 @@
 <app-default-page-layout title="Financiamentos" [description]="carLine()">
-  @if (!lockedCar()) {
+  @if (!lockedCar() && can.change()) {
     <app-list-create pageActions label="Novo financiamento" (pressed)="adding.set(true)" />
   }
 
@@ -47,7 +47,7 @@
       [loading]="loading()"
       [error]="error()"
       [filtered]="filtered()"
-      [canCreate]="!lockedCar()"
+      [canCreate]="!lockedCar() && can.change()"
       [page]="page()"
       [totalPages]="totalPages()"
       [total]="total()"

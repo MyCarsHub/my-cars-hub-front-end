@@ -9,6 +9,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import type { AdjustmentListQuery } from '../../types/adjustment.types';
 import { AdjustmentsList } from './adjustments-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const row = (over: object) => ({
   id: 'a1', driverId: '22222222-3333-4444-8555-666666666666', driverName: 'Anderson Exemplo da Silva', description: 'Pedágio de novembro',

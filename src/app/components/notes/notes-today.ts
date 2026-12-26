@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { NoteLinksService } from '../../services/note-links.service';
+import { recordRights } from '../../services/record-rights';
 import { PageCard } from '../core/page-card/page-card';
 import { NoteDto, isCheckable } from '../../types/note.types';
 
@@ -24,24 +25,26 @@ import { NoteDto, isCheckable } from '../../types/note.types';
           <ul class="flex flex-col gap-1">
             @for (n of items(); track n.id) {
               <li class="flex items-start gap-1" [class.is-done]="n.status === 'DONE'" data-today-item>
-                <!-- O rótulo só embrulha a caixinha: os 44px inteiros marcam; o título é outro botão. -->
-                <label class="relative -ml-3 size-11 shrink-0 grid cursor-pointer place-items-center">
-                  <input
-                    type="checkbox"
-                    class="box peer size-5 cursor-pointer appearance-none rounded-md ring-[1.5px] ring-inset ring-rule-contrast
-                           checked:bg-success-100 checked:ring-0 disabled:opacity-60
-                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                    [checked]="n.status === 'DONE'"
-                    [disabled]="busy().has(n.id)"
-                    [attr.aria-label]="(n.status === 'DONE' ? 'Desmarcar: ' : 'Marcar como feita: ') + n.title"
-                    data-today-check
-                    (change)="toggled.emit(n)"
-                  />
-                  <svg class="tick pointer-events-none absolute size-3.5 text-success-900 opacity-0 peer-checked:opacity-100" viewBox="0 0 24 24"
-                       fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M5 12l5 5 10-10" />
-                  </svg>
-                </label>
+                @if (can.change()) {
+                  <!-- O rótulo só embrulha a caixinha: os 44px inteiros marcam; o título é outro botão. -->
+                  <label class="relative -ml-3 size-11 shrink-0 grid cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      class="box peer size-5 cursor-pointer appearance-none rounded-md ring-[1.5px] ring-inset ring-rule-contrast
+                             checked:bg-success-100 checked:ring-0 disabled:opacity-60
+                             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                      [checked]="n.status === 'DONE'"
+                      [disabled]="busy().has(n.id)"
+                      [attr.aria-label]="(n.status === 'DONE' ? 'Desmarcar: ' : 'Marcar como feita: ') + n.title"
+                      data-today-check
+                      (change)="toggled.emit(n)"
+                    />
+                    <svg class="tick pointer-events-none absolute size-3.5 text-success-900 opacity-0 peer-checked:opacity-100" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12l5 5 10-10" />
+                    </svg>
+                  </label>
+                }
                 <button
                   type="button"
                   class="min-w-0 flex-1 min-h-11 py-1 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -67,6 +70,7 @@ import { NoteDto, isCheckable } from '../../types/note.types';
 })
 export class NotesToday {
   private readonly links = inject(NoteLinksService);
+  protected readonly can = recordRights('NOTES');
 
   readonly notes = input<readonly NoteDto[]>([]);
   readonly busy = input<ReadonlySet<string>>(new Set());
@@ -85,6 +89,8 @@ export class NotesToday {
   protected meta(n: NoteDto): string {
     const kind = n.kind === 'COMPLAINT' ? 'Reclamação' : 'Tarefa';
     const link = n.linkType && n.linkId ? n.linkLabel || this.links.labelOf()(n.linkType, n.linkId) : '';
-    return [kind, link].filter(Boolean).join(' · ');
+    // Sem a caixinha, a situação vai em palavras.
+    const done = !this.can.change() && n.status === 'DONE' ? 'feita' : '';
+    return [kind, done, link].filter(Boolean).join(' · ');
   }
 }

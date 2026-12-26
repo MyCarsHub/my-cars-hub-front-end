@@ -16,6 +16,7 @@ import {
 } from '../../../types/vehicle-incident.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
+import { incidentRights } from '../incident-rights';
 
 /**
  * As linhas da lista no visual de hoje: cartões no celular, tabela no computador.
@@ -36,6 +37,7 @@ export class IncidentsListRows {
   readonly removed = output<VehicleIncidentListItem>();
 
   private readonly router = inject(Router);
+  protected readonly can = incidentRights();
   protected readonly resolutionDimensionLabel = RESOLUTION_DIMENSION_LABEL;
   protected readonly insuranceDimensionLabel = INSURANCE_DIMENSION_LABEL;
 

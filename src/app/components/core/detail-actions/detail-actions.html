@@ -1,5 +1,5 @@
 @if (menu()) {
-  @if (next()) {
+  @if (next() && hasActions()) {
     <app-actions-menu
       page
       [label]="label()"
@@ -21,25 +21,27 @@
         }
       }
       <ng-content />
-      <button
-        type="button"
-        dataListMenuItem="danger"
-        class="disabled:opacity-100"
-        [disabled]="deleteDisabled()"
-        (click)="onDelete()"
-      >
-        <!-- Desligado, apaga o ícone e o nome; o motivo continua legível. -->
-        <app-icon name="trash" [size]="24" [class.opacity-50]="deleteDisabled()" />
-        <span class="min-w-0">
-          <span [class.opacity-50]="deleteDisabled()">Excluir</span>&ngsp;
-          @if (deleteDisabled() && deleteDisabledReason(); as reason) {
-            <small class="block text-sm text-fg-muted">{{ reason }}</small>
-          }
-        </span>
-      </button>
+      @if (deletable()) {
+        <button
+          type="button"
+          dataListMenuItem="danger"
+          class="disabled:opacity-100"
+          [disabled]="deleteDisabled()"
+          (click)="onDelete()"
+        >
+          <!-- Desligado, apaga o ícone e o nome; o motivo continua legível. -->
+          <app-icon name="trash" [size]="24" [class.opacity-50]="deleteDisabled()" />
+          <span class="min-w-0">
+            <span [class.opacity-50]="deleteDisabled()">Excluir</span>&ngsp;
+            @if (deleteDisabled() && deleteDisabledReason(); as reason) {
+              <small class="block text-sm text-fg-muted">{{ reason }}</small>
+            }
+          </span>
+        </button>
+      }
     </app-actions-menu>
   }
-} @else if (!next()) {
+} @else if (!next() && hasActions()) {
 <div class="flex flex-col lg:flex-row gap-3 w-full lg:justify-end">
   @if (editRouterLink(); as link) {
     <a
@@ -60,6 +62,7 @@
     </a>
   }
 
+  @if (deletable()) {
   <button
     type="button"
     (click)="onDelete()"
@@ -81,5 +84,6 @@
     </svg>
     Excluir
   </button>
+  }
 </div>
 }

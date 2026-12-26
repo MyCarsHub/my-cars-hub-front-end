@@ -13,6 +13,9 @@ import { RentalService, RentalStateSnapshot } from '../rental.service';
 import { DriverService } from '../../../services/driver.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Regression: toast on Autentique signature polling. Ensures the transition
@@ -38,6 +41,7 @@ describe('RentalContractCard signature transition toasts', () => {
   const sessionValues = new Map<string, string>();
   const session = {
     getItem: vi.fn((k: string) => sessionValues.get(k) ?? null),
+    getCompanyRoleFromToken: () => 'OWNER',
   };
   const notifications = { push: vi.fn() };
 
@@ -220,7 +224,7 @@ describe('RentalContractCard — download & abrir no visualizador', () => {
     documentSignedUrl: vi.fn(),
   };
   const driverService = { getOne: vi.fn() };
-  const session = { getItem: vi.fn(() => null) };
+  const session = { getItem: vi.fn(() => null), getCompanyRoleFromToken: () => 'OWNER' };
   const notifications = { push: vi.fn() };
   /** O visualizador do app é colaborador aqui; o sujeito é o card. */
   const preview = { open: vi.fn(), close: vi.fn() };
@@ -550,7 +554,7 @@ describe('RentalContractCard — upload UX', () => {
     requestContractSignature: vi.fn(),
   };
   const driverService = { getOne: vi.fn() };
-  const session = { getItem: vi.fn(() => null) };
+  const session = { getItem: vi.fn(() => null), getCompanyRoleFromToken: () => 'OWNER' };
   const notifications = { push: vi.fn() };
 
   function snapshot(withContract: boolean): RentalStateSnapshot {
@@ -883,7 +887,7 @@ describe('RentalContractCard — botão "Já Assinado" (contrato manual)', () =>
     }),
   };
   const driverService = { getOne: vi.fn() };
-  const session = { getItem: vi.fn(() => null) };
+  const session = { getItem: vi.fn(() => null), getCompanyRoleFromToken: () => 'OWNER' };
   const notifications = { push: vi.fn() };
 
   type Status = 'PENDING' | 'SIGNED' | 'REFUSED' | 'EXPIRED' | 'NOT_REQUIRED';

@@ -10,6 +10,9 @@ import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
 import type { Maintenance } from '../../types/maintenance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const SCHEDULED: Maintenance = {
   id: 'mnt-1',

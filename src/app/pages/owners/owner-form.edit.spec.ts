@@ -13,6 +13,9 @@ import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { Owner, OwnerRequest } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
 import { PHONES, UNFIT_PHONES, acceptsPaste, typePhone } from '../../utils/phone-cases.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CPF_MASK = '***.***.**X-56';
 const CNPJ_MASK = '**.***.***/****-81';

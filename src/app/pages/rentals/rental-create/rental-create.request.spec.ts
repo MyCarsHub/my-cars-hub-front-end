@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionService } from '../../../services/session.service';
 import { LOOKS, lookProviders } from '../../../services/ui-next.testing';
 import { RentalCreate } from './rental-create';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 /**
  * O que vai ao servidor é o mesmo nos dois visuais: o MESMO aluguel, preenchido pelos campos da
@@ -88,6 +89,7 @@ describe.each(LOOKS)('RentalCreate: o pedido ao servidor ($look)', ({ look, next
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-21T12:00:00-03:00'));
     sessionStorage.clear();
+    signInOwner();
     sent = [];
     TestBed.configureTestingModule({
       imports: [RentalCreate],

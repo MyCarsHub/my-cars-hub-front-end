@@ -10,6 +10,9 @@ import { renderNext } from '../../../services/ui-next.testing';
 import type { Fine } from '../../../types/fine.types';
 import { fineAmountDetail, fineBoardStatus, fineHero, fineSteps, fineWhoTile } from './fine-board-model';
 import { FineDetailBoard } from './fine-detail-board';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const TODAY = '2026-12-21';
 

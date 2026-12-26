@@ -12,6 +12,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import type { Fine } from '../../types/fine.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const FINE: Fine = {
   id: 'fine-1',

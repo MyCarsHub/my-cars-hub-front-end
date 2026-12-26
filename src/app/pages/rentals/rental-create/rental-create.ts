@@ -32,21 +32,9 @@ import {
   RentalPreflightRequest,
 } from '../../../types/rental.types';
 import {
-  RENTAL_CREATE_URL,
-  cardCompleteLink,
-  cardWarningText,
-  completeLink,
-  driverLostPhrase,
-  driverStatusReason,
-  isStatusBlock,
-  lostText,
-  missingSentence,
-  readMissing,
-  refusalFromError,
-  safeReturnUrl,
-  uniqueMissing,
-  vehicleLostPhrase,
-  vehicleStatusReason,
+  RENTAL_CREATE_URL, cardCompleteLink,
+  cardWarningText, completeLink, driverLostPhrase, driverStatusReason, isStatusBlock, lostText, missingSentence,
+  readMissing, refusalFromError, safeReturnUrl, uniqueMissing, vehicleLostPhrase, vehicleStatusReason,
 } from '../rental-readiness';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, companySafe, planBlockerMessage } from '../charges-flex/flex-errors';
 import { readPreflightError } from '../rental-preflight';
@@ -84,6 +72,7 @@ import { RcCreateBar } from './end/create-bar';
 import { CONNECTION_NOTICE, createdSteps, lateNotice, openExtras, savedLines } from './end/created-steps';
 import { sendingView } from './end/sending-view';
 import { CreatedSheet, OfflineSheet } from './end/result-sheets';
+import { LockedFields } from '../../../components/form-field/locked-fields';
 import { StepMark } from '../../../components/core/form-board/step-mark';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { UiNext } from '../../../services/ui-next.service';
@@ -111,6 +100,9 @@ import {
 } from './create-form';
 import { CreateDraftStore, restoreParts } from './create-draft';
 import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefill';
+import { standardPatch } from './standard-patch';
+import { rentalRights } from '../rental-rights';
+import { standardTerms } from '../standard-terms';
 import {
   CreatePlanInput,
   PERIOD_PARTS_MAX,
@@ -176,7 +168,7 @@ const SECOND_PART_OFFSET: Readonly<Record<RentalBillingFrequency, number>> = { D
     BlockedSheet,
     CreatedView, CreatedSheet, OfflineSheet, RcCreateBar, BackLink, StepMark,
     StepProgress,
-    OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar,
+    OnboardingNextStep, RcBeforeStart, RcFirstPath, RcMoreOptions, RcMissingBar, LockedFields,
   ],
   templateUrl: './rental-create.html',
   styleUrls: ['../../../components/core/create-card/create-card.css', './rental-create.css', './rental-create.next.css', './rental-create.next-parts.css'],
@@ -497,7 +489,9 @@ export class RentalCreate implements OnInit {
       this.cardErrors(2, this.card3Errors()),
       this.v().caucaoReais.trim() === '' ? 'Digite o valor da caução. Se não cobra, coloque 0.' : null,
     ),
-    completenessFrom(this.cardErrors(3, this.card4Errors())),
+    this.terms.problem()
+      ? { complete: false, firstMissing: this.terms.problem() }
+      : completenessFrom(this.cardErrors(3, this.card4Errors())),
     this.withServer(4, card5Status(this.v(), { chargeCents: this.chargeCents() })),
     this.withServer(5, ALWAYS_COMPLETE),
     this.withServer(6, card7Status(this.v(), this.billingCtx())),
@@ -791,6 +785,12 @@ export class RentalCreate implements OnInit {
     }
   }
 
+  /** Who does not change charges rents with the money of the last rental of the car, read as text. */
+  protected readonly terms = standardTerms(this.form.controls, () => true, (rental) =>
+    this.programmatic(() => this.form.patchValue(standardPatch(rental))),
+  );
+  protected readonly canDiscount = rentalRights().forgive;
+
   private readonly pendingDefaults: Array<() => void> = [];
 
   /** Aplica um padrão assíncrono agora, ou quando não houver conferência nem Confira abertos. */
@@ -819,7 +819,7 @@ export class RentalCreate implements OnInit {
   protected readonly asaasKnown = computed(() => this.asaasService.status() !== null);
   protected readonly hasContractTemplate = signal(false);
   /** O usuário escolheu como cobrar / o contrato: a resposta que chega depois não muda a escolha. */
-  private automaticTouched = false;
+  private automaticTouched = this.terms.locks() !== null;
   private templateTouched = false;
 
   ngOnInit(): void {
@@ -836,7 +836,7 @@ export class RentalCreate implements OnInit {
           const automatic = this.form.controls.automaticCharge;
           if (!restored && !this.automaticTouched) automatic.setValue(this.asaasConnected());
           // Rascunho de quando o Pix estava ligado: nunca "automáticas" sem a ligação.
-          else if (automatic.value && !this.asaasConnected()) automatic.setValue(false);
+          else if (automatic.value && !this.asaasConnected() && !this.terms.locks()) automatic.setValue(false);
         }),
       error: (err: HttpErrorResponse) => this.apiErrors.claim(err),
     });

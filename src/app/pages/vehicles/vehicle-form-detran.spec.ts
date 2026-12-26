@@ -20,6 +20,9 @@ import { EMPTY_COMPANY_CONTACT, CompanyContactSnapshot } from '../../types/compa
 import type { CreateVehicleRequest, UpdateVehicleRequest } from '../../types/vehicle.types';
 import { ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Detran passo 1 (canvas 03/12 + contrato do back de 05/12) no formulário de veículo:

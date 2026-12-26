@@ -12,6 +12,9 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
 import { FleetFinanceService } from '../../services/fleet-finance.service';
 import type { InsuranceListItem } from '../../types/insurance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Cobre a listagem de seguros:

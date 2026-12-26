@@ -14,6 +14,9 @@ import { SessionService } from '../../../services/session.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { FineLookupBlock } from './fine-lookup-block';
 import { lookupSettings, lookupUsage } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const NONE = { frequency: 'NONE', effectiveFrequency: 'NONE' } as const;
 const OFF = lookupSettings({ ...NONE, manualCapCents: 7300 });

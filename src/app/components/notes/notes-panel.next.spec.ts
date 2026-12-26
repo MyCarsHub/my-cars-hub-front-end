@@ -8,6 +8,9 @@ import { environment } from '../../../environments/environment';
 import { renderNext } from '../../services/ui-next.testing';
 import { NotesPanel } from './notes-panel';
 import { noteFixture } from './notes.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const URL = `${environment.apiUrl}/notes/entity/OWNER/o-1`;
 

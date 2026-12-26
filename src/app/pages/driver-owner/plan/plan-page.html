@@ -1,0 +1,201 @@
+<app-default-page-layout title="Plano" description="Para quem dirige com o próprio carro">
+  <!-- `min-h` while loading and on an error: what is left of the screen, so the bar stays at its foot. -->
+  @if (desk.state() === 'loading') {
+    <div class="grid content-start gap-stack min-h-[calc(100dvh-var(--page-fill-offset,5rem)-11rem)] lg:min-h-0 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" role="status" aria-label="Carregando o seu plano" data-loading>
+      <div class="space-y-stack">
+        <div class="h-52 animate-pulse rounded-card bg-surface"></div>
+        <div class="h-56 animate-pulse rounded-card bg-surface"></div>
+      </div>
+      <div class="h-52 animate-pulse rounded-card bg-surface"></div>
+    </div>
+  } @else if (desk.state() === 'error') {
+    @if (desk.notice(); as notice) {
+      <app-alert-banner class="mb-4" [variant]="notice.variant" [message]="notice.text" data-plan-notice />
+    }
+    <app-load-failed class="min-h-[calc(100dvh-var(--page-fill-offset,5rem)-11rem)] lg:min-h-0" [message]="desk.failure()" [canGoBack]="false" (retry)="desk.load()" />
+  } @else if (desk.plan(); as plan) {
+    <div class="@container">
+      @if (desk.notice(); as notice) {
+        @if (!desk.askAddress()) {
+          <app-alert-banner class="mb-4" [variant]="notice.variant" [message]="notice.text" data-plan-notice />
+        }
+      }
+      @if (desk.confirming()) {
+        <app-alert-banner
+          class="mb-4"
+          variant="info"
+          message="Pagamento enviado. Estamos esperando a confirmação do banco. Não precisa pagar de novo: o plano aparece ativo aqui."
+          data-plan-confirming
+        />
+      } @else if (desk.payment() === 'late') {
+        <div class="mb-4 grid justify-items-start gap-3" data-plan-late>
+          <app-alert-banner
+            class="w-full"
+            variant="warning"
+            message="O pagamento ainda não foi confirmado. Se você já pagou, não pague de novo: confira daqui a pouco."
+          />
+          <button type="button" appButton="neutral" data-plan-check [phase]="desk.rereading() ? 'busy' : 'idle'" (click)="desk.readAgain()">Conferir</button>
+        </div>
+      }
+      <div class="grid items-start gap-stack @4xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-stack">
+          <app-painted-card tone="orange" data-plan-card>
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="m-0 text-base font-medium">Plano do motorista</h2>
+              @if (view().chip; as chip) {
+                <app-status-chip tone="white" data-plan-chip>{{ chip }}</app-status-chip>
+              }
+            </div>
+            @if (plan.priceCents !== null) {
+              <p class="m-0 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                <span class="text-5xl font-semibold tracking-tight">{{ plan.priceCents | brl }}</span>
+                <span class="text-base">por mês</span>
+              </p>
+            }
+            <p class="m-0 text-base/6 text-pretty" data-plan-text>{{ view().text }}</p>
+            @if (!desk.confirming()) {
+              @if (view().main; as main) {
+                <button type="button" appButton="black" full class="max-lg:hidden!" data-plan-main [disabled]="desk.busy()" [phase]="working() ? 'busy' : 'idle'" (click)="act(main.act)">
+                  {{ main.label }}
+                </button>
+              }
+              @if (view().other; as other) {
+                <button
+                  type="button"
+                  class="press min-h-11 self-start rounded-button text-base font-semibold underline underline-offset-4
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60 lg:self-center"
+                  data-plan-other
+                  [disabled]="desk.busy()"
+                  (click)="act(other.act)"
+                >
+                  {{ other.label }}
+                </button>
+              }
+            }
+          </app-painted-card>
+
+          <app-page-card title="Com o plano" data-plan-benefits>
+            <ul class="m-0 list-none space-y-3 px-card pt-0 pb-card text-base sm:px-6 sm:pb-6">
+              @for (benefit of benefits(); track benefit) {
+                <li class="flex items-start gap-3">
+                  <app-icon name="check" [size]="24" class="shrink-0 text-emerald-600 dark:text-emerald-400" />{{ benefit }}
+                </li>
+              }
+            </ul>
+            @if (view().trial && freePerMonth()) {
+              <p class="m-0 -mt-2 px-card pb-card text-sm/5 text-fg-muted sm:px-6 sm:pb-6" data-trial-note>
+                No teste grátis, a busca de multas ainda não entra. Ela vem quando você assina.
+              </p>
+            }
+          </app-page-card>
+
+          <app-page-card title="No grátis, para sempre">
+            <ul class="m-0 list-none space-y-3 px-card pt-0 pb-card text-base sm:px-6 sm:pb-6">
+              @for (item of free; track item) {
+                <li class="flex items-start gap-3">
+                  <app-icon name="check" [size]="24" class="shrink-0 text-fg-muted" />{{ item }}
+                </li>
+              }
+            </ul>
+          </app-page-card>
+        </div>
+
+        <div class="grid min-w-0 items-start gap-stack @2xl:grid-cols-2 @4xl:grid-cols-1">
+          @if (lookup(); as price) {
+            <app-page-card title="Quanto custa buscar multas" data-lookup-price>
+              <div class="px-card pb-card sm:px-6 sm:pb-6">
+                <p class="m-0 text-3xl tracking-tight tabular-nums">{{ price.freePerMonth }} grátis por mês</p>
+                <p class="mt-1.5 mb-0 text-base/6 text-pretty tabular-nums">
+                  Quer buscar de novo no mesmo mês? {{ price.paidPriceCents | brl }} cada, na próxima fatura.
+                </p>
+              </div>
+            </app-page-card>
+          }
+          <app-page-card title="Uma multa paga no prazo">
+            <dl class="m-0 space-y-3 px-card pb-card text-base tabular-nums sm:px-6 sm:pb-6">
+              <div class="flex justify-between gap-3"><dt>Valor da multa média</dt><dd class="m-0">{{ fine.full | brl }}</dd></div>
+              <div class="flex justify-between gap-3"><dt>Com desconto</dt><dd class="m-0">{{ fine.discounted | brl }}</dd></div>
+              <div class="flex justify-between gap-3">
+                <dt>Você deixa de pagar</dt><dd class="m-0 text-emerald-700 dark:text-emerald-400">{{ fine.full - fine.discounted | brl }}</dd>
+              </div>
+            </dl>
+          </app-page-card>
+          <div class="min-w-0 @2xl:col-span-2 @4xl:col-span-1">
+            @if (canChangeCard()) {
+              <app-list-group heading="Pagamento" flushTop data-plan-payment>
+                <button type="button" appListRow data-plan-card-change [disabled]="desk.busy()" (click)="desk.changeCard()">
+                  <app-icon name="card" [size]="24" class="shrink-0" />
+                  <span class="t"><b>Trocar cartão</b><small>{{ card() ?? 'Na página segura do Stripe' }}</small></span>
+                  <app-list-chevron />
+                </button>
+                @if (canCancel()) {
+                  <button type="button" appListRow data-plan-cancel [disabled]="desk.busy()" (click)="asking.set(true)">
+                    <app-icon name="close" [size]="24" class="shrink-0" />
+                    <span class="t"><b>Cancelar</b><small>Quando quiser, sem taxa</small></span>
+                    <app-list-chevron />
+                  </button>
+                }
+              </app-list-group>
+            } @else {
+              <!-- Nothing to change or cancel yet: information, in the look of the cards above. -->
+              <app-page-card title="Pagamento" data-plan-payment>
+                <ul class="m-0 list-none space-y-3 px-card pt-0 pb-card text-base sm:px-6 sm:pb-6">
+                  @for (item of paying; track item) {
+                    <li class="flex items-start gap-3">
+                      <app-icon name="check" [size]="24" class="shrink-0 text-fg-muted" />{{ item }}
+                    </li>
+                  }
+                </ul>
+              </app-page-card>
+            }
+            @if (!plan.providerDetailsAvailable) {
+              <p class="mt-3 mb-0 px-1.5 text-sm/5 text-fg-muted" role="status" data-details-missing>
+                Não deu para ler o cartão e as faturas agora. Atualize a página daqui a pouco.
+              </p>
+            }
+            <app-plan-charges [invoices]="plan.invoices" />
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- The negative margin takes back the padding under the page: at the end of the scroll the bar does not rise. -->
+  <app-sticky-action-bar
+    class="mt-stack -mb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:-mb-8"
+    ariaLabel="Seu plano"
+    backLabel="Voltar para o início"
+    [actionLabel]="barLabel()"
+    [actionDisabled]="desk.busy()"
+    (actionClick)="actMain()"
+    (back)="leave()"
+  >
+    @if (desk.plan(); as plan) {
+      <span class="truncate text-sm text-fg-muted">{{ desk.confirming() ? 'Esperando o banco' : view().bar }}</span>
+      @if (plan.priceCents !== null) {
+        <span class="truncate text-base font-medium text-fg tabular-nums">{{ plan.priceCents | brl }} por mês</span>
+      }
+    } @else {
+      <span class="text-base text-fg">Plano</span>
+    }
+  </app-sticky-action-bar>
+</app-default-page-layout>
+
+@if (desk.askAddress()) {
+  <app-plan-address-sheet
+    [busy]="desk.busy()"
+    [failure]="desk.notice()?.variant === 'error' ? desk.notice()!.text : null"
+    (sent)="desk.subscribe($event)"
+    (closed)="desk.askAddress.set(false)"
+  />
+}
+<app-confirm-dialog
+  [open]="asking()"
+  title="Cancelar o plano?"
+  [message]="cancelText()"
+  confirmLabel="Cancelar o plano"
+  cancelLabel="Voltar"
+  variant="danger"
+  (confirmed)="asking.set(false); desk.cancel()"
+  (cancelled)="asking.set(false)"
+/>

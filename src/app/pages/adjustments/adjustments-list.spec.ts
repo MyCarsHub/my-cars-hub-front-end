@@ -12,6 +12,9 @@ import { Adjustment, AdjustmentListResponse } from '../../types/adjustment.types
 import { addDaysIso } from '../../utils/adjustments-view';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { AdjustmentsList } from './adjustments-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const TODAY = todayInBusinessTz();
 

@@ -12,6 +12,9 @@ import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { Fine } from '../../types/fine.types';
 import { FineDetail } from './fine-detail';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function fine(over: Partial<Fine> = {}): Fine {
   return {

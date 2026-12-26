@@ -11,6 +11,9 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
 import type { InsurancePolicyDocument } from '../../types/insurance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Upload / visualização / remoção da apólice em PDF.

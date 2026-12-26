@@ -14,6 +14,7 @@ import { RentalService } from '../rental.service';
 import { AsaasIntegrationService } from '../../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../../company-settings/contract-template/contract-template-service';
 import type { RentalChargePreviewDto, RentalChargePreviewItemDto } from '../../../types/rental.types';
+import { jwt, signInOwner } from '../../../services/staff-access.testing';
 
 /**
  * Novo aluguel em uma página (CHARGES_FLEX), entrega 1: a barra de etapas e os cards 1 e 2.
@@ -110,6 +111,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
   sessionStorage.clear();
+  signInOwner();
   queryVehicleId = null;
   queryDriverId = null;
   vehiclesList = () => of({ content: VEHICLES, page: 0, size: 500, total: 3 });
@@ -1005,6 +1007,8 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
   });
 
   it('cards 7 e 8: "Eu recebo por fora" e as observações vão no corpo', async () => {
+    // Sem a conta ligada, a chave é só do dono: para o gerente ela continua desligada.
+    sessionStorage.setItem('token', jwt({ sub: 'user-1', role: 'MANAGER', companyId: 'c1' }));
     await mount();
     await fillAll();
     await click('pay-automatic');

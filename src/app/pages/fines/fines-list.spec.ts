@@ -14,6 +14,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import type { FineListItem } from '../../types/fine.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Lista de multas do canvas "Multas: redesenho (15/12)": linhas (iPad/computador) e cartões

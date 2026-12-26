@@ -17,7 +17,6 @@ import { formatBrl } from '../../../../pipes/brl.pipe';
 import { AccessService } from '../../../../services/access.service';
 import { ACTION_ACCESS } from '../../../../services/action-access';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
-import { ROUTE_ACCESS } from '../../../../services/route-access';
 import { UiNext } from '../../../../services/ui-next.service';
 import type { IconName } from '../../../../components/core/icon/icon-set';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
@@ -293,8 +292,8 @@ export class VehicleActionsMenu {
   protected readonly canChange = computed(() => this.access.canChange('VEHICLES'));
   protected readonly sells = computed(() => this.access.meets(ACTION_ACCESS.vehicleSell));
   protected readonly deletes = computed(() => this.access.meets(ACTION_ACCESS.vehicleDelete));
-  /** O item abre a página de multas do carro, onde a consulta paga tem a trava dela. */
-  protected readonly looksUpFines = computed(() => this.access.admits(ROUTE_ACCESS.vehicleFines));
+  /** O item leva à consulta paga: sem a chave dela, as multas continuam na seção de documentos. */
+  protected readonly looksUpFines = computed(() => this.access.meets(ACTION_ACCESS.fineLookup));
   /** Vender e excluir pedem mudar o carro: não abrem o menu sozinhos. */
   protected readonly hasActions = computed(
     () =>

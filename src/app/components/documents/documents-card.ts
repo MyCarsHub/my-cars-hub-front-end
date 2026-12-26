@@ -137,6 +137,11 @@ export class DocumentsCard implements OnInit, OnDestroy {
   /** Um arquivo começou ou terminou de subir: sair da tela agora o interromperia. */
   readonly uploadingChange = output<boolean>();
 
+  /** Without it only what is already there shows: no empty slot, no progress, no way to send. */
+  readonly attachable = input(true);
+  readonly removable = input(true);
+  protected readonly noneText = computed(() => `Nenhum ${this.nounSingular()}.`);
+
   /** O substantivo em início de frase ("Documento enviado." / "Anexo enviado."). */
   protected readonly nounCapitalized = computed(() => {
     const noun = this.nounSingular();
@@ -192,8 +197,8 @@ export class DocumentsCard implements OnInit, OnDestroy {
     return this.slotDefs()
       .map((def) => {
         const files = docs.filter((d) => d.kind === def.kind);
-        const uploadable = !def.gated;
-        const state: DocumentSlot['state'] = !uploadable
+        const uploadable = !def.gated && this.attachable();
+        const state: DocumentSlot['state'] = def.gated
           ? 'gated'
           : files.length > 0
             ? 'filled'
@@ -294,7 +299,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
 
   /** Portão do envio, em um lugar só, lido por `openPicker` e `onFileSelected`. */
   private canUpload(kind: string): boolean {
-    return !this.slotDefs().find((def) => def.kind === kind)?.gated;
+    return this.attachable() && !this.slotDefs().find((def) => def.kind === kind)?.gated;
   }
 
   /**
@@ -535,6 +540,7 @@ export class DocumentsCard implements OnInit, OnDestroy {
    * prometer uma substituição que o portão recusa.
    */
   protected slotAriaLabel(slot: DocumentSlot): string {
+    if (!this.attachable()) return `${slot.label} — ${this.nounSingular()} anexado`;
     if (slot.state === 'gated') {
       return `${slot.label} — ${this.nounSingular()} anexado. Este tipo não aceita novos envios.`;
     }

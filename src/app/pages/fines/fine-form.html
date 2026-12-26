@@ -70,6 +70,9 @@
           }
       </ng-template>
       <ng-template #rental>
+          @if (locks.rental(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <app-fine-rental-field
             [control]="form.controls.rentalId"
             [vehicleId]="vehicleIdValue()"
@@ -82,8 +85,12 @@
             (suggested)="onRentalSuggested($event)"
             (picked)="onRentalPicked($event)"
           />
+          }
       </ng-template>
       <ng-template #driver>
+          @if (locks.driver(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <div class="flex flex-col gap-1.5">
             <app-search-select
               data-field="driver"
@@ -101,6 +108,7 @@
               <small class="text-sm text-fg-subtle" data-driver-hint>{{ text }}</small>
             }
           </div>
+          }
       </ng-template>
       <ng-template #description>
           <app-form-field
@@ -175,6 +183,9 @@
           </app-form-field>
       </ng-template>
       <ng-template #amount>
+          @if (locks.money(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <app-form-field
             [label]="next() ? 'Valor' : 'Valor (R$)'"
             controlId="fine-amount"
@@ -195,6 +206,7 @@
               class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body tabular-nums
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" /></app-field-box>
           </app-form-field>
+          }
       </ng-template>
       <ng-template #severity>
           <app-form-field
@@ -216,7 +228,9 @@
           </app-form-field>
       </ng-template>
       <ng-template #due>
-          <app-form-date label="Vencimento" controlId="fine-due" [control]="form.controls.dueDate" />
+          @if (!locks.money()) {
+            <app-form-date label="Vencimento" controlId="fine-due" [control]="form.controls.dueDate" />
+          }
       </ng-template>
       <ng-template #notes>
           <app-form-field
@@ -235,10 +249,12 @@
           </app-form-field>
       </ng-template>
       <ng-template #status>
-          @if (next()) {
+          @if (locks.status(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else if (next()) {
             <app-form-field controlId="fine-status" [control]="form.controls.status">
               <app-segmented-toggle field ariaLabel="Situação" containerClass="max-sm:grid! max-sm:grid-cols-2"
-                [options]="statusChoices" [value]="statusValue()" (selectionChange)="form.controls.status.setValue($event)" />
+                [options]="statusChoices()" [value]="statusValue()" (selectionChange)="form.controls.status.setValue($event)" />
             </app-form-field>
           } @else {
             <app-form-field
@@ -252,7 +268,7 @@
               formControlName="status"
               class="w-full min-h-12 bg-surface-muted border rounded-xl px-4 py-3 text-base text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors">
-              @for (opt of statusOptions; track opt.value) {
+              @for (opt of statusChoices(); track opt.value) {
                 <option [value]="opt.value">{{ opt.label }}</option>
               }
             </select>
@@ -260,8 +276,10 @@
           }
       </ng-template>
       <ng-template #paid>
+          @if (!locks.statuses()) {
             <app-form-date label="Data do pagamento" controlId="fine-paid" [control]="form.controls.paidDate"
               [hint]="next() ? 'Preencha quando marcar como paga.' : ''" />
+          }
       </ng-template>
 
       @if (next()) {

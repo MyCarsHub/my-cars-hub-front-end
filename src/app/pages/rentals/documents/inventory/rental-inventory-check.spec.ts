@@ -10,6 +10,9 @@ import { RentalInventoryDiff } from '../../../../types/inventory.types';
 import { RentalStatus } from '../../../../types/rental.types';
 import { environment } from '../../../../../environments/environment';
 import { InventoryCheckKind, RentalInventoryCheck } from './rental-inventory-check';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const API = environment.apiUrl;
 

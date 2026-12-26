@@ -10,6 +10,9 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import type { IpvaFleetRow, IpvaFleetSummary } from '../../types/fleet-finance.types';
 import type { VehicleListItem } from '../../types/vehicle.types';
 import { IpvaFleet } from './ipva-fleet';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Página IPVA da frota: os números do topo vêm do `/ipva/summary` (a tela não soma a lista,

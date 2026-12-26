@@ -12,6 +12,9 @@ import { SessionService } from '../../../services/session.service';
 import { RentalService, RentalStateSnapshot } from '../rental.service';
 import { RentalContractCard } from './rental-contract-card';
 import { SIGNATURE_REQUEST_CONSENT_NOTICE, SIGNATURE_REQUEST_EMAIL_NOTICE } from './signature-notice';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Pedido de assinatura eletrônica (Autentique): vive numa folha inferior (`app-bottom-sheet`),
@@ -33,6 +36,7 @@ describe('RentalContractCard signature sheet', () => {
   };
   const session = {
     getItem: vi.fn((k: string) => ({ name: 'Bob Owner', email: 'bob@example.com' } as Record<string, string>)[k] ?? null),
+    getCompanyRoleFromToken: () => 'OWNER',
   };
 
   beforeEach(() => {

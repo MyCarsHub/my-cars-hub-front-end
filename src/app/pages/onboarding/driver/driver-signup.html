@@ -1,0 +1,163 @@
+<header
+  class="mx-auto grid w-full max-w-[37.5rem] grid-cols-[1fr_auto] items-center gap-y-5 px-5 pt-[max(1rem,env(safe-area-inset-top))]
+         md:px-0 lg:max-w-none lg:grid-cols-[1fr_25rem_1fr] lg:px-12 lg:pt-6"
+>
+  <span class="flex items-center gap-2">
+    <img src="svg/logo-my-cars-hub.svg" alt="" class="h-6" />
+    <span class="text-base font-semibold">MyCarsHub</span>
+  </span>
+  <button
+    type="button"
+    class="press min-h-12 rounded-full bg-surface px-5 text-base text-fg lg:order-last lg:col-start-3 lg:justify-self-end
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+    data-onboarding-logout
+    [disabled]="busy()"
+    (click)="logout.emit()"
+  >
+    Sair
+  </button>
+
+  @if (phase() === 'data' || phase() === 'car') {
+    <div
+      class="col-span-2 lg:col-span-1"
+      role="progressbar"
+      aria-label="Seu cadastro"
+      aria-valuemin="1"
+      aria-valuemax="2"
+      [attr.aria-valuenow]="step()"
+      [attr.aria-valuetext]="stepText()"
+    >
+      <p class="m-0 mb-2.5 text-base text-fg-muted md:hidden">{{ stepLabel() }}</p>
+      <ol class="m-0 grid list-none grid-cols-2 gap-2 p-0">
+        @for (name of steps; track name) {
+          <li class="min-w-0">
+            <span
+              class="block h-1.5 rounded-full transition-colors duration-300 motion-reduce:transition-none"
+              [class]="$index + 1 < step() ? 'bg-success-500' : $index + 1 === step() ? 'bg-primary-500' : 'bg-surface-strong'"
+            ></span>
+            <span class="mt-2 hidden text-sm md:block" [class]="$index + 1 === step() ? 'text-fg' : 'text-fg-muted'">{{ name }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  }
+</header>
+
+@if (phase() === 'ready') {
+  <app-driver-ready class="mx-auto w-full max-w-[37.5rem] flex-1 px-5 pt-5 md:px-0 lg:max-w-7xl lg:px-12 lg:pt-10" [name]="name()" [category]="category()" [car]="car()" />
+} @else if (phase() === 'closed') {
+  <main class="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center gap-5 px-5 py-10 md:px-0" data-signup-closed>
+    <app-painted-card tone="orange">
+      <app-car-image class="max-w-md self-center" body="hatch" color="white" tone="light" sizes="(min-width: 640px) 448px, 80vw" />
+      <h2 class="m-0 text-head font-medium focus:outline-none" tabindex="-1">As vagas para motoristas estão fechadas</h2>
+      <p class="m-0 text-base">Estamos abrindo aos poucos. Nenhuma conta foi criada, e os seus dados não foram guardados.</p>
+      <button type="button" appButton="black" full data-onboarding-back (click)="back.emit()">Voltar</button>
+    </app-painted-card>
+  </main>
+} @else {
+  <main
+    class="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col gap-6 px-5 pt-7 md:px-0
+           lg:grid lg:max-w-7xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-start lg:gap-20 lg:px-12 lg:py-16"
+  >
+    <div class="space-y-6 lg:space-y-10">
+      <div>
+        <h2 class="m-0 text-head font-semibold tracking-tight focus:outline-none lg:text-6xl" tabindex="-1">
+          {{ steps[step() - 1] }}
+        </h2>
+        @if (phase() === 'data') {
+          <p class="mt-2 mb-0 text-base text-fg-muted lg:mt-5 lg:text-xl lg:text-fg">Com a CNH, avisamos antes de ela vencer.</p>
+        }
+      </div>
+
+      @if (phase() === 'data') {
+        <app-painted-card tone="orange" class="hidden! lg:flex!" data-person-card>
+          <span class="grid size-20 place-items-center rounded-full bg-black text-3xl font-medium" aria-hidden="true">{{ initial() }}</span>
+          <div class="mt-2">
+            <p class="m-0 text-3xl font-medium tracking-tight wrap-anywhere">{{ name() }}</p>
+            <p class="m-0 mt-1 text-lg">{{ spaceLabel }}</p>
+          </div>
+          <dl class="m-0 mt-4 grid grid-cols-2 gap-4">
+            <div class="flex flex-col">
+              <dt class="order-2 text-base">para 1 carro</dt>
+              <dd class="m-0 text-2xl font-medium">Grátis</dd>
+            </div>
+            @if (category(); as letter) {
+              <div class="flex flex-col">
+                <dt class="order-2 text-base">categoria da CNH</dt>
+                <dd class="m-0 text-2xl font-medium">{{ letter }}</dd>
+              </div>
+            }
+          </dl>
+        </app-painted-card>
+      } @else {
+        <div class="flex flex-col gap-6">
+          <div class="flex items-center gap-4 lg:order-2" data-person-row>
+            <span class="grid size-14 shrink-0 place-items-center rounded-full bg-primary-500 text-xl font-medium text-white" aria-hidden="true">{{ initial() }}</span>
+            <p class="m-0 min-w-0 flex-1 text-base wrap-anywhere">
+              {{ name() }}<span class="block text-fg-muted">{{ license() }}</span>
+            </p>
+            @if (licenseValid()) {
+              <span class="grid size-7 shrink-0 place-items-center rounded-full bg-emerald-600 text-white" aria-hidden="true">
+                <app-icon name="check" [size]="16" />
+              </span>
+            }
+          </div>
+          <div class="overflow-hidden rounded-card bg-surface p-card" data-car-preview>
+            <app-car-image class="mx-auto max-w-md" [body]="look().body" [color]="look().color" sizes="(min-width: 640px) 448px, 80vw" />
+            <p class="m-0 mt-3 hidden text-2xl font-medium tracking-tight wrap-anywhere lg:block">{{ carTitle() }}</p>
+            @if (carText(); as line) {
+              <p class="m-0 mt-1 hidden text-lg tabular-nums lg:block">{{ line }}</p>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <form
+      class="flex flex-1 flex-col gap-6 lg:rounded-card lg:bg-surface lg:p-9"
+      novalidate
+      (submit)="$event.preventDefault(); next()"
+    >
+      @if (failure(); as message) {
+        <app-alert-banner variant="error" [message]="message" />
+      }
+      @if (phase() === 'data') {
+        <app-step-driver-account [googleName]="googleName()" (formChange)="person.set($event)" (isValid)="setValid($event)" />
+      } @else {
+        <app-own-car-fields [form]="draft.form()" [fields]="carFields" />
+        <button
+          type="button"
+          class="press flex min-h-18 items-center gap-4 rounded-full bg-surface px-4 text-left lg:bg-surface-strong
+                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+          [attr.aria-expanded]="moreOpen()"
+          aria-controls="signup-more"
+          data-signup-more
+          (click)="moreOpen.set(!moreOpen())"
+        >
+          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-canvas" aria-hidden="true">
+            <app-icon [name]="moreOpen() ? 'minus' : 'plus'" [size]="20" />
+          </span>
+          <span class="min-w-0 flex-1 text-base">IPVA e documentos<small class="block text-sm text-fg-muted">Para lembrar o que vence e buscar multas</small></span>
+          <app-icon name="chevron-down" [size]="20" class="text-fg-muted transition-transform duration-200 motion-reduce:transition-none" [class.rotate-180]="moreOpen()" />
+        </button>
+        <div id="signup-more" [hidden]="!moreOpen()">
+          <app-own-car-fields [form]="draft.form()" [fields]="moreFields" />
+        </div>
+      }
+
+      <div
+        class="sticky bottom-0 z-10 mt-auto flex gap-2 bg-linear-to-t from-canvas from-70% to-transparent pt-6
+               pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:mt-2 lg:bg-none lg:p-0"
+      >
+        @if (phase() === 'data') {
+          <button type="button" appButton="neutral" data-onboarding-back [disabled]="busy()" (click)="back.emit()">Voltar</button>
+        } @else {
+          <button type="button" appButton="neutral" class="shrink-0 whitespace-nowrap" data-signup-later [disabled]="busy()" (click)="finish(null)">Agora não</button>
+        }
+        <button type="submit" appButton full data-signup-next [phase]="busy() ? 'busy' : 'idle'">
+          {{ phase() === 'data' ? 'Continuar' : 'Salvar carro' }}
+        </button>
+      </div>
+    </form>
+  </main>
+}

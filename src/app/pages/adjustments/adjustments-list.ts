@@ -27,6 +27,7 @@ import { AdjustmentsService } from '../../services/adjustments.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import {
   ADJUSTMENT_QUERY_MAX,
   Adjustment,
@@ -82,6 +83,7 @@ export class AdjustmentsList implements OnInit {
 
   /** The whole page is `app-month-adjustments` then; a request of today still on its way is dropped. */
   protected readonly newLook = inject(UiNext).on;
+  protected readonly can = recordRights('CHARGES');
   private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));
 
   protected readonly today = todayInBusinessTz();

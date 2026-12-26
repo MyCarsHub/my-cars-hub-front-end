@@ -21,16 +21,14 @@ import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-she
 import { ConfirmDialog } from '../../../../components/core/confirm-dialog/confirm-dialog';
 import { ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
 import { PillTabOption, PillTabs } from '../../../../components/core/pill-tabs/pill-tabs';
-import {
-  StatusChip,
-  StatusChipTone,
-} from '../../../../components/core/status-chip/status-chip';
+import { StatusChip, StatusChipTone } from '../../../../components/core/status-chip/status-chip';
 import { FieldControl, FormField } from '../../../../components/form-field/form-field';
 import { KpiCard } from '../../../../components/kpi-card/kpi-card';
 import { KpiGlyph } from '../../../../components/kpi-card/kpi-glyph';
 import { todayIso } from '../../../../components/vehicles/insurance-form-fields/insurance-utils';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { NotificationService } from '../../../../services/notification.service';
+import { recordRights } from '../../../../services/record-rights';
 import { VehicleIpvaService } from '../../../../services/vehicle-ipva.service';
 import {
   IpvaInstallment,
@@ -117,6 +115,7 @@ export class VehicleIpva implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly can = recordRights('EXPENSES');
 
   readonly vehicleId = input.required<string>();
   /** Veículo vendido: gerar, adicionar e excluir são recusados (409) — a tela trava antes. */

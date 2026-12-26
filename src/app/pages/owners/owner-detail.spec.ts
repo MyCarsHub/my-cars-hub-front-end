@@ -16,6 +16,9 @@ import { OwnerDetail as Detail, OwnerPayoutRow, PeriodBreakdown } from '../../ty
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { periodContaining, shiftPeriod } from '../../utils/payout-periods';
 import { OwnerDetail } from './owner-detail';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const NOW = periodContaining('MONTHLY', todayInBusinessTz());
 

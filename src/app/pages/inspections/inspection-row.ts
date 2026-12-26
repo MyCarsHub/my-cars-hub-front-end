@@ -42,6 +42,7 @@ export function inspectionRowView(
   item: InspectionListItem,
   car: VehicleListItem | undefined,
   today: string,
+  decides = true,
 ): InspectionRowView {
   const card = toCardView(item);
   const day = nearDay(item.performedAt, today);
@@ -58,7 +59,7 @@ export function inspectionRowView(
     photosMissing: card.photos?.incomplete ?? false,
     note: [card.kind, day === '—' ? null : day, rejected && 'aguarda nova'].filter(Boolean).join(', '),
     photosNote: card.photos && !rejected ? `${photos} fotos` : '',
-    action: item.status === 'SUBMITTED' ? 'Revisar vistoria' : 'Ver detalhes',
+    action: decides && item.status === 'SUBMITTED' ? 'Revisar vistoria' : 'Ver detalhes',
     picture: {
       photoUrl: card.frontPhotoUrl ?? car?.photoUrl ?? null,
       type: item.vehicleType ?? car?.type ?? null,

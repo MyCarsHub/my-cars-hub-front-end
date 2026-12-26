@@ -9,6 +9,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import type { ThirdPartyContact } from '../../types/driver.types';
 import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Contatos de terceiros no detalhe: parentesco visível, kebab Editar/Remover por linha, folha

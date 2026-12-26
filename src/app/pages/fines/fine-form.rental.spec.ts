@@ -10,6 +10,9 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { Fine, FineRentalSuggestion, FineRentalSummary } from '../../types/fine.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * FEAT-0596 — o formulário liga a multa ao aluguel: pergunta quem estava com o carro na

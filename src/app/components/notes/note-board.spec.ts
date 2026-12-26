@@ -2,10 +2,13 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner, signInStaff } from '../../services/staff-access.testing';
 import { NoteDto } from '../../types/note.types';
 import { NoteBoard, NoteBoardMove } from './note-board';
 import { LONG_PRESS_MS } from './note-swipe';
 import { noteFixture } from './notes.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [NoteBoard],
@@ -60,6 +63,14 @@ describe('NoteBoard: arrasto no celular', () => {
     expect(zone).not.toBeNull();
     expect(zone.className).toContain('fixed');
     expect(el.querySelector('[data-drop-archive]')).not.toBeNull();
+  });
+
+  it('quem só lê as anotações não levanta o cartão', () => {
+    signInStaff({ NOTES: 'VIEW' });
+    TestBed.tick();
+    liftA();
+    expect(slot('a').hasAttribute('data-dragging')).toBe(false);
+    expect(el.querySelector('[data-drop-archive]')).toBeNull();
   });
 
   it('soltar sobre a zona "Prioridade" flutuante prioriza o cartão', () => {

@@ -1,9 +1,19 @@
-import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
-import { map, catchError, of } from 'rxjs';
+import { Injector, inject } from '@angular/core';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { EmptyError, Observable, map, catchError, of, switchMap, throwIfEmpty } from 'rxjs';
 import { OnboardingService } from './onboarding.service';
+import { AuthService } from '../../services/auth.service';
+import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import { SessionService } from '../../services/session.service';
+import {
+  INVITE_REGISTRATION_ROUTE,
+  LOGIN_ERROR_INVITE,
+  LOGIN_ERROR_UNREAD,
+  UnfinishedInviteService,
+  inviteRefused,
+} from '../../services/unfinished-invite.service';
 import { homeRouteForRole } from '../../utils/home-route';
+import { LOGIN_ERROR_PARAM } from '../oauth-success/oauth-success';
 
 export const onboardingGuard: CanActivateFn = () => {
   const onboardingService = inject(OnboardingService);
@@ -25,21 +35,66 @@ export const onboardingGuard: CanActivateFn = () => {
     return true;
   }
 
+  const toOnboarding = router.createUrlTree(['/onboarding']);
+  const resumeInvite = inviteResumer();
+
   return onboardingService.loadState().pipe(
-    map((state) => {
-      if (!state.isCompleted) {
-        return router.createUrlTree(['/onboarding']);
-      }
-      return true;
-    }),
     // Fail-closed: se não conseguimos confirmar que onboarding foi concluído
     // (ex: /v1/onboarding retorna 404 pra user sem row em `onboardings`, ou
     // rede falha), redireciona pra /onboarding. Deixar passar aqui manda o
     // user pra dashboard mudo com 400/403 em cada endpoint.
-    catchError(() => of(router.createUrlTree(['/onboarding']))),
+    catchError(() => of({ isCompleted: false })),
+    switchMap((state) =>
+      state.isCompleted
+        ? of(true)
+        : resumeInvite().pipe(map((to) => (to === 'none' ? toOnboarding : to === 'joined' || to))),
+    ),
   );
 };
 
+/**
+ * F5 no meio do cadastro de um convite: volta para ELE, nunca para "crie a sua empresa". `none` =
+ * ninguém convidou; `joined` = terminou em outra aba e esta já está na empresa; senão, para onde ir.
+ */
+function inviteResumer(): () => Observable<UrlTree | 'none' | 'joined'> {
+  const router = inject(Router);
+  const session = inject(SessionService);
+  // Pedidos só aqui: quem já terminou o cadastro não precisa de nenhum dos dois.
+  const injector = inject(Injector);
+
+  const toLogin = (erro?: string) =>
+    router.createUrlTree(['/login'], erro ? { queryParams: { [LOGIN_ERROR_PARAM]: erro } } : {});
+  // Vazio = a sessão mudou com o pedido no ar; sem token = ela acabou. Não é falha do convite.
+  const sessionIsGone = (error: unknown) => error instanceof EmptyError || !session.getToken();
+
+  return () => {
+    const invites = injector.get(UnfinishedInviteService);
+    // A credencial guardada pode ter vencido, ou ser de outra pessoa: o servidor dá uma nova.
+    injector.get(InviteOnboardingTokenStore).clear();
+    return injector
+      .get(AuthService)
+      .getMe()
+      .pipe(
+        switchMap((me): Observable<UrlTree | 'none' | 'joined'> => {
+          const invite = invites.of(me);
+          if (!invite) return of('none');
+          return invites.open(invite).pipe(
+            map((opens) => (opens ? router.createUrlTree([INVITE_REGISTRATION_ROUTE]) : 'joined')),
+            catchError((error: unknown) => {
+              if (!inviteRefused(error)) throw error;
+              // Como no login: sem o convite não sobra sessão que sirva para alguma tela.
+              session.clear();
+              return of(toLogin(LOGIN_ERROR_INVITE));
+            }),
+          );
+        }),
+        throwIfEmpty(),
+        catchError((error: unknown) =>
+          of(toLogin(sessionIsGone(error) ? undefined : LOGIN_ERROR_UNREAD)),
+        ),
+      );
+  };
+}
 
 export const onboardingCompleteGuard: CanActivateFn = () => {
   const onboardingService = inject(OnboardingService);
@@ -73,16 +128,22 @@ export const onboardingCompleteGuard: CanActivateFn = () => {
     return router.createUrlTree([home]);
   }
 
+  const resumeInvite = inviteResumer();
+
   return onboardingService.loadState().pipe(
-    map((state) => {
-      if (state.isCompleted) {
-        return router.createUrlTree([home]);
-      }
-      return true;
+    // `/v1/onboarding` que falha conta como "não concluído", e não abre a página sozinho: antes vem
+    // o convite pela metade. Só quem não tem convite cria a empresa. Convite recusado ou
+    // `/auth/me` que não respondeu vai para o login, com o motivo.
+    catchError(() => of({ isCompleted: false })),
+    switchMap((state) => {
+      if (state.isCompleted) return of(router.createUrlTree([home]));
+      return resumeInvite().pipe(
+        map((to) => {
+          if (to === 'none') return true;
+          if (to !== 'joined') return to;
+          return router.createUrlTree([homeRouteForRole(sessionService.getCompanyRoleFromToken())]);
+        }),
+      );
     }),
-    // Aqui manter fail-open é OK: rota é /onboarding, deixar passar quando
-    // /v1/onboarding falhar significa "vamos deixar o user tentar o
-    // onboarding". O oposto (redirecionar pra /dashboard mudo) é pior.
-    catchError(() => of(true)),
   );
 };

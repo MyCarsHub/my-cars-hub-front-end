@@ -16,6 +16,9 @@ import { DriverService } from '../../services/driver.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Guarantees the "novo aluguel" picker calls the backend with the correct
@@ -777,7 +780,7 @@ describe('RentalForm rascunho (ida-e-volta pras integrações)', () => {
             // Derivado do mesmo `selectedRole` que o caso semeia, para as duas
             // fontes concordarem: quem quiser testar DIVERGÊNCIA usa
             // `*-role-source.spec.ts`, que existe só para isso.
-    getCompanyRoleFromToken: () => store.get('selectedRole') ?? null,
+    getCompanyRoleFromToken: () => store.get('selectedRole') ?? 'OWNER',
   });
 
   /**

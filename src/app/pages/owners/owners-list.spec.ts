@@ -13,6 +13,9 @@ import { OwnersService } from '../../services/owners.service';
 import { UiNext } from '../../services/ui-next.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { OwnersList } from './owners-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function owner(id: string, name: string, cars: number, complete = true): Owner {
   return {

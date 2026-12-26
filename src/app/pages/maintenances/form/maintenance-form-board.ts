@@ -9,6 +9,7 @@ import { StepMark } from '../../../components/core/form-board/step-mark';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { UPLOAD_NOTE } from '../../../components/documents/upload-hold';
+import { type FieldsLock, LockedFields } from '../../../components/form-field/locked-fields';
 import { BrlPipe, formatBrl } from '../../../pipes/brl.pipe';
 import type { MaintenanceStatus } from '../../../types/maintenance.types';
 import { fullDate } from '../../../utils/owners-view';
@@ -62,7 +63,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
 @Component({
   selector: 'app-maintenance-form-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrlPipe, FormBoard, KvList, MaintenanceDocumentsCard, NgTemplateOutlet, PageCard, StepMark],
+  imports: [BrlPipe, FormBoard, KvList, LockedFields, MaintenanceDocumentsCard, NgTemplateOutlet, PageCard, StepMark],
   host: { class: 'block' },
   template: `
     @let p = parts();
@@ -78,9 +79,11 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         <div class="@container p-4 sm:p-6">
           <div class="grid items-start gap-5 @lg:grid-cols-2">
             <div class="min-w-0 @lg:col-span-2"><ng-container [ngTemplateOutlet]="p.vehicle" /></div>
-            <div class="min-w-0 @lg:col-span-2"><ng-container [ngTemplateOutlet]="p.status" /></div>
-            <ng-container [ngTemplateOutlet]="p.date" />
-            <ng-container [ngTemplateOutlet]="p.hodometer" />
+            @if (!serviceLock()) {
+              <div class="min-w-0 @lg:col-span-2"><ng-container [ngTemplateOutlet]="p.status" /></div>
+              <ng-container [ngTemplateOutlet]="p.date" />
+              <ng-container [ngTemplateOutlet]="p.hodometer" />
+            }
           </div>
         </div>
       </app-page-card>
@@ -88,13 +91,18 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
       <app-page-card [title]="done() ? 'O que foi feito' : 'O que vai ser feito'" data-card="work">
         <app-step-mark cardIcon [step]="2" [done]="cards()[1]" />
         <div class="@container p-4 sm:p-6">
-          <div class="grid items-start gap-5 @lg:grid-cols-2">
-            <ng-container [ngTemplateOutlet]="p.type" />
-            <ng-container [ngTemplateOutlet]="p.description" />
-          </div>
+          @if (serviceLock(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
+            <div class="grid items-start gap-5 @lg:grid-cols-2">
+              <ng-container [ngTemplateOutlet]="p.type" />
+              <ng-container [ngTemplateOutlet]="p.description" />
+            </div>
+          }
         </div>
       </app-page-card>
 
+      @if (!costLock()) {
       <app-page-card title="Peças" data-card="items">
         <span cardActions class="text-base whitespace-nowrap text-fg tabular-nums">{{ sum.itemsCents | brl }}</span>
         <div class="@container p-4 sm:p-6">
@@ -102,10 +110,14 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
           <ng-container [ngTemplateOutlet]="p.items" />
         </div>
       </app-page-card>
+      }
 
       <app-page-card title="Valores" data-card="values">
         <app-step-mark cardIcon [step]="3" [done]="cards()[2]" />
         <div class="@container p-4 sm:p-6">
+          @if (costLock(); as lock) {
+            <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+          } @else {
           <div class="grid items-start gap-5 @lg:grid-cols-3">
             <ng-container [ngTemplateOutlet]="p.labour" />
             <ng-container [ngTemplateOutlet]="p.discount" />
@@ -113,13 +125,17 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
             <div class="@lg:col-span-3"><ng-container [ngTemplateOutlet]="p.surchargeNote" /></div>
           </div>
           <div class="mt-3"><ng-container [ngTemplateOutlet]="p.total" /></div>
+          }
         </div>
       </app-page-card>
 
-      <app-page-card [title]="text('status') === 'SCHEDULED' ? 'Quem vai pagar?' : 'Quem pagou?'" data-card="paid-by">
-        <div class="p-4 pt-0! sm:p-6"><ng-container [ngTemplateOutlet]="p.paidBy" /></div>
-      </app-page-card>
+      @if (!costLock()) {
+        <app-page-card [title]="text('status') === 'SCHEDULED' ? 'Quem vai pagar?' : 'Quem pagou?'" data-card="paid-by">
+          <div class="p-4 pt-0! sm:p-6"><ng-container [ngTemplateOutlet]="p.paidBy" /></div>
+        </app-page-card>
+      }
 
+      @if (!serviceLock()) {
       <app-page-card title="Oficina" data-card="provider">
         <div class="@container p-4 sm:p-6">
           <div class="grid items-start gap-5 @lg:grid-cols-2">
@@ -128,6 +144,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
           </div>
         </div>
       </app-page-card>
+      }
 
       @if (savedId(); as id) {
         <app-maintenance-documents-card title="Comprovantes" [maintenanceId]="id" [inert]="saving()" (uploadingChange)="uploadingChange.emit($event)" />
@@ -137,6 +154,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         </app-page-card>
       }
 
+      @if (!serviceLock()) {
       <app-page-card title="Próxima manutenção" data-card="next">
         <div class="@container p-4 sm:p-6">
           <p class="-mt-3 mb-5 text-sm text-fg-muted">Opcional. Avisamos quando chegar perto.</p>
@@ -150,6 +168,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
       <app-page-card title="Observações" data-card="notes">
         <div class="p-4 sm:p-6"><ng-container [ngTemplateOutlet]="p.notes" /></div>
       </app-page-card>
+      }
 
       <dl summary appKvList flush dense>
         <div><dt>Carro</dt><dd class="whitespace-nowrap">{{ plate() || 'Falta' }}</dd></div>
@@ -174,6 +193,9 @@ export class MaintenanceFormBoard {
   readonly parts = input.required<MaintenanceFormParts>();
   readonly form = input.required<FormGroup>();
   readonly cost = input.required<MaintenanceCostBreakdown>();
+  /** What the access of the person does not change, read as text in the place of the fields. */
+  readonly costLock = input<FieldsLock | null>(null);
+  readonly serviceLock = input<FieldsLock | null>(null);
   /** Os três cartões com campo obrigatório, prontos ou não. */
   readonly cards = input.required<readonly boolean[]>();
   /** A rota é a do cadastro. Continua valendo depois de salvar com um arquivo por enviar. */

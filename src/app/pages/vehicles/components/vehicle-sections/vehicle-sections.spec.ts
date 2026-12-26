@@ -8,6 +8,9 @@ import type { GerenciaSummary } from '../../../../types/gerencia-summary.types';
 import type { Vehicle, VehicleDocument } from '../../../../types/vehicle.types';
 import { VehicleSections } from './vehicle-sections';
 import { provideUiNextOn } from '../../../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** "Comece por aqui" só pede o CRLV quando a lista de anexos diz que ele falta. */
 describe.each([

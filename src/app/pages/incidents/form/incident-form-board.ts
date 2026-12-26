@@ -12,6 +12,7 @@ import { PageCard } from '../../../components/core/page-card/page-card';
 import { MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { PendingDocumentsBlock } from '../../../components/documents/pending-documents-block';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
+import { type FieldsLock, LockedFields } from '../../../components/form-field/locked-fields';
 import { type OptionCard, OptionGroup } from '../../../components/option-group/option-group';
 import { SearchSelect, type SearchSelectOption } from '../../../components/search-select/search-select';
 import { LockedVehicle } from '../../../components/vehicles/locked-vehicle/locked-vehicle';
@@ -66,7 +67,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
   selector: 'app-incident-form-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FilterChipGroup, FormBoard, IncidentMoneyField, IncidentWhenField, KvList, LockedVehicle, NgTemplateOutlet, OptionGroup, PageCard,
+    FilterChipGroup, FormBoard, IncidentMoneyField, IncidentWhenField, KvList, LockedFields, LockedVehicle, NgTemplateOutlet, OptionGroup, PageCard,
     PendingDocumentsBlock, SearchSelect, StepMark, SwitchRow,
   ],
   host: { class: 'block' },
@@ -80,6 +81,12 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         <p cardActions class="text-sm text-fg-subtle">
           <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span> obrigatório
         </p>
+        @if (reportLock(); as lock) {
+        <div class="space-y-5 p-4 sm:p-6">
+          <app-locked-vehicle [vehicle]="vehicle()" />
+          <app-locked-fields [rows]="lock.rows" [why]="lock.why" />
+        </div>
+        } @else {
         <div class="@container space-y-5 p-4 sm:p-6">
           <div data-field="incidentType">
             <p class="mb-1.5 text-sm font-medium text-fg-soft" id="incident-type-label">Tipo do sinistro
@@ -107,6 +114,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
           </div>
           <ng-container [ngTemplateOutlet]="p.description" />
         </div>
+        }
       </app-page-card>
 
       @if (creating()) {
@@ -118,6 +126,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         </app-page-card>
       }
 
+      @if (!reportLock()) {
       <app-page-card title="Quem responde" data-card="fault">
         <app-step-mark cardIcon [step]="2" [done]="ok()" />
         <div class="p-4 pt-0! sm:p-6">
@@ -126,7 +135,12 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
         </div>
       </app-page-card>
 
+      }
+
       <app-page-card title="Custos" data-card="costs">
+        @if (valuesLock(); as lock) {
+        <app-locked-fields class="p-4 sm:p-6" [rows]="lock.rows" [why]="lock.why" />
+        } @else {
         <div class="@container space-y-5 p-4 sm:p-6">
           <div class="grid items-start gap-5 @lg:grid-cols-2">
             <app-incident-money-field label="Custo estimado" controlId="incident-estimated" hint="Orçamento inicial. O custo real é pedido no fim."
@@ -136,8 +150,10 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
           </div>
           <ng-container [ngTemplateOutlet]="p.paidBy" />
         </div>
+        }
       </app-page-card>
 
+      @if (!reportLock()) {
       <!-- Dado pessoal de terceiro: coletado aqui, visível só no detalhe. -->
       <app-page-card title="Terceiro envolvido" data-card="third">
         <div class="@container p-4 sm:p-6">
@@ -163,6 +179,7 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
       <app-page-card title="Observações" data-card="notes">
         <div class="p-4 sm:p-6"><ng-container [ngTemplateOutlet]="p.notes" /></div>
       </app-page-card>
+      }
 
       <dl summary appKvList flush dense>
         <div><dt>Tipo</dt><dd>{{ type() }}</dd></div>
@@ -177,6 +194,9 @@ export class IncidentFormBoard {
   readonly parts = input.required<IncidentFormParts>();
   readonly form = input.required<FormGroup>();
   readonly files = input.required<IncidentAttachments>();
+  /** What the access of the person does not change, read as text in the place of the fields. */
+  readonly valuesLock = input<FieldsLock | null>(null);
+  readonly reportLock = input<FieldsLock | null>(null);
   readonly vehicles = input<readonly (Vehicle | VehicleListItem)[]>([]);
   /** O último dia que um sinistro pode ter: hoje. */
   readonly latest = input<string | null>(null);

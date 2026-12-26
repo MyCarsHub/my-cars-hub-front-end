@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionSet, STAFF_SETS, signInStaff } from '../../../services/staff-access.testing';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
@@ -35,6 +35,10 @@ describe('phone menu of the team', () => {
       names('[data-menu-pill]', title.nextElementSibling as Element),
     ]);
 
+  // Already loaded, the sheet opens at once, with the machine busy or not.
+  beforeAll(async () => {
+    await import('./menu-sheet');
+  });
   beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     fixture?.destroy();

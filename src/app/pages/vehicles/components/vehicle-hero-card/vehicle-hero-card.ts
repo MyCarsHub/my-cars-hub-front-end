@@ -25,6 +25,7 @@ import {
 } from '../../../../components/vehicles/vehicle-photo-field/prepare-vehicle-photo';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
+import { recordRights } from '../../../../services/record-rights';
 import { UiNext } from '../../../../services/ui-next.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
@@ -179,7 +180,10 @@ export class VehicleHeroCard {
     const v = this.vehicle();
     return [v.color, `${v.yearManufacture}/${v.yearModel}`].filter(Boolean).join(' · ');
   });
-  protected readonly canUpload = computed(() => !this.sold() && this.photo() === null);
+  private readonly can = recordRights('VEHICLES');
+  protected readonly canUpload = computed(
+    () => !this.sold() && this.photo() === null && this.can.change(),
+  );
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
 
   /**

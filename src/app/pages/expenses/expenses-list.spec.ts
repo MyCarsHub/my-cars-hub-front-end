@@ -14,6 +14,9 @@ import { Expense } from '../../types/expense.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { EXPENSE_MONTHS_AHEAD, shiftMonth } from '../../utils/expenses-view';
 import { ExpensesList } from './expenses-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function exp(over: Partial<Expense>): Expense {
   return {

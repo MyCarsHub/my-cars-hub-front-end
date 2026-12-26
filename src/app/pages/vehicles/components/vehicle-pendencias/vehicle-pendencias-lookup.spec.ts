@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { VehiclePendencias } from './vehicle-pendencias';
 import type { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
+import { everyTestAsOwner } from '../../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function fine(over: Partial<VehiclePendencia> = {}): VehiclePendencia {
   return {

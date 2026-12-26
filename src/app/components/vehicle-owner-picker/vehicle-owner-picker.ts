@@ -20,6 +20,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { startWith, switchMap } from 'rxjs';
 
 import { SERVER_ERROR_KEY, ServerFieldError } from '../../services/validation-messages';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
@@ -73,6 +74,9 @@ export class VehicleOwnerPicker implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly access = inject(AccessService);
+  /** The owners are in payouts: without them to see, only the new one is typed here. */
+  protected readonly seesOwners = computed(() => this.access.canSee('PAYOUTS'));
 
   /** O id do proprietário escolhido (`''` = nenhum). */
   readonly control = input.required<FormControl<string>>();
@@ -168,6 +172,7 @@ export class VehicleOwnerPicker implements OnInit {
   }
 
   protected loadOwners(): void {
+    if (!this.seesOwners()) return;
     this.listError.set(null);
     this.ownersService.list().subscribe({
       next: (list) => {

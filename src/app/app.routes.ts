@@ -1,5 +1,6 @@
 import { Router, Routes } from '@angular/router';
 import { authGuard } from './services/auth-guard';
+import { DRIVER_OWNER_ROUTES } from './pages/driver-owner/driver-owner.routes';
 import { accessGuard } from './services/role.guard';
 import { ROUTE_ACCESS } from './services/route-access';
 import { teamHomeGuard } from './services/team-home.guard';
@@ -246,9 +247,6 @@ export const routes: Routes = [
                         path: 'meu-painel',
                         canActivate: [accessGuard(ROUTE_ACCESS.driverPanel)],
                         children: [
-                            // ---- driver finance screens (feat/driver-finance-screens) ----
-                            // Dashboard, Ganhos, Custos e Metas do prototipo do dono
-                            // (design_handoff_motorista). Bloco contiguo para o merge.
                             {
                                 path: '',
                                 pathMatch: 'full',
@@ -282,7 +280,6 @@ export const routes: Routes = [
                                     ),
                                 data: { pageTitle: 'Metas' },
                             },
-                            // ---- end driver finance screens ----
                             // Old driver ledger page, removed; keep saved links alive.
                             {
                                 path: 'lancamentos',
@@ -291,6 +288,7 @@ export const routes: Routes = [
                             },
                         ],
                     },
+                    ...DRIVER_OWNER_ROUTES,
                     {
                         // FEAT-0108 — deixou de ser "todo membro autenticado": os
                         // vencimentos aqui são os da FROTA e `/v1/alerts` não está

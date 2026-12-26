@@ -14,7 +14,7 @@
       }
       <app-detail-actions menu label="Ações do aluguel"
         [heading]="driverNameSig() === '—' ? null : (driverNameSig() | personName)" [subtitle]="vehicleLine() || null" [photo]="vehicle().photoUrl ?? null"
-        [editRouterLink]="['/alugueis', r.id, 'editar']" [deleteDisabled]="editSession()"
+        [editRouterLink]="can.change() ? ['/alugueis', r.id, 'editar'] : null" [deletable]="can.remove()" [deleteDisabled]="editSession()"
         deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
         (delete)="askDelete()">
         @if (canRenew()) {
@@ -25,9 +25,11 @@
         }
         @if (r.status === 'RESERVED') {
           <button type="button" dataListMenuItem (click)="checklist()?.openStep('CONTRACT')"><app-icon name="file" [size]="24" /> Ver contrato</button>
-          <button type="button" dataListMenuItem (click)="checklist()?.openStep('CHECKIN')"><app-icon name="camera" [size]="24" /> Fazer a vistoria</button>
+          <button type="button" dataListMenuItem (click)="checklist()?.openStep('CHECKIN')"><app-icon name="camera" [size]="24" /> {{ can.change() ? 'Fazer' : 'Ver' }} a vistoria</button>
         }
-        <button type="button" dataListMenuItem (click)="notesPanel()?.startCreate()"><app-icon name="note" [size]="24" /> Nova anotação</button>
+        @if (can.note()) {
+          <button type="button" dataListMenuItem (click)="notesPanel()?.startCreate()"><app-icon name="note" [size]="24" /> Nova anotação</button>
+        }
         @if (canCancel()) {
           <button type="button" dataListMenuItem="danger" (click)="askCancel()"><app-icon name="ban" [size]="24" /> Cancelar aluguel</button>
         }
@@ -130,8 +132,8 @@
       }
       <ng-template #todayActions>
         <app-detail-actions
-          [editRouterLink]="['/alugueis', r.id, 'editar']"
-          [deleteDisabled]="editSession()"
+          [editRouterLink]="can.change() ? ['/alugueis', r.id, 'editar'] : null"
+          [deletable]="can.remove()" [deleteDisabled]="editSession()"
           deleteDisabledReason="No modo edição, use Excluir aluguel no bloco de ações do administrador."
           (delete)="askDelete()"
         />
@@ -149,7 +151,7 @@
       }
 
       <app-rental-progress-checklist
-        [canActivateAction]="!isDriver"
+        [canActivateAction]="can.change()"
         [rentalId]="r.id"
         [vehicleId]="r.vehicleId"
         [status]="r.status"
@@ -160,30 +162,34 @@
         (activateRequested)="activate()"
       />
 
-      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:md:grid-cols-2 next:lg:grid-cols-3">
-        <app-rental-identity-card class="next:md:max-lg:col-span-2"
+      <!-- Quem não vê cobranças não recebe valor nenhum: os cartões de dinheiro saem, sem buraco. -->
+      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:md:grid-cols-2" [class]="seesMoney() ? 'next:lg:grid-cols-3' : ''">
+        <app-rental-identity-card [class]="seesMoney() ? 'next:md:max-lg:col-span-2' : ''"
           [rental]="r" [plate]="vehiclePlate()" [vehicleLabel]="vehicleLabel()" [driverName]="driverNameSig()"
           [vehicle]="vehicle()" [isDriver]="isDriver" [refundPending]="caucaoRefundPending()" />
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 next:contents">
+        <div class="grid grid-cols-1 gap-4 sm:gap-6 next:contents" [class]="seesMoney() ? 'lg:grid-cols-2' : ''">
           <app-rental-period-card [rental]="r" [chargesFlex]="chargesFlex()" [today]="flexToday()" />
-          <app-rental-values-card [rental]="r" [inAgreementCents]="caucaoInAgreementCents()" [account]="asaasAccountRow()" />
+          @if (seesMoney()) {
+            <app-rental-values-card [rental]="r" [inAgreementCents]="caucaoInAgreementCents()" [account]="asaasAccountRow()" />
+          }
         </div>
       </div>
 
+      @if (seesMoney()) {
       <app-rental-kpi-cards
         [paidCents]="paidCents()" [remainingCents]="remainingCents()" [nextCharge]="nextCharge()"
         [paidCount]="paidCount()" [totalCount]="totalCount()" [progressPct]="progressPct()"
         [renegotiatedCents]="renegotiatedCents()" [renegotiatedCaption]="renegotiatedCaption()"
         [chargesFlex]="chargesFlex()" [frequency]="r.billingFrequency" [active]="r.status === 'ACTIVE'" [today]="flexToday()"
       />
+      }
 
       <!-- Visual novo: as cobranças à esquerda e o resto à direita no computador; empilhado antes disso. -->
-      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:items-start next:lg:grid-cols-[minmax(0,1.88fr)_minmax(0,1fr)]">
+      <div class="space-y-4 sm:space-y-6 next:space-y-0 next:grid next:gap-stack next:items-start"
+        [class]="seesMoney() ? 'next:lg:grid-cols-[minmax(0,1.88fr)_minmax(0,1fr)]' : ''">
+      @if (seesMoney()) {
       <div class="space-y-4 sm:space-y-6 next:space-y-stack min-w-0">
-      <!--
-        Caução e cobranças do OPERADOR. O motorista não chega a esta tela (a rota `/alugueis/:id`
-        dele é `DriverRentalDetail`, escolhida por `driverRoleMatch`); o corte fica como defesa.
-      -->
+      <!-- O motorista não chega a esta tela (a dele é `DriverRentalDetail`); o corte fica como defesa. -->
       @if (!isDriver && next()) {
         <!-- A decisão da caução (FEAT-0785) entra em `depositNotesTpl`, logo abaixo da lista. -->
         <app-rental-charges-card
@@ -619,9 +625,8 @@
         </div>
       </app-page-card>
       }
-
       </div>
-
+      }
       <div class="space-y-4 sm:space-y-6 next:space-y-stack min-w-0">
       <app-rental-history-card [history]="history()" [loading]="historyLoading()" [failed]="historyFailed()" (retry)="loadHistory(r.id)" />
 
@@ -726,7 +731,7 @@
 
 <!-- O que a tela diz da caução embaixo da linha dela, nos dois visuais. -->
 <ng-template #depositNotesTpl>
-  @if (depositPlan() && !caucaoReceivedOutside()) {
+  @if (can.charge() && depositPlan() && !caucaoReceivedOutside()) {
     <p class="text-[11px] next:text-sm text-fg-subtle next:text-fg-muted mt-1"> <!-- gate-ok: fe-loose-font-size moved as is, today's look stays the same with the key off -->
       Marque como paga quando receber o valor da caução por fora (dinheiro, PIX, transferência).
     </p>
@@ -744,7 +749,7 @@
     <div data-testid="caucao-refund-pending-banner">
       <app-alert-banner
         variant="warning"
-        message="O Asaas não confirmou o estorno da caução. Ele pode ter entrado: confira no Asaas. No menu da caução, tente de novo ou registre a devolução por fora."
+        [message]="'O Asaas não confirmou o estorno da caução. Ele pode ter entrado: confira no Asaas.' + (can.charge() ? ' No menu da caução, tente de novo ou registre a devolução por fora.' : '')"
       />
     </div>
   }
@@ -778,7 +783,9 @@
       Caução marcada como recebida{{ next() ? '. Nenhuma' : ' — nenhuma' }} cobrança será feita no Asaas.
     </p>
   }
-  @if (caucaoStaleOpenCharge() && next()) {
+  @if (!can.change()) {
+    <!-- O aviso abaixo manda editar o aluguel. -->
+  } @else if (caucaoStaleOpenCharge() && next()) {
     <app-alert-banner variant="info" data-testid="caucao-open-charge-banner"
       message="Há uma cobrança de caução aberta no Asaas. Salve o aluguel em Editar para cancelá-la." />
   } @else if (caucaoStaleOpenCharge()) {
@@ -806,14 +813,7 @@
   <ng-container [ngTemplateOutlet]="noActionNoteTpl" [ngTemplateOutletContext]="{ $implicit: charge, compact: true }" />
 </ng-template>
 
-<!--
-  "Conferir no Asaas" no cartão mobile: linha própria (basis-full) para não espremer
-  os botões de ação, com alvo de 44px. `name` completa o nome acessível.
--->
-<!--
-  FIX-0755 — por que a cobranca FAILED falhou (`failureReason`, texto pt-BR do backend).
-  `compact` = cartao do celular: no maximo tres linhas, o texto inteiro fica no `title`.
--->
+<!-- FIX-0755: por que a cobrança FAILED falhou. `compact` = cartão do celular, no máximo três linhas. -->
 <ng-template #failureNoteTpl let-charge let-compact="compact">
   <app-charge-failure-note
     [charge]="charge" [compact]="compact" [readOnly]="isDriver"
@@ -847,11 +847,7 @@
   }
 </ng-template>
 
-<!--
-  UM menu de três pontos por cobrança (caução e cronograma, mobile e desktop).
-  Cada item só existe quando a ação vale para aquela cobrança; sem nenhum item o
-  menu não aparece. `name` completa o nome acessível do gatilho e dos itens.
--->
+<!-- UM menu de três pontos por cobrança; sem nenhum item ele não aparece. `name` completa o nome acessível. -->
 <!-- N13/N21 — "Marcar" e "Desmarcar" da caução sem linha de cobrança moram no menu ⋮. -->
 <ng-template #caucaoPlaceholderMenu>
   <app-actions-menu label="Ações: Caução" [menuWidth]="256">
@@ -1033,8 +1029,8 @@
     [open]="cancelOpen()"
     [rental]="r"
     [busy]="cancelBusy()"
-    intent="cancel"
-    [allowRemoveOverdue]="!supportSession()"
+    intent="cancel" [decidesDeposit]="can.charge()"
+    [allowRemoveOverdue]="!supportSession() && can.forgive()"
     (confirmed)="confirmCancel($event)"
     (cancelled)="cancelCancel()"
   />
@@ -1043,9 +1039,9 @@
     [open]="completeOpen()"
     [rental]="r"
     [busy]="completeBusy()"
-    intent="complete"
+    intent="complete" [decidesDeposit]="can.charge()"
     [allowAutomaticRefund]="!editSession()"
-    [allowRemoveOverdue]="!supportSession()"
+    [allowRemoveOverdue]="!supportSession() && can.forgive()"
     [overduePreview]="overduePreview()"
     [overduePreviewLoading]="overduePreviewLoading()"
     [overduePreviewError]="overduePreviewError()"

@@ -5,10 +5,13 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { everyTestAsOwner, signInStaff } from '../../services/staff-access.testing';
 import { NoteDto } from '../../types/note.types';
 import { NoteCard, shortDay } from './note-card';
 import { NoteMenuAction } from './note-card-menu';
 import { noteFixture } from './notes.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [NoteCard],
@@ -65,6 +68,18 @@ describe('NoteCard', () => {
     expect(card().textContent).toContain('Dianteiro esquerdo');
     expect(el.querySelector('[data-note-day]')?.textContent).toBe('Amanhã');
     expect(card().className).not.toMatch(/bg-white|bg-primary/);
+  });
+
+  it('quem só lê: abre o cartão, sem menu, sem "Concluir" e sem "Desarquivar"', () => {
+    signInStaff({ NOTES: 'VIEW' });
+    TestBed.tick();
+    expect(el.querySelector('[data-note-menu]')).toBeNull();
+    expect(action()).toBeNull();
+    host.archived.set(true);
+    TestBed.tick();
+    expect(action()).toBeNull();
+    (el.querySelector('[data-note-open]') as HTMLButtonElement).click();
+    expect(host.opened).toHaveLength(1);
   });
 
   it('cada tipo tem a sua tinta; a ação redonda é sempre "Concluir"', () => {

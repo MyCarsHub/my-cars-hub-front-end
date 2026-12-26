@@ -10,6 +10,9 @@ import { FineLookupSheet } from './fine-lookup-sheet';
 import { lookupSettings } from './fine-lookup.testing';
 import { FineLookupSettingsService } from '../../../services/fine-lookup-settings.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [FineLookupSheet],

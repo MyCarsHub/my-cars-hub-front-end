@@ -14,6 +14,7 @@ import {
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import { recordRights } from '../../../services/record-rights';
 import { formatBRL } from '../../../types/dashboard.types';
 import type { IpvaRowView } from '../ipva-row';
 
@@ -108,9 +109,11 @@ import type { IpvaRowView } from '../ipva-row';
         </a>
       </ng-template>
 
-      <button dataListEmptyAction type="button" appButton="neutral" (click)="create.emit()">
-        Adicionar o primeiro IPVA
-      </button>
+      @if (can.change()) {
+        <button dataListEmptyAction type="button" appButton="neutral" (click)="create.emit()">
+          Adicionar o primeiro IPVA
+        </button>
+      }
     </app-data-list>
     <app-list-count
       [total]="total()"
@@ -136,6 +139,7 @@ export class IpvaRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
+  protected readonly can = recordRights('EXPENSES');
 
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly money = formatBRL;

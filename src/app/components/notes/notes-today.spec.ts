@@ -4,9 +4,12 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { everyTestAsOwner, signInStaff } from '../../services/staff-access.testing';
 import { NoteDto } from '../../types/note.types';
 import { NotesToday } from './notes-today';
 import { noteFixture } from './notes.testing';
+
+everyTestAsOwner();
 
 @Component({
   imports: [NotesToday],
@@ -61,6 +64,18 @@ describe('NotesToday', () => {
     box.click();
     expect(host.toggled).toEqual(['a']);
     expect(host.opened).toEqual([]);
+  });
+
+  it('quem só lê: sem caixinha, a feita diz que está feita e o título continua abrindo', () => {
+    signInStaff({ NOTES: 'VIEW' });
+    TestBed.tick();
+    expect(el.querySelector('input')).toBeNull();
+    expect(items().map((li) => li.textContent)).toEqual([
+      expect.not.stringContaining('feita'),
+      expect.stringContaining('feita'),
+    ]);
+    open(0).click();
+    expect(host.opened).toEqual(['a']);
   });
 
   it('tocar o título abre o detalhe e NÃO conclui', () => {

@@ -13,6 +13,9 @@ import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { Expense } from '../../types/expense.types';
 import { ExpenseForm } from './expense-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const EXPENSE = {
   id: 'x1', vehicleId: null, vehicleLabel: null, category: 'FUEL', categoryLabel: 'Abastecimento', description: 'Tanque cheio',

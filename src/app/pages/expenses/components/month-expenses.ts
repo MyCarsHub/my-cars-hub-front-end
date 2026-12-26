@@ -37,6 +37,7 @@ import { PeriodStepper } from '../../../components/owner-payouts/period-stepper'
 import { ApiErrorService } from '../../../services/api-error.service';
 import { ExpensesService } from '../../../services/expenses.service';
 import { ownedErrors } from '../../../services/http-errors.context';
+import { recordRights } from '../../../services/record-rights';
 import { clip } from '../../../services/record-write';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { formatBRL } from '../../../types/dashboard.types';
@@ -94,6 +95,7 @@ export class MonthExpenses implements OnInit {
   private readonly life = inject(DestroyRef);
   private readonly car = inject(VehicleQueryFilter);
   protected readonly dock = inject(DockStore);
+  protected readonly can = recordRights('EXPENSES');
   private readonly url = new ListUrl();
   private readonly today = todayInBusinessTz();
   private request: Subscription | null = null;

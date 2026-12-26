@@ -119,8 +119,11 @@ export interface FineTileView {
 }
 
 /** Quem paga, com o número sozinho: a palavra "cobrado" vai para a linha de baixo. */
-export function fineWhoTile(fine: Fine, driverName: string | null): FineTileView {
-  const today: FineWhoPaysTile = fineWhoPaysTile(fine, driverName);
+export function fineWhoTile(
+  fine: Fine,
+  driverName: string | null,
+  today: FineWhoPaysTile = fineWhoPaysTile(fine, driverName),
+): FineTileView {
   if (today.progress === null) {
     return fine.paidBy === 'COMPANY' && !fine.responsibilityPending ? { ...today, detail: 'Despesa do carro' } : today;
   }
@@ -174,8 +177,13 @@ function stepWords(step: FineTimelineStep, fine: Fine, today: string): Pick<Fine
 }
 
 /** O histórico, na ordem de hoje; "Agora" vira chip e a data fica à direita. */
-export function fineSteps(fine: Fine, driverName: string | null, today: string): FineStepView[] {
-  return fineTimeline(fine, driverName).map((step) => ({
+export function fineSteps(
+  fine: Fine,
+  driverName: string | null,
+  today: string,
+  seesCharges = true,
+): FineStepView[] {
+  return fineTimeline(fine, driverName, seesCharges).map((step) => ({
     ...step,
     ...stepWords(step, fine, today),
     when: step.when === 'Agora' ? '' : step.when,

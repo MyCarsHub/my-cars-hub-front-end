@@ -24,6 +24,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import type { IconName } from '../icon/icon-set';
 import type { NavCreate, NavItem } from '../../sidebar/nav-items';
 import { injectNavMenu } from '../../sidebar/nav-menu';
+import { ownCarBar } from '../../sidebar/own-car-nav';
 import { LayoutStore } from '../layouts/layout.store';
 import { Dock, DockAction, dockPlaces } from './dock';
 import { DockDetail } from './dock-detail';
@@ -33,10 +34,10 @@ import { leadsWithMoney, teamBar } from './team-bar';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
- * do contrato, e o "Salvar preços" do admin. Nelas a barra sai, para haver uma ação só embaixo do polegar.
+ * do contrato, o plano do motorista e o "Salvar preços" do admin. Nelas a barra sai, para haver uma ação só embaixo do polegar.
  */
 const OWN_FOOTER =
-  /^\/(?:onboarding|adicionar-locadora|configuracoes\/contratos|admin\/preco-multas)(?:\/|$)|\/(?:novo|nova|editar|captura)$/;
+  /^\/(?:onboarding|adicionar-locadora|meu-plano|configuracoes\/contratos|admin\/preco-multas)(?:\/|$)|\/(?:novo|nova|editar|captura)$/;
 
 export function hasOwnFooter(url: string): boolean {
   return OWN_FOOTER.test(url.split(/[?#]/, 1)[0]);
@@ -114,7 +115,7 @@ export function parentPage(items: readonly NavItem[], url: string): NavItem | nu
         [action]="action()"
         [menuOpen]="layout.isMobileOpen()"
         (menuClick)="layout.openMobile()"
-        (actionClick)="store.offer()?.run()"
+        (actionClick)="store.offer()?.run($event)"
       />
     }
     @if (menuOpen()) {
@@ -151,11 +152,13 @@ export class ShellDock {
   );
 
   /** A person of the team has the places of their own work; everybody else, the ones of the menu. */
-  private readonly barItems = computed<readonly NavItem[]>(() =>
-    this.access.isTeam() && !isAdminAreaUrl(this.url())
+  private readonly barItems = computed<readonly NavItem[]>(() => {
+    if (isAdminAreaUrl(this.url())) return this.items();
+    if (this.company.ownSpace()) return ownCarBar(this.items());
+    return this.access.isTeam()
       ? teamBar(this.items(), leadsWithMoney(this.access))
-      : this.items(),
-  );
+      : this.items();
+  });
 
   protected readonly places = computed(() => dockPlaces(this.barItems(), this.url()));
 
@@ -207,7 +210,9 @@ export class ShellDock {
     const area: MenuArea = isAdminAreaUrl(this.url())
       ? 'admin'
       : this.company.role() === 'DRIVER'
-        ? 'driver'
+        ? this.company.ownSpace()
+          ? 'ownCar'
+          : 'driver'
         : 'company';
     return {
       area,

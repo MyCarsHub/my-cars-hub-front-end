@@ -34,6 +34,7 @@ import { PickVehicleSheet } from '../../../components/vehicles/vehicle-picker/pi
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FleetFinanceService } from '../../../services/fleet-finance.service';
 import { ownedErrors } from '../../../services/http-errors.context';
+import { recordRights } from '../../../services/record-rights';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { VehiclePickerFilter } from '../../../types/fleet-finance.types';
 import type { FinancingListItem, VehicleListItem } from '../../../types/vehicle.types';
@@ -84,6 +85,7 @@ export class FleetFinancings implements OnInit {
   /** The car of the page around this list; empty = every car, and the person may filter by one. */
   readonly lockedCar = input('');
 
+  protected readonly can = recordRights('EXPENSES');
   protected readonly noun = ['financiamento', 'financiamentos'] as const;
   protected readonly sorts = FINANCING_SORT_OPTIONS;
   protected readonly withoutFinancing: VehiclePickerFilter = { kind: 'withoutActiveFinancing' };

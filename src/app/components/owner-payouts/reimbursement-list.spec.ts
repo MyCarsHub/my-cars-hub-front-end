@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerReimbursementsService } from '../../services/owner-reimbursements.service';
 import { ReimbursementItem, ReimbursementList } from './reimbursement-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const ITEM: ReimbursementItem = {
   id: 'rb1',

@@ -10,6 +10,9 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { MaintenanceDetail } from './maintenance-detail';
 import { MaintenanceForm } from './maintenance-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const ITEM = {
   id: 'a', vehicleId: 'v1', type: 'OIL', description: 'Troca de óleo', serviceDate: '2026-11-21', costCents: 28000,

@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { FineOriginCard, FineOriginInput } from './fine-origin-card';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** O cartão Origem nunca apresenta o código do órgão como se fosse o nome (prod 15/12). */
 describe('FineOriginCard — órgão', () => {

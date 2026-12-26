@@ -6,6 +6,7 @@ import {
   DocumentSlotDef,
 } from '../../components/documents/documents-card';
 import { DriverService } from '../../services/driver.service';
+import { recordRights } from '../../services/record-rights';
 import { DRIVER_DOCUMENT_KIND_META, DriverDocumentKind } from '../../types/driver.types';
 
 /**
@@ -27,6 +28,8 @@ import { DRIVER_DOCUMENT_KIND_META, DriverDocumentKind } from '../../types/drive
     <app-documents-card
       [slotDefs]="slotDefs()"
       [ops]="ops"
+      [attachable]="can.change()"
+      [removable]="can.remove()"
       [description]="'Toque em um tipo para anexar os documentos do motorista. São aceitos PDF, JPG ou PNG até ' + maxLabel + ' cada.'"
       (uploadingChange)="uploadingChange.emit($event)"
     />
@@ -34,6 +37,7 @@ import { DRIVER_DOCUMENT_KIND_META, DriverDocumentKind } from '../../types/drive
 })
 export class DriverDocumentsCard {
   private readonly driverService = inject(DriverService);
+  protected readonly can = recordRights('DRIVERS');
   protected readonly maxLabel = MAX_DOCUMENT_LABEL;
 
   readonly driverId = input.required<string>();

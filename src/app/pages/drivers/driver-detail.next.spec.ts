@@ -19,6 +19,9 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 import { addDaysIso } from '../../utils/adjustments-view';
 import { RentalService } from '../rentals/rental.service';
 import { DriverDetail } from './driver-detail';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const today = todayInBusinessTz();
 const httpError = (status: number) => throwError(() => new HttpErrorResponse({ status }));

@@ -1,5 +1,9 @@
 <div class="mt-4 space-y-2 next:[&_p]:text-sm">
-  @if (next()) {
+  @if (!seesOwners() && !owners().length) {
+    <p class="text-base text-fg-body" data-owner-hidden>
+      Seu acesso não mostra os proprietários. Você pode cadastrar um novo.
+    </p>
+  } @else if (next()) {
     <app-search-select
       data-owner-select
       testId="veiculo-owner-select"

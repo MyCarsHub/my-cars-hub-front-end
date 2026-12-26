@@ -312,4 +312,31 @@ describe('vehicleFicha', () => {
     ]);
     expect(vehicleFicha(v, missing, true).find((r) => r.name === 'Compra')?.link).toBeNull();
   });
+
+  describe('o valor da compra, por acesso', () => {
+    const buy = (over: Record<string, unknown>) => {
+      const car = { ...v, ...over } as unknown as Vehicle;
+      return vehicleFicha(car, null, false).find((r) => r.name === 'Compra')?.value;
+    };
+    /** Quem não vê os gastos: o servidor nem manda o campo. */
+    const { purchasePrice: _, ...hidden } = v;
+    const hiddenBuy = (purchaseDate: string | null) =>
+      vehicleFicha({ ...hidden, purchaseDate } as Vehicle, null, false).find(
+        (r) => r.name === 'Compra',
+      );
+
+    it('preenchido: data e valor', () => {
+      expect(buy({})).toMatch(/^10\/01\/2026 · R\$\s72\.000,00$/);
+    });
+
+    it('vazio de verdade: a data, ou o traço, como hoje', () => {
+      expect(buy({ purchasePrice: null })).toBe('10/01/2026');
+      expect(buy({ purchasePrice: null, purchaseDate: null })).toBe('—');
+    });
+
+    it('escondido: a data que a pessoa vê, e sem ela nenhuma linha (nunca o traço)', () => {
+      expect(hiddenBuy('2026-01-10')?.value).toBe('10/01/2026');
+      expect(hiddenBuy(null)).toBeUndefined();
+    });
+  });
 });

@@ -152,9 +152,12 @@
       @if (next()) {
         <app-incident-form-board [parts]="{ driver, location, description, paidBy, thirdName, thirdDocument, thirdPhone, thirdPlate, notes }"
           [form]="form" [files]="files" [vehicles]="vehicles()" [driver]="driverName()" [latest]="maxOccurredAt.slice(0, 10)" [creating]="creating()" [saved]="isEdit()"
-          [saving]="saving()" (save)="submit()" (cancelled)="cancel()" (fileRefused)="error.set($event)" />
+          [valuesLock]="locks.values()" [reportLock]="locks.report()" [saving]="saving()" (save)="submit()" (cancelled)="cancel()" (fileRefused)="error.set($event)" />
       } @else {
       <app-page-card title="O que aconteceu">
+        @if (locks.report(); as lock) {
+        <app-locked-fields class="p-4 sm:p-6" [rows]="lock.rows" [why]="lock.why" />
+        } @else {
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field
             label="Veículo"
@@ -235,9 +238,13 @@
 
           <ng-container [ngTemplateOutlet]="driver" />
         </div>
+        }
       </app-page-card>
 
       <app-page-card title="Custos">
+        @if (locks.values(); as lock) {
+        <app-locked-fields class="p-4 sm:p-6" [rows]="lock.rows" [why]="lock.why" />
+        } @else {
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <app-form-field
             label="Custo estimado (R$)"
@@ -275,8 +282,10 @@
 
           <ng-container [ngTemplateOutlet]="paidBy" />
         </div>
+        }
       </app-page-card>
 
+      @if (!locks.report()) {
       <!-- Dado pessoal de terceiro: coletado aqui, visível só no detalhe. -->
       <app-page-card title="Terceiro envolvido" [collapsible]="true" [defaultOpen]="false">
         <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -320,6 +329,7 @@
           }
         </div>
       </app-page-card>
+      }
 
       <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
         <button

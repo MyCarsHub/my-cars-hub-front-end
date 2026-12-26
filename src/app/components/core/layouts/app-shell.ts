@@ -19,6 +19,7 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED, Sidebar } from '../../sidebar/sidebar';
 import { LayoutStore } from './layout.store';
 import { BillingAccessService } from '../../../services/billing-access.service';
+import { followAccess } from '../../../services/access-follow';
 import { SessionService } from '../../../services/session.service';
 import { PaywallDialog } from '../../paywall-dialog/paywall-dialog';
 import { NoticesPopup } from '../../notices/notices-popup';
@@ -119,7 +120,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
         <app-admin-sidebar />
       } @else {
         <!-- Gaveta do celular como diálogo modal: foco entra, Tab preso, Esc fecha (review M4). -->
-        <app-sidebar [modalDrawer]="true" [trialLabel]="trialLabel()" />
+        <app-sidebar [modalDrawer]="true" [trialLabel]="trialLabel()" (click)="followAccess()" />
       }
       <!--
         Computador (menu novo, prancha 6): o tema e o sino ficam numa FAIXA PRÓPRIA no topo do
@@ -280,6 +281,9 @@ export class AppShell implements OnInit, OnDestroy {
 
   /** The one element that scrolls inside the shell (the body is locked: `app-shell-active`). */
   private readonly mainScroller = viewChild<ElementRef<HTMLElement>>('mainScroller');
+
+  /** O papel pode mudar com a aba aberta: o próximo clique já traz o menu certo. */
+  protected readonly followAccess = followAccess(this.layout.isMobileOpen);
 
   constructor() {
     uiNextWhileAlive();

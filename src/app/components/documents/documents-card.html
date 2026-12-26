@@ -32,9 +32,11 @@
               <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-fg" (click)="openDocument(doc)">
                 <app-icon name="eye" [size]="20" /> Abrir
               </button>
-              <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-danger-note" (click)="askDelete(doc)">
-                <app-icon name="trash" [size]="20" /> Remover
-              </button>
+              @if (removable()) {
+                <button type="button" role="menuitem" class="flex w-full items-center gap-3 text-left text-danger-note" (click)="askDelete(doc)">
+                  <app-icon name="trash" [size]="20" /> Remover
+                </button>
+              }
             </app-actions-menu>
           </app-attachment-tile>
         </li>
@@ -58,7 +60,7 @@
           }
         </li>
       }
-    }
+    } @empty { <li class="col-span-full text-sm text-fg-muted">{{ noneText() }}</li> }
   </ul>
 </ng-template>
 
@@ -140,7 +142,7 @@
               </div>
             }
           </li>
-        }
+        } @empty { <li appListRow class="text-sm text-fg-muted">{{ noneText() }}</li> }
       </ul>
     }
   </app-list-group>
@@ -151,12 +153,9 @@
         <app-alert-banner [appInView]="ownFailure()" variant="error" [message]="cardError" />
       }
 
-      <p class="text-sm text-fg-muted">{{ description() }}</p>
-
-      <!-- O número que responde "o que ainda falta?" antes de o usuário abrir
-           qualquer coisa. Conta só os tipos essenciais; entidade SEM tipo
-           essencial (sinistro) não ganha um contador "0 de 0" sem sentido. -->
-      @if (showProgress() && requiredTotal() > 0) {
+      <!-- As duas linhas falam com quem anexa: como fazer e o que falta. -->
+      @if (attachable()) { <p class="text-sm text-fg-muted">{{ description() }}</p> }
+      @if (attachable() && showProgress() && requiredTotal() > 0) {
         <app-required-progress [filled]="requiredFilled()" [total]="requiredTotal()" />
       }
 
@@ -279,10 +278,8 @@
                 </span>
               </button>
 
-              <!-- Envio em voo DENTRO do slot que o disparou: o usuário vê o
-                   estado onde tocou, não num aviso solto no topo do card.
-                   Sem barra de progresso — `withFetch()` nunca emite
-                   `UploadProgress` (o estado é indeterminado de verdade). -->
+              <!-- O envio aparece no slot que o disparou, sem barra de progresso:
+                   `withFetch()` nunca emite `UploadProgress`. -->
               @if (slot.uploading) {
                 <div
                   class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3
@@ -306,8 +303,7 @@
                 </div>
               }
 
-              <!-- Os arquivos do tipo, todos listados. Nenhum fica escondido
-                   atrás do "mais recente" — dado legado com N por tipo incluso. -->
+              <!-- Todos os arquivos do tipo, o dado legado com N por tipo incluso. -->
               @if (slot.files.length > 0) {
                 <ul class="border-t border-edge divide-y divide-edge-soft bg-surface">
                   @for (doc of slot.files; track doc.id) {
@@ -337,6 +333,7 @@
                         >
                           Abrir
                         </button>
+                        @if (removable()) {
                         <button
                           type="button"
                           (click)="askDelete(doc)"
@@ -349,13 +346,14 @@
                         >
                           Remover
                         </button>
+                        }
                       </div>
                     </li>
                   }
                 </ul>
               }
             </li>
-          }
+          } @empty { <li class="text-sm text-fg-muted">{{ noneText() }}</li> }
         </ul>
       }
 
@@ -384,17 +382,19 @@
       >
         Abrir
       </button>
-      <button
-        type="button"
-        [attr.aria-label]="removeAriaLabel(sheet.doc)"
-        (click)="removeFromSheet(sheet.doc)"
-        class="press w-full min-h-12 px-4 rounded-xl border border-rose-300 dark:border-rose-500/40
-               text-rose-700 dark:text-rose-300 text-sm font-medium cursor-pointer
-               hover:bg-rose-50 dark:hover:bg-rose-500/10 focus-visible:outline-none
-               focus-visible:ring-2 focus-visible:ring-rose-500"
-      >
-        Remover
-      </button>
+      @if (removable()) {
+        <button
+          type="button"
+          [attr.aria-label]="removeAriaLabel(sheet.doc)"
+          (click)="removeFromSheet(sheet.doc)"
+          class="press w-full min-h-12 px-4 rounded-xl border border-rose-300 dark:border-rose-500/40
+                 text-rose-700 dark:text-rose-300 text-sm font-medium cursor-pointer
+                 hover:bg-rose-50 dark:hover:bg-rose-500/10 focus-visible:outline-none
+                 focus-visible:ring-2 focus-visible:ring-rose-500"
+        >
+          Remover
+        </button>
+      }
     </div>
   </app-bottom-sheet>
 }

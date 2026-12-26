@@ -1,13 +1,16 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { Login } from './login';
 import { LoginService } from '../../services/loginService';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
+import { staffToken } from '../../services/staff-access.testing';
 
 describe('Login', () => {
   let component: Login;
@@ -36,6 +39,8 @@ describe('Login', () => {
       imports: [Login],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         ApiErrorService,
         { provide: LoginService, useValue: { login, loginWithGoogle: vi.fn() } },
         {
@@ -102,5 +107,72 @@ describe('Login', () => {
     TestBed.inject(ApiErrorService).scheduleSafetyNet(error);
     vi.runAllTimers();
     expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  /** FIX-1096: the same path as the Google login and as a reload. */
+  describe('an invite accepted and left halfway', () => {
+    const invite = { companyId: 'c-1', companyName: 'A', role: 'STAFF', status: 'ONBOARDING' };
+    const answer = (more = {}) => ({
+      id: 'u-1',
+      systemRole: 'USER',
+      companies: [],
+      memberships: [invite],
+      hasCompletedOnboarding: false,
+      ...more,
+    });
+    const asked = () =>
+      TestBed.inject(HttpTestingController).expectOne((r) =>
+        r.url.endsWith('/auth/select-company/c-1'),
+      );
+
+    function enter(me: object) {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      login.mockReturnValue(of(me));
+      fillValidForm();
+      submit();
+      return navigate;
+    }
+
+    afterEach(() => {
+      TestBed.inject(HttpTestingController).verify();
+      TestBed.inject(InviteOnboardingTokenStore).clear();
+      sessionStorage.clear();
+    });
+
+    it('opens that registration, not the one that creates a company', () => {
+      const navigate = enter(answer());
+      asked().flush({ kind: 'INVITE_ONBOARDING', token: 'invite', next: 'MANAGER_ONBOARDING' });
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/convite/cadastro'], { replaceUrl: true });
+    });
+
+    it('finished in another tab: goes home with the company in the session', () => {
+      const navigate = enter(answer());
+      asked().flush({ token: staffToken('c-1') });
+      const company = { companyId: 'c-1', companyName: 'A', role: 'STAFF' };
+      TestBed.inject(HttpTestingController)
+        .expectOne((r) => r.url.endsWith('/auth/me'))
+        .flush(answer({ companies: [company], memberships: [], hasCompletedOnboarding: true }));
+      expect(JSON.parse(sessionStorage.getItem('userCompanies') ?? '[]')).toHaveLength(1);
+      expect(navigate).toHaveBeenCalledOnce();
+      expect(navigate.mock.calls[0][0]).not.toEqual(['/onboarding']);
+    });
+
+    it('a refused invite never blames the password, and leaves no half session', () => {
+      sessionStorage.setItem('token', 'person');
+      const navigate = enter(answer());
+      asked().flush({ message: 'x' }, { status: 403, statusText: 'Forbidden' });
+      fixture.detectChanges();
+      const banner = fixture.nativeElement.querySelector('app-alert-banner') as HTMLElement | null;
+      expect(banner?.textContent).toContain('Não foi possível entrar. Tente novamente.');
+      expect(sessionStorage.getItem('token')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['without an invite', { memberships: [] }],
+      ['an administrator of the platform', { systemRole: 'PLATFORM_ADMIN' }],
+    ])('%s: the path of today', (_, more) => {
+      expect(enter(answer(more))).toHaveBeenCalledExactlyOnceWith(['/onboarding']);
+    });
   });
 });

@@ -14,6 +14,9 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { NotificationService } from '../../services/notification.service';
 import type { IncidentDocument } from '../../types/vehicle-incident.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Anexos do sinistro via o card COMPARTILHADO em MODO N (FIX-0234): o antigo

@@ -109,7 +109,7 @@
             <app-status-chip size="sm" [tone]="chipFor(row).tone">
               {{ chipFor(row).label }}
             </app-status-chip>
-            <app-actions-menu [label]="'Ações da parcela ' + row.number">
+            @if (can.change()) { <app-actions-menu [label]="'Ações da parcela ' + row.number">
               @if (row.paid) {
                 <button
                   type="button"
@@ -139,9 +139,7 @@
                 >
                   Editar
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                @if (can.remove()) { <button type="button" role="menuitem"
                   data-ipva-action="delete"
                   [disabled]="sold()"
                   [attr.title]="sold() ? lockReason() : null"
@@ -150,15 +148,14 @@
                          hover:bg-canvas min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Excluir
-                </button>
+                </button> }
               }
-            </app-actions-menu>
+            </app-actions-menu> }
           </div>
         }
       </app-list-group>
-
-      <button
-        type="button"
+      @if (can.change()) {
+      <button type="button"
         data-ipva-add
         [disabled]="sold()"
         [attr.title]="sold() ? lockReason() : null"
@@ -182,18 +179,16 @@
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
         Adicionar parcela
-      </button>
+      </button> }
     } @else {
         <div class="mt-4 rounded-xl border border-dashed border-edge-strong p-5 text-center space-y-3 enter-up" data-ipva-empty>
           <p class="m-0 text-sm font-semibold text-fg">
             Sem IPVA cadastrado para {{ selectedYear() }}
           </p>
-          <p class="m-0 text-sm text-fg-muted">
-            Informe o valor do ano e em quantas vezes vai pagar.
-          </p>
+          @if (can.change()) {
+          <p class="m-0 text-sm text-fg-muted">Informe o valor do ano e em quantas vezes vai pagar.</p>
           <div class="flex flex-col sm:flex-row sm:justify-center gap-2">
-            <button
-              type="button"
+            <button type="button"
               data-ipva-generate
               [disabled]="sold()"
               [attr.title]="sold() ? lockReason() : null"
@@ -221,6 +216,7 @@
               Adicionar uma parcela
             </button>
           </div>
+          }
         </div>
     }
   }

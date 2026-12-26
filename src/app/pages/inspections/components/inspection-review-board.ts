@@ -43,8 +43,8 @@ import { AngleFrame, formatKm, kindLabel } from '../inspection-view';
         }
         @if (status() === 'PENDING') {
           <app-alert-banner variant="info" [message]="pendingMessage()" />
-          @if (current.kind === 'FLEET') {
-            <a appButton="neutral" data-continue class="inline-flex min-h-12 px-5" [routerLink]="captureLink()">
+          @if (current.kind === 'FLEET' && captureLink(); as link) {
+            <a appButton="neutral" data-continue class="inline-flex min-h-12 px-5" [routerLink]="link">
               Continuar vistoria
             </a>
           }
@@ -289,7 +289,8 @@ export class InspectionReviewBoard {
   readonly rejectedReason = input<string | null>(null);
   readonly pendingMessage = input('');
   readonly pdfName = input('');
-  readonly captureLink = input.required<string[]>();
+  /** `null` for who does not take photos of an inspection. */
+  readonly captureLink = input.required<string[] | null>();
   readonly plate = input<string | null>(null);
   readonly vehicle = input<string | null>(null);
   readonly colorYear = input<string | null>(null);

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { InventoryStepper, InventoryStepperResult } from './inventory-stepper';
 import { invItem, words } from './inventory.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const leave = () => new Promise((r) => setTimeout(r, 400));

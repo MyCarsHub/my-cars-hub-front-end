@@ -5,6 +5,9 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { UiNext } from '../../../services/ui-next.service';
 import { RentalDocumentDto, SignatureStatus } from '../../../types/rental.types';
 import { RentalContractNext } from './rental-contract-next';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const file = (generated = false) =>
   ({
@@ -59,10 +62,16 @@ describe('RentalContractNext', () => {
     expect(row?.textContent).not.toContain('·');
   });
 
+  it('who only sees rentals reads that there is no contract, with nothing to press', () => {
+    show({ contract: null, canReplace: false });
+    expect(host().textContent).toContain('Nenhum contrato enviado ainda.');
+    expect(host().querySelectorAll('button')).toHaveLength(0);
+  });
+
   it('no contract: only the upload is offered, and it asks for the file', () => {
     const pick = vi.fn();
     fixture.componentInstance.pick.subscribe(pick);
-    show({ contract: null });
+    show({ contract: null, canReplace: true });
     expect(host().querySelector('[data-testid="contract-file-row"]')).toBeNull();
     button('Enviar contrato')?.click();
     expect(pick).toHaveBeenCalledTimes(1);

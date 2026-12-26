@@ -46,6 +46,7 @@ import { RentalVisit } from '../../services/rental-visit';
 import { IncidentDetailBoard } from './detail/incident-detail-board';
 import { IncidentDocumentsCard } from './incident-documents-card';
 import { IncidentStatusCard } from './incident-status-card';
+import { incidentRights } from './incident-rights';
 import { INCIDENT_WRITES, incidentName } from './incident-words';
 import {
   INCIDENT_FAULT_PARTY_META,
@@ -100,6 +101,7 @@ export class IncidentDetail implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly dock = inject(DockStore);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = incidentRights();
 
   protected readonly incident = signal<VehicleIncident | null>(null);
   protected readonly car = signal<Vehicle | null>(null);
@@ -141,7 +143,7 @@ export class IncidentDetail implements OnInit {
   private readonly steps = viewChild(IncidentStatusCard);
   /** A ação laranja da página: existe enquanto o carro ainda não teve desfecho. */
   protected readonly canResolve = computed(
-    () => this.next() && !this.loading() && !this.error() && this.status()?.terminal === false,
+    () => this.next() && !this.loading() && !this.error() && (this.steps()?.canResolve() ?? false),
   );
 
   /** O endereço pode ir de um sinistro para outro sem recriar a página: nada do primeiro age no segundo. */

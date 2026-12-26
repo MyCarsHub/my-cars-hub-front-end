@@ -9,7 +9,7 @@ import {
 import { UiNext } from '../../../../services/ui-next.service';
 import { VehicleHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { vehicleMainAction } from '../vehicle-main-action/vehicle-main-action';
+import { allowedMainAction } from '../vehicle-main-action/vehicle-main-action';
 import { withCommas } from '../vehicle-sections/vehicle-sections-next';
 
 /** O que está acontecendo com o carro agora; no computador, com a ação principal. */
@@ -85,7 +85,7 @@ export class VehicleRentalHero {
   /** Vendido não tem ação principal (VdEstados). */
   readonly sold = input(false);
 
-  protected readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
+  protected readonly action = allowedMainAction(this.hero, this.sold);
 
   protected readonly line = computed(() =>
     this.next() ? withCommas(this.hero().line) : this.hero().line,

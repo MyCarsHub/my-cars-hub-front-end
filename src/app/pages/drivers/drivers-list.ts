@@ -16,6 +16,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
@@ -91,6 +92,7 @@ export class DriversList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly ui = inject(UiNext);
+  protected readonly can = recordRights('DRIVERS');
   private readonly injector = inject(Injector);
 
   protected readonly statusOptions = STATUS_OPTIONS;

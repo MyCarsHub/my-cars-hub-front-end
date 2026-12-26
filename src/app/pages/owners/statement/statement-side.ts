@@ -103,6 +103,8 @@ export class StatementSide {
   readonly details = input<PayoutDetails | null>(null);
   readonly receipt = input<ReceiptView | null>(null);
   readonly receiptLoading = input(false);
+  /** Quem só vê repasses não faz o Pix nem marca. */
+  readonly readOnly = input(false);
   private readonly today = todayInBusinessTz();
   protected readonly documentKind = documentKind;
 
@@ -111,6 +113,7 @@ export class StatementSide {
   /** Só enquanto há o que pagar: repassado ou sem nada a repassar, o aviso não ajuda. */
   protected readonly toPay = computed(() => {
     const state = statementState(this.statement(), this.today);
+    if (this.readOnly()) return false;
     return state === 'open' || state === 'ready';
   });
   protected readonly note = computed(() => {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Button } from '../../../components/core/button/button';
@@ -17,6 +17,7 @@ import {
   VehicleThumb,
   type VehicleThumbSource,
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import { rowAmounts } from '../../../services/row-amounts';
 import type { MaintenanceListItem } from '../../../types/maintenance.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { maintenanceRights } from '../maintenance-rights';
@@ -66,7 +67,11 @@ export class MaintenanceRecords {
   protected readonly can = maintenanceRights();
 
   protected readonly noun = ['manutenção', 'manutenções'] as const;
-  protected readonly columns: readonly DataListColumn<MaintenanceRowView>[] = [
+  private readonly showsCost = rowAmounts('EXPENSES');
+  protected readonly columns = computed(() =>
+    this.allColumns.filter((column) => column.key !== 'cost' || this.showsCost()),
+  );
+  private readonly allColumns: readonly DataListColumn<MaintenanceRowView>[] = [
     { key: 'vehicle', header: 'Veículo', value: (r) => r.plate, primary: true },
     { key: 'service', header: 'Serviço', value: (r) => r.item.description, card: 'below' },
     { key: 'type', header: 'Tipo', value: (r) => r.type, card: 'none' },

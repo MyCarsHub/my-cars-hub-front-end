@@ -11,6 +11,9 @@ import { SessionService } from '../../../services/session.service';
 import type { FineLookupSettings } from '../../../types/fine-lookup-settings.types';
 import { SETTLED_MS, TURN_ON_TIMEOUT_MS, LookupTurnOn } from './fine-lookup-turn-on';
 import { lookupSettings } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const OFF = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE', manualCapCents: 7300 });
 const ON = lookupSettings({ dayOfMonth: 28, nextRunDate: '2026-12-28' });

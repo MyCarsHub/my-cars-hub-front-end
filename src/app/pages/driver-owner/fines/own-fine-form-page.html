@@ -1,0 +1,115 @@
+<app-default-page-layout [title]="id ? 'Editar multa' : 'Lançar multa'">
+  <app-back-link pageBack placement="top" link="/minhas-multas" label="Multas" />
+  @if (state() === 'loading') {
+    <app-form-loading label="Abrindo a multa." />
+  } @else if (state() === 'error') {
+    <app-load-failed [message]="unread()" (retry)="load()" (back)="leave()" />
+  } @else {
+    <form novalidate [formGroup]="form()" (submit)="$event.preventDefault(); save()">
+      <app-form-board
+        [missing]="missing()"
+        saveLabel="Salvar multa"
+        [ready]="{ label: 'Tudo certo', text: summary().amount }"
+        [saving]="saving()"
+        (save)="save()"
+        (cancelled)="leave()"
+      >
+        @if (failure(); as message) {
+          <app-alert-banner variant="error" [message]="message" data-fine-failure />
+        }
+        @if (needsCar()) {
+          <a appButton="neutral" routerLink="/meu-carro/novo" data-needs-car>Cadastrar o seu carro</a>
+        }
+        <app-page-card title="A multa">
+          <div class="grid grid-cols-2 items-start gap-x-4 gap-y-5 px-card pb-card sm:px-6 sm:pb-6">
+            <app-form-field
+              class="col-span-2"
+              label="O que foi"
+              controlId="own-fine-description"
+              [required]="true"
+              [control]="form().controls.description"
+              [messages]="{ required: 'Diga o que foi.' }"
+            >
+              <input appFieldControl autocomplete="off" maxlength="300" formControlName="description" placeholder="Velocidade até 20% acima" [class]="control" />
+            </app-form-field>
+            <app-form-field
+              label="Gravidade"
+              controlId="own-fine-severity"
+              [required]="true"
+              [control]="form().controls.severity"
+              [messages]="{ required: 'Escolha a gravidade.' }"
+            >
+              <app-field-box select>
+                <select appFieldControl formControlName="severity" [class]="control">
+                  <option value="" disabled>Escolha</option>
+                  @for (option of severities; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </app-field-box>
+            </app-form-field>
+            <app-form-field
+              label="Valor"
+              controlId="own-fine-amount"
+              [required]="true"
+              [control]="form().controls.amount"
+              [messages]="{ required: 'Informe o valor.', ptBrMoney: 'Valor inválido.' }"
+            >
+              <app-field-box prefix="R$">
+                <input appFieldControl autocomplete="off" inputmode="decimal" formControlName="amount" placeholder="0,00" [class]="control + ' pl-10'" (input)="typedAmount($event)" />
+              </app-field-box>
+            </app-form-field>
+            <app-date-field label="Dia da multa" controlId="own-fine-day" [max]="today" [message]="dateError('day')" [value]="value().day" (valueChange)="setDate('day', $event)" />
+            <app-form-field label="Hora" hint="Se souber." controlId="own-fine-hour" [control]="form().controls.hour">
+              <input appFieldControl type="time" formControlName="hour" [class]="control" />
+            </app-form-field>
+            <app-date-field label="Vencimento" controlId="own-fine-due" [required]="false" hint="Pagando até ele, 20% de desconto." [message]="dateError('dueDate')" [value]="value().dueDate" (valueChange)="setDate('dueDate', $event)" />
+            <app-form-field label="Situação" controlId="own-fine-status" [control]="form().controls.status">
+              <app-field-box select>
+                <select appFieldControl formControlName="status" [class]="control">
+                  @for (option of statuses(); track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </app-field-box>
+            </app-form-field>
+            @if (value().status === 'PAID') {
+              <app-date-field class="col-span-2" label="Paga em" controlId="own-fine-paid" [required]="false" [max]="today" [message]="dateError('paidDate')" [value]="value().paidDate" (valueChange)="setDate('paidDate', $event)" />
+            }
+          </div>
+        </app-page-card>
+        <app-page-card title="Se quiser anotar">
+          <div class="grid grid-cols-2 items-start gap-x-4 gap-y-5 px-card pb-card sm:px-6 sm:pb-6">
+            <app-form-field class="col-span-2" label="Onde foi" controlId="own-fine-location" [control]="form().controls.location">
+              <input appFieldControl autocomplete="off" maxlength="200" formControlName="location" placeholder="Rua, número e cidade" [class]="control" />
+            </app-form-field>
+            <app-form-field class="col-span-2" label="Código da infração" controlId="own-fine-code" [control]="form().controls.infractionCode">
+              <input appFieldControl autocomplete="off" maxlength="20" formControlName="infractionCode" placeholder="745-5" [class]="control" />
+            </app-form-field>
+            <app-form-field class="col-span-2" label="Observação" controlId="own-fine-notes" [control]="form().controls.notes">
+              <textarea appFieldControl rows="3" maxlength="500" formControlName="notes" [class]="control + ' py-3'"></textarea>
+            </app-form-field>
+          </div>
+        </app-page-card>
+        <div summary class="space-y-1.5">
+          <p class="m-0 text-3xl tracking-tight tabular-nums">{{ summary().amount }}</p>
+          <p class="m-0 text-base text-fg">{{ summary().text }}</p>
+          @if (summary().discount; as discount) {
+            <p class="m-0 text-base text-fg-muted tabular-nums">{{ discount }}</p>
+          }
+        </div>
+      </app-form-board>
+    </form>
+  }
+</app-default-page-layout>
+
+<app-confirm-dialog
+  [open]="repeated()"
+  title="Esta multa já está na lista"
+  message="Tem outra igual, com o mesmo dia, hora e valor. Salvar mesmo assim?"
+  confirmLabel="Salvar mesmo assim"
+  cancelLabel="Voltar"
+  variant="warning"
+  (confirmed)="repeated.set(false); save(true)"
+  (cancelled)="repeated.set(false)"
+/>

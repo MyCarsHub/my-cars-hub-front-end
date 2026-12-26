@@ -47,7 +47,8 @@ function eventDay(fine: Fine, type: string, appealId: string | null = null): str
   return e ? shortDate(e.date) : '';
 }
 
-export function fineTimeline(fine: Fine, driverName: string | null): FineTimelineStep[] {
+/** Sem `seesCharges` o servidor não manda a cobrança ao motorista: o passo dela não existe. */
+export function fineTimeline(fine: Fine, driverName: string | null, seesCharges = true): FineTimelineStep[] {
   const drafts: Draft[] = [];
   const infraction = eventDay(fine, 'INFRACTION');
   if (infraction) {
@@ -84,7 +85,7 @@ export function fineTimeline(fine: Fine, driverName: string | null): FineTimelin
   }
 
   const row = driverChargeRow(fine);
-  if (row.kind === 'offer' && !closed) {
+  if (row.kind === 'offer' && !closed && seesCharges) {
     drafts.push({
       key: 'charge',
       done: false,

@@ -11,6 +11,9 @@ import { SegmentedToggle } from '../../components/segmented-toggle/segmented-tog
 import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import type { Maintenance } from '../../types/maintenance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Canvas de 08/12 ("Nova manutenção: fluxo com barra"): a ordem dos cards, a barra de etapas

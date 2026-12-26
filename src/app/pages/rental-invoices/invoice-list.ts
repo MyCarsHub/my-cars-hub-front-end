@@ -24,11 +24,11 @@ import {
   invoiceChip,
   itemKey,
   markLine,
-  missingNotice,
   periodLine,
   shortName,
 } from '../../utils/rental-invoices-view';
 import { mediaQuerySignal } from '../../utils/viewport';
+import { invoiceFixes } from './invoice-fixes';
 import type { NoteStep } from './invoice-note';
 
 /** Com a tabela na tela e sem largura para a coluna do carro. */
@@ -62,6 +62,7 @@ export class InvoiceList {
   readonly opened = output<{ item: RentalInvoiceItem; step: NoteStep }>();
   readonly undo = output<RentalInvoiceItem>();
 
+  private readonly missingNotice = invoiceFixes();
   private readonly today = todayInBusinessTz();
   private readonly narrow = mediaQuerySignal(NARROW_TABLE);
   protected readonly tight = computed(() => this.beside() || this.narrow());
@@ -131,7 +132,7 @@ export class InvoiceList {
 
   protected fixOf(r: RentalInvoiceItem): { label: string; link: string } | null {
     if (r.mark) return null;
-    const notice = missingNotice(r, r.missing);
+    const notice = this.missingNotice(r, r.missing);
     return notice?.link ? { label: notice.action, link: notice.link } : null;
   }
 

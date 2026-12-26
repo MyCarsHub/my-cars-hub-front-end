@@ -24,6 +24,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import { FineAppeal, appealResultChip } from '../../../types/fine-appeal.types';
 import { RecordWrites } from '../../../services/record-write';
+import { fineRights } from '../fine-rights';
 import { fineName } from '../fine-write';
 import { FineAppealDocuments } from './fine-appeal-documents';
 import { FineAppealResultSheet } from './fine-appeal-result-sheet';
@@ -92,6 +93,7 @@ interface AppealView {
                 </div>
                 <p class="mt-1 text-sm text-fg-muted tabular-nums">{{ v.facts }}</p>
               </div>
+              @if (can.change()) {
               <app-actions-menu [label]="'Ações do recurso ' + v.title" [menuWidth]="208" [pop]="true">
                 @if (next()) {
                   <button type="button" dataListMenuItem data-appeal-menu="edit" aria-haspopup="dialog" (click)="editing.set(v.appeal)"><app-icon name="edit" [size]="24" /> Editar</button>
@@ -112,7 +114,8 @@ interface AppealView {
                     Registrar resposta
                   </button>
                   }
-                  @if (next()) {
+                  @if (!can.remove()) {
+                  } @else if (next()) {
                     <button type="button" dataListMenuItem="danger" data-appeal-menu="delete" (click)="deleting.set(v.appeal)"><app-icon name="trash" [size]="24" /> Excluir</button>
                   } @else {
                   <button type="button" role="menuitem" data-appeal-menu="delete" (click)="deleting.set(v.appeal)"
@@ -123,6 +126,7 @@ interface AppealView {
                   }
                 }
               </app-actions-menu>
+              }
             </div>
             <!-- O cartão do anexo já está dentro deste: sem margem própria, alinha com o recurso. -->
             <app-fine-appeal-documents class="next:[&_div:has(>div>ul)]:overflow-visible next:[&_div:has(>div>ul)]:rounded-none next:[&_div:has(>ul)]:p-0 next:[&_h2]:px-0 next:[&_h2]:pt-0" [fineId]="fine().id" [appeal]="v.appeal" />
@@ -168,6 +172,7 @@ export class FineAppealsCard {
   private readonly writes = new RecordWrites();
   private readonly notifications = inject(NotificationService);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = fineRights();
 
   readonly fine = input.required<Fine>();
   readonly plate = input<string | null>(null);
@@ -181,7 +186,9 @@ export class FineAppealsCard {
   protected readonly removing = signal(false);
   protected readonly actionError = signal<string | null>(null);
 
-  protected readonly notice = computed(() => appealChargeNotice(this.fine()));
+  protected readonly notice = computed(() =>
+    this.can.seesCharges() ? appealChargeNotice(this.fine()) : null,
+  );
   protected readonly views = computed<AppealView[]>(() =>
     [...(this.fine().appeals ?? [])].reverse().map((appeal) => ({
       appeal,

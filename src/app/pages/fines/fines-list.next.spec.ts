@@ -27,6 +27,9 @@ import type { FineLookupSettings } from '../../types/fine-lookup-settings.types'
 import type { FineFilters } from '../../types/fine.types';
 import { lookupSettings } from './lookup/fine-lookup.testing';
 import { FinesList } from './fines-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const FINES = [
   { id: 'f1', vehicleId: 'v1', driverId: 'd1', description: 'Avanço de sinal', infractionDate: '2026-01-05T08:00:00', amountCents: 13016, severity: 'MEDIA', status: 'PENDING', dueDate: '2020-02-05', rentalId: 'r1', responsibilityPending: true },

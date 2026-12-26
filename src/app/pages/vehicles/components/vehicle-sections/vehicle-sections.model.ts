@@ -51,6 +51,8 @@ export interface SectionsInput {
   /** O cartão pintado que a página já monta; `null` enquanto lê os aluguéis. */
   readonly hero: VehicleHero | null;
   readonly sold: boolean;
+  /** This access fills in the purchase amount and the financing; without it there is no invitation. */
+  readonly pays?: boolean;
   /**
    * O carro tem CRLV anexado? `null` enquanto não se sabe (só é lido para o carro novo):
    * "Envie o CRLV" só aparece quando a falta foi lida, nunca por palpite.
@@ -157,9 +159,9 @@ function operacao({ vehicle: v, hero, sold }: SectionsInput): VehicleSection {
 }
 
 /** Retorno do carro: sem valor de compra, a linha vira o convite de informar (VdEstados). */
-function retorno(v: Vehicle, summary: GerenciaSummary | null, sold: boolean): SectionRow {
+function retorno({ vehicle: v, summary, sold, pays = true }: SectionsInput): SectionRow {
   const f = summary?.finance ?? null;
-  if (f?.purchasePriceMissing && !sold) {
+  if (f?.purchasePriceMissing && !sold && pays) {
     return row(
       'return',
       'tag',
@@ -176,10 +178,11 @@ function retorno(v: Vehicle, summary: GerenciaSummary | null, sold: boolean): Se
   return row('return', 'tag', 'Retorno do carro', sub, subpage(v, 'retorno'));
 }
 
-function dinheiro({ vehicle: v, summary, sold }: SectionsInput): VehicleSection {
+function dinheiro(input: SectionsInput): VehicleSection {
+  const { vehicle: v, summary, sold, pays = true } = input;
   const f = summary?.finance ?? null;
   const rows: SectionRow[] = [
-    retorno(v, summary, sold),
+    retorno(input),
     row('revenue', 'money', 'Receitas', 'Cobranças pagas deste carro', subpage(v, 'retorno'), {
       value: f ? brl(f.totalRentalReceivedCents) : null,
     }),
@@ -189,7 +192,7 @@ function dinheiro({ vehicle: v, summary, sold }: SectionsInput): VehicleSection 
   ];
   // A lista de financiamentos não cria nada: quem cadastra é o formulário, que trava no vendido.
   if (f?.financed === false) {
-    if (!sold)
+    if (!sold && pays)
       rows.push(
         row(
           'financing',
@@ -357,7 +360,8 @@ export function isNewVehicle({ summary, sold }: SectionsInput): boolean {
 }
 
 /** O que um carro novo resolve primeiro sobe para "Comece por aqui"; o CRLV só se faltar. */
-function comecePorAqui({ vehicle: v, summary, sold, hasCrlv }: SectionsInput): VehicleSection {
+function comecePorAqui(input: SectionsInput): VehicleSection {
+  const { vehicle: v, hasCrlv } = input;
   const crlv =
     hasCrlv === false
       ? [row('documents', 'document', 'Documentos', 'Envie o CRLV', subpage(v, 'documentos'))]
@@ -366,7 +370,7 @@ function comecePorAqui({ vehicle: v, summary, sold, hasCrlv }: SectionsInput): V
     name: 'Comece por aqui',
     rows: [
       ...crlv,
-      retorno(v, summary, sold),
+      retorno(input),
       row('rentals', 'clock', 'Histórico de aluguéis', 'Nenhum aluguel ainda', ['/alugueis'], {
         query: { vehicleId: v.id },
       }),
@@ -418,8 +422,10 @@ export function vehicleFicha(
   const purchase = [date(v.purchaseDate), v.purchasePrice != null ? brl(v.purchasePrice) : null]
     .filter(Boolean)
     .join(' · ');
+  // The server leaves the amount out for who does not see the expenses: a dash would say "empty".
+  const hidden = v.purchasePrice === undefined && !purchase;
   const plate = [formatPlate(v.plate), v.plateUf].filter(Boolean).join(' · ');
-  return [
+  const rows = [
     kv('Ano', `${v.yearManufacture} / ${v.yearModel}`),
     kv('Cor', v.color),
     kv('Tipo', TYPE_LABEL[v.type] ?? null),
@@ -432,4 +438,5 @@ export function vehicleFicha(
     kv('Cadastrado em', date(v.createdDate)),
     kv('Última alteração', date(v.modifyDate)),
   ];
+  return hidden && !missing ? rows.filter((row) => row.name !== 'Compra') : rows;
 }

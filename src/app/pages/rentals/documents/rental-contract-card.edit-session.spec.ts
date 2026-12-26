@@ -11,6 +11,7 @@ import { RentalService, RentalStateSnapshot } from '../rental.service';
 import { DriverService } from '../../../services/driver.service';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { ImpersonationService } from '../../../services/impersonation.service';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 /**
  * Sessão de EDIÇÃO do admin: os controles de contrato (enviar, remover, pedir assinatura,
@@ -68,6 +69,7 @@ describe('RentalContractCard em sessão de edição', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    signInOwner();
     TestBed.resetTestingModule();
   });
 

@@ -5,6 +5,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { signInOwner } from '../../../services/staff-access.testing';
 import { RentalWizard } from './rental-wizard';
 import { RentalForm } from '../rental-form';
 import { RentalService } from '../rental.service';
@@ -139,6 +140,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(TODAY);
   sessionStorage.clear();
+  signInOwner();
   asaasConnected = true;
   vehiclesList = () => of({ content: VEHICLES, page: 0, size: 500, total: 1 });
   queryVehicleId = null;

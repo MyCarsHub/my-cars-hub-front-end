@@ -74,6 +74,16 @@ describe('vehicle-fines.model (VdMultas)', () => {
   });
 });
 
+/** Vê as multas e mais nada: sem o resultado do carro e sem mexer. */
+const seesFinesOnly = {
+  admits: () => false,
+  canSee: () => true,
+  canChange: () => false,
+  can: () => false,
+  meets: () => false,
+  isTeam: () => true,
+};
+
 describe('VehicleFines (sub-página Multas)', () => {
   let fixture: ComponentFixture<VehicleFines>;
   let query: ReturnType<typeof vi.fn<(f: FineFilters) => Observable<PagedResponse<FineListItem>>>>;
@@ -133,7 +143,7 @@ describe('VehicleFines (sub-página Multas)', () => {
           },
         },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => 'OWNER' } },
-        ...(seesResult ? [] : [{ provide: AccessService, useValue: { admits: () => false } }]),
+        ...(seesResult ? [] : [{ provide: AccessService, useValue: seesFinesOnly }]),
         {
           provide: ApiErrorService,
           useValue: {
@@ -266,6 +276,28 @@ describe('VehicleFines (sub-página Multas)', () => {
     expect(host().querySelector('[data-kpi="open"]')).toBeNull();
     expect(text(host().querySelector('[data-kpi="paid"]'))).toContain('5');
     expect(text(host().querySelector('app-filter-chip-group'))).toContain('Em aberto 2');
+    expect(host().querySelector('a[data-fine="f-1"]')).not.toBeNull();
+  });
+
+  it('o resumo falha sem ser falta de acesso: "Em aberto" espera, não some como escondido', async () => {
+    await setup(
+      () => of(page([fine()])),
+      () => throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    const open = host().querySelector('[data-kpi="open"]');
+    expect(open).not.toBeNull();
+    expect(text(open)).not.toContain('R$');
+    expect(host().querySelector('a[data-fine="f-1"]')).not.toBeNull();
+  });
+
+  it('o acesso voltou: ler de novo tira a recusa e mostra a lista', async () => {
+    let refused = true;
+    await setup(() => (refused ? staffNoAccess() : of(page([fine()]))));
+    expect(host().querySelector('[data-fines-denied]')).not.toBeNull();
+    refused = false;
+    (fixture.componentInstance as unknown as { reload: () => void }).reload();
+    fixture.detectChanges();
+    expect(host().querySelector('[data-fines-denied]')).toBeNull();
     expect(host().querySelector('a[data-fine="f-1"]')).not.toBeNull();
   });
 

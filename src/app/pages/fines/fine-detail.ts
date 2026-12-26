@@ -54,6 +54,8 @@ import { FineAppealsCard } from './detail/fine-appeals-card';
 import { canFileAppeal } from './detail/fine-appeal-model';
 import { FineDeleteSheet } from './detail/fine-delete-sheet';
 import { FinePaySheet } from './detail/fine-pay-sheet';
+import { mayAct } from './detail/fine-reader-view';
+import { fineRights } from './fine-rights';
 import { FINE_DETAIL_ACTION_QUERY } from './fine-row';
 import { RecordWrites, clip } from '../../services/record-write';
 import { fineLoadFallback, fineName } from './fine-write';
@@ -126,6 +128,7 @@ export class FineDetail implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = fineRights();
   protected readonly today = todayInBusinessTz();
 
   protected readonly fine = signal<Fine | null>(null);
@@ -185,16 +188,16 @@ export class FineDetail implements OnInit {
   });
   protected readonly timeline = computed(() => {
     const f = this.fine();
-    return f ? fineTimeline(f, this.payerName()) : [];
+    return f ? fineTimeline(f, this.payerName(), this.can.seesCharges()) : [];
   });
   protected readonly canMarkAsPaid = computed(() => {
     const s = this.fine()?.status;
-    return s === 'PENDING' || s === 'CONTESTED';
+    return (s === 'PENDING' || s === 'CONTESTED') && this.can.pay();
   });
   /** Recorrer: o servidor aceita multa não cancelada sem outro recurso aguardando (V211). */
   protected readonly canAppeal = computed(() => {
     const f = this.fine();
-    return !!f && canFileAppeal(f);
+    return !!f && this.can.change() && canFileAppeal(f);
   });
   protected readonly hasAppeals = computed(() => (this.fine()?.appeals?.length ?? 0) > 0);
 
@@ -289,7 +292,7 @@ export class FineDetail implements OnInit {
     const q = FINE_DETAIL_ACTION_QUERY;
     const action = this.route.snapshot.queryParamMap?.get(q.param);
     if (!action) return;
-    if (action === q.charge && f.status === 'PENDING') {
+    if (action === q.charge && f.status === 'PENDING' && this.can.decide()) {
       const kind = driverChargeRow(f).kind;
       if (kind === 'offer' || kind === 'ended') this.responsibilitySheet.set('charge');
       // O ⋮ da lista não sabe da cobrança (o item não a traz): avisa em vez de abrir outra.
@@ -309,7 +312,7 @@ export class FineDetail implements OnInit {
   /** O botão do Próximo passo. */
   protected onNextAction(action: FineNextAction): void {
     const f = this.fine();
-    if (!f) return;
+    if (!f || !mayAct(action, this.can)) return;
     switch (action) {
       case 'decide':
         this.responsibilitySheet.set('pick');

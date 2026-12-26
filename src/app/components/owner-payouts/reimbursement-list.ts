@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerReimbursementsService } from '../../services/owner-reimbursements.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { ReimbursementKind } from '../../types/owner-period.types';
 import { formatBRL } from '../../types/dashboard.types';
@@ -98,7 +99,7 @@ export interface ReimbursementItem {
     }
 
     <ng-template #menu let-r>
-            @if (r.hasAttachment || canChange(r)) {
+            @if (r.hasAttachment || canChange(r) || canRemove(r)) {
               <app-actions-menu [label]="'Ações do reembolso de ' + when(r.occurredAt)" [menuWidth]="200" [pop]="true">
                 @if (r.hasAttachment) {
                   <button type="button" role="menuitem" (click)="openAttachment(r)"
@@ -107,6 +108,8 @@ export interface ReimbursementItem {
                 @if (canChange(r)) {
                   <button type="button" role="menuitem" data-rb-edit (click)="edit.emit(r)"
                     class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="edit" [size]="24" /> }Editar</button>
+                }
+                @if (canRemove(r)) {
                   <button type="button" role="menuitem" data-rb-delete (click)="remove.emit(r)"
                     class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">@if (next()) { <app-icon name="trash" [size]="24" /> }Excluir</button>
                 }
@@ -145,8 +148,14 @@ export class ReimbursementList {
     return [dayTime(r.occurredAt, ', '), where].filter(Boolean).join('. ');
   }
 
+  private readonly can = recordRights('PAYOUTS');
+
   protected canChange(r: ReimbursementItem): boolean {
-    return !this.locked() && !r.settled;
+    return !this.locked() && !r.settled && this.can.change();
+  }
+
+  protected canRemove(r: ReimbursementItem): boolean {
+    return !this.locked() && !r.settled && this.can.remove();
   }
 
   protected title(r: ReimbursementItem): string {

@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownerRadio } from '../../components/vehicle-owner-picker/owner-picker.testing';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** FIX-0983: proprietário digitado e não cadastrado trava o salvar do carro. */
 describe.each([

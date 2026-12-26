@@ -7,6 +7,7 @@ import { environment } from '../../environments/environment';
 
 import { SessionService } from './session.service';
 import { AUTH_METHOD_KEY } from './conversion-events.service';
+import { INVITE_ONBOARDING_TOKEN_KEY } from './invite-onboarding-token.store';
 
 @Injectable({
   providedIn: 'root',
@@ -27,6 +28,9 @@ export class LoginService {
       .post<LoginResponse>(`${environment.apiUrl}/auth/login`, { email, password })
       .pipe(
         tap((response) => {
+          // O cadastro de convite aberto nesta aba é de quem estava aqui antes. O login com o
+          // Google e o "Sair" apagam a sessão inteira; este não apaga.
+          this.sessionService.removeItem(INVITE_ONBOARDING_TOKEN_KEY);
           this.sessionService.setToken(response.token);
           // Lido pelo `sign_up` do GA4 (`method`) se este login terminar criando a empresa.
           this.sessionService.setItem(AUTH_METHOD_KEY, 'email');

@@ -1,6 +1,8 @@
 @if (ui.on()) {
 <app-default-page-layout title="Motoristas">
-  <app-list-create pageActions link="/motoristas/novo" label="Novo motorista" />
+  @if (can.change()) {
+    <app-list-create pageActions link="/motoristas/novo" label="Novo motorista" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
@@ -60,7 +62,8 @@
   description="Gerencie os motoristas da sua empresa."
 >
   <app-page-card title="Lista">
-    <div cardActions>
+    <div cardActions [class.hidden]="!can.change()">
+      @if (can.change()) {
       <a
         routerLink="/motoristas/novo"
         class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white
@@ -72,6 +75,7 @@
         </svg>
         Novo motorista
       </a>
+      }
     </div>
 
     <div class="p-3 sm:p-4 space-y-4">
@@ -200,10 +204,12 @@
           } @else {
             <p class="text-sm text-fg-subtle" data-testid="drivers-empty">Nenhum motorista cadastrado.</p>
           }
+          @if (can.change()) {
           <a routerLink="/motoristas/novo"
             class="inline-flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400">
             Cadastrar primeiro motorista
           </a>
+          }
         </div>
       }
 

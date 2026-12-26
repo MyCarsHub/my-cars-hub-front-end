@@ -37,6 +37,7 @@ import {
 import { unbrokenMoney } from '../../../utils/unbroken-money';
 import { carModel, goalsModel, periodModel, weekModel } from '../driver-dashboard.model';
 import { DRIVER_FINANCE_LINKS } from '../driver-finance.source';
+import { HistoryNotice } from '../history-notice';
 import { type DayBar, DayBars } from './day-bars';
 import {
   type DriverHomeView,
@@ -72,6 +73,7 @@ type MoreSheet = 'days' | 'apps' | 'calendar';
     DefaultPageLayout,
     FilterChipGroup,
     FinancialCalendar,
+    HistoryNotice,
     Icon,
     KpiCard,
     ListChevron,
@@ -90,6 +92,7 @@ type MoreSheet = 'days' | 'apps' | 'calendar';
 })
 export class DriverHome {
   readonly view = input.required<DriverHomeView>();
+  readonly description = input('Seu dia, sua semana e seu aluguel.');
 
   readonly launch = output<void>();
   readonly dayPick = output<string>();
@@ -179,6 +182,12 @@ export class DriverHome {
   protected readonly calendar = computed(() =>
     homeCalendar(this.view().calendar, this.view().calendarMonth),
   );
+  /** The month on the calendar is from before what he sees without the plan. */
+  protected readonly hiddenMonth = computed(() => {
+    const history = this.view().calendar?.history;
+    const from = history?.visibleFrom;
+    return from && this.view().calendarMonth < from ? history : null;
+  });
   protected readonly describeDay = (date: string, day: number): string => {
     const own = this.view().calendar?.days.find((d) => d.date === date);
     const out = (own?.outflowCents ?? 0) + (own?.dueCents ?? 0);

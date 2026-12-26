@@ -7,6 +7,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { VehicleForm } from './vehicle-form';
 import { ownerRadio, ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const BOTH = { id: 'both', fullName: 'Olívia Exemplo', cpfMasked: '***.***.**X-09', cnpjMasked: '**.***.***/****-81' };
 const OTHER = { ...BOTH, id: 'other', fullName: 'Pedro Exemplo' };

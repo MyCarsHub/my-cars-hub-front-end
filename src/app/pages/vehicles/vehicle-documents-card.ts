@@ -20,6 +20,7 @@ import {
   MAX_PHOTO_LABEL,
 } from '../../components/documents/document-file-rules';
 import { ImageCompressionService } from '../../services/image-compression.service';
+import { recordRights } from '../../services/record-rights';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VEHICLE_DOCUMENT_KIND_META, VehicleDocumentKind } from '../../types/vehicle.types';
 
@@ -48,6 +49,8 @@ import { VEHICLE_DOCUMENT_KIND_META, VehicleDocumentKind } from '../../types/veh
       [variant]="variant()"
       [slotDefs]="slotDefs"
       [ops]="ops"
+      [attachable]="can.change()"
+      [removable]="can.remove()"
       [description]="description"
       (documentsChange)="documentsChange.emit($event)"
     />
@@ -55,6 +58,7 @@ import { VEHICLE_DOCUMENT_KIND_META, VehicleDocumentKind } from '../../types/veh
 })
 export class VehicleDocumentsCard {
   private readonly vehiclesService = inject(VehiclesService);
+  protected readonly can = recordRights('VEHICLES');
   private readonly compression = inject(ImageCompressionService);
 
   readonly vehicleId = input.required<string>();

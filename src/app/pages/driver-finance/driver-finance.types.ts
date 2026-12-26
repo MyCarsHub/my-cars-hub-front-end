@@ -178,6 +178,18 @@ export interface DriverDashboardData {
     odometerSpanKm: number | null;
     costPerKmCents: number | null;
   };
+  history?: LedgerHistory | null;
+}
+
+/**
+ * How far back he sees his own entries. Only the driver in his own space without the plan is
+ * `limited`; the entries before `visibleFrom` do not come and are in no total, but still exist.
+ */
+export interface LedgerHistory {
+  limited: boolean;
+  visibleFrom: string | null;
+  /** There is at least one entry that he does not see. */
+  hasOlder: boolean;
 }
 
 export type CalendarItemType =
@@ -190,6 +202,7 @@ export type CalendarItemType =
 /** `GET /v1/driver/calendar?month=YYYY-MM`. `days` holds only days with movement. */
 export interface DriverCalendarData {
   month: string;
+  history?: LedgerHistory | null;
   totals: { incomeCents: number; outflowCents: number; dueCents: number; balanceCents: number };
   days: {
     date: string;
