@@ -2304,7 +2304,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
       f.detectChanges();
       answer();
-      expect(success).toHaveBeenCalledWith('Convite enviado para «patricia@exemplo.test».');
+      expect(success).toHaveBeenCalledWith('Convite enviado para «Patrícia Exemplo».');
       expect(inviteList).toHaveBeenCalledTimes(2);
     });
 
@@ -2478,7 +2478,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
         const { fail } = sendAndHold(f);
         LEAVE[where](f);
         fail(error(status, 'O servidor disse o motivo.'));
-        expect(toast.mock.calls).toEqual([[words]]);
+        const who = where === 'a folha fechada e reaberta' ? 'Convite para Antônio Ribeiro: ' : '';
+        expect(toast.mock.calls).toEqual([[who + words]]);
         expect(inviteList).toHaveBeenCalledTimes(reads);
         expect(alerts(f)).toBe('');
       });
@@ -2511,14 +2512,21 @@ describe('CompanyMembers — pessoas da empresa', () => {
       expect(toast).not.toHaveBeenCalled();
     });
 
-    it('reaberta no mesmo proprietario: so o formulario diz, e abrir de novo tira a recusa', () => {
+    it('reaberta no mesmo proprietario: so o aviso diz', () => {
       const f = render('OWNER');
       const { fail } = sendAndHold(f);
       close(f);
       goToOwner(f);
       fail(error(503));
+      expect(alerts(f)).toBe('');
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('abrir de novo tira a recusa', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(503));
       expect(alerts(f)).toContain(INVITE_UNKNOWN);
-      expect(toast).not.toHaveBeenCalled();
       close(f);
       goToOwner(f);
       expect(alerts(f)).toBe('');

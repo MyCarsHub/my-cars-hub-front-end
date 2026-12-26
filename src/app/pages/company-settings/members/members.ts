@@ -41,7 +41,7 @@ import { InviteShareService } from '../../../services/invite-share.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { SessionService } from '../../../services/session.service';
-import { INVITE_TTL_LABEL, InviteResponse } from '../../../types/invite.types';
+import { INVITE_TTL_LABEL } from '../../../types/invite.types';
 import {
   MEMBERS_INVITE_PARAM,
   MEMBERS_OWNER_PARAM,
@@ -557,9 +557,9 @@ export class CompanyMembers implements OnInit {
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }
 
-  protected onInviteSent(invite: InviteResponse): void {
-    // New look: the scene on screen already says it.
-    if (!this.inviteSheet()?.scene()) this.notifications.success(`Convite enviado para «${invite.email}».`);
+  protected onInviteSent(who: string, late = false): void {
+    // New look: the scene on screen already says it, unless it is of a later invite.
+    if (late || !this.inviteSheet()?.scene()) this.notifications.success(`Convite enviado para «${who}».`);
     this.clearFilters();
     this.invites.list().subscribe({ error: (e: HttpErrorResponse) => this.failLoad(e) });
   }

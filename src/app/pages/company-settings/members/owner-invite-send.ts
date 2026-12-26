@@ -7,13 +7,14 @@ import { inviteErrorCopy } from '../../../services/invite-errors';
 import { OwnerAccessService } from '../../../services/owner-access.service';
 import { injectSameSession } from '../../../services/still-here';
 import type { CreateInviteResponse } from '../../../types/invite.types';
-import { InviteFailures } from './invite-failure';
+import { InviteFailures, type InviteOpening } from './invite-failure';
 
 const SEND_FALLBACK = 'Não foi possível enviar o convite agora.';
 
 /** What the owner form hands to the sheet. */
 export interface OwnerInvite {
   ownerId: string;
+  name: string;
   email: string;
 }
 
@@ -32,16 +33,16 @@ export class OwnerInviteSend {
   readonly sending = signal(false);
   readonly error = signal<string | null>(null);
 
-  /** `shown`: is the form of this owner on screen? If not, a toast tells the failure. */
+  /** Once the opening is over, a toast tells the failure. */
   send(
     { ownerId, email }: OwnerInvite,
-    answer: { shown(): boolean; created(invite: CreateInviteResponse): void },
+    answer: { opening?: InviteOpening; created(invite: CreateInviteResponse): void },
   ): void {
     if (this.sending()) return;
     this.error.set(null);
     this.sending.set(true);
     const same = this.sameSession();
-    const toldElsewhere = this.failures.watch(() => answer.shown());
+    const toldElsewhere = this.failures.watch(answer.opening);
     this.access.inviteWithLink(ownerId, email, ownedErrors()).subscribe({
       next: (invite) => {
         this.sending.set(false);

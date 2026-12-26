@@ -13,7 +13,7 @@ import type { GivenAccess } from '../../../types/staff-access-options.types';
 import { cpfShapeValidator, normalizeCpf } from '../../../utils/document-mask';
 import { phoneDigits } from '../../../utils/phone-mask';
 import { cpfValidator } from '../../../utils/validators/cpf.validator';
-import { INVITE_REFUSED, InviteFailures } from './invite-failure';
+import { INVITE_REFUSED, InviteFailures, type InviteOpening } from './invite-failure';
 
 /** Same pattern as the onboarding: DDD + number, masked or not. */
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
@@ -21,8 +21,8 @@ const ALREADY_MEMBER = 'INVITE_ALREADY_MEMBER';
 
 /** What to do with the answer. Neither `created` nor `failed` is called once the page is gone. */
 export interface InviteAnswer {
-  /** Is the form on screen, for a sheet that outlives its closing? If not, a toast tells the failure. */
-  shown?(): boolean;
+  /** For a sheet that outlives its closing. Once it is over, a toast tells the failure. */
+  opening?: InviteOpening;
   created(invite: CreateInviteResponse): void;
   /** The failure is in the form. */
   failed?(): void;
@@ -81,7 +81,8 @@ export class InvitePersonDraft {
   send(access: GivenAccess | null, ownWords: boolean, answer: InviteAnswer): void {
     if (this.sending() || !this.check()) return;
     const raw = this.form.getRawValue();
-    const toldElsewhere = this.failures.watch(() => answer.shown?.() ?? true);
+    const written = JSON.stringify(raw);
+    const toldElsewhere = this.failures.watch(answer.opening);
     this.sending.set(true);
     this.invites
       .create(
@@ -98,7 +99,9 @@ export class InvitePersonDraft {
       .subscribe({
         next: (invite) => {
           this.sending.set(false);
-          this.form.reset();
+          // In a later opening the person may be writing the next invite over this one.
+          const untouched = JSON.stringify(this.form.getRawValue()) === written;
+          if (untouched || (answer.opening?.current() ?? true)) this.form.reset();
           if (!this.destroyRef.destroyed) answer.created(invite);
         },
         error: (err: HttpErrorResponse) => {

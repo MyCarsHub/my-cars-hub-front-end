@@ -32,7 +32,7 @@ import {
 } from '../../../types/invite.types';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { InvitableDrivers } from './invitable-drivers';
-import { INVITE_REFUSED, InviteFailures } from './invite-failure';
+import { INVITE_REFUSED, InviteFailures, type InviteOpening } from './invite-failure';
 import { InvitePersonDraft } from './invite-person-draft';
 import { InvitePersonForm } from './invite-person-form';
 import { InviteRoleOption } from './invite-role-option';
@@ -249,6 +249,11 @@ export class InviteSheet {
    */
   readonly resent = output<string>();
 
+  /** An invite whose opening is over was sent: who it went to. No link: the screen is of another. */
+  readonly late = output<string>();
+
+  /** Moves at each opening and closing. */
+  private openings = 0;
   protected readonly step = signal<Step>('role');
   /** The owner picked (or preselected by the link) for the owner e-mail step. */
   protected readonly ownerId = signal<string | null>(null);
@@ -314,6 +319,7 @@ export class InviteSheet {
   constructor() {
     // Every opening starts at step 1. A caller with a single option has it pre-chosen.
     effect(() => {
+      this.openings++;
       if (!this.open()) {
         // Closing is what drops the link: nothing on this component outlives the sheet.
         this.sentInvite.set(null);
@@ -378,15 +384,15 @@ export class InviteSheet {
     if (!email || this.sendingDriverId() !== null) return;
     this.createError.set(null);
     this.sendingDriverId.set(driver.id);
-    const toldElsewhere = this.failures.watch(
-      () => this.open() && this.step() === 'role' && this.driverChosen(),
-    );
+    const opening = this.opening(driver.name || email);
+    const toldElsewhere = this.failures.watch(opening);
 
     const expiredId = driver.lastInviteStatus === 'EXPIRED' ? driver.lastInviteId : null;
     if (expiredId) {
       this.invites.resend(expiredId, ownedErrors()).subscribe({
         next: (response) => {
           this.sendingDriverId.set(null);
+          if (!opening.current()) return this.late.emit(opening.who);
           this.onResent({ email, name: driver.name }, response?.acceptUrl);
         },
         error: (err: HttpErrorResponse) => {
@@ -408,7 +414,7 @@ export class InviteSheet {
     this.invites.create({ email, role: 'DRIVER', name: driver.name }, ownedErrors()).subscribe({
       next: (invite) => {
         this.sendingDriverId.set(null);
-        this.onCreated(invite);
+        this.onCreated(invite, opening);
       },
       error: (err: HttpErrorResponse) => {
         this.sendingDriverId.set(null);
@@ -435,8 +441,19 @@ export class InviteSheet {
     this.closed.emit();
   }
 
+  /** Taken at a send, so that its answer never lands on another opening. */
+  private opening(who: string): InviteOpening {
+    const mine = this.openings;
+    return {
+      who,
+      current: () => this.open() && this.openings === mine,
+      replaced: () => this.open() && this.openings !== mine,
+    };
+  }
+
   /** Every path (manager form, driver list, owner e-mail) ends here once the invite exists. */
-  protected onCreated(invite: CreateInviteResponse): void {
+  private onCreated(invite: CreateInviteResponse, opening?: InviteOpening): void {
+    if (opening && !opening.current()) return this.late.emit(opening.who);
     const link = invite.acceptUrl?.trim();
     const stored = withoutAcceptUrl(invite);
     if (link) {
@@ -464,9 +481,10 @@ export class InviteSheet {
   }
 
   protected sendManager(): void {
+    const opening = this.opening(this.person.name());
     this.person.send(null, false, {
-      shown: () => this.open() && this.step() === 'manager',
-      created: (invite) => this.onCreated(invite),
+      opening,
+      created: (invite) => this.onCreated(invite, opening),
     });
   }
 
@@ -490,10 +508,10 @@ export class InviteSheet {
   }
 
   protected sendOwner(invite: OwnerInvite): void {
+    const opening = this.opening(invite.name || invite.email);
     this.ownerInvite.send(invite, {
-      shown: () =>
-        this.open() && this.step() === 'ownerEmail' && this.ownerId() === invite.ownerId,
-      created: (created) => this.onCreated(created),
+      opening,
+      created: (created) => this.onCreated(created, opening),
     });
   }
 

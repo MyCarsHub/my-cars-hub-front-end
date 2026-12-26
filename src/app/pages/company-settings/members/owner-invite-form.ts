@@ -252,6 +252,6 @@ export class OwnerInviteForm implements OnInit {
       return;
     }
     this.emailError.set(null);
-    this.submitted.emit({ ownerId: owner.id, email: trimmed });
+    this.submitted.emit({ ownerId: owner.id, name: owner.fullName, email: trimmed });
   }
 }
