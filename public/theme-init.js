@@ -19,10 +19,10 @@
   var root = document.documentElement;
   try {
     var path = window.location.pathname || '/';
-    // Escuras SEMPRE (login, area do proprietario e o codigo do convite dele): repete
-    // ALWAYS_DARK_PATH_PREFIXES de `services/theme-scope.ts`. Vem antes da lista publica
+    // Escuras SEMPRE (login, status, area do proprietario e o codigo do convite dele):
+    // repete ALWAYS_DARK_PATH_PREFIXES de `services/theme-scope.ts`. Vem antes da lista publica
     // porque `/convite/codigo` tambem e publico.
-    var alwaysDark = ['/login', '/proprietario', '/convite/codigo'];
+    var alwaysDark = ['/login', '/status', '/proprietario', '/convite/codigo'];
     for (var d = 0; d < alwaysDark.length; d++) {
       var a = alwaysDark[d];
       if (path === a || path.indexOf(a + '/') === 0) {
@@ -48,7 +48,6 @@
       '/politica-de-privacidade',
       '/termos-de-uso',
       '/manutencao',
-      '/status',
     ];
     var isPublic = path === '/' || path === '';
     for (var i = 0; i < publicPaths.length && !isPublic; i++) {

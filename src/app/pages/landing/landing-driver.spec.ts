@@ -4,12 +4,13 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { formatBrl } from '../../pipes/brl.pipe';
 import { LP_CTA_KEY } from '../../utils/landing-click';
 import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { DRIVER_OWNER_LANDING as content } from './content/driver-owner';
 import { DRIVER_LANDING_OPEN } from './driver-landing-open';
 import { LandingDriver } from './landing-driver';
-import { DRIVER_PLAN, FIRST_SUBSCRIPTION_COUPON } from './landing-plans';
+import { DRIVER_PLAN, FINE_LOOKUP_PRICE_CENTS, FIRST_SUBSCRIPTION_COUPON } from './landing-plans';
 
 const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -59,6 +60,12 @@ describe('página pública /motorista-dono', () => {
     expect(price).toBe(`R$${formatPtBrMoney(DRIVER_PLAN.monthlyCents)}`);
     expect(text()).not.toContain(FIRST_SUBSCRIPTION_COUPON.code);
     expect(text()).not.toMatch(/cupom|Starter|Enterprise|14 dias/);
+  });
+
+  it('ao lado do preço, diz quanto custa a busca além da grátis', () => {
+    expect(squash(host.querySelector('#planos')?.textContent)).toContain(
+      squash(`Cada busca a mais custa até ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`),
+    );
   });
 
   it('a busca grátis vem do plano, e a página não promete a data de vencimento', () => {

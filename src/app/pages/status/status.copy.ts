@@ -55,6 +55,27 @@ function namesWhere(status: PublicStatus, level: StatusLevel): string[] {
   return status.components.filter((c) => c.status === level).map((c) => COMPONENT_LABEL[c.key]);
 }
 
+/**
+ * Quem está com problema, para a manchete: a parte pelo nome, quantas são, ou o MyCarsHub só quando
+ * são todas. O «desde» some com várias partes: cada uma começou numa hora.
+ */
+function blame(status: PublicStatus, level: StatusLevel): { who: string; since: string | null } {
+  const hit = status.components.filter((c) => c.status === level);
+  if (hit.length === status.components.length) return { who: 'MyCarsHub', since: status.since };
+  if (hit.length > 1) return { who: `${hit.length} partes`, since: null };
+  if (hit.length === 0) return { who: 'Parte do MyCarsHub', since: status.since };
+  // Sem o nome do parceiro entre parênteses: ele está no texto de baixo e no cartão.
+  const who = COMPONENT_LABEL[hit[0].key].replace(/ \(.*\)$/, '');
+  return { who, since: hit[0].since ?? status.since };
+}
+
+/** Antes da primeira resposta: ainda não há o que afirmar, nem que está bem nem que falhou. */
+export const CHECKING: Summary = {
+  tone: 'unknown',
+  title: 'Verificando…',
+  body: 'Estamos conferindo cada parte do MyCarsHub.',
+};
+
 /** O resumo grande do topo. `null` = a API não respondeu. */
 export function summaryOf(status: PublicStatus | null, now: Date = new Date()): Summary {
   if (!status) {
@@ -71,27 +92,31 @@ export function summaryOf(status: PublicStatus | null, now: Date = new Date()): 
       return {
         tone: 'ok',
         title: 'Tudo funcionando',
-        body: 'Todos os serviços do MyCarsHub estão respondendo normalmente.',
+        body: 'Todas as partes do MyCarsHub estão respondendo normalmente.',
       };
     case 'DEGRADED':
       return {
         tone: 'slow',
-        title: `Lentidão em ${joinNames(namesWhere(status, 'SLOW'))}`,
-        body: 'Está funcionando, mas pode estar mais devagar que o normal. Já estamos de olho.',
+        title: `${blame(status, 'SLOW').who} com lentidão`,
+        body: `Mais devagar que o normal: ${joinNames(namesWhere(status, 'SLOW'))}. Já estamos de olho.`,
       };
     case 'OUTAGE': {
-      const down = namesWhere(status, 'DOWN');
+      const { who, since } = blame(status, 'DOWN');
+      const slow = namesWhere(status, 'SLOW');
       return {
         tone: 'down',
-        title: status.since ? `Fora do ar desde ${whenLabel(status.since, now)}` : 'Fora do ar agora',
-        body: `Com problema: ${joinNames(down)}. Estamos trabalhando para resolver.`,
+        title: `${who} fora do ar${since ? ` desde ${whenLabel(since, now)}` : ''}`,
+        body:
+          `Com problema: ${joinNames(namesWhere(status, 'DOWN'))}. ` +
+          (slow.length ? `Com lentidão: ${joinNames(slow)}. ` : '') +
+          'Estamos trabalhando para resolver.',
       };
     }
     default:
       return {
         tone: 'unknown',
         title: 'Verificando…',
-        body: 'Estamos começando a conferir os serviços. Volte em um minuto.',
+        body: 'Estamos começando a conferir cada parte. Volte em um minuto.',
       };
   }
 }
@@ -120,45 +145,94 @@ export function dayLabel(day: StatusDay): string {
         : day.status === 'DOWN'
           ? 'teve queda'
           : 'sem registro';
-  return `${date}: ${state}`;
+  const up = day.uptime === null ? '100%' : percent(day.uptime);
+  return `${date}: ${state}${up === '100%' ? '' : `, ${up} no ar`}`;
+}
+
+/**
+ * Uma casa, sempre para baixo: 99,97 nunca vira 100. Antes, duas casas (a precisão do servidor):
+ * a sobra da conta em ponto flutuante não pode tirar um décimo.
+ */
+function percent(value: number): string {
+  const hundredths = Math.round(value * 100);
+  if (hundredths >= 10_000) return '100%';
+  return `${(Math.floor(hundredths / 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 })}%`;
+}
+
+function averageOf(component: StatusComponent, days: number): number | null {
+  const measured = component.days.slice(-days).filter((d) => d.uptime !== null);
+  if (measured.length === 0) return null;
+  return measured.reduce((sum, d) => sum + (d.uptime as number), 0) / measured.length;
 }
 
 /** «99,9%» ou `null` quando não há nenhum dia medido na janela. */
 export function uptimeOf(component: StatusComponent, days: number): string | null {
-  const measured = component.days.slice(-days).filter((d) => d.uptime !== null);
-  if (measured.length === 0) return null;
-  const avg = measured.reduce((sum, d) => sum + (d.uptime as number), 0) / measured.length;
-  return `${(Math.floor(avg * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 })}%`;
+  const average = averageOf(component, days);
+  return average === null ? null : percent(average);
+}
+
+/** Em quantos dias da janela alguma parte foi medida: a página não fala de dia que não viu. */
+export function measuredDays(components: readonly StatusComponent[], days: number): number {
+  return new Set(
+    components.flatMap((c) => c.days.slice(-days).filter((d) => d.uptime !== null).map((d) => d.date)),
+  ).size;
+}
+
+/**
+ * O que dizer com a lista de incidentes vazia. Sem nenhum dia medido, ou com uma parte mal agora e
+ * nenhum incidente, falta o histórico: aí não dá para afirmar que não houve problema.
+ */
+export function quietHistory(status: PublicStatus): string | null {
+  const measured = measuredDays(status.components, status.components[0]?.days.length ?? 0);
+  const trouble = status.components.some((c) => c.status === 'DOWN' || c.status === 'SLOW');
+  if (measured === 0 || trouble) return null;
+  return measured === 1
+    ? 'Nenhum problema no último dia.'
+    : `Nenhum problema nos últimos ${measured} dias.`;
+}
+
+/** O número grande do topo: a média das partes que têm medida na janela. */
+export function overallUptime(components: readonly StatusComponent[], days: number): string | null {
+  const averages = components.map((c) => averageOf(c, days)).filter((a) => a !== null);
+  if (averages.length === 0) return null;
+  return percent(averages.reduce((sum, a) => sum + a, 0) / averages.length);
 }
 
 export interface IncidentView {
-  title: string;
-  detail: string;
-  ongoing: boolean;
+  /** As partes afetadas. */
+  parts: string;
+  kind: StatusIncident['kind'];
+  /** «Fora do ar» ou «Lento», a mesma palavra do chip de cada parte. */
+  kindLabel: string;
+  start: string;
+  /** «30 min», ou `null` enquanto não acabou. */
+  length: string | null;
+  note: string;
   startedAt: string;
+}
+
+function lengthLabel(startedAt: string, resolvedAt: string): string {
+  const ms = new Date(resolvedAt).getTime() - new Date(startedAt).getTime();
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
 
 /** Incidente em português claro. */
 export function incidentView(incident: StatusIncident, now: Date = new Date()): IncidentView {
-  const names = joinNames(incident.components.map((k) => COMPONENT_LABEL[k]));
   const down = incident.kind === 'DOWN';
-  const title = down ? `${names}: ficou fora do ar` : `${names}: ficou mais lento que o normal`;
-  const ongoing = incident.resolvedAt === null;
-  let detail: string;
-  if (ongoing) {
-    detail = `Começou ${whenLabel(incident.startedAt, now)} e ainda estamos resolvendo.`;
-  } else {
-    const minutes = Math.max(
-      1,
-      Math.round(
-        (new Date(incident.resolvedAt as string).getTime() - new Date(incident.startedAt).getTime()) / 60000,
-      ),
-    );
-    const duration =
-      minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
-    detail =
-      `Começou ${whenLabel(incident.startedAt, now)} e durou ${duration}. ` +
-      (down ? 'Se você tentou usar nessa hora, tente de novo.' : 'Já voltou ao normal.');
-  }
-  return { title, detail, ongoing, startedAt: incident.startedAt };
+  const over = incident.resolvedAt !== null;
+  return {
+    parts: joinNames(incident.components.map((k) => COMPONENT_LABEL[k])),
+    kind: incident.kind,
+    kindLabel: levelLabel(incident.kind),
+    start: `Começou ${whenLabel(incident.startedAt, now)}`,
+    length: incident.resolvedAt ? lengthLabel(incident.startedAt, incident.resolvedAt) : null,
+    note: !over
+      ? 'Ainda estamos resolvendo.'
+      : down
+        ? 'Se você tentou usar nessa hora, tente de novo.'
+        : 'Já voltou ao normal.',
+    startedAt: incident.startedAt,
+  };
 }
