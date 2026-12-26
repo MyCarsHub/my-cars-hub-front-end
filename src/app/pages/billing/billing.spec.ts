@@ -119,6 +119,7 @@ type Probe = {
   onCancelConfirmed(): void;
   downgradeDialogTitle(): string;
   downgradeDialogMessage(): string;
+  leavingNote(): string;
   ngOnInit(): void;
   error(): string | null;
   accountActionError(): string | null;
@@ -1645,6 +1646,41 @@ describe('Billing', () => {
     );
     expect(c.deadlineLabel()).toBe('Faltam 2 dias');
     expect(c.canPayInvoice()).toBe(true);
+  });
+
+  describe('sair do plano devendo: a fatura em aberto continua valendo', () => {
+    const STILL_BILLED =
+      'A fatura em aberto e as buscas de multas já feitas ainda podem ser cobradas.';
+    const pastDue = (over: Partial<BillingSummary> = {}) => {
+      summarySignal.set(pastDueSummary(over));
+      subscriptionSignal.set(
+        sub({ status: 'PAST_DUE', planCode: 'STARTER_MONTHLY_STRIPE', planName: 'STARTER' }),
+      );
+      return build();
+    };
+
+    it('voltar ao gratuito avisa no cartão e na confirmação', () => {
+      const c = pastDue();
+      expect(c.planCtaNote(FREE)).toBe(
+        'Você volta para o plano gratuito, sem mensalidade. A fatura em aberto ainda pode ser cobrada.',
+      );
+      c.onPlanCta(FREE);
+      expect(c.downgradeDialogMessage()).toContain(STILL_BILLED);
+    });
+
+    it('cancelar avisa antes de confirmar', () => {
+      expect(pastDue().leavingNote()).toBe(`O plano não renova. ${STILL_BILLED}`);
+    });
+
+    it('avisa mesmo quando a fatura não pôde ser lida agora', () => {
+      expect(pastDue({ openInvoice: null }).leavingNote()).toContain(STILL_BILLED);
+    });
+
+    it('em dia não fala de fatura em aberto', () => {
+      const c = pastDue({ state: 'ACTIVE', amountDueCents: null, openInvoice: null });
+      expect(c.leavingNote()).not.toMatch(/fatura/i);
+      expect(c.planCtaNote(FREE)).not.toMatch(/fatura/i);
+    });
   });
 
   it('"Pagar agora" opens the Stripe hosted invoice, never a checkout', () => {

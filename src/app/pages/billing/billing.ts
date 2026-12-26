@@ -101,6 +101,7 @@ import {
   answerLost,
   blockedNotice,
   cancelRefusal,
+  downgradeNotice,
   isRerouted,
   providerDownMessage,
   refusalNotice,
@@ -111,7 +112,7 @@ import {
   upgradeErrorMessage,
 } from './plan-change-copy';
 import { PlanCta, PlanIntent, changeCta } from './plan-cta';
-import { LOOKUPS_STILL_BILLED, NOT_RENEWING } from './renewal-copy';
+import { NOT_RENEWING, OPEN_INVOICE_STILL_BILLED, stillBilled } from './renewal-copy';
 
 /** `visibilitychange` + `focus` fire together; don't double-fetch. */
 const REVALIDATE_THROTTLE_MS = 2000;
@@ -902,7 +903,7 @@ export class Billing implements OnInit, OnDestroy {
         // be a statement about money the UI cannot back.
         return this.burnsPaidPeriod()
           ? 'Vale a partir do fim do período já pago.'
-          : 'Você volta para o plano gratuito, sem mensalidade.';
+          : `Você volta para o plano gratuito, sem mensalidade.${this.owesInvoice() ? ` ${OPEN_INVOICE_STILL_BILLED}` : ''}`;
       case 'SCHEDULED': {
         const at = this.scheduledDowngradeAt() ?? this.subscription()?.scheduledChangeAt ?? null;
         return at ? `Entra em vigor em ${this.formatDate(at)}.` : 'Já agendado.';
@@ -1328,7 +1329,7 @@ export class Billing implements OnInit, OnDestroy {
     if (!plan) return;
     this.downgradeTarget.set(null);
     this.busyPlanId.set(plan.id);
-    this.billingService.downgrade(plan.code).subscribe({
+    this.billingService.downgrade(plan.code).pipe(timeout(CHECKOUT_REQUEST_TIMEOUT_MS)).subscribe({
       next: (res) => {
         this.busyPlanId.set(null);
         // The backend ships a ready pt-BR sentence; ours is the fallback.
@@ -1350,11 +1351,10 @@ export class Billing implements OnInit, OnDestroy {
           : 'Não foi possível voltar ao plano gratuito nesta situação. Escolha um plano ou fale com o suporte.';
         const message = this.errorText(err, fallback);
         this.billingService.clearError();
-        const down = providerDownMessage(err);
-        const notice = refusalNotice(err) ?? (down ? { title: 'Não deu para confirmar', message: down } : null);
+        const notice = downgradeNotice(err);
         if (notice) this.showPlanNotice(notice);
         else this.ctaError.set({ planId: plan.id, message });
-        if (down) this.revalidateAfterImmediateChange();
+        if (answerLost(err)) this.revalidateAfterImmediateChange();
       },
     });
   }
@@ -1399,23 +1399,23 @@ export class Billing implements OnInit, OnDestroy {
     this.downgradeTarget.set(null);
   }
 
+  private readonly owesInvoice = computed(() => this.owing() || !!this.summary()?.openInvoice);
+  protected readonly leavingNote = computed(() => `O plano não renova. ${stillBilled(this.owesInvoice())}`);
+
   /** Only the FREE plan reaches this dialog — see `planIntent()`. */
   protected readonly downgradeDialogMessage = computed<string>(() => {
     if (!this.downgradeTarget()) return '';
-    // Two genuinely different situations, and the paid-period sentence is only
-    // true in the first: a PAST_DUE / CANCELED / EXPIRED account has no paid
-    // access left to keep, so promising it would be a lie about money.
+    // The paid-period sentence is only true with paid access left to keep:
+    // PAST_DUE / CANCELED / EXPIRED have none.
     if (this.burnsPaidPeriod()) {
       const until = this.formatDate(this.subscription()?.currentPeriodEnd ?? null);
-      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. ${NOT_RENEWING}`;
+      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. ${this.leavingNote()}`;
     }
-    // CANCELED / EXPIRED: the backend applies the change IMMEDIATELY (outcome
-    // `APPLIED`, `effectiveAt: null`). No paid period exists, so no date is
-    // promised — and the wording matches what actually happens on confirm.
+    // CANCELED / EXPIRED: applied on the spot (outcome `APPLIED`), so no date is promised.
     const what = this.isImmediateDowngrade()
       ? 'Sua conta é liberada agora no plano gratuito, com os limites desse plano.'
       : 'Sua conta passa para o plano gratuito, com os limites desse plano.';
-    return `${what} ${LOOKUPS_STILL_BILLED} Você pode assinar um plano pago quando quiser.`;
+    return `${what} ${stillBilled(this.owesInvoice())} Você pode assinar um plano pago quando quiser.`;
   });
 
   protected readonly downgradeDialogTitle = computed<string>(() =>
