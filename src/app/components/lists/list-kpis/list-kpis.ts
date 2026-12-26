@@ -62,12 +62,14 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
   template: `
     <section
       app-summary-grid
+      [layout]="cards().length === 3 ? '3' : '4'"
       [attr.aria-label]="ariaLabel()"
       [attr.aria-busy]="loading() ? 'true' : null"
     >
       @for (card of cards(); track card.key; let i = $index) {
         <div
           app-kpi-card
+          [class.max-sm:col-span-2]="i === 2 && cards().length === 3"
           [attr.data-kpi]="card.key"
           [variant]="card.paint ?? paint[i]"
           [label]="card.label"
@@ -106,7 +108,8 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
   `,
 })
 export class ListKpiCards {
-  readonly cards = input.required<ListKpis>();
+  /** Four, as the recipe asks (`ListKpis`); fewer only for a person who may not see one of them. */
+  readonly cards = input.required<readonly ListKpi[]>();
   readonly ariaLabel = input('Resumo');
   readonly loading = input(false);
   /** The `key` of a card with `selected`. */

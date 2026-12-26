@@ -60,6 +60,15 @@ describe('FeatureFlagsService (CHARGES_FLEX)', () => {
     expect(flags.chargesFlex()).toBe(false);
   });
 
+  it('STAFF_ACCESS: só com a chave, e nunca na sessão de suporte', () => {
+    const flags = TestBed.inject(FeatureFlagsService);
+    expect(flags.staffAccess()).toBe(false);
+    flags.setFromMe(['STAFF_ACCESS']);
+    expect(flags.staffAccess()).toBe(true);
+    impersonating.set(true);
+    expect(flags.staffAccess()).toBe(false);
+  });
+
   it('setFromMe e refresh atualizam o sinal', () => {
     const flags = TestBed.inject(FeatureFlagsService);
     flags.setFromMe(['CHARGES_FLEX']);

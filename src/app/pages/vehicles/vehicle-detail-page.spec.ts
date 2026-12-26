@@ -5,6 +5,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { By } from '@angular/platform-browser';
 import { VehicleDetail } from './vehicle-detail';
 import { VehicleHeroCard } from './components/vehicle-hero-card/vehicle-hero-card';
@@ -25,6 +27,8 @@ import type {
 import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /** A página única do carro: segmentos, os dois vazios, pendências e o que cada falha deixa em pé. */
+everyTestAsOwner();
+
 describe.each([
   { look: 'visual de hoje', on: false },
   { look: 'visual novo', on: true },

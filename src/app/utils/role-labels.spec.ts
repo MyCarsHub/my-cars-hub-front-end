@@ -47,7 +47,7 @@ describe('role-labels', () => {
   });
 
   /** Um papel novo deve exigir editar só este mapa. */
-  it('expõe exatamente os quatro papéis de empresa', () => {
-    expect(Object.keys(COMPANY_ROLE_LABELS).sort()).toEqual(['DRIVER', 'MANAGER', 'OWNER', 'VEHICLE_OWNER']);
+  it('expõe exatamente os cinco papéis de empresa', () => {
+    expect(Object.keys(COMPANY_ROLE_LABELS).sort()).toEqual(['DRIVER', 'MANAGER', 'OWNER', 'STAFF', 'VEHICLE_OWNER']);
   });
 });

@@ -64,6 +64,7 @@
           [loading]="initialLoading()"
           [total]="totalCount()"
           [management]="managementCount()"
+          [team]="hasTeam()"
           [drivers]="driversCount()"
           [pending]="invitesLoaded() ? pendingInvitesCount() : null"
           [expired]="expiredInvitesCount()"
@@ -113,7 +114,7 @@
           <div class="px-4 sm:px-6 pb-4 sm:pb-6 next:px-0 next:sm:px-0 next:pb-0 next:sm:pb-0 space-y-4">
             @if (next() && !isEmpty()) {
               <app-members-toolbar-next [(query)]="query" [(access)]="access" [(status)]="status"
-                [anyFilter]="anyFilter()" (cleared)="clearFilters()" />
+                [accessOptions]="accessOptions()" [anyFilter]="anyFilter()" (cleared)="clearFilters()" />
               <p data-results role="status" aria-live="polite" class="sr-only">{{ resultsText() }}</p>
             }
             @if (!next() && !isEmpty()) {
@@ -152,7 +153,7 @@
                     class="min-h-[44px] px-3 text-base lg:text-sm border border-edge-field rounded-xl bg-surface
                            text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
                   >
-                    @for (opt of accessOptions; track opt.value) {
+                    @for (opt of accessOptions(); track opt.value) {
                       <option [value]="opt.value" [selected]="opt.value === access()">
                         Acesso: {{ opt.label }}
                       </option>
@@ -232,6 +233,9 @@
               <app-people-table
                 [rows]="visiblePeople()"
                 [busyId]="busyId()"
+                [team]="team.on()"
+                [callerRole]="callerRole"
+                (access)="team.person.set($event)"
                 (remove)="askRemove($event)"
                 (resend)="resend($event)"
                 (copyLink)="askShare($event, 'copy')"
@@ -255,7 +259,9 @@
                 <ng-container [ngTemplateOutlet]="emptyAction" />
               </div>
             } @else {
-              <p class="text-xs text-fg-subtle pt-1">{{ roleChangeNote }}</p>
+              @if (!team.on()) {
+                <p class="text-xs text-fg-subtle pt-1">{{ roleChangeNote }}</p>
+              }
               @if (inviteRows().length > 0) {
                 <p class="text-xs text-fg-subtle">
                   Convites valem {{ ttlLabel }}. Motoristas recebem o convite ao serem cadastrados em
@@ -281,6 +287,7 @@
 
 <app-row-actions-sheet
   [target]="actionsTarget()"
+  [note]="team.on() ? '' : roleChangeNote"
   (closed)="closeActions()"
   (remove)="askRemove($event)"
   (resend)="resend($event)"
@@ -294,9 +301,20 @@
   [canInviteManager]="canInviteManager"
   [canInviteOwner]="canManagePeople"
   [start]="inviteStart()"
+  [team]="team.on()"
+  (choose)="openInvite()"
   (closed)="closeInvite()"
-  (sent)="onInviteSent($event)"
+  (sent)="onInviteSent($event.email)"
+  (late)="onInviteSent($event, true)"
   (resent)="onInviteResent($event)"
+/>
+
+<app-team-sheets
+  [companyName]="companyName"
+  [members]="memberRows()"
+  [callerRole]="callerRole"
+  (handOff)="openInvite($event)"
+  (remove)="askRemove($event)"
 />
 
 @if (pendingRemoval(); as target) {

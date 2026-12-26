@@ -141,6 +141,7 @@ export class BottomSheet implements OnInit, OnDestroy {
   /**
    * `xl`: a grade de planos com cinco colunas (Assinatura → Mudar de plano).
    * `wide`: 820px no desktop — o Pix da assinatura (QR à esquerda, passos à direita).
+   * `panel`: 1010px no computador, as permissões de um acesso (dois grupos e o resumo).
    * `sm`: o confirmar, estreito (só no visual novo; no de hoje é `md`).
    */
   readonly size = input<SheetSize>('md');

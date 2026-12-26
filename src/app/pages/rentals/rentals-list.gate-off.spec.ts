@@ -5,6 +5,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { UiNext } from '../../services/ui-next.service';
 import { RentalsList } from './rentals-list';
 
@@ -24,6 +26,8 @@ const row = (status: string, automaticCharge = false) => ({
 });
 
 /** Chave desligada: o menu da linha é o de sempre, no cartão do celular e na tabela. */
+everyTestAsOwner();
+
 describe('RentalsList: menu with the new look off', () => {
   let fixture: ComponentFixture<RentalsList>;
   let http: HttpTestingController;

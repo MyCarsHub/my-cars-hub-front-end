@@ -21,7 +21,7 @@ describe('visibleNavItems — o filtro único dos menus', () => {
     glyph: 'car',
     dock: 'Frota',
     children: [
-      { route: '/a', label: 'Só dono', icon: '', roles: ['OWNER'] },
+      { route: '/a', label: 'Só dono', icon: '', access: { roles: ['OWNER'], team: null } },
       { route: '/b', label: 'Vistorias', icon: '', glyph: 'camera' },
     ],
   };

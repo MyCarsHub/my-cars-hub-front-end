@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   linkedSignal,
@@ -25,6 +26,8 @@ import {
 } from '../../../components/lists/data-list/data-list-menu-item';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { VehicleLabelPipe } from '../../../pipes/vehicle-label.pipe';
+import { AccessService } from '../../../services/access.service';
+import { ACTION_ACCESS } from '../../../services/action-access';
 import { UiNext } from '../../../services/ui-next.service';
 import {
   VEHICLE_TYPE_OPTIONS,
@@ -109,12 +112,34 @@ export class VehicleRecords {
 
   protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
+  private readonly access = inject(AccessService);
+  /** Tudo no menu muda o carro (excluir também pede a área): quem só vê fica sem ele. */
+  protected readonly canChange = computed(() => this.access.canChange('VEHICLES'));
+  protected readonly canDelete = computed(() => this.access.meets(ACTION_ACCESS.vehicleDelete));
+  protected readonly hasActions = (): boolean => this.canChange();
+  /** Quem só vê não cadastra: a frase não fala como se fosse tarefa dele. */
+  protected readonly emptyText = computed(() => {
+    if (this.sold()) return 'Nenhum veículo vendido ainda.';
+    return this.canChange()
+      ? 'Você ainda não cadastrou nenhum veículo.'
+      : 'Nenhum veículo cadastrado.';
+  });
 
   protected readonly noun = ['veículo', 'veículos'] as const;
   protected readonly columns: readonly DataListColumn<VehicleListItem>[] = [
     { key: 'plate', header: 'Veículo', value: (v) => v.plate, primary: true },
     { key: 'year', header: 'Ano', value: (v) => v.yearModel, card: 'none' },
-    { key: 'holder', header: 'Com quem está', value: (v) => this.standing(v)?.text, card: 'none' },
+    // Sai do aluguel: sem ver aluguéis, a coluna seria só traços.
+    ...(this.access.canSee('RENTALS')
+      ? [
+          {
+            key: 'holder',
+            header: 'Com quem está',
+            value: (v: VehicleListItem) => this.standing(v)?.text,
+            card: 'none' as const,
+          },
+        ]
+      : []),
     {
       key: 'licensing',
       header: 'Licenciamento',

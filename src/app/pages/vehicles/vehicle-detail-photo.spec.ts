@@ -5,6 +5,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { VehicleDetail } from './vehicle-detail';
 import { DocumentPreviewService } from '../../components/document-preview/document-preview.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -22,6 +24,8 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
  * do card de documentos serve de aviso: enviar ou remover no slot pergunta de
  * novo ao backend.
  */
+everyTestAsOwner();
+
 describe.each([
   { look: 'visual de hoje', on: false },
   { look: 'visual novo', on: true },

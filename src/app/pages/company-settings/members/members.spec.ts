@@ -1,23 +1,26 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { NEVER, Observable, Subject, config, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 
 import { CompanyMembers, MEMBERS_AUTO_REFRESH_MS } from './members';
+import { INVITE_UNKNOWN } from './invite-failure';
 import { DRIVER_CREATE_ROUTE } from './invite-sheet';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
+import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
+import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
-import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
+import type { CreateInviteRequest, InvitableDriver, InviteResponse } from '../../../types/invite.types';
 import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../../utils/phone-cases.testing';
 
 /**
@@ -108,14 +111,18 @@ describe('CompanyMembers — pessoas da empresa', () => {
 
   let list: ReturnType<typeof vi.fn>;
   let inviteList: ReturnType<typeof vi.fn>;
-  let create: ReturnType<typeof vi.fn>;
-  let resendInvite: ReturnType<typeof vi.fn>;
+  let create: Mock<(payload: CreateInviteRequest) => Observable<unknown>>;
+  let resendInvite: Mock<(id: string) => Observable<unknown>>;
   let invitableDrivers: ReturnType<typeof vi.fn>;
   let cancelInvite: ReturnType<typeof vi.fn>;
   let ownerInvite: ReturnType<typeof vi.fn>;
   let ownerRevoke: ReturnType<typeof vi.fn>;
   let remove: ReturnType<typeof vi.fn>;
   let success: ReturnType<typeof vi.fn>;
+  let toast: ReturnType<typeof vi.fn>;
+  /** A cada convite: a tela disse que mostra ela mesma o erro (`ownedErrors`)? */
+  let owned: boolean[];
+  let companyId: string;
   let isMobile: WritableSignal<boolean>;
 
   function error(status: number, message = 'falhou', code?: string): HttpErrorResponse {
@@ -195,6 +202,11 @@ describe('CompanyMembers — pessoas da empresa', () => {
       return of(undefined);
     });
     success = vi.fn();
+    toast = vi.fn();
+    owned = [];
+    companyId = 'c1';
+    const noteOwned = (context?: HttpContext): number =>
+      owned.push(context?.get(OWNED_HTTP_ERRORS) ?? false);
     inviteList = vi.fn(() => {
       if (invitesNever) {
         iLoading.set(true);
@@ -205,7 +217,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       iLoaded.set(true);
       return of(next);
     });
-    create = vi.fn((payload: { email: string; role: 'MANAGER' | 'DRIVER' }) =>
+    create = vi.fn((payload: CreateInviteRequest) =>
       of({ ...pendingInvite, id: 'inv-new', email: payload.email, role: payload.role }),
     );
     resendInvite = vi.fn(() => of(undefined));
@@ -223,6 +235,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
         provideNoopAnimations(),
         ApiErrorService,
         { provide: LayoutStore, useValue: { isMobile } },
+        // `STAFF_ACCESS` off: the page of today. With it on, see `members-team.spec.ts`.
+        { provide: FeatureFlagsService, useValue: { staffAccess: signal(false) } },
         // The Proprietário step of the invite sheet lists the owners with their access state.
         {
           provide: OwnersService,
@@ -264,8 +278,15 @@ describe('CompanyMembers — pessoas da empresa', () => {
             loading: iLoading.asReadonly(),
             loaded: iLoaded.asReadonly(),
             list: inviteList,
-            create,
-            resend: resendInvite,
+            // Only the payload: the request context is a matter of who shows the error.
+            create: (payload: CreateInviteRequest, context?: HttpContext) => {
+              noteOwned(context);
+              return create(payload);
+            },
+            resend: (id: string, context?: HttpContext): unknown => {
+              noteOwned(context);
+              return resendInvite(id);
+            },
             cancel: cancelInvite,
             invitableDrivers,
           },
@@ -274,7 +295,13 @@ describe('CompanyMembers — pessoas da empresa', () => {
           provide: SessionService,
           useValue: {
             getItem: vi.fn((key: string) =>
-              key === 'id' ? ME : key === 'selectedCompanyName' ? companyName : null,
+              key === 'selectedCompanyId'
+                ? companyId
+                : key === 'id'
+                  ? ME
+                  : key === 'selectedCompanyName'
+                    ? companyName
+                    : null,
             ),
             getUserId: vi.fn(() => ME),
             getCompanyRoleFromToken: vi.fn(() => tokenRole),
@@ -282,7 +309,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         },
         {
           provide: NotificationService,
-          useValue: { success, error: vi.fn(), warning: vi.fn(), info: vi.fn(), push: vi.fn() },
+          useValue: { success, error: toast, warning: vi.fn(), info: vi.fn(), push: vi.fn() },
         },
       ],
     });
@@ -1592,6 +1619,45 @@ describe('CompanyMembers — pessoas da empresa', () => {
       expect(success).not.toHaveBeenCalled();
     });
 
+    describe.each([
+      ['convite novo', nunca, 'Convidar'],
+      ['reenvio', vencido, 'Reenviar convite'],
+    ])('%s: a resposta se perde', (_name, driver, label) => {
+      function sendAndHold(f: ComponentFixture<CompanyMembers>): (status: number) => void {
+        const pending = new Subject<never>();
+        create.mockReturnValue(pending);
+        resendInvite.mockReturnValue(pending);
+        buttonByText(rows(chooseDriver(f))[0], label)?.click();
+        f.detectChanges();
+        return (status) => {
+          pending.error(new HttpErrorResponse({ status, error: null }));
+          f.detectChanges();
+        };
+      }
+
+      it.each([0, 502])('%s: a folha diz que pode ter ido, uma vez so, e a lista e relida', (status) => {
+        const f = render('OWNER', { invitable: [driver] });
+        sendAndHold(f)(status);
+        const words = sheet(f)?.textContent ?? '';
+        expect(words).toContain(INVITE_UNKNOWN);
+        expect(words).not.toContain('Não foi possível');
+        expect(inviteList).toHaveBeenCalledTimes(2);
+        // O aviso geral ("Tente novamente") nao fala por cima da folha.
+        expect(owned).toEqual([true]);
+        expect(toast).not.toHaveBeenCalled();
+      });
+
+      it('com a folha fechada, quem diz e o aviso', () => {
+        const f = render('OWNER', { invitable: [driver] });
+        const fail = sendAndHold(f);
+        sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+        f.detectChanges();
+        fail(0);
+        expect(toast.mock.calls).toEqual([[INVITE_UNKNOWN]]);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('sem ninguem para convidar explica e mantem o atalho para o cadastro', async () => {
       const f = render('OWNER', { invitable: [] });
       const s = chooseDriver(f);
@@ -2142,6 +2208,366 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(sheet(f)?.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
   });
 
+  describe('o formulario do gerenciador atravessa os passos', () => {
+    const LINK = 'https://exemplo.test/convite/abc';
+    const back = (f: ComponentFixture<CompanyMembers>): HTMLButtonElement | null | undefined =>
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]');
+    const typed = (f: ComponentFixture<CompanyMembers>): string[] =>
+      ['name', 'email', 'cpf', 'phone'].map(
+        (id) => host(f).querySelector<HTMLInputElement>('#invite-' + id)?.value ?? '',
+      );
+    const WRITTEN = [
+      'Patrícia Exemplo',
+      'patricia@exemplo.test',
+      '529.982.247-25',
+      '(11) 98765-4321',
+    ];
+
+    function fillManager(f: ComponentFixture<CompanyMembers>): void {
+      goToManagerForm(f);
+      fill(f, 'invite-name', 'Patrícia Exemplo');
+      fill(f, 'invite-email', 'patricia@exemplo.test');
+      fill(f, 'invite-cpf', '52998224725');
+      fill(f, 'invite-phone', '11987654321');
+    }
+
+    const close = (f: ComponentFixture<CompanyMembers>): void => {
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+    };
+
+    /** Envia e segura a resposta. */
+    function sendAndHold(f: ComponentFixture<CompanyMembers>): {
+      answer(): void;
+      fail(err: HttpErrorResponse): void;
+    } {
+      const pending = new Subject<InviteResponse & { acceptUrl: string }>();
+      create.mockReturnValue(pending.asObservable());
+      fillManager(f);
+      submitManagerForm(f);
+      return {
+        fail: (err) => {
+          pending.error(err);
+          f.detectChanges();
+        },
+        answer: () => {
+          pending.next({
+            ...pendingInvite,
+            id: 'inv-new',
+            email: 'patricia@exemplo.test',
+            role: 'MANAGER',
+            acceptUrl: LINK,
+          });
+          f.detectChanges();
+        },
+      };
+    }
+
+    it('Voltar e avancar de novo mantem o que foi digitado', () => {
+      const f = render('OWNER');
+      fillManager(f);
+      back(f)?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-role-option="MANAGER"]')?.click();
+      f.detectChanges();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('fechar e abrir de novo mantem o que foi digitado', () => {
+      const f = render('OWNER');
+      fillManager(f);
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)).toBeNull();
+      goToManagerForm(f);
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('Voltar espera enquanto envia, e o convite enviado mostra o link e atualiza a lista', () => {
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      expect(back(f)?.disabled).toBe(true);
+      back(f)?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelector('#invite-manager-form')).not.toBeNull();
+
+      answer();
+      expect(host(f).querySelector('[data-invite-sent]')).not.toBeNull();
+      expect(host(f).querySelector<HTMLInputElement>('[data-share-link]')?.value).toBe(LINK);
+      expect(success).toHaveBeenCalledWith('Convite enviado para «patricia@exemplo.test».');
+      expect(inviteList).toHaveBeenCalledTimes(2);
+    });
+
+    it('fechar enquanto envia: o convite enviado ainda avisa e atualiza a lista', () => {
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+      answer();
+      expect(success).toHaveBeenCalledWith('Convite enviado para «Patrícia Exemplo».');
+      expect(inviteList).toHaveBeenCalledTimes(2);
+    });
+
+    it('sair da pagina enquanto envia: a resposta nao quebra nada', async () => {
+      const broke = vi.fn();
+      config.onUnhandledError = broke;
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      f.destroy();
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      config.onUnhandledError = null;
+      expect(broke).not.toHaveBeenCalled();
+    });
+
+    it('o convite do proprietario tambem segura o Voltar enquanto envia', () => {
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: OW1 } });
+      const pending = new Subject<InviteResponse>();
+      ownerInvite.mockReturnValue(pending.asObservable());
+      expect(back(f)?.disabled).toBe(false);
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).toHaveBeenCalledTimes(1);
+      expect(back(f)?.disabled).toBe(true);
+    });
+
+    it('dois envios seguidos, antes de a tela mudar, criam um convite so', () => {
+      const f = render('OWNER');
+      create.mockReturnValue(NEVER);
+      fillManager(f);
+      const form = host(f).querySelector<HTMLFormElement>('#invite-manager-form');
+      form?.dispatchEvent(new Event('submit'));
+      form?.dispatchEvent(new Event('submit'));
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([0, 502])(
+      'resposta perdida (%s): nao afirma que o convite nao saiu, e a lista e lida de novo',
+      (status) => {
+        const f = render('OWNER');
+        create.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: null })));
+        fillManager(f);
+        submitManagerForm(f);
+        const alert = sheet(f)?.querySelector('[role="alert"]')?.textContent ?? '';
+        expect(alert).toContain('O convite pode ter sido enviado.');
+        expect(alert).not.toContain('Não foi possível');
+        expect(typed(f)).toEqual(WRITTEN);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+        expect(success).not.toHaveBeenCalled();
+        expect(toast).not.toHaveBeenCalled();
+      },
+    );
+
+    describe.each(['a folha fechada', 'a pagina deixada'])('falha com %s', (where) => {
+      const leave = (f: ComponentFixture<CompanyMembers>): void =>
+        where === 'a folha fechada' ? close(f) : f.destroy();
+
+      it.each([0, 503])('%s: o aviso diz que o convite pode ter ido, e a lista e relida', (status) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        fail(new HttpErrorResponse({ status, error: null }));
+        expect(toast.mock.calls).toEqual([[INVITE_UNKNOWN]]);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([403, 409, 400])('%s: o aviso traz as palavras do servidor', (status) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        fail(error(status, 'O servidor disse o motivo.'));
+        expect(toast.mock.calls).toEqual([['O servidor disse o motivo.']]);
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+
+      it('sessao vencida, ou outra empresa: nao diz nada', () => {
+        const expired = render('OWNER');
+        const first = sendAndHold(expired);
+        leave(expired);
+        first.fail(error(401));
+        expect(toast).not.toHaveBeenCalled();
+
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        leave(f);
+        companyId = 'c2';
+        fail(error(0));
+        expect(toast).not.toHaveBeenCalled();
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('a falha ja dita no aviso nao se repete na folha aberta de novo, e o digitado fica', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      fail(error(503));
+      goToManagerForm(f);
+      expect(sheet(f)?.querySelector('[role="alert"]')).toBeNull();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('abrir de novo tira a recusa antiga e deixa o que foi digitado', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(403));
+      expect(sheet(f)?.querySelector('[role="alert"]')).not.toBeNull();
+      expect(toast).not.toHaveBeenCalled();
+      close(f);
+      goToManagerForm(f);
+      expect(sheet(f)?.querySelector('[role="alert"]')).toBeNull();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+  });
+
+  describe('o envio ao proprietario dura mais que o formulario', () => {
+    type Page = ComponentFixture<CompanyMembers>;
+    const close = (f: Page): void => {
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+    };
+    const goToOwner = (f: Page): void => {
+      openInvite(f).querySelector<HTMLButtonElement>('[data-role-option="VEHICLE_OWNER"]')?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>(`[data-owner-id="${OW1}"]`)?.click();
+      f.detectChanges();
+    };
+    const alerts = (f: Page): string =>
+      [...host(f).querySelectorAll('[role="alert"]')].map((a) => a.textContent?.trim()).join();
+
+    /** Envia e segura a resposta. */
+    function sendAndHold(f: Page) {
+      const pending = new Subject<InviteResponse>();
+      ownerInvite.mockReturnValue(pending.asObservable());
+      goToOwner(f);
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).toHaveBeenCalled();
+      return {
+        fail: (err: HttpErrorResponse) => {
+          pending.error(err);
+          f.detectChanges();
+        },
+        answer: () => {
+          pending.next(ownerInvitePending);
+          f.detectChanges();
+        },
+      };
+    }
+
+    const LEAVE: Record<string, (f: Page) => void> = {
+      'a folha fechada': close,
+      'a folha fechada e reaberta': (f) => {
+        close(f);
+        openInvite(f);
+      },
+      'a pagina deixada': (f) => f.destroy(),
+    };
+
+    describe.each(Object.keys(LEAVE))('com %s', (where) => {
+      it.each([
+        [0, INVITE_UNKNOWN, 2],
+        [503, INVITE_UNKNOWN, 2],
+        [403, 'O servidor disse o motivo.', 1],
+      ])('%s: um aviso so', (status, words, reads) => {
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        LEAVE[where](f);
+        fail(error(status, 'O servidor disse o motivo.'));
+        const who = where === 'a folha fechada e reaberta' ? 'Convite para Antônio Ribeiro: ' : '';
+        expect(toast.mock.calls).toEqual([[who + words]]);
+        expect(inviteList).toHaveBeenCalledTimes(reads);
+        expect(alerts(f)).toBe('');
+      });
+
+      it('sessao vencida, ou outra empresa: nao diz nada', () => {
+        const expired = render('OWNER');
+        const first = sendAndHold(expired);
+        LEAVE[where](expired);
+        first.fail(error(401));
+        expect(toast).not.toHaveBeenCalled();
+
+        const f = render('OWNER');
+        const { fail } = sendAndHold(f);
+        LEAVE[where](f);
+        companyId = 'c2';
+        fail(error(0));
+        expect(toast).not.toHaveBeenCalled();
+        expect(inviteList).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it.each([
+      [0, 'Não recebemos a resposta'],
+      [403, 'permissão'],
+    ])('%s com a folha aberta: so o formulario diz', (status, words) => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(status, 'x'));
+      expect(alerts(f)).toContain(words);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('reaberta no mesmo proprietario: so o aviso diz', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      goToOwner(f);
+      fail(error(503));
+      expect(alerts(f)).toBe('');
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it('abrir de novo tira a recusa', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      fail(error(503));
+      expect(alerts(f)).toContain(INVITE_UNKNOWN);
+      close(f);
+      goToOwner(f);
+      expect(alerts(f)).toBe('');
+    });
+
+    it.each(['a folha fechada', 'a folha fechada e reaberta'])(
+      'com %s, o convite enviado avisa e atualiza a lista',
+      (where) => {
+        const f = render('OWNER');
+        const { answer } = sendAndHold(f);
+        LEAVE[where](f);
+        answer();
+        expect(success).toHaveBeenCalledTimes(1);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('enviado depois de sair da pagina: um aviso; depois de trocar de empresa: nada', () => {
+      const left = render('OWNER');
+      const first = sendAndHold(left);
+      left.destroy();
+      first.answer();
+      expect(success.mock.calls).toEqual([['Convite enviado para «Antônio Ribeiro».']]);
+
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      companyId = 'c2';
+      answer();
+      expect(success).not.toHaveBeenCalled();
+      expect(inviteList).toHaveBeenCalledTimes(1);
+    });
+
+    it('sessao de suporte: a recusa que o aviso de suporte ja disse nao se repete', () => {
+      const f = render('OWNER');
+      const { fail } = sendAndHold(f);
+      close(f);
+      fail(error(403, 'Sessão somente leitura', 'IMPERSONATION_READ_ONLY'));
+      expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Proprietário no diálogo "Quem você quer convidar?"', () => {
     it.each(['OWNER', 'MANAGER'])(
       '%s vê três opções: Gerenciador, Motorista e Proprietário',
@@ -2199,7 +2625,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
         ?.querySelector('[data-owner-invite-email-form]')
         ?.dispatchEvent(new Event('submit'));
       f.detectChanges();
-      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br');
+      expect(ownerInvite).toHaveBeenCalledWith(OW1, 'outro@empresa.com.br', expect.anything());
       expect(success).toHaveBeenCalledWith(expect.stringContaining('outro@empresa.com.br'));
       expect(inviteList).toHaveBeenCalledTimes(2);
       // No link in the answer: the e-mail was the only channel, so the sheet closes.

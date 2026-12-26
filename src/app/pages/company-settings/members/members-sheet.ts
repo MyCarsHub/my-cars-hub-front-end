@@ -89,9 +89,10 @@ let nextSheetId = 0;
               <button
                 type="button"
                 aria-label="Voltar"
+                [disabled]="backDisabled()"
                 (click)="back.emit()"
                 class="w-11 h-11 -ml-2 shrink-0 inline-flex items-center justify-center rounded-lg
-                       text-fg-subtle hover:bg-surface-sunken focus:outline-none
+                       text-fg-subtle hover:bg-surface-sunken disabled:opacity-50 focus:outline-none
                        focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
@@ -142,6 +143,8 @@ export class MembersSheet {
   readonly title = input.required<string>();
   readonly subtitle = input('');
   readonly showBack = input(false);
+  /** A send is on its way: going back would leave its answer without a screen. */
+  readonly backDisabled = input(false);
   /**
    * Largura da folha a partir de `sm`: `md` (448px, a das folhas de membros), `lg` (520px,
    * o dialogo de agendamento de vistorias) e `xl` (560px, o visualizador de fotos). Abaixo

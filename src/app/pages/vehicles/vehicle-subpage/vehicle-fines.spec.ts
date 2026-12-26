@@ -8,6 +8,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { staffNoAccess } from '../../../services/api-error.testing';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { FinesService } from '../../../services/fines.service';
+import { AccessService } from '../../../services/access.service';
 import { SessionService } from '../../../services/session.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { DriverService } from '../../../services/driver.service';
@@ -96,6 +97,7 @@ describe('VehicleFines (sub-página Multas)', () => {
   async function setup(
     list: () => Observable<PagedResponse<FineListItem>>,
     summary: () => Observable<GerenciaSummary> = () => of(summaryOf(42_363)),
+    seesResult = true,
   ): Promise<void> {
     summaryRead = summary;
     query = vi.fn((f: FineFilters) =>
@@ -131,6 +133,7 @@ describe('VehicleFines (sub-página Multas)', () => {
           },
         },
         { provide: SessionService, useValue: { getCompanyRoleFromToken: () => 'OWNER' } },
+        ...(seesResult ? [] : [{ provide: AccessService, useValue: { admits: () => false } }]),
         {
           provide: ApiErrorService,
           useValue: {
@@ -273,6 +276,15 @@ describe('VehicleFines (sub-página Multas)', () => {
     );
     for (const mark of ['[data-fines-error]', '[data-fines-money]', 'app-filter-chip-group'])
       expect(host().querySelector(mark), mark).toBeNull();
+  });
+
+  it('quem não vê o resultado do carro: o resumo nem é pedido, e a lista segue', async () => {
+    const summary = vi.fn(() => of(summaryOf(42_363)));
+    await setup(() => of(page([fine()])), summary, false);
+    expect(summary).not.toHaveBeenCalled();
+    expect(host().querySelector('[data-kpi="open"]')).toBeNull();
+    expect(host().querySelector('[data-kpi="paid"]')).not.toBeNull();
+    expect(listCalls()).toHaveLength(1);
   });
 
   it('403 sem o código da equipe é falha, com tentar de novo', async () => {

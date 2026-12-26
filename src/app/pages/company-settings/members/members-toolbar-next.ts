@@ -37,7 +37,7 @@ import { ACCESS_OPTIONS, AccessFilter, STATUS_OPTIONS, StatusFilter } from './me
     <app-filter-chip-group
       ariaLabel="Perfil"
       [scrollable]="true"
-      [options]="accessOptions"
+      [options]="accessOptions()"
       [value]="access()"
       (selectionChange)="access.set($event)"
     />
@@ -81,7 +81,7 @@ export class MembersToolbarNext {
   readonly anyFilter = input(false);
   readonly cleared = output<void>();
 
-  protected readonly accessOptions = ACCESS_OPTIONS;
+  readonly accessOptions = input(ACCESS_OPTIONS);
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly open = signal(false);
   protected readonly draft = linkedSignal(() => this.status());

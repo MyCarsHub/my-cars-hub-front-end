@@ -19,6 +19,8 @@ import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { everyDriver } from '../../../components/lists/every-record';
 import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
 import { KpiCard } from '../../../components/kpi-card/kpi-card';
+import { AccessService } from '../../../services/access.service';
+import { ROUTE_ACCESS } from '../../../services/route-access';
 import { isNoAccess } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { FinesService } from '../../../services/fines.service';
@@ -167,6 +169,7 @@ export class VehicleFines implements OnInit {
   private readonly vehicles = inject(VehiclesService);
   private readonly drivers = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly vehicleId = input.required<string>();
@@ -257,13 +260,15 @@ export class VehicleFines implements OnInit {
                   .pipe(map((page) => [f, page.total] as const)),
               ),
             ),
-            summary: this.vehicles.getGerenciaSummary(vehicleId).pipe(
-              catchError((err: unknown) => {
-                if (!isNoAccess(err)) return throwError(() => err);
-                this.apiErrors.claim(err);
-                return of(null);
-              }),
-            ),
+            summary: this.access.admits(ROUTE_ACCESS.vehicleResult)
+              ? this.vehicles.getGerenciaSummary(vehicleId).pipe(
+                  catchError((err: unknown) => {
+                    if (!isNoAccess(err)) return throwError(() => err);
+                    this.apiErrors.claim(err);
+                    return of(null);
+                  }),
+                )
+              : of(null),
           }).pipe(
             // Sem os números os cartões ficam no esqueleto; a lista segue.
             catchError((err: HttpErrorResponse) => {

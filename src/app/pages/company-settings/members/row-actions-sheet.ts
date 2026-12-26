@@ -63,7 +63,9 @@ const ITEM =
               </span>
             </button>
           </div>
-          <p class="px-4 pb-5 pt-1 text-xs text-fg-subtle">{{ note }}</p>
+          @if (note(); as text) {
+            <p class="px-4 pb-5 pt-1 text-xs text-fg-subtle">{{ text }}</p>
+          }
         } @else {
           <div class="flex items-center gap-3 px-4 pb-3 border-b border-edge-soft">
             <div
@@ -165,6 +167,8 @@ export class RowActionsSheet {
   readonly sendWhatsApp = output<InviteRow>();
   readonly cancel = output<InviteRow>();
 
+  /** How the access of the person changes. Empty when it is changed on their own page. */
+  readonly note = input(ROLE_CHANGE_NOTE);
+
   protected readonly item = ITEM;
-  protected readonly note = ROLE_CHANGE_NOTE;
 }

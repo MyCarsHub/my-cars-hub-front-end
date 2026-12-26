@@ -12,7 +12,10 @@ import {
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { routes } from '../../app.routes';
+import { admits } from '../../services/route-access';
 import { SessionService } from '../../services/session.service';
+import { STAFF_SETS, signInStaff } from '../../services/staff-access.testing';
+import { parsePermissions } from '../../services/staff-permissions';
 import { isRoleGuard } from '../../services/role.guard';
 import { NAV_ITEMS, NavItem } from './sidebar';
 import { DRIVER_PROD_ROUTES } from './driver-nav';
@@ -34,7 +37,7 @@ import { DRIVER_PROD_ROUTES } from './driver-nav';
  *
  * ## Por que executa os guards
  *
- * Comparar `item.roles` com `guard.allowedRoles` por inspecao provaria que dois
+ * Comparar `item.access` com `guard.allowedRoles` por inspecao provaria que dois
  * arrays casam — nao que o COMPORTAMENTO casa. Aqui cada guard roda de verdade,
  * com um JWT real na sessao, exatamente como `app.routes.roles.spec.ts` faz. O
  * metadado `allowedRoles` serve so para LOCALIZAR quais `canActivate` filtram
@@ -50,7 +53,7 @@ import { DRIVER_PROD_ROUTES } from './driver-nav';
  */
 
 /** Todo papel de empresa que o produto emite — o dominio que o teste varre. */
-const ROLES = ['OWNER', 'MANAGER', 'DRIVER'] as const;
+const ROLES = ['OWNER', 'MANAGER', 'DRIVER', 'VEHICLE_OWNER'] as const;
 
 interface GuardAtPath {
   readonly path: string;
@@ -118,11 +121,16 @@ describe('paridade nav x guard de rota', () => {
 
   /** O nav OFERECE este item a este papel? (mesma regra de `allowedItems`.) */
   const navShows = (item: NavItem, role: string): boolean =>
-    !item.roles || item.roles.includes(role);
+    !item.access || admits(item.access, role, {});
 
   /** Os guards da cadeia DEIXAM este papel entrar nesta rota? */
   function guardAllows(navRoute: string, role: string): boolean {
     sessionStorage.setItem('token', tokenWithRole(role));
+    return chainAllows(navRoute);
+  }
+
+  /** O mesmo, para quem já está na sessão. */
+  function chainAllows(navRoute: string): boolean {
     const chain = roleGuards.filter(({ path }) => covers(path, navRoute));
 
     return chain.every(({ guard }) => {
@@ -227,7 +235,7 @@ describe('paridade nav x guard de rota', () => {
 
   /**
    * O coracao do FIX-0607. Falha nos DOIS sentidos, e a mensagem diz qual:
-   * quem voltar a mexer em `roles:` sem mexer no `roleGuard` (ou o contrario)
+   * quem voltar a mexer em `access:` sem mexer no guard (ou o contrario)
    * quebra aqui, em vez de virar um no de backlog seis meses depois.
    */
   for (const role of ROLES) {
@@ -246,6 +254,19 @@ describe('paridade nav x guard de rota', () => {
         );
 
       expect(divergences, `divergencias para ${role}:\n${divergences.join('\n')}`).toEqual([]);
+    });
+  }
+
+  /** FEAT-0760 — a mesma igualdade para cada conjunto da equipe, e para quem tem acesso não lido. */
+  for (const [name, set] of [...Object.entries(STAFF_SETS), ['acesso não lido', null] as const]) {
+    it(`o que o nav mostra à equipe (${name}) e exatamente o que os guards liberam`, () => {
+      signInStaff(set);
+      const permissions = parsePermissions(set);
+      const divergences = navRoutes.filter(
+        (item) =>
+          (!item.access || admits(item.access, 'STAFF', permissions)) !== chainAllows(item.route!),
+      );
+      expect(divergences.map((item) => item.route)).toEqual([]);
     });
   }
 

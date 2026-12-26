@@ -20,6 +20,7 @@ const COPIED_MS = 1500;
 
 const SEES: Record<ListedInviteRole, ResultStep> = {
   MANAGER: { icon: 'briefcase', title: 'Cuida da operação', detail: 'Veículos, aluguéis, motoristas, multas e vistorias' },
+  STAFF: { icon: 'shield', title: 'Entra na equipe', detail: 'Com as permissões que você escolheu' },
   DRIVER: { icon: 'car', title: 'Vê só os próprios aluguéis', detail: 'E faz as vistorias do carro dele' },
   VEHICLE_OWNER: { icon: 'car', title: 'Vê só os carros dele', detail: 'E os repasses e as multas desses carros' },
 };
@@ -64,6 +65,8 @@ export class InviteSentScene {
   /** The name the server answered with; an older backend does not send it. */
   readonly name = input('');
   readonly companyName = input<string | null>(null);
+  /** What this person will see, when it was chosen in the invite instead of given by the role. */
+  readonly sees = input<ResultStep | null>(null);
 
   readonly another = output<void>();
   readonly closed = output<void>();
@@ -76,7 +79,7 @@ export class InviteSentScene {
   protected readonly steps = computed<readonly ResultStep[]>(() => [
     { icon: 'mail', title: 'Recebe o link agora', detail: `Em ${this.email()}, vale por ${INVITE_TTL_LABEL}` },
     { icon: 'user', title: 'Entra com a conta Google', detail: 'Não precisa criar senha' },
-    SEES[this.role()],
+    this.sees() ?? SEES[this.role()],
   ]);
 
   constructor() {

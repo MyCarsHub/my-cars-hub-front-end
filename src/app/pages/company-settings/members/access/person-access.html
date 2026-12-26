@@ -1,0 +1,185 @@
+<app-bottom-sheet
+  [title]="title()"
+  [subtitle]="subtitle()"
+  [hideTitle]="step() === 'view'"
+  [size]="wide() && step() === 'access' ? 'panel' : 'md'"
+  [busy]="saving()"
+  (closed)="closed.emit()"
+>
+  <div sheetLead class="contents">
+    @if (step() !== 'view') {
+      <button
+        type="button"
+        class="press grid size-11 shrink-0 place-items-center rounded-full bg-surface-strong text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        aria-label="Voltar"
+        data-person-back
+        [disabled]="saving()"
+        (click)="goBack()"
+      >
+        <app-icon name="chevron-left" [size]="20" />
+      </button>
+    } @else if (hasMenu()) {
+      <app-actions-menu
+        class="rounded-full bg-surface-strong"
+        data-person-menu
+        [label]="'Ações para ' + (row().name | personName)"
+        [heading]="row().name | personName"
+        [subtitle]="row().roleLabel"
+      >
+        @if (rights().edit) {
+          <button type="button" dataListMenuItem data-person-edit (click)="openAccess()">
+            <app-icon name="edit" [size]="24" /> Mudar permissões
+          </button>
+        }
+        @if (rights().swap) {
+          <button type="button" dataListMenuItem data-person-swap (click)="openSwap()">
+            <app-icon name="undo" [size]="24" /> Trocar perfil
+          </button>
+        }
+        @if (row().canRemove) {
+          <button
+            type="button"
+            dataListMenuItem="danger"
+            data-person-remove
+            (click)="remove.emit(row())"
+          >
+            <app-icon name="user-minus" [size]="24" /> {{ row().removeLabel }}
+          </button>
+        }
+      </app-actions-menu>
+    }
+  </div>
+  @if (summary()) {
+    <p sheetTools [class]="caption" data-person-caption>Resumo do acesso</p>
+  }
+
+  <div
+    #body
+    tabindex="-1"
+    role="group"
+    class="grid scroll-mt-4 gap-3 focus:outline-none"
+    [attr.aria-label]="title()"
+    [attr.data-person-step]="step()"
+  >
+    @if (saveError(); as message) {
+      <app-alert-banner appInView variant="error" [message]="message" />
+    }
+    @switch (step()) {
+      @case ('view') {
+        <div class="grid justify-items-center gap-1 pb-2 text-center">
+          <app-initials class="size-16! text-lg!" [name]="row().name" />
+          <p class="mt-2 text-2xl leading-tight tracking-tight text-fg">
+            {{ row().name | personName }}
+          </p>
+          <p class="text-sm text-fg-muted">
+            {{ row().roleLabel }}, desde
+            <span class="tabular-nums">{{ row().memberSince | date: 'dd/MM/yyyy' }}</span>
+          </p>
+        </div>
+        @if (row().isSelf) {
+          <p data-person-locked class="text-center text-sm text-fg-muted text-pretty">
+            Ninguém muda o próprio acesso. Quem pode mudar o seu é o dono da empresa.
+          </p>
+        }
+        @if (current(); as access) {
+          <app-access-count class="p-4" [class]="paper" [count]="access.count()" />
+          @if (!isStaff()) {
+            <p class="px-4 text-sm text-fg-muted">
+              O gerenciador faz tudo, menos cuidar da assinatura.
+            </p>
+          }
+          <app-access-areas [draft]="access" />
+        } @else {
+          <app-access-problem />
+        }
+      }
+      @case ('access') {
+        @if (draft(); as editing) {
+          @if (wide()) {
+            <div class="grid grid-cols-[minmax(0,1fr)_18rem] gap-6">
+              <app-access-areas [draft]="editing" editable [wide]="true" />
+              <div class="flex flex-col gap-3" data-person-summary>
+                <app-access-name-card [draft]="editing" />
+                @if (changes().length > 0) {
+                  <p class="px-2 text-sm text-fg-muted">O que muda</p>
+                  <app-access-changes [changes]="changes()" />
+                }
+                <div [class]="columnEnd">
+                  <p class="mb-3 flex gap-2 px-2 text-sm text-fg-muted">
+                    <app-icon name="shield" [size]="20" class="shrink-0" />{{ never }}
+                  </p>
+                  <ng-container [ngTemplateOutlet]="go" />
+                </div>
+              </div>
+            </div>
+          } @else {
+            <app-access-name-card [draft]="editing" />
+            <app-access-areas [draft]="editing" editable />
+            <p class="px-4 text-sm text-fg-muted">{{ never }}</p>
+          }
+        } @else {
+          <app-access-problem />
+        }
+      }
+      @case ('review') {
+        <app-access-changes [changes]="changes()" />
+      }
+      @case ('swap') {
+        <app-role-choice
+          teamOnly
+          legend="Novo perfil"
+          [(role)]="target"
+          [(start)]="from"
+          [today]="row().role"
+          [options]="isStaff() ? null : catalog.options()"
+        />
+        @if (target() === 'MANAGER' && isStaff()) {
+          <div class="grid gap-3 p-4" [class]="paper" data-person-gains>
+            <div>
+              <p class="text-sm" [class]="soft">Ganha</p>
+              <ul class="mt-1 space-y-1 text-base">
+                <li class="flex items-center gap-2">
+                  <app-icon name="check" [size]="20" class="text-emerald-700" />Mexer em todas as
+                  áreas
+                </li>
+                <li class="flex items-center gap-2">
+                  <app-icon name="check" [size]="20" class="text-emerald-700" />Convidar e remover
+                  pessoas
+                </li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-sm" [class]="soft">Perde</p>
+              <p class="mt-1 text-base">Nada</p>
+            </div>
+          </div>
+          <p class="px-4 text-sm text-fg-muted text-pretty" data-person-kept>
+            Vale na hora. O que {{ firstName() }} já fez continua na atividade com o perfil da
+            época.
+          </p>
+        } @else if (target() === 'STAFF' && !isStaff() && !catalog.options()) {
+          <app-access-problem />
+        }
+      }
+    }
+  </div>
+
+  @if (step() !== 'view' && !summary()) {
+    <div sheetFooter class="pt-3"><ng-container [ngTemplateOutlet]="go" /></div>
+  }
+</app-bottom-sheet>
+
+<ng-template #go>
+  <button
+    [appButton]="action().off ? 'neutral' : 'primary'"
+    full
+    type="button"
+    data-person-next
+    [class]="action().off ? waiting : ''"
+    [phase]="saving() ? 'busy' : 'idle'"
+    [disabled]="action().off"
+    (click)="advance()"
+  >
+    {{ action().label }}
+  </button>
+</ng-template>

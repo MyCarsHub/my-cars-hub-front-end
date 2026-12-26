@@ -17,6 +17,7 @@ import {
 import { DashboardService } from '../../services/dashboard.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { NotificationService } from '../../services/notification.service';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
 import { VehiclesService } from '../../services/vehicles.service';
 import { MAINTENANCE_SORT_OPTIONS, type MaintenanceFilters } from '../../types/maintenance.types';
 import { MaintenancesList } from './maintenances-list';
@@ -78,6 +79,7 @@ async function open(url = '/lista', service = maintenances(), page: typeof Maint
 }
 const dialogButton = (words: string) => dialogButtons().find((b) => b.textContent!.trim() === words)!;
 
+everyTestAsOwner();
 beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-23T15:00:00Z'), toFake: ['Date'] }));
 const CAR = '11111111-2222-4333-8444-555555555555';
 

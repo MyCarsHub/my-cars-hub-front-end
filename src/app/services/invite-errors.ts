@@ -15,7 +15,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 export type InviteErrorContext = 'manage' | 'accept';
 
 const MANAGE_COPY: Readonly<Record<number, string>> = {
-  403: 'Você não tem permissão para gerenciar convites. Peça a um proprietário ou gerente da empresa.',
+  403: 'Você não tem permissão para gerenciar convites. Peça ao dono ou a um gerenciador da empresa.',
   404: 'Este convite não existe mais. Atualize a lista para ver os convites atuais.',
   409: 'Este convite mudou de status enquanto você agia sobre ele. Atualize a lista e tente de novo.',
   410: 'Este convite expirou. Envie um novo convite para esta pessoa.',

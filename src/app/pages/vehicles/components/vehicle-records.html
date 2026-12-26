@@ -7,7 +7,7 @@
     [error]="error()"
     [filtered]="filtered()"
     noMatchText="Nenhum veículo encontrado com esses filtros."
-    [emptyText]="sold() ? 'Nenhum veículo vendido ainda.' : 'Você ainda não cadastrou nenhum veículo.'"
+    [emptyText]="emptyText()"
     ariaLabel="Veículos"
     pictureShape="wide"
     cardsBelow="lg"
@@ -15,6 +15,7 @@
     [rowTarget]="true"
     [actionsLabel]="actionsLabel"
     [menuHeader]="menuHeader"
+    [hasActions]="hasActions"
     [page]="page()"
     [totalPages]="totalPages()"
     [total]="total()"
@@ -87,19 +88,21 @@
           {{ move.label }}
         </button>
       }
-      <button
-        type="button"
-        role="menuitem"
-        dataListMenuItem="danger"
-        [disabled]="deleteDisabledReason(vehicle) !== null"
-        [attr.title]="deleteDisabledReason(vehicle)"
-        (click)="removed.emit(vehicle)"
-      >
-        Remover
-      </button>
+      @if (canDelete()) {
+        <button
+          type="button"
+          role="menuitem"
+          dataListMenuItem="danger"
+          [disabled]="deleteDisabledReason(vehicle) !== null"
+          [attr.title]="deleteDisabledReason(vehicle)"
+          (click)="removed.emit(vehicle)"
+        >
+          Remover
+        </button>
+      }
     </ng-template>
 
-    @if (!sold()) {
+    @if (!sold() && canChange()) {
       <a dataListEmptyAction appButton="neutral" routerLink="/veiculos/novo">Cadastrar primeiro veículo</a>
     }
   </app-data-list>
@@ -235,6 +238,7 @@
             >
               Ver detalhes
             </a>
+            @if (canChange()) {
             <app-actions-menu label="Ações do veículo" [menuWidth]="208">
               <a
                 role="menuitem"
@@ -282,6 +286,7 @@
                   Marcar inativo
                 </button>
               }
+              @if (canDelete()) {
               <button
                 type="button"
                 role="menuitem"
@@ -291,7 +296,9 @@
                 class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-edge-soft">
                 Remover
               </button>
+              }
             </app-actions-menu>
+            }
           </div>
         </div>
       </article>

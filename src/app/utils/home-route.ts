@@ -16,12 +16,23 @@
  * ele registra). Ela substituiu `/alugueis`, que continua alcançável pelo menu —
  * era a única área que o escopo dele liberava, e por isso a casa por falta de
  * opção, não por ser o que ele abre o app para ver.
+ *
+ * FEAT-0760 — a equipe (`STAFF`) não tem uma casa fixa: começa na primeira área que a pessoa vê, e
+ * quem decide é `TEAM_HOME`. Um papel que o app não conhece também cai lá, na página segura:
+ * `/dashboard` o recusa e o devolveria para si mesmo (FIX-0582).
  */
 export function homeRouteForRole(role: string | null | undefined): string {
   if (role === 'DRIVER') return '/meu-painel';
   if (role === 'VEHICLE_OWNER') return OWNER_AREA_HOME;
-  return '/dashboard';
+  if (!role || role === 'OWNER' || role === 'MANAGER') return '/dashboard';
+  return TEAM_HOME;
 }
+
+/**
+ * O início da equipe. O guard da rota leva para a primeira área que a pessoa vê; sem nenhuma, a
+ * própria rota é a página segura, que nenhum guard de papel recusa.
+ */
+export const TEAM_HOME = '/inicio';
 
 /**
  * A casa do PROPRIETÁRIO DE VEÍCULO (`VEHICLE_OWNER`): a área só de leitura dele, com shell

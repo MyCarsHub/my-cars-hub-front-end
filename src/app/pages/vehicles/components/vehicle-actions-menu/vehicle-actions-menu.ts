@@ -14,7 +14,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { formatBrl } from '../../../../pipes/brl.pipe';
+import { AccessService } from '../../../../services/access.service';
+import { ACTION_ACCESS } from '../../../../services/action-access';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
+import { ROUTE_ACCESS } from '../../../../services/route-access';
 import { UiNext } from '../../../../services/ui-next.service';
 import type { IconName } from '../../../../components/core/icon/icon-set';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
@@ -70,7 +73,9 @@ const ITEM =
     '(focusin)': 'loadPrice()',
   },
   template: `
-    @if (variant() === 'sheet' && !next()) {
+    @if (!hasActions()) {
+      <!-- Sem nenhuma ação para esta pessoa, sem botão. -->
+    } @else if (variant() === 'sheet' && !next()) {
       <!-- Celular (VdCel): o menu abre como folha de baixo. No visual novo, o próprio
            app-actions-menu faz isso. -->
       <button
@@ -115,7 +120,9 @@ const ITEM =
     }
 
     <ng-template #items>
-      @if (sold()) {
+      @if (!canChange()) {
+        <!-- Quem só vê o carro: nada que o muda. -->
+      } @else if (sold()) {
         <button
           type="button"
           role="menuitem"
@@ -160,48 +167,58 @@ const ITEM =
           <app-vehicle-action-body [glyph]="s.glyph" [label]="s.label" [hint]="s.hint" />
         </button>
       }
-      <button
-        type="button"
-        role="menuitem"
-        data-menu="inventory"
-        [class]="item"
-        [disabled]="sold()"
-        [attr.title]="lockReason()"
-        (click)="checkInventory.emit()"
-      >
-        <app-vehicle-action-body
-          glyph="list-checks"
-          label="Conferir inventário"
-          [hint]="sold() ? soldHint : null"
-        />
-      </button>
-      <a
-        role="menuitem"
-        data-menu="inspection"
-        [class]="item"
-        [routerLink]="['/vistorias', 'nova']"
-        [queryParams]="{ vehicleId: vehicleId() }"
-      >
-        <app-vehicle-action-body glyph="camera" label="Nova vistoria" />
-      </a>
-      <a
-        role="menuitem"
-        data-menu="fines-lookup"
-        [class]="item"
-        [routerLink]="['/veiculos', vehicleId(), 'multas']"
-      >
-        <app-vehicle-action-body glyph="search" [label]="finesLabel()" />
-      </a>
-      <button
-        type="button"
-        role="menuitem"
-        data-menu="note"
-        [class]="item"
-        (click)="newNote.emit()"
-      >
-        <app-vehicle-action-body glyph="note" label="Nova anotação" />
-      </button>
-      @if (sold()) {
+      @if (canChange()) {
+        <button
+          type="button"
+          role="menuitem"
+          data-menu="inventory"
+          [class]="item"
+          [disabled]="sold()"
+          [attr.title]="lockReason()"
+          (click)="checkInventory.emit()"
+        >
+          <app-vehicle-action-body
+            glyph="list-checks"
+            label="Conferir inventário"
+            [hint]="sold() ? soldHint : null"
+          />
+        </button>
+      }
+      @if (access.canChange('INSPECTIONS')) {
+        <a
+          role="menuitem"
+          data-menu="inspection"
+          [class]="item"
+          [routerLink]="['/vistorias', 'nova']"
+          [queryParams]="{ vehicleId: vehicleId() }"
+        >
+          <app-vehicle-action-body glyph="camera" label="Nova vistoria" />
+        </a>
+      }
+      @if (looksUpFines()) {
+        <a
+          role="menuitem"
+          data-menu="fines-lookup"
+          [class]="item"
+          [routerLink]="['/veiculos', vehicleId(), 'multas']"
+        >
+          <app-vehicle-action-body glyph="search" [label]="finesLabel()" />
+        </a>
+      }
+      @if (access.canChange('NOTES')) {
+        <button
+          type="button"
+          role="menuitem"
+          data-menu="note"
+          [class]="item"
+          (click)="newNote.emit()"
+        >
+          <app-vehicle-action-body glyph="note" label="Nova anotação" />
+        </button>
+      }
+      @if (!sells()) {
+        <!-- Vender e desfazer a venda têm chave própria. -->
+      } @else if (sold()) {
         <button
           type="button"
           role="menuitem"
@@ -220,22 +237,24 @@ const ITEM =
           <app-vehicle-action-body glyph="tag" label="Vender" />
         </button>
       }
-      <button
-        type="button"
-        role="menuitem"
-        data-menu="delete"
-        [class]="item"
-        [disabled]="!!deleteReason()"
-        [attr.title]="deleteReason()"
-        (click)="delete.emit()"
-      >
-        <app-vehicle-action-body
-          glyph="trash"
-          label="Excluir"
-          [hint]="deleteHint()"
-          [danger]="true"
-        />
-      </button>
+      @if (deletes()) {
+        <button
+          type="button"
+          role="menuitem"
+          data-menu="delete"
+          [class]="item"
+          [disabled]="!!deleteReason()"
+          [attr.title]="deleteReason()"
+          (click)="delete.emit()"
+        >
+          <app-vehicle-action-body
+            glyph="trash"
+            label="Excluir"
+            [hint]="deleteHint()"
+            [danger]="true"
+          />
+        </button>
+      }
     </ng-template>
   `,
 })
@@ -270,6 +289,20 @@ export class VehicleActionsMenu {
   readonly delete = output<void>();
 
   protected readonly next = inject(UiNext).on;
+  protected readonly access = inject(AccessService);
+  protected readonly canChange = computed(() => this.access.canChange('VEHICLES'));
+  protected readonly sells = computed(() => this.access.meets(ACTION_ACCESS.vehicleSell));
+  protected readonly deletes = computed(() => this.access.meets(ACTION_ACCESS.vehicleDelete));
+  /** O item abre a página de multas do carro, onde a consulta paga tem a trava dela. */
+  protected readonly looksUpFines = computed(() => this.access.admits(ROUTE_ACCESS.vehicleFines));
+  /** Vender e excluir pedem mudar o carro: não abrem o menu sozinhos. */
+  protected readonly hasActions = computed(
+    () =>
+      this.canChange() ||
+      this.looksUpFines() ||
+      this.access.canChange('INSPECTIONS') ||
+      this.access.canChange('NOTES'),
+  );
   protected readonly item = ITEM;
   protected readonly sheetOpen = signal(false);
 
@@ -297,7 +330,7 @@ export class VehicleActionsMenu {
   });
 
   protected loadPrice(): void {
-    if (this.priceRequested) return;
+    if (this.priceRequested || !this.looksUpFines()) return;
     this.priceRequested = true;
     this.fineLookup
       .vehicle(this.vehicleId())
@@ -319,9 +352,12 @@ export class VehicleActionsMenu {
     if (!reason || !this.next()) return reason;
     return this.sold() ? SOLD_LOCK_HINT : RENTED_DELETE_HINT;
   });
-  protected readonly canChangePhoto = computed(() => this.hasPhoto() && !this.sold());
+  protected readonly canChangePhoto = computed(
+    () => this.canChange() && this.hasPhoto() && !this.sold(),
+  );
 
   protected readonly statusItems = computed<readonly StatusItem[]>(() => {
+    if (!this.canChange()) return [];
     const s = this.status();
     const sold = this.lockReason();
     const reason = sold ?? (s === 'RENTED' ? RENTED_LOCK_REASON : null);

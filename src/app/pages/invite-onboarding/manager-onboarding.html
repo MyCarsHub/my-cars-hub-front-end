@@ -165,7 +165,9 @@
               <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
                 <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
                 <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
-                <li>Você pode sair da empresa quando quiser, em Membros.</li>
+                <li>
+                  {{ isTeam() ? 'Para sair da empresa, fale com o dono dela.' : 'Você pode sair da empresa quando quiser, em Membros.' }}
+                </li>
               </ul>
 
               @if (errorMessage(); as message) {
@@ -231,8 +233,14 @@
                 <p class="mt-2 text-sm text-fg-muted">
                   Você já faz parte de {{ companyName() }} como {{ roleLabel() }}.
                 </p>
+                @if (isTeam()) {
+                  <p class="mt-2 text-sm text-fg-muted">
+                    A empresa escolheu o que você vê e o que pode mexer.
+                  </p>
+                }
               </div>
 
+              @if (!isTeam()) {
               <section class="mt-6 rounded-2xl border border-edge bg-surface p-4 shadow-sm" aria-labelledby="onb-can">
                 <h2 id="onb-can" class="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                   O que você já pode fazer
@@ -252,6 +260,7 @@
                   </li>
                 </ul>
               </section>
+              }
             }
         </div>
       </main>
@@ -308,7 +317,7 @@
                        hover:bg-primary-800 transition-colors focus:outline-none
                        focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2"
               >
-                Ir para o painel
+                {{ isTeam() ? 'Entrar' : 'Ir para o painel' }}
               </button>
             }
           }

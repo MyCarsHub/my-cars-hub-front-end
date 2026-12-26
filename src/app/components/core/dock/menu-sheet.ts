@@ -23,7 +23,7 @@ import {
 import { NewsUnreadBadgeStore } from '../../../services/news-unread-badge.store';
 import { SessionService } from '../../../services/session.service';
 import { ThemeService } from '../../../services/theme.service';
-import { companyRoleLabel } from '../../../utils/role-labels';
+import { AccessService } from '../../../services/access.service';
 import { SidebarStepChip } from '../../achievements/sidebar-checklist';
 import { SidebarLevelSeal } from '../../achievements/sidebar-level-seal';
 import { CompanySwitcher } from '../../sidebar/company-switcher';
@@ -33,6 +33,7 @@ import { Icon } from '../icon/icon';
 import { LayoutStore } from '../layouts/layout.store';
 import { MenuLine, MenuLines } from './menu-lines';
 import { MenuArea, MenuCard, MenuPage, currentPage, placeMenu } from './menu-plan';
+import { placeTeamMenu } from './team-menu';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400';
 /** O marcado é o mesmo da barra de baixo: branco no escuro, preto no claro. */
@@ -254,10 +255,19 @@ export class MenuSheet implements OnInit {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly lineReader = inject(MenuLines);
+  private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly menu = computed(() => placeMenu(this.area(), this.items(), this.bar()));
-  protected readonly current = computed(() => currentPage(this.items(), this.url()));
+  protected readonly menu = computed(() =>
+    this.area() === 'company' && this.access.isTeam()
+      ? placeTeamMenu(this.items(), this.bar(), this.access)
+      : placeMenu(this.area(), this.items(), this.bar()),
+  );
+  protected readonly current = computed(() => {
+    const path = this.url().split(/[?#]/, 1)[0];
+    const card = this.menu().cards.find(({ route }) => route === path);
+    return card?.route ?? currentPage(this.items(), this.url());
+  });
   protected readonly size = computed(() => (this.area() === 'company' ? COMPACT : ROOMY));
   private readonly lines = signal<MenuLine>({});
 
@@ -274,7 +284,7 @@ export class MenuSheet implements OnInit {
   protected readonly role = computed(() => {
     if (this.area() === 'admin') return this.caps.self()?.adminRoleLabel ?? '';
     const { name, role } = this.layout.selectedTenant();
-    const label = role ? companyRoleLabel(role) : '';
+    const label = this.access.roleLabel(role);
     return this.area() === 'driver' && name ? [name, label].filter(Boolean).join(', ') : label;
   });
 

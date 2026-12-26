@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ownedErrors } from './http-errors.context';
 import { InvitesService } from './invites.service';
 import { environment } from '../../environments/environment';
 import type { InviteResponse } from '../types/invite.types';
@@ -49,7 +50,7 @@ describe('InvitesService', () => {
   it('publica a listagem no cache e conta apenas os pendentes', () => {
     service.list().subscribe();
 
-    expect(httpGet).toHaveBeenCalledWith(BASE);
+    expect(httpGet).toHaveBeenCalledWith(BASE, { context: undefined });
     expect(service.invites()).toEqual([pending, accepted]);
     expect(service.pendingCount()).toBe(1);
     expect(service.loaded()).toBe(true);
@@ -62,10 +63,11 @@ describe('InvitesService', () => {
 
     service.create({ email: 'outro@empresa.com.br', role: 'MANAGER' }).subscribe();
 
-    expect(httpPost).toHaveBeenCalledWith(BASE, {
-      email: 'outro@empresa.com.br',
-      role: 'MANAGER',
-    });
+    expect(httpPost).toHaveBeenCalledWith(
+      BASE,
+      { email: 'outro@empresa.com.br', role: 'MANAGER' },
+      { context: undefined },
+    );
     expect(service.invites()[0].id).toBe('inv-3');
     expect(service.pendingCount()).toBe(2);
   });
@@ -75,7 +77,20 @@ describe('InvitesService', () => {
 
     service.resend('inv-1').subscribe();
 
-    expect(httpPost).toHaveBeenCalledWith(`${BASE}/resend/inv-1`, {}, { responseType: 'text' });
+    expect(httpPost).toHaveBeenCalledWith(
+      `${BASE}/resend/inv-1`,
+      {},
+      { responseType: 'text', context: undefined },
+    );
+  });
+
+  it('o reenvio leva o contexto de quem mostra o erro', () => {
+    httpPost.mockReturnValue(of(''));
+    const context = ownedErrors();
+
+    service.resend('inv-1', context).subscribe();
+
+    expect(httpPost.mock.calls[0][2].context).toBe(context);
   });
 
   describe('o link do convite (acceptUrl)', () => {
@@ -145,7 +160,7 @@ describe('InvitesService', () => {
       service.list().subscribe();
 
       expect(httpGet).toHaveBeenCalledTimes(1);
-      expect(httpGet).toHaveBeenCalledWith(BASE);
+      expect(httpGet).toHaveBeenCalledWith(BASE, { context: undefined });
       expect(JSON.stringify(service.invites())).not.toContain('acceptUrl');
     });
   });

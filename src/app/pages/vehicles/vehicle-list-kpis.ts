@@ -24,8 +24,9 @@ export const FLEET_TABS: readonly { readonly value: FleetTotal; readonly label: 
 
 export function fleetTotalSources(
   service: Pick<VehiclesService, 'count'>,
-  dashboard: Pick<DashboardService, 'loadOverview'>,
-): Record<FleetFigure, Observable<number | null>> {
+  /** `null`: a pessoa não vê o painel, e a parte da frota alugada não é pedida. */
+  dashboard: Pick<DashboardService, 'loadOverview'> | null,
+): Partial<Record<FleetFigure, Observable<number | null>>> {
   return {
     '': service.count(),
     AVAILABLE: service.count({ status: 'AVAILABLE' }),
@@ -33,9 +34,11 @@ export function fleetTotalSources(
     MAINTENANCE: service.count({ status: 'MAINTENANCE' }),
     INACTIVE: service.count({ status: 'INACTIVE' }),
     SINISTRO: service.count({ status: 'SINISTRO' }),
-    rentedPct: dashboard
-      .loadOverview(undefined, undefined, new HttpContext().set(OWNED_HTTP_ERRORS, true))
-      .pipe(map((summary) => summary?.fleet?.utilizationPct ?? null)),
+    ...(dashboard && {
+      rentedPct: dashboard
+        .loadOverview(undefined, undefined, new HttpContext().set(OWNED_HTTP_ERRORS, true))
+        .pipe(map((summary) => summary?.fleet?.utilizationPct ?? null)),
+    }),
   };
 }
 

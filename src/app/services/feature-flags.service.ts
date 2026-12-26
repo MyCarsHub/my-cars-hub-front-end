@@ -39,6 +39,12 @@ export { NEW_INTERFACE_FEATURE };
 export const INDEPENDENT_DRIVER_FEATURE = 'INDEPENDENT_DRIVER';
 
 /**
+ * Convidar para a equipe com as permissões escolhidas no convite, e a página da pessoa. Desligada,
+ * Membros fica como hoje. O backend recusa o convite (403 `STAFF_ACCESS_DISABLED`).
+ */
+export const STAFF_ACCESS_FEATURE = 'STAFF_ACCESS';
+
+/**
  * Recursos liberados por conta, lidos do campo aditivo `features` de `GET /auth/me`.
  *
  * Fonte única para a interface decidir se mostra um recurso em liberação gradual. NÃO é a
@@ -79,6 +85,11 @@ export class FeatureFlagsService {
   /** Mesma regra. Quem mostra a página também pede o visual novo (`rental-invoices-gate.ts`). */
   readonly rentalInvoices = computed(
     () => !this.impersonation.active() && this.features().includes(RENTAL_INVOICES_FEATURE),
+  );
+
+  /** Mesma regra: o backend recusa dar ou mudar um acesso na sessão de suporte. */
+  readonly staffAccess = computed(
+    () => !this.impersonation.active() && this.features().includes(STAFF_ACCESS_FEATURE),
   );
 
   /**

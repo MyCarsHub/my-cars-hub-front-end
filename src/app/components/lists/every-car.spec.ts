@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { fineRowNote } from '../../pages/fines/fine-row';
 import { FinesList } from '../../pages/fines/fines-list';
 import { IncidentsList } from '../../pages/incidents/incidents-list';
@@ -25,6 +27,7 @@ const fleet = () => ({
   ),
 });
 
+everyTestAsOwner();
 afterEach(() => TestBed.resetTestingModule());
 
 describe('everyCar', () => {

@@ -19,6 +19,7 @@ import { OwnerTermsStep } from './owner-terms-step';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import { onboardingFailure } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
+import { TEAM_ROLE } from '../../services/route-access';
 import {
   INVITE_TERMS_VERSION,
   InviteOnboardingContext,
@@ -47,6 +48,8 @@ const TOTAL_STEPS = 3;
  *    says `identityEditable`, otherwise read-only (the CPF-verified identity is not ours to edit).
  * 2. Termos e privacidade - the checkbox is the consent; submitting it calls `POST manager`.
  * 3. Tudo pronto - the returned ACCESS token is already stored through the normal login path.
+ *
+ * A person of the team (`STAFF`) goes through the same three steps and the same `POST manager`.
  */
 @Component({
   selector: 'app-manager-onboarding',
@@ -97,6 +100,8 @@ export class ManagerOnboarding implements OnInit {
    * abre para corrigir (o `fail` de sempre).
    */
   protected readonly isOwner = computed(() => this.context()?.role === 'VEHICLE_OWNER');
+  /** FEAT-0864: a person of the team gives the same data as the manager and enters on `/inicio`. */
+  protected readonly isTeam = computed(() => this.context()?.role === TEAM_ROLE);
   /** Voltar só existe quando há um passo 1 visto: o proprietário começa nos termos. */
   protected readonly canGoBack = computed(() => !this.isOwner() || this.sawStepOne());
   private readonly sawStepOne = signal(false);
@@ -209,7 +214,7 @@ export class ManagerOnboarding implements OnInit {
 
   private start(context: InviteOnboardingContext): void {
     this.context.set(context);
-    if (context.role !== 'MANAGER' && context.role !== 'VEHICLE_OWNER') {
+    if (context.role !== 'MANAGER' && !this.isTeam() && !this.isOwner()) {
       // The DRIVER wizard is its own component (CNH + address; no terms step).
       this.mode.set('driver');
       return;

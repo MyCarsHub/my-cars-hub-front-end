@@ -4,7 +4,9 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 
 import { routes } from './app.routes';
 import { SessionService } from './services/session.service';
+import { isRoleGuard } from './services/role.guard';
 import { NotificationService } from './services/notification.service';
+import { PermissionSet, STAFF_COMPANY, STAFF_SETS } from './services/staff-access.testing';
 
 /**
  * FEAT-0179 (semente) — O REDIRECT DE UM GUARD TEM DE TERMINAR.
@@ -43,10 +45,10 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
     guards: readonly unknown[];
   }
 
-  /** Classifica pelo texto do closure: `roleGuard` é factory, cada uso é único. */
+  /** O guard de papel se declara (`isRoleGuard`); o do admin se reconhece pelo texto. */
   function kindOf(guard: unknown): 'role' | 'admin' | 'other' {
+    if (isRoleGuard(guard)) return 'role';
     const src = String(guard);
-    if (/allowedRoles/.test(src)) return 'role';
     if (/isPlatformAdmin/.test(src) && /createUrlTree/.test(src)) return 'admin';
     return 'other';
   }
@@ -100,7 +102,13 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
     return null;
   }
 
-  const SESSIONS: Array<{ label: string; token: Record<string, unknown> | null }> = [
+  interface Session {
+    label: string;
+    token: Record<string, unknown> | null;
+    permissions?: PermissionSet;
+  }
+
+  const SESSIONS: Session[] = [
     // Vencido só pelo relógio LOCAL: desde o incidente 2026-12-08 o papel continua sendo lido
     // (quem decide o vencimento é o 401 do servidor), e o laço segue sem poder voltar.
     { label: 'token vencido pelo relógio local', token: { role: 'OWNER', exp: Math.floor(Date.now() / 1000) - 60 } },
@@ -108,7 +116,27 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
     { label: 'papel nulo sem claim', token: {} },
     { label: 'DRIVER', token: { role: 'DRIVER' } },
     { label: 'MANAGER', token: { role: 'MANAGER' } },
+    { label: 'OWNER', token: { role: 'OWNER' } },
+    { label: 'VEHICLE_OWNER', token: { role: 'VEHICLE_OWNER' } },
+    // FIX-0582: um papel que o app não conhece girava em /dashboard.
+    { label: 'papel inventado', token: { role: 'AUDITOR', companyId: STAFF_COMPANY } },
+    ...Object.entries(STAFF_SETS).map(([name, permissions]) => ({
+      label: `equipe: ${name}`,
+      token: { role: 'STAFF', companyId: STAFF_COMPANY },
+      permissions,
+    })),
+    { label: 'equipe sem acesso lido', token: { role: 'STAFF', companyId: STAFF_COMPANY } },
   ];
+
+  function signIn(session: Session): void {
+    if (session.token) sessionStorage.setItem('token', buildToken(session.token));
+    if (session.permissions) {
+      sessionStorage.setItem(
+        'staffAccess',
+        JSON.stringify({ companyId: STAFF_COMPANY, name: 'x', permissions: session.permissions }),
+      );
+    }
+  }
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -182,8 +210,9 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
     // linha também fica vermelho. Lista que só cresce é allowlist.
   ];
 
-  it.each(SESSIONS)('$label: o destino de todo redirect é ADMITIDO, não recusado de novo', ({ label, token }) => {
-    if (token) sessionStorage.setItem('token', buildToken(token));
+  it.each(SESSIONS)('$label: o destino de todo redirect é ADMITIDO, não recusado de novo', (session) => {
+    const { label } = session;
+    signIn(session);
     const { nodes } = collect();
     const violations: string[] = [];
 
@@ -205,8 +234,8 @@ describe('app.routes — redirect de guard termina (FIX-0579)', () => {
     expect(violations).toEqual(KNOWN_VIOLATIONS.filter((v) => v.startsWith(`${label}:`)));
   });
 
-  it.each(SESSIONS)('$label: todo redirect termina, nenhum volta para si', ({ token }) => {
-    if (token) sessionStorage.setItem('token', buildToken(token));
+  it.each(SESSIONS)('$label: todo redirect termina, nenhum volta para si', (session) => {
+    signIn(session);
     const { nodes } = collect();
 
     for (const start of nodes.values()) {

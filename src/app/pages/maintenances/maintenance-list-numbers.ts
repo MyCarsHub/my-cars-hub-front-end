@@ -1,8 +1,11 @@
 import { computed, inject } from '@angular/core';
 
+import type { ListKpi } from '../../components/lists/list-kpis/list-kpis';
 import { ListTotals } from '../../components/lists/list-totals';
+import { AccessService } from '../../services/access.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { MaintenancesService } from '../../services/maintenances.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import {
@@ -26,6 +29,15 @@ export class MaintenanceListNumbers {
   private readonly totals = new ListTotals<MaintenanceTotal>();
   private readonly days = new ListTotals<MaintenanceDay, string>();
 
+  private readonly access = inject(AccessService);
+  /**
+   * O gasto vem do resumo do carro ou do painel, e cada um pede a sua permissão. Sem ela ficam as
+   * contagens, que são da própria listagem, também num carro só.
+   */
+  private readonly seesMoney = computed(() =>
+    this.access.admits(this.car() ? ROUTE_ACCESS.vehicleResult : ROUTE_ACCESS.dashboard),
+  );
+
   /** O carro dos números na tela ('' = a empresa); `undefined` = ainda não pedidos. */
   private loaded: string | undefined;
 
@@ -35,13 +47,14 @@ export class MaintenanceListNumbers {
   ) {}
 
   readonly loading = this.totals.loading;
-  readonly cards = computed(() =>
-    (this.car() ? carMaintenanceKpis : maintenanceKpis)(
+  readonly cards = computed((): readonly ListKpi[] => {
+    const cards = (this.car() && this.seesMoney() ? carMaintenanceKpis : maintenanceKpis)(
       (key) => this.totals.of(key),
       (key) => this.days.of(key),
       this.today,
-    ),
-  );
+    );
+    return this.seesMoney() ? cards : cards.filter(({ key }) => key !== 'spent');
+  });
 
   count(tab: MaintenanceTab): number | null {
     return this.totals.of(tab);
@@ -54,9 +67,9 @@ export class MaintenanceListNumbers {
     this.loaded = id;
     const { totals, days } = maintenanceSources(
       this.maintenances,
-      id
+      id && this.seesMoney()
         ? { id, summary: this.vehicles.getGerenciaSummary(id) }
-        : { dashboard: spent ? this.dashboard : null },
+        : { car: id, dashboard: spent && this.seesMoney() ? this.dashboard : null },
     );
     this.totals.load(totals);
     this.days.load(days);
