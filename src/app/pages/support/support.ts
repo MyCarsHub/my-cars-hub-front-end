@@ -30,6 +30,8 @@ import { IconRow } from '../../components/core/icon-row/icon-row';
 import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { AccessService } from '../../services/access.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { SessionService } from '../../services/session.service';
 import { UiNext } from '../../services/ui-next.service';
 import {
@@ -86,18 +88,21 @@ export class SupportPage implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   private readonly role = inject(SessionService).getCompanyRoleFromToken();
+  private readonly access = inject(AccessService);
   private readonly next = inject(UiNext).on;
   private readonly message = viewChild<ElementRef<HTMLTextAreaElement>>('messageBox');
 
   /** Visual novo da locadora: o suporte é uma página. Os demais seguem na janela. */
   protected readonly paged = computed(
-    () => this.next() && (this.role === 'OWNER' || this.role === 'MANAGER'),
+    () =>
+      this.next() && (this.role === 'OWNER' || this.role === 'MANAGER' || this.access.isTeam()),
   );
-  protected readonly shortcuts = [
-    { icon: 'key', title: 'Mudar um vencimento', detail: 'Nos 3 pontos da semana, no aluguel', link: '/alugueis' },
-    { icon: 'users', title: 'Cadastrar um motorista', detail: 'Em Motoristas, Novo', link: '/motoristas/novo' },
-    { icon: 'link', title: 'Ligar a conta Asaas', detail: 'Em Integrações', link: '/configuracoes/integracoes' },
-  ] as const;
+  /** Só o que a pessoa pode mesmo fazer. */
+  protected readonly shortcuts = ([
+    { icon: 'key', title: 'Mudar um vencimento', detail: 'Nos 3 pontos da semana, no aluguel', link: '/alugueis', open: this.access.canChange('CHARGES') },
+    { icon: 'users', title: 'Cadastrar um motorista', detail: 'Em Motoristas, Novo', link: '/motoristas/novo', open: this.access.admits(ROUTE_ACCESS.driverForm) },
+    { icon: 'link', title: 'Ligar a conta Asaas', detail: 'Em Integrações', link: '/configuracoes/integracoes', open: this.access.admits(ROUTE_ACCESS.settings) },
+  ] as const).filter(({ open }) => open);
 
   protected readonly whatsappNumber = environment.supportWhatsapp;
   protected readonly whatsappEnabled = this.whatsappNumber.length > 0;

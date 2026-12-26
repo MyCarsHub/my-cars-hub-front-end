@@ -17,11 +17,12 @@ import { DOCUMENT, NgComponentOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { ClickOutsideDirective } from '../../utils/directives/click-outside.directive';
 import { NotificationFeedService } from '../../services/notification-feed.service';
-import { SessionService } from '../../services/session.service';
+import { AccessService } from '../../services/access.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { NotificationItem } from '../../types/notification-feed.types';
 import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { BellIcon, bellIcon, bellRelativeTime, bellSections } from './bell-row';
-import { BellView, DUE_ALERTS_ROLES, NotificationBellStore } from './notification-bell.store';
+import { BellView, NotificationBellStore } from './notification-bell.store';
 
 /** Quantidade de notificações mostradas no painel do sino. */
 const PANEL_SIZE = 10;
@@ -94,7 +95,6 @@ export class BellPanel {
 
   private readonly feed = inject(NotificationFeedService);
   private readonly router = inject(Router);
-  private readonly session = inject(SessionService);
   private readonly store = inject(NotificationBellStore);
   private readonly doc = inject(DOCUMENT);
 
@@ -114,10 +114,8 @@ export class BellPanel {
   /** O painel nasce a cada abertura: o "agora" do tempo relativo é o da abertura. */
   private readonly now = Date.now();
 
-  /** "Ver vencimentos" só para quem lê os vencimentos da frota (papel do TOKEN, fonte do `roleGuard`). */
-  protected readonly canSeeDue = signal(
-    DUE_ALERTS_ROLES.includes(this.session.getCompanyRoleFromToken() ?? ''),
-  );
+  /** "Ver vencimentos" só para quem lê os vencimentos da frota (a declaração da rota `/alertas`). */
+  protected readonly canSeeDue = signal(inject(AccessService).admits(ROUTE_ACCESS.dueAlerts));
 
   /** Vista efetiva: sem acesso aos vencimentos, sempre a lista. */
   protected readonly view = computed<BellView>(() =>

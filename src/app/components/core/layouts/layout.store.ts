@@ -1,7 +1,7 @@
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from '../../sidebar/sidebar-width';
-import { DOCUMENT, computed, Injectable, signal, inject } from '@angular/core';
+import { DOCUMENT, computed, effect, Injectable, signal, inject, untracked } from '@angular/core';
 import { type Event, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
-import { filter, take } from 'rxjs';
+import { filter, switchMap, take } from 'rxjs';
 import { SessionService } from '../../../services/session.service';
 import { SessionResetRegistry } from '../../../services/session-reset.registry';
 import { TenantCachesService } from '../../../services/tenant-caches.service';
@@ -13,6 +13,8 @@ import { companyRoleLabel } from '../../../utils/role-labels';
 import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
+import { AccessSyncService } from '../../../services/access-sync.service';
+import { roleRenewals } from '../../../services/staff-access-session';
 import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
 
 /** How long a company switch may leave the screen empty before the app loads again. */
@@ -54,6 +56,7 @@ export class LayoutStore {
   private readonly notifications = inject(NotificationService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly membershipsService = inject(MembershipsService);
+  private readonly accessSync = inject(AccessSyncService);
 
   /** Whether the sidebar is collapsed (desktop only) */
   readonly isCollapsed = signal(false);
@@ -235,6 +238,11 @@ export class LayoutStore {
       this._switchingTenantId.set(null);
       this.trip.set(null);
     });
+    // The owner changed the role and the token was renewed: the list and its labels follow.
+    const already = untracked(roleRenewals);
+    effect(() => {
+      if (roleRenewals() !== already) untracked(() => this.refreshTenants());
+    });
   }
 
   /** Lists the memberships once per session; the shell calls this on start. */
@@ -271,7 +279,9 @@ export class LayoutStore {
     // armazenamento e navegar, sem pedir um token novo, mantinha TODAS as chamadas
     // seguintes na empresa anterior enquanto a interface anunciava a nova. Por isso o
     // estado local só muda DEPOIS do token — e, se o servidor recusar, nada muda.
-    this.companySelection.select(tenant.id).subscribe({
+    // A pessoa da equipe entra com o acesso DESTA empresa já lido, para o início dela ser o certo.
+    const selection = this.companySelection.select(tenant.id);
+    selection.pipe(switchMap(() => this.accessSync.ensure())).subscribe({
       next: () => {
         this.commitTenant(tenant);
         // FIX-0363 — a troca é o momento em que a lista pode ter mudado (um

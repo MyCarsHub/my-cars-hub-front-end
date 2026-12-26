@@ -96,6 +96,8 @@ describe('LayoutStore — troca de tenant', () => {
             },
             getToken: () => store['token'] ?? null,
             isOnboardingCompleted: () => true,
+            getCompanyRoleFromToken: () => null,
+            getCompanyIdFromToken: () => null,
           },
         },
       ],
@@ -453,6 +455,8 @@ describe('LayoutStore durante uma sessão de impersonação', () => {
               store['token'] = token;
             },
             getToken: () => store['token'] ?? null,
+            getCompanyRoleFromToken: () => null,
+            getCompanyIdFromToken: () => null,
           },
         },
       ],

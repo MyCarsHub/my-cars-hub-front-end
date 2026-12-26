@@ -69,9 +69,11 @@ export class MenuLines {
   private company(today: string, routes: readonly string[]): Observable<MenuLine> {
     const dueToday = { dateField: 'DUE', from: today, to: today, status: 'OPEN', size: 1 } as const;
     return merge(
-      line('/anotacoes', this.quiet.get(NotesService).list(dueToday), ({ total }) =>
-        counted(total, 'Nada para hoje', 'para hoje'),
-      ),
+      routes.includes('/anotacoes')
+        ? line('/anotacoes', this.quiet.get(NotesService).list(dueToday), ({ total }) =>
+            counted(total, 'Nada para hoje', 'para hoje'),
+          )
+        : EMPTY,
       routes.includes('/multas')
         ? line('/multas', this.quiet.get(FinesService).summary(), ({ openCount }) =>
             counted(openCount, 'Nenhuma em aberto', 'em aberto'),

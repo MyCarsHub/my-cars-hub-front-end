@@ -8,13 +8,6 @@ import { SessionResetRegistry } from '../../services/session-reset.registry';
 export type BellView = 'notificacoes' | 'vencimentos';
 
 /**
- * Papéis que veem o link "Ver vencimentos": os mesmos do `roleGuard` da rota `/alertas`
- * (`GET /v1/alerts/documents` é da frota e responde 403 ao motorista). A paridade é
- * medida em `notification-bell.due-view.spec.ts`.
- */
-export const DUE_ALERTS_ROLES: readonly string[] = ['OWNER', 'MANAGER'];
-
-/**
  * Estado do painel do sino, fora do componente: quem abre o sino nem sempre é o
  * próprio sino. O chip "documentos a vencer" do Dashboard e um link antigo para
  * `/alertas` abrem o painel direto em Vencimentos.

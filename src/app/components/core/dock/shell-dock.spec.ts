@@ -405,9 +405,9 @@ describe('ShellDock', () => {
       const guards = chain!
         .flatMap((r) => [...(r.canActivate ?? []), ...(r.canActivateChild ?? [])])
         .filter(isRoleGuard) as CanActivateFn[];
-      expect(item.roles?.length, item.label).toBeGreaterThan(0);
+      expect(item.access?.roles.length, item.label).toBeGreaterThan(0);
       // O motorista tem o próprio modelo (`driver-nav.ts`): `NAV_ITEMS` nunca chega nele.
-      for (const role of item.roles!.filter((one) => one !== 'DRIVER')) {
+      for (const role of item.access!.roles.filter((one) => one !== 'DRIVER')) {
         sessionStorage.setItem('token', token({ role }));
         for (const guard of guards) {
           const pass = TestBed.runInInjectionContext(() =>

@@ -22,7 +22,7 @@ import { LayoutStore, Tenant } from '../core/layouts/layout.store';
 import { SessionService } from '../../services/session.service';
 import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { CompanySwitcher } from './company-switcher';
-import { companyRoleLabel } from '../../utils/role-labels';
+import { AccessService } from '../../services/access.service';
 import { NavIcon } from './nav-icon';
 import { ICON_LOGOUT } from './nav-icons';
 import type { NavItem } from './nav-items';
@@ -174,6 +174,7 @@ export class Sidebar {
 
   /** Papel (do token) e itens da pessoa; o filtro é `visibleNavItems`, o mesmo da barra de baixo. */
   private readonly menu = injectNavMenu();
+  private readonly access = inject(AccessService);
 
   /** Quem aparece no cartão do topo: a pessoa passada pela área, ou a empresa selecionada. */
   protected readonly headerView = computed<SidebarHeaderCard>(() => {
@@ -475,8 +476,7 @@ export class Sidebar {
 
   /** Papel traduzido para exibição; string vazia quando não há papel. */
   protected roleLabel(role: string | undefined): string {
-    if (!role) return '';
-    return companyRoleLabel(role);
+    return this.access.roleLabel(role);
   }
 
   /** Tooltip do switcher quando a sidebar está colapsada no desktop: "Empresa · Papel". */

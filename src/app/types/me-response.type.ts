@@ -1,4 +1,5 @@
 import { UserCompanies } from './user-companies';
+import type { StaffAccessPayload } from '../services/staff-permissions';
 import { Membership, PendingInvite } from './membership.type';
 
 export type UserDocument = {
@@ -45,4 +46,6 @@ export type MeResponse = {
      * nulo no login e num backend anterior; nulo/vazio = nada liberado.
      */
     features?: string[] | null;
+    /** O acesso da pessoa da equipe (`STAFF`) na empresa do TOKEN; nulo para os outros papéis. */
+    access?: StaffAccessPayload | null;
 };

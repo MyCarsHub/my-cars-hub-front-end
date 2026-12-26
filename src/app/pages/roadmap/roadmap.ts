@@ -20,6 +20,8 @@ import {
   SegmentedToggleOption,
 } from '../../components/segmented-toggle/segmented-toggle';
 import { FeedbackService } from '../../services/feedback.service';
+import { AccessService } from '../../services/access.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 import { SessionService } from '../../services/session.service';
 import { NewsTabs } from '../../components/news-tabs/news-tabs';
 import { UiNext } from '../../services/ui-next.service';
@@ -122,6 +124,7 @@ const SORT_OPTIONS: readonly SegmentedToggleOption<FeedbackSort>[] = [
 export class Roadmap implements OnInit {
   private readonly feedbackService = inject(FeedbackService);
   private readonly sessionService = inject(SessionService);
+  private readonly access = inject(AccessService);
   private readonly fb = inject(FormBuilder);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -200,9 +203,7 @@ export class Roadmap implements OnInit {
    * chama Novidades; sem papel de empresa (sem a aba), continua "Roadmap".
    */
   protected readonly pageTitle = computed(() =>
-    ['OWNER', 'MANAGER', 'DRIVER'].includes(this.sessionService.getCompanyRoleFromToken() ?? '')
-      ? 'Novidades'
-      : 'Roadmap',
+    this.access.admits(ROUTE_ACCESS.news) ? 'Novidades' : 'Roadmap',
   );
 
   protected readonly pageDescription = computed(() =>

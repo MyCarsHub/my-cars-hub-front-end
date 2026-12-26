@@ -6,7 +6,11 @@ import {
   isFeatureListed,
 } from '../../services/features-session';
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
+import { AccessService } from '../../services/access.service';
+import { RouteAccess, admits } from '../../services/route-access';
 import { SessionService } from '../../services/session.service';
+import { accessSessionVersion } from '../../services/staff-access-session';
+import type { StaffPermissions } from '../../services/staff-permissions';
 import { LayoutStore } from '../core/layouts/layout.store';
 import { DRIVER_NAV_ROUTES } from './driver-nav';
 import { NAV_ITEMS, NavItem, buildDriverNavItems, promoted } from './nav-items';
@@ -16,28 +20,34 @@ export interface NavViewer {
   /** Papel do TOKEN, a mesma fonte do `roleGuard`. */
   readonly role: string | null;
   readonly platformAdmin: boolean;
+  /** O que o dono liberou para esta pessoa da equipe (`STAFF`). Sem o conjunto, nada. */
+  readonly permissions?: StaffPermissions;
   /** Recursos em liberação que esta pessoa vê. Sem a lista, nenhum. */
   readonly features?: { includes(feature: string): boolean };
 }
 
 /**
  * O FILTRO DO MENU, e o único: a coluna do computador, a gaveta e a barra de baixo do celular
- * recebem o que sai daqui. Uma regra nova de acesso (as permissões por pessoa de `/auth/me`) entra
- * em `NavViewer` e em `allows`; sem poder criar, o item perde o `create` e o botão laranja some.
+ * recebem o que sai daqui. Quem responde é `admits`, a mesma regra do guard da rota; sem poder criar,
+ * o item perde o `create` e o botão laranja some.
  */
 export function visibleNavItems(
   items: readonly NavItem[],
   viewer: NavViewer,
   { withTabs = false } = {},
 ): NavItem[] {
+  const opens = (access: RouteAccess): boolean =>
+    admits(access, viewer.role, viewer.permissions ?? {});
   const allows = (item: NavItem): boolean => {
     if (item.requiresPlatformAdmin && !viewer.platformAdmin) return false;
     if (item.feature && !viewer.features?.includes(item.feature)) return false;
-    return !item.roles || (viewer.role !== null && item.roles.includes(viewer.role));
+    return !item.access || opens(item.access);
   };
+  const withoutForbiddenCreate = (item: NavItem): NavItem =>
+    item.create?.access && !opens(item.create.access) ? { ...item, create: undefined } : item;
   const visible = items.filter(allows).flatMap((item): NavItem[] => {
-    if (!item.children) return [item];
-    const children = item.children.filter(allows);
+    if (!item.children) return [withoutForbiddenCreate(item)];
+    const children = item.children.filter(allows).map(withoutForbiddenCreate);
     // Grupo com UM filho visível não é grupo: "Frota" com só "Vistorias" diria à pessoa que ela tem
     // uma frota. O filho sobe para o primeiro nível.
     if (children.length === 1) return [promoted(children[0], item.dock)];
@@ -74,13 +84,20 @@ export function injectNavMenu(): NavMenu {
   const layout = inject(LayoutStore);
   const session = inject(SessionService);
   const driverRoutes = inject(DRIVER_NAV_ROUTES);
+  const access = inject(AccessService);
 
   // O tenant é lido como GATILHO, não como valor: a troca o grava DEPOIS de o token novo chegar.
   // "Administração" precisa do mesmo gatilho num sinal próprio: o admin é OWNER da própria empresa
   // e também na sessão "Ver como empresa", então o papel não muda (AUDIT 2026-10-25 F2).
+  // `accessSessionVersion`: o dono mudou o acesso e o token foi renovado, sem trocar de empresa.
   const role = computed<string | null>(() => {
     layout.selectedTenant();
+    accessSessionVersion();
     return session.getCompanyRoleFromToken();
+  });
+  const permissions = computed(() => {
+    layout.selectedTenant();
+    return access.permissions();
   });
   const platformAdmin = computed(() => {
     layout.selectedTenant();
@@ -104,7 +121,12 @@ export function injectNavMenu(): NavMenu {
         ? visibleNavItems(buildDriverNavItems(driverRoutes), { role: 'DRIVER', platformAdmin: false })
         : visibleNavItems(
             NAV_ITEMS,
-            { role: role(), platformAdmin: platformAdmin(), features: features() },
+            {
+              role: role(),
+              platformAdmin: platformAdmin(),
+              permissions: permissions(),
+              features: features(),
+            },
             { withTabs },
           ),
     );

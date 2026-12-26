@@ -23,7 +23,7 @@ import {
 import { NewsUnreadBadgeStore } from '../../../services/news-unread-badge.store';
 import { SessionService } from '../../../services/session.service';
 import { ThemeService } from '../../../services/theme.service';
-import { companyRoleLabel } from '../../../utils/role-labels';
+import { AccessService } from '../../../services/access.service';
 import { SidebarStepChip } from '../../achievements/sidebar-checklist';
 import { SidebarLevelSeal } from '../../achievements/sidebar-level-seal';
 import { CompanySwitcher } from '../../sidebar/company-switcher';
@@ -254,6 +254,7 @@ export class MenuSheet implements OnInit {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly lineReader = inject(MenuLines);
+  private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly menu = computed(() => placeMenu(this.area(), this.items(), this.bar()));
@@ -274,7 +275,7 @@ export class MenuSheet implements OnInit {
   protected readonly role = computed(() => {
     if (this.area() === 'admin') return this.caps.self()?.adminRoleLabel ?? '';
     const { name, role } = this.layout.selectedTenant();
-    const label = role ? companyRoleLabel(role) : '';
+    const label = this.access.roleLabel(role);
     return this.area() === 'driver' && name ? [name, label].filter(Boolean).join(', ') : label;
   });
 

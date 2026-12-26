@@ -1,10 +1,11 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 
-import { RoleGuardFn, roleGuard } from '../../services/role.guard';
+import { RoleGuardFn, accessGuard } from '../../services/role.guard';
+import { ROUTE_ACCESS } from '../../services/route-access';
 
-const ownerOnly = roleGuard(['OWNER']);
-const ownerOrManager = roleGuard(['OWNER', 'MANAGER']);
+const ownerOnly = accessGuard(ROUTE_ACCESS.billing);
+const ownerOrManager = accessGuard(ROUTE_ACCESS.billingReturn);
 
 /**
  * `/billing/**` is the OWNER's, with one exception: the return of an added company's checkout
@@ -22,5 +23,6 @@ const guard: CanActivateFn = (route, state) => {
 };
 
 export const billingRoleGuard: RoleGuardFn = Object.assign(guard, {
-  allowedRoles: ['OWNER'] as const,
+  allowedRoles: ROUTE_ACCESS.billing.roles,
+  access: ROUTE_ACCESS.billing,
 });

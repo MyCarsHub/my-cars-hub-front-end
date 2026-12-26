@@ -3,7 +3,10 @@ import { CanActivateFn, Router, RouterStateSnapshot } from '@angular/router';
 import { NotificationService } from './notification.service';
 import { SessionService } from './session.service';
 import { DRIVER_SCOPE_MESSAGE } from './driver-scope.context';
-import { homeRouteForRole } from '../utils/home-route';
+import { TEAM_HOME } from '../utils/home-route';
+import { AccessService } from './access.service';
+import { RouteAccess } from './route-access';
+import { explainStaffRefusal } from './staff-access-session';
 
 /** Papel → como o produto o chama em português. */
 const ROLE_LABELS: Readonly<Record<string, string>> = {
@@ -57,15 +60,23 @@ const allowedPhrase = (allowedRoles: readonly string[]): string => {
  * empresa são exclusivas" vs "Assinatura e cobrança é exclusiva" exigiria
  * gênero e número por rótulo, e um rótulo novo erraria em silêncio.
  */
-const deniedMessage = (url: string, allowedRoles: readonly string[], role: string): string => {
+const deniedMessage = (
+    url: string,
+    allowedRoles: readonly string[],
+    role: string,
+    home: string,
+): string => {
     const label = areaLabel(url);
     const scope = `área exclusiva ${allowedPhrase(allowedRoles)}.`;
     const headline = label ? `${label}: ${scope}` : `Á${scope.slice(1)}`;
     const mine = ROLE_LABELS[role] ?? role.toLowerCase();
 
+    // Um papel que o app não conhece vai para a página segura, que não é o painel.
+    const outcome = home === TEAM_HOME ? '' : ', por isso você voltou ao painel';
+
     return (
-        `${headline} Seu acesso nesta empresa é de ${mine}, por isso você voltou ao ` +
-        `painel. Fale com o proprietário se precisar entrar.`
+        `${headline} Seu acesso nesta empresa é de ${mine}${outcome}. ` +
+        `Fale com o proprietário se precisar entrar.`
     );
 };
 
@@ -135,19 +146,30 @@ const driverDeniedMessage = (home: string): string => {
  */
 export interface RoleGuardFn extends CanActivateFn {
     readonly allowedRoles: readonly string[];
+    /** A declaração inteira: papéis e, para a equipe, a permissão e o nível que a rota pede. */
+    readonly access: RouteAccess;
 }
 
 /** `true` para os `canActivate` que filtram por papel, e so para eles. */
 export const isRoleGuard = (guard: unknown): guard is RoleGuardFn =>
     typeof guard === 'function' && Array.isArray((guard as Partial<RoleGuardFn>).allowedRoles);
 
-export const roleGuard = (
-    allowedRoles: string[]
-): RoleGuardFn => {
+/** Só papéis, sem entrada para a equipe (`STAFF`). */
+export const roleGuard = (allowedRoles: readonly string[]): RoleGuardFn =>
+    accessGuard({ roles: allowedRoles, team: null });
+
+/**
+ * O guard das rotas da empresa: a declaração vem de `ROUTE_ACCESS`, a mesma do item do menu, e quem
+ * responde é o `AccessService`. A pessoa da equipe recusada lê a frase do servidor e vai para a
+ * primeira área que ela vê.
+ */
+export const accessGuard = (access: RouteAccess): RoleGuardFn => {
+    const allowedRoles = access.roles;
     const guard: CanActivateFn = (_route, state: RouterStateSnapshot) => {
         const router = inject(Router);
         const sessionService = inject(SessionService);
         const notifications = inject(NotificationService);
+        const permissions = inject(AccessService);
         // FIX-0363 — o papel vem do TOKEN, nao do espelho `selectedRole` do
         // sessionStorage. O espelho e editavel pelo DevTools e fica stale; o
         // token e reemitido com o papel da empresa nova em
@@ -181,7 +203,7 @@ export const roleGuard = (
             ]);
         }
 
-        if (allowedRoles.includes(role)) {
+        if (permissions.admits(access)) {
             return true;
         }
 
@@ -193,9 +215,18 @@ export const roleGuard = (
         // ficou parada nove dias lia `sessionService.getItem('selectedRole')`, o
         // espelho editável pelo DevTools que o FIX-0363 removeu de propósito;
         // trazê-la de volta reintroduziria elevação de papel pelo navegador.
-        const home = homeRouteForRole(role);
+        const home = permissions.home();
+        if (permissions.isTeam()) {
+            // `/dashboard` é para onde o app manda todo mundo: ninguém pediu para entrar ali. E sem o
+            // acesso lido não dá para dizer que ele não permite; a página segura explica.
+            const asked = url.split(/[?#]/, 1)[0] !== '/dashboard';
+            if (asked && !permissions.isUnread()) explainStaffRefusal(notifications);
+            return router.createUrlTree([home]);
+        }
         const message =
-            role === 'DRIVER' ? driverDeniedMessage(home) : deniedMessage(url, allowedRoles, role);
+            role === 'DRIVER'
+                ? driverDeniedMessage(home)
+                : deniedMessage(url, allowedRoles, role, home);
         // Pai e filho da mesma árvore carregam o MESMO `roleGuard` (ex.:
         // `/configuracoes` e seu filho ''), então uma navegação pode negar duas
         // vezes. Sem esta checagem o usuário leva o texto empilhado em dobro.
@@ -206,5 +237,5 @@ export const roleGuard = (
         return router.createUrlTree([home]);
     };
 
-    return Object.assign(guard, { allowedRoles: [...allowedRoles] as readonly string[] });
+    return Object.assign(guard, { allowedRoles: [...allowedRoles] as readonly string[], access });
 };

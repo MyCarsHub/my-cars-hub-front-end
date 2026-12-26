@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { SessionService } from './session.service';
@@ -16,6 +16,8 @@ import {
 import { DRIVER_SCOPE_ERROR_CODE } from './driver-scope.context';
 import { DriverIdentityRecoveryService } from './driver-identity-recovery.service';
 import { ImpersonationService } from './impersonation.service';
+import { AccessSyncService } from './access-sync.service';
+import { STAFF_SCOPE_ERROR_CODE, explainStaffRefusal } from './staff-access-session';
 import {
   IMPERSONATION_ERROR_CODES,
   IMPERSONATION_READ_ONLY_MESSAGE,
@@ -126,6 +128,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const apiErrors = inject(ApiErrorService);
   const impersonation = inject(ImpersonationService);
   const driverIdentity = inject(DriverIdentityRecoveryService);
+  const injector = inject(Injector);
   const clears = session.clears;
 
   return next(req).pipe(
@@ -203,6 +206,14 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       // separados só pelo `code`, e este não tem recuperação possível. Sair
       // aqui garante que nenhuma reemissão de token seja disparada por ele.
       if (isDriverScopeRefusal(status, parsed)) {
+        return throwError(() => error);
+      }
+
+      // A pessoa da equipe pediu o que o acesso dela não permite: diz a frase e relê o acesso, que o
+      // dono pode ter mudado agora. A tela dona dos próprios erros mostra o dela.
+      if (status === 403 && parsed.code === STAFF_SCOPE_ERROR_CODE) {
+        if (!req.context.get(OWNED_HTTP_ERRORS)) explainStaffRefusal(notifications);
+        injector.get(AccessSyncService).refresh().subscribe();
         return throwError(() => error);
       }
 

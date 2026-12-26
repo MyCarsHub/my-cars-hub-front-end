@@ -1,5 +1,5 @@
 /**
- * Prioridade do papel numa empresa: OWNER > MANAGER > DRIVER > VEHICLE_OWNER; papel desconhecido por último.
+ * Prioridade do papel numa empresa: OWNER > MANAGER > STAFF > DRIVER > VEHICLE_OWNER; papel desconhecido por último.
  *
  * É a regra do login (quem é dono de alguma empresa entra como dono; gerente que não é dono
  * entra como gerente; só motorista entra como motorista) e a ordem da lista de empresas. O
@@ -13,12 +13,14 @@ export function companyRoleRank(role: string | null | undefined): number {
       return 0;
     case 'MANAGER':
       return 1;
-    case 'DRIVER':
+    case 'STAFF':
       return 2;
-    case 'VEHICLE_OWNER':
+    case 'DRIVER':
       return 3;
-    default:
+    case 'VEHICLE_OWNER':
       return 4;
+    default:
+      return 5;
   }
 }
 

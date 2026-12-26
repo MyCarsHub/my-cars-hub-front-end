@@ -1,9 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SessionService } from '../../services/session.service';
-
-/** Papéis que leem Novidades — os mesmos do `roleGuard` da rota `/novidades`. */
-const NEWS_ROLES: readonly string[] = ['OWNER', 'MANAGER', 'DRIVER'];
+import { AccessService } from '../../services/access.service';
+import { ROUTE_ACCESS } from '../../services/route-access';
 
 /**
  * Abas **Novidades | Roadmap** no topo das duas páginas (menu novo, prancha 4): o Roadmap
@@ -47,12 +45,9 @@ const NEWS_ROLES: readonly string[] = ['OWNER', 'MANAGER', 'DRIVER'];
 export class NewsTabs {
   readonly active = input.required<'novidades' | 'roadmap'>();
 
-  private readonly session = inject(SessionService);
+  private readonly access = inject(AccessService);
 
-  protected readonly visible = computed(() => {
-    const role = this.session.getCompanyRoleFromToken();
-    return !!role && NEWS_ROLES.includes(role);
-  });
+  protected readonly visible = computed(() => this.access.admits(ROUTE_ACCESS.news));
 
   protected tabClass(tab: 'novidades' | 'roadmap'): string {
     const base =

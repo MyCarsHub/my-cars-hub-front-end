@@ -12,6 +12,8 @@ import { MembershipsService } from './memberships.service';
 import { pickLoginCompany } from './company-role-priority';
 import { markFeaturesChanged } from './features-session';
 import { whileSameSession } from './same-session';
+import { AccessSyncService } from './access-sync.service';
+import { writeStaffAccess } from './staff-access-session';
 
 /** Quanto a primeira navegação espera o `/auth/me` de `refreshFeaturesOnce` antes de seguir. */
 export const FEATURES_REFRESH_TIMEOUT_MS = 3000;
@@ -42,6 +44,7 @@ export class AuthService {
     private logger = inject(LoggerService);
     private impersonation = inject(ImpersonationService);
     private memberships = inject(MembershipsService);
+    private accessSync = inject(AccessSyncService);
 
     /** `features` já foi lido do servidor nesta carga da página (login ou `refreshFeaturesOnce`). */
     private featuresFresh = false;
@@ -68,7 +71,8 @@ export class AuthService {
                 );
                 markFeaturesChanged();
             }),
-            map(() => undefined),
+            // O acesso da equipe e o papel podem ter mudado desde o login: mesma resposta, mesmo limite.
+            switchMap((user) => this.accessSync.settle(user)),
             // Resposta descartada também libera a navegação: a guarda espera um valor.
             defaultIfEmpty(undefined),
             timeout(FEATURES_REFRESH_TIMEOUT_MS),
@@ -104,7 +108,9 @@ export class AuthService {
                                     this.sessionService.setToken(res.token);
                                 }
                             }),
-                            switchMap(() => of(user)),
+                            // A primeira página da equipe precisa do acesso da empresa que abriu.
+                            switchMap(() => this.accessSync.ensure()),
+                            map(() => user),
                         );
                 }),
                 // Quem começa uma sessão espera por ela: terminar em silêncio deixaria a tela carregando.
@@ -171,6 +177,7 @@ export class AuthService {
         );
         markFeaturesChanged();
         this.featuresFresh = true;
+        writeStaffAccess(this.sessionService, user.access);
 
         // Defensive: if /auth/me returns companies=[] but session already has
         // entries (typically written by applyFinishResponse right after

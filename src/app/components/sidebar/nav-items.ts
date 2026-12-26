@@ -1,4 +1,5 @@
 import { RENTAL_INVOICES_FEATURE } from '../../services/features-session';
+import { ROUTE_ACCESS, RouteAccess } from '../../services/route-access';
 import type { IconName } from '../core/icon/icon-set';
 import { TOUR_ANCHORS } from '../tour/tour.types';
 import { DRIVER_NAV, DriverNavEntry, DriverNavIcon, DriverNavRoutes } from './driver-nav';
@@ -41,7 +42,8 @@ export interface NavItem {
   icon: string;
   /** O mesmo desenho no jogo de ícones do app (`app-icon`), usado no visual novo. */
   glyph?: IconName;
-  roles?: string[];
+  /** Quem abre a página: a MESMA declaração do guard da rota. Sem ela, o item é de todos. */
+  access?: RouteAccess;
   requiresPlatformAdmin?: boolean;
   /** Chave de `features` que libera o item. Só aparece com ela E com o visual novo. */
   feature?: string;
@@ -82,7 +84,7 @@ export interface NavItem {
   dock?: string;
   /**
    * O que se cria nesta página: vira o botão redondo laranja da barra de baixo. Só existe para quem
-   * vê o item, e a rota tem o mesmo guard da lista.
+   * vê o item E abre a rota de criar (`create.access`, a mesma do guard dela).
    */
   create?: NavCreate;
 }
@@ -90,6 +92,8 @@ export interface NavItem {
 export interface NavCreate {
   readonly route: string;
   readonly label: string;
+  /** Sem ela (menu da administração), cria quem vê o item. */
+  readonly access?: RouteAccess;
 }
 
 /** Filho único de um grupo: sobe para o primeiro nível e leva o lugar dele na barra de baixo. */
@@ -159,7 +163,7 @@ export function buildDriverNavItems(routes: DriverNavRoutes): NavItem[] {
 }
 
 /*
- * FEAT-0108 — `isAdmin` NÃO isenta do filtro de `roles`: os dois predicados são
+ * FEAT-0108 — `isAdmin` NÃO isenta do filtro de `access`: os dois predicados são
  * independentes em `allowedItems`. Consequência, e ela é mudança de
  * comportamento numa população que JÁ está em produção: um PLATFORM_ADMIN SEM
  * papel de empresa perde Painel e Alertas do menu, porque ambos passaram a
@@ -179,7 +183,7 @@ export const NAV_ITEMS: NavItem[] = [
   // FEAT-0108 — `/v1/dashboard/**` não está na lista de permitidos do FIX-0360:
   // para um DRIVER esta tela é 403 inteira, medido no backend por
   // `DriverScopeFilterOrderSecurityConfigTest` (GET /v1/dashboard/summary
-  // responde 403 a um token de motorista). Sem `roles` ela era o primeiro item
+  // responde 403 a um token de motorista). Sem `access` ela era o primeiro item
   // do menu dele e a landing pós-login.
   {
     route: '/dashboard',
@@ -187,13 +191,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ICON_DASHBOARD,
     glyph: 'home',
     dock: 'Início',
-    create: { route: '/alugueis/novo', label: 'Novo aluguel' },
-    roles: ['OWNER', 'MANAGER'],
+    create: { route: '/alugueis/novo', label: 'Novo aluguel', access: ROUTE_ACCESS.rentalForm },
+    access: ROUTE_ACCESS.dashboard,
     tourKey: TOUR_ANCHORS.dashboard,
   },
   // A CASA DO MOTORISTA. `/dashboard` (acima) é da frota e 403 para ele; este é o painel
   // PRÓPRIO dele, onde registra e acompanha ganhos e custos. Só DRIVER: o caderno é do
-  // motorista e o backend recusa os outros papéis. `roles` casa com o `roleGuard` da rota
+  // motorista e o backend recusa os outros papéis. `access` é o mesmo do guard da rota
   // `meu-painel` — a paridade em `sidebar-guard-parity.spec.ts` mede a igualdade. Sem
   // `tourKey`: o tour é o da frota e não começa aqui.
   {
@@ -201,7 +205,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Painel',
     icon: ICON_DASHBOARD,
     glyph: 'home',
-    roles: ['DRIVER'],
+    access: ROUTE_ACCESS.driverPanel,
   },
   {
     // FEAT-0108 — DRIVER entra aqui: `/v1/rentals` e os sub-recursos do próprio
@@ -212,8 +216,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ICON_RENTALS,
     glyph: 'key',
     dock: 'Aluguéis',
-    create: { route: '/alugueis/novo', label: 'Novo aluguel' },
-    roles: ['OWNER', 'MANAGER', 'DRIVER'],
+    create: { route: '/alugueis/novo', label: 'Novo aluguel', access: ROUTE_ACCESS.rentalForm },
+    access: ROUTE_ACCESS.rentals,
     tourKey: TOUR_ANCHORS.rentals,
   },
   {
@@ -221,14 +225,14 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Anotações',
     icon: ICON_NOTES,
     glyph: 'note',
-    roles: ['OWNER', 'MANAGER'],
+    access: ROUTE_ACCESS.notes,
   },
   /*
    * MENU NOVO (canvas "Menu novo", 13/11, aprovado pelo dono): Frota só com o que é do carro
    * no dia a dia; o dinheiro (Gastos, Ajustes, Relatórios e os três custos fixos do carro) no
    * grupo Financeiro; Alertas saiu do menu (Vencimentos, no sino); Roadmap virou aba de
    * Novidades; Novidades no pé; Suporte e Perfil no menu de três pontos do bloco do usuário.
-   * Nenhuma URL mudou, só o menu. Os `roles` de cada item são os mesmos de antes: a paridade
+   * Nenhuma URL mudou, só o menu. O `access` de cada item é o do guard da rota: a paridade
    * com os guards é `sidebar-guard-parity.spec.ts`, e o que cada papel vê é `sidebar-roles.spec.ts`.
    */
   {
@@ -243,8 +247,8 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Veículos',
         icon: ICON_VEHICLES,
         glyph: 'car',
-        create: { route: '/veiculos/novo', label: 'Novo veículo' },
-        roles: ['OWNER', 'MANAGER'],
+        create: { route: '/veiculos/novo', label: 'Novo veículo', access: ROUTE_ACCESS.vehicleForm },
+        access: ROUTE_ACCESS.vehicles,
         tourKey: TOUR_ANCHORS.vehicles,
       },
       // Proprietários (canvas de 11/12): donos dos carros administrados e o repasse do mês.
@@ -253,27 +257,34 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Proprietários',
         icon: ICON_OWNERS,
         glyph: 'users',
-        create: { route: '/proprietarios/novo', label: 'Novo proprietário' },
-        roles: ['OWNER', 'MANAGER'],
+        create: {
+          route: '/proprietarios/novo',
+          label: 'Novo proprietário',
+          access: ROUTE_ACCESS.ownerForm,
+        },
+        access: ROUTE_ACCESS.owners,
       },
       {
         route: '/manutencoes',
         label: 'Manutenções',
         icon: ICON_MAINT,
         glyph: 'wrench',
-        create: { route: '/manutencoes/novo', label: 'Nova manutenção' },
-        roles: ['OWNER', 'MANAGER'],
+        create: {
+          route: '/manutencoes/novo',
+          label: 'Nova manutenção',
+          access: ROUTE_ACCESS.maintenanceNew,
+        },
+        access: ROUTE_ACCESS.maintenances,
       },
-      // FEAT-0142 — filha de Frota, entre Manutenções e Multas. `roles` casa com o `roleGuard`
-      // da rota `/vistorias`. O MOTORISTA também vê este item (a entrada dele para continuar
-      // uma vistoria); como o resto do grupo não é dele, `allowedItems` sobe o item para o
-      // primeiro nível em vez de desenhar "Frota" com um filho só.
+      // FEAT-0142 — filha de Frota, entre Manutenções e Multas. O MOTORISTA também vê este item
+      // (a entrada dele para continuar uma vistoria); como o resto do grupo não é dele,
+      // `allowedItems` sobe o item para o primeiro nível em vez de desenhar "Frota" com um filho só.
       {
         route: '/vistorias',
         label: 'Vistorias',
         icon: ICON_INSPECTION,
         glyph: 'camera',
-        roles: ['OWNER', 'MANAGER', 'DRIVER'],
+        access: ROUTE_ACCESS.inspections,
       },
       {
         route: '/multas',
@@ -281,16 +292,20 @@ export const NAV_ITEMS: NavItem[] = [
         icon: ICON_FINES,
         glyph: 'alert',
         dock: 'Multas',
-        create: { route: '/multas/novo', label: 'Nova multa' },
-        roles: ['OWNER', 'MANAGER'],
+        create: { route: '/multas/novo', label: 'Nova multa', access: ROUTE_ACCESS.fineForm },
+        access: ROUTE_ACCESS.fines,
       },
       {
         route: '/sinistros',
         label: 'Sinistros',
         icon: ICON_INCIDENTS,
         glyph: 'shield',
-        create: { route: '/sinistros/novo', label: 'Registrar sinistro' },
-        roles: ['OWNER', 'MANAGER'],
+        create: {
+          route: '/sinistros/novo',
+          label: 'Registrar sinistro',
+          access: ROUTE_ACCESS.incidentNew,
+        },
+        access: ROUTE_ACCESS.incidents,
       },
     ],
   },
@@ -299,8 +314,8 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Motoristas',
     icon: ICON_DRIVERS,
     glyph: 'user',
-    create: { route: '/motoristas/novo', label: 'Novo motorista' },
-    roles: ['OWNER', 'MANAGER'],
+    create: { route: '/motoristas/novo', label: 'Novo motorista', access: ROUTE_ACCESS.driverForm },
+    access: ROUTE_ACCESS.drivers,
     tourKey: TOUR_ANCHORS.drivers,
   },
   {
@@ -309,23 +324,23 @@ export const NAV_ITEMS: NavItem[] = [
     glyph: 'wallet',
     tourKey: TOUR_ANCHORS.financeGroup,
     children: [
-      // FEAT-0425 — Gastos da locadora. `roles` casa com o `roleGuard` da rota `gastos`.
+      // FEAT-0425 — Gastos da locadora.
       {
         route: '/gastos',
         label: 'Gastos',
         icon: ICON_EXPENSES,
         glyph: 'wallet',
-        create: { route: '/gastos/novo', label: 'Lançar gasto' },
-        roles: ['OWNER', 'MANAGER'],
+        create: { route: '/gastos/novo', label: 'Lançar gasto', access: ROUTE_ACCESS.expenseForm },
+        access: ROUTE_ACCESS.expenses,
       },
-      // V141 — Ajustes (cobrança avulsa ao motorista). `roles` casa com o `roleGuard` da rota.
+      // V141 — Ajustes (cobrança avulsa ao motorista).
       {
         route: '/ajustes',
         label: 'Ajustes',
         icon: ICON_ADJUSTMENTS,
         glyph: 'money',
-        create: { route: '/ajustes/novo', label: 'Novo ajuste' },
-        roles: ['OWNER', 'MANAGER'],
+        create: { route: '/ajustes/novo', label: 'Novo ajuste', access: ROUTE_ACCESS.adjustmentForm },
+        access: ROUTE_ACCESS.adjustments,
       },
       // Notas do aluguel: `rentalInvoicesGuard` pede o mesmo que `feature`.
       {
@@ -334,15 +349,14 @@ export const NAV_ITEMS: NavItem[] = [
         icon: ICON_INVOICES,
         glyph: 'receipt',
         feature: RENTAL_INVOICES_FEATURE,
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.rentalInvoices,
       },
-      // FIX-0607 — OWNER e MANAGER, como o `roleGuard` da rota `relatorios`.
       {
         route: '/relatorios',
         label: 'Relatórios',
         icon: ICON_REPORTS,
         glyph: 'trend',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.reports,
         tourKey: TOUR_ANCHORS.reports,
       },
       {
@@ -350,40 +364,46 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Financiamentos',
         icon: ICON_FINANCING,
         glyph: 'bank',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.expenses,
       },
       {
         route: '/seguros',
         label: 'Seguros',
         icon: ICON_INSURANCE,
         glyph: 'shield',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.expenses,
       },
       {
         route: '/ipva',
         label: 'IPVA',
         icon: ICON_IPVA,
         glyph: 'file',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.expenses,
       },
     ],
   },
   // Plano e cobrança: só o dono (o gerente é "dono menos billing", FEAT-0228).
-  { route: '/billing', label: 'Assinatura', icon: ICON_BILLING, glyph: 'card', roles: ['OWNER'] },
+  {
+    route: '/billing',
+    label: 'Assinatura',
+    icon: ICON_BILLING,
+    glyph: 'card',
+    access: ROUTE_ACCESS.billing,
+  },
   {
     label: 'Configurações',
     icon: ICON_SETTINGS,
     glyph: 'gear',
     tourKey: TOUR_ANCHORS.settingsGroup,
     children: [
-      // FEAT-0228 — esta área é do OWNER e do MANAGER (gerente é dono MENOS billing). Não
-      // reintroduza `roles: ['OWNER']` aqui: `sidebar-guard-parity.spec.ts` reprova.
+      // FEAT-0228 — esta área é do OWNER e do MANAGER (gerente é dono MENOS billing). A equipe
+      // nunca entra: mudaria o próprio acesso.
       {
         route: '/configuracoes',
         label: 'Empresa',
         icon: ICON_COMPANY,
         glyph: 'building',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.settings,
         exactMatch: true,
       },
       {
@@ -391,7 +411,7 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Integrações',
         icon: ICON_INTEGRATIONS,
         glyph: 'box',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.settings,
         tourKey: TOUR_ANCHORS.integrations,
       },
       {
@@ -399,7 +419,7 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Contratos',
         icon: ICON_COMPANY,
         glyph: 'file',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.settings,
         tourKey: TOUR_ANCHORS.contractTemplate,
       },
       // FEAT-0266/0267 — Membros mostra quem tem acesso E quem foi convidado, de todo papel
@@ -410,18 +430,18 @@ export const NAV_ITEMS: NavItem[] = [
         label: 'Membros',
         icon: ICON_MEMBERS,
         glyph: 'users',
-        roles: ['OWNER', 'MANAGER'],
+        access: ROUTE_ACCESS.settings,
       },
     ],
   },
-  // Novidades no pé (rodapé V2): os três papéis de empresa, como o `roleGuard` da rota. O
+  // Novidades no pé (rodapé V2): todos os papéis de empresa, como o guard da rota. O
   // Roadmap é a aba ao lado, por isso o item acende também em `/roadmap`.
   {
     route: '/novidades',
     label: 'Novidades',
     icon: ICON_NEWS,
     glyph: 'news',
-    roles: ['OWNER', 'MANAGER', 'DRIVER'],
+    access: ROUTE_ACCESS.news,
     badge: 'news',
     pinBottom: true,
     activeAlso: ['/roadmap'],
@@ -448,13 +468,13 @@ export const NAV_ITEMS: NavItem[] = [
     account: true,
   },
   // Suporte é de todos os papéis de empresa (o backend libera ao motorista os PRÓPRIOS
-  // tickets); a rota tem o mesmo `roleGuard`.
+  // tickets).
   {
     route: '/suporte',
     label: 'Suporte',
     icon: ICON_SUPPORT,
     glyph: 'phone',
-    roles: ['OWNER', 'MANAGER', 'DRIVER'],
+    access: ROUTE_ACCESS.support,
     pinBottom: true,
     account: true,
   },
