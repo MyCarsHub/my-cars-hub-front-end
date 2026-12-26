@@ -4,8 +4,10 @@ import {
   chargeRows,
   chargeTotal,
   couponSub,
+  finesFact,
   heroBreakdown,
   invoiceItemsSummary,
+  listAddsToCards,
   quantityOf,
   totalPending,
 } from './billing-charges';
@@ -57,6 +59,52 @@ const summary = (
   }) as unknown as BillingSummary;
 
 const PLAN_ONLY = CANVAS_LINES.slice(0, 2);
+
+describe('cartão "Buscas de multas" (FEAT-0844)', () => {
+  const [PLAN, BONUS, BIWEEKLY, MANUAL, DISCOUNT] = CANVAS_LINES;
+
+  it('soma as linhas do servidor e diz se já está na próxima cobrança', () => {
+    expect(finesFact(summary([PLAN, MANUAL], 11170))).toEqual({
+      cents: 1170,
+      text: '3 buscas de R$ 3,90, já na próxima cobrança',
+    });
+    expect(finesFact(summary([PLAN, BIWEEKLY, MANUAL], 26650))).toEqual({
+      cents: 16650,
+      text: '15 buscas, já na próxima cobrança',
+    });
+  });
+
+  it('a prévia falhou: as buscas existem, e quando entram fica a confirmar', () => {
+    const one = { ...MANUAL, quantity: 1, amountCents: 390 };
+    const failed = (lines: ChargeLine[]) =>
+      finesFact(summary(lines, null, {}, 'PREVIEW_FAILED'))?.text;
+    expect(failed([PLAN, one])).toBe('1 busca de R$ 3,90, a confirmar');
+    expect(failed([PLAN, MANUAL])).toBe('3 buscas de R$ 3,90, a confirmar');
+  });
+
+  it('sem total e sem linha de busca o servidor não disse nada: não há zero para mostrar', () => {
+    expect(finesFact(summary([PLAN], null, { state: 'PAST_DUE' }, 'NO_NEXT_CHARGE'))).toBeNull();
+    expect(finesFact(summary([PLAN], null, { cancelAtPeriodEnd: true }, 'NO_NEXT_CHARGE'))).toBeNull();
+    expect(finesFact(summary([PLAN], null, {}, 'PREVIEW_FAILED'))).toBeNull();
+  });
+
+  it('nenhuma busca é zero; sem detalhe do servidor não inventa valor', () => {
+    expect(finesFact(summary([PLAN], 10000))).toEqual({
+      cents: 0,
+      text: 'Nenhuma busca para cobrar',
+    });
+    expect(finesFact({ state: 'ACTIVE' } as unknown as BillingSummary)).toBeNull();
+    expect(finesFact(null)).toBeNull();
+  });
+
+  it('a lista completa entra quando há algo além de plano e um tipo de busca', () => {
+    expect(listAddsToCards(summary([PLAN, MANUAL], 11170))).toBe(false);
+    expect(listAddsToCards(summary([PLAN, BIWEEKLY, MANUAL], 26650))).toBe(true);
+    expect(listAddsToCards(summary([PLAN, BONUS], 10000))).toBe(true);
+    expect(listAddsToCards(summary([PLAN, DISCOUNT], 9000))).toBe(true);
+    expect(listAddsToCards(null)).toBe(false);
+  });
+});
 
 describe('billing-charges (FEAT-0598)', () => {
   it('turns every server line into the canvas copy, in order', () => {
@@ -150,11 +198,11 @@ describe('billing-charges (FEAT-0598)', () => {
       expect(totalPending(sum)).toBe(false);
     });
 
-    it('cancelling: "Sem próxima cobrança · termina em <date>", no amount, never "A confirmar"', () => {
+    it('cancelling: "O plano não renova · termina em <date>", no amount, never "A confirmar"', () => {
       const sum = summary(CANVAS_LINES, null, { cancelAtPeriodEnd: true });
       expect(chargeTotal(sum)).toEqual({
         amount: null,
-        label: 'Sem próxima cobrança · termina em 10/02/2027',
+        label: 'O plano não renova · termina em 10/02/2027',
         pending: false,
       });
       expect(totalPending(sum)).toBe(false);

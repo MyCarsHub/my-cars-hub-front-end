@@ -29,6 +29,12 @@ const TIME = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit',
 });
+const MONTH = new Intl.DateTimeFormat('pt-BR', { timeZone: BUSINESS_TIME_ZONE, month: 'short' });
+
+/** "out" no fuso do negócio: o mês embaixo do dia, num calendário pequeno. */
+export function formatMonthShort(date: Date): string {
+  return MONTH.format(date).replace('.', '');
+}
 
 /** "31/10" no fuso do negócio. */
 export function formatDayMonth(date: Date | null): string {

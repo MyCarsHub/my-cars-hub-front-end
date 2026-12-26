@@ -109,7 +109,13 @@ describe('Billing: veículos bônus', () => {
         provideNoopAnimations(),
         { provide: BillingService, useValue: billing },
         { provide: BillingAccessService, useValue: { invalidate: vi.fn(), load: vi.fn(() => of(null)), status: () => null } },
-        { provide: ExternalNavigationService, useValue: { openExternal: vi.fn(), openPendingTab: vi.fn() } },
+        {
+          provide: ExternalNavigationService,
+          useValue: {
+            openExternal: vi.fn(),
+            openPendingTab: vi.fn(() => ({ blocked: false, navigate: vi.fn(), close: vi.fn() })),
+          },
+        },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
         {
           provide: SessionService,
