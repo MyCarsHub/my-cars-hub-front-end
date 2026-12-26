@@ -9,22 +9,20 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
-import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import type { ResultStep } from '../../../components/core/result-sheet/result-sheet';
 import { InviteShare } from '../../../components/invite-share/invite-share';
 import { OwnerInvitePicker } from '../../../components/owners/owner-invite-picker';
 import { ApiErrorService } from '../../../services/api-error.service';
-import { clearServerErrors } from '../../../services/api-error';
 import { inviteErrorCopy } from '../../../services/invite-errors';
 import { InvitesService } from '../../../services/invites.service';
 import { SessionService } from '../../../services/session.service';
 import { UiNext } from '../../../services/ui-next.service';
 import {
-  CreateInviteRequest,
   CreateInviteResponse,
   INVITE_TTL_LABEL,
   InvitableDriver,
@@ -32,24 +30,15 @@ import {
   ListedInviteRole,
   withoutAcceptUrl,
 } from '../../../types/invite.types';
-import {
-  applyMaskedDocumentInput,
-  cpfShapeValidator,
-  maskCpf,
-  normalizeCpf,
-} from '../../../utils/document-mask';
-import { applyMaskedPhoneInput, phoneDigits } from '../../../utils/phone-mask';
 import { companyRoleLabel } from '../../../utils/role-labels';
-import { cpfValidator } from '../../../utils/validators/cpf.validator';
 import { InvitableDrivers } from './invitable-drivers';
+import { InvitePersonForm } from './invite-person-form';
 import { InviteRoleOption } from './invite-role-option';
 import { InviteSentScene } from './invite-sent-scene';
 import { MembersIcon } from './members-icon';
 import { MembersSheet } from './members-sheet';
 import { OwnerInviteForm } from './owner-invite-form';
 
-/** Same pattern as the onboarding: DDD + number, masked or not. */
-const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
 const INVITABLE_LOAD_FALLBACK = 'Não foi possível carregar os motoristas agora.';
 
@@ -58,8 +47,15 @@ export const DRIVER_CREATE_ROUTE = '/motoristas/novo';
 
 type Step = 'role' | 'manager' | 'owner' | 'ownerEmail' | 'sent';
 
-/** Where the dialog opens from a link: the access levels, or the owner (picked or to pick). */
-export type InviteStart = { step: 'role' } | { step: 'owner'; ownerId: string | null };
+/**
+ * Where the dialog opens: the access levels, the drivers, the owner (picked or to pick), or the end,
+ * for an invite that `app-team-invite` already created. `sees` tells what the person will see.
+ */
+export type InviteStart =
+  | { step: 'role' }
+  | { step: 'driver' }
+  | { step: 'owner'; ownerId: string | null }
+  | { step: 'sent'; invite: CreateInviteResponse; sees: ResultStep | null };
 
 /**
  * What the "sent" step shows. Lives in this component only, and only until the sheet
@@ -101,13 +97,11 @@ interface SentInvite {
   selector: 'app-invite-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
     RouterLink,
     AlertBanner,
-    FormField,
-    FieldControl,
     InviteShare,
     InvitableDrivers,
+    InvitePersonForm,
     InviteRoleOption,
     InviteSentScene,
     MembersIcon,
@@ -120,12 +114,13 @@ interface SentInvite {
       [open]="open() && !scene()"
       [title]="sheetTitle()"
       [subtitle]="sheetSubtitle()"
-      [showBack]="step() === 'manager' || step() === 'owner' || step() === 'ownerEmail'"
+      [showBack]="step() === 'manager' || step() === 'owner' || step() === 'ownerEmail' || drivers()"
       (back)="goBack()"
       (closed)="closed.emit()"
     >
       @if (step() === 'role') {
-        <div class="px-4 pb-4 space-y-3" role="group" aria-label="Nível de acesso">
+        <div class="px-4 pb-4 space-y-3" role="group" [attr.aria-label]="drivers() ? 'Motoristas' : 'Nível de acesso'">
+          @if (!drivers()) {
           @if (canInviteManager()) {
             <button appInviteRoleOption data-role-option="MANAGER" icon="briefcase" [label]="managerLabel"
               description="Cuida da operação: veículos, aluguéis, motoristas, multas e vistorias."
@@ -134,6 +129,7 @@ interface SentInvite {
           <button appInviteRoleOption data-role-option="DRIVER" icon="car" [label]="driverLabel"
             description="Vê os próprios aluguéis e faz as vistorias do carro dele." [index]="1"
             [chosen]="driverChosen()" [attr.aria-pressed]="driverChosen()" (click)="chooseDriver()"></button>
+          }
           @if (driverChosen()) {
             <app-invitable-drivers
               [createError]="createError()"
@@ -144,7 +140,7 @@ interface SentInvite {
               (invite)="inviteDriver($event)"
             />
           }
-          @if (canInviteOwner()) {
+          @if (canInviteOwner() && !drivers()) {
             <button appInviteRoleOption data-role-option="VEHICLE_OWNER" icon="key" label="Proprietário"
               description="Acompanha os carros dele, repasses e multas." [index]="2"
               (click)="chooseOwner()"></button>
@@ -170,60 +166,12 @@ interface SentInvite {
           </div>
         }
       } @else {
-        <form
-          id="invite-manager-form"
-          [formGroup]="form"
-          (ngSubmit)="submit()"
-          novalidate
-          class="px-4 pb-4 space-y-4"
-        >
-          @if (createError(); as message) {
-            <app-alert-banner variant="error" [message]="message" />
-          }
-          <app-form-field
-            label="Nome completo"
-            controlId="invite-name"
-            [required]="true"
-            [control]="form.controls.name"
-            [messages]="nameMessages"
-          >
-            <input appFieldControl formControlName="name" type="text" autocomplete="name"
-              maxlength="180" placeholder="Nome de quem vai gerenciar" [class]="inputClass" />
-          </app-form-field>
-          <app-form-field
-            label="E-mail"
-            controlId="invite-email"
-            [required]="true"
-            [control]="form.controls.email"
-            [messages]="emailMessages"
-          >
-            <input appFieldControl formControlName="email" type="email" inputmode="email"
-              autocomplete="email" spellcheck="false" maxlength="255"
-              placeholder="pessoa@empresa.com.br" [class]="inputClass" />
-          </app-form-field>
-          <app-form-field
-            label="CPF"
-            controlId="invite-cpf"
-            [required]="true"
-            [control]="form.controls.cpf"
-            [messages]="cpfMessages"
-          >
-            <input appFieldControl formControlName="cpf" type="text" inputmode="numeric"
-              autocomplete="off" maxlength="14" placeholder="000.000.000-00"
-              (input)="onCpfInput($event)" [class]="inputClass + ' tabular-nums'" />
-          </app-form-field>
-          <app-form-field
-            label="Telefone"
-            controlId="invite-phone"
-            [required]="true"
-            [control]="form.controls.phone"
-            [messages]="phoneMessages"
-          >
-            <input appFieldControl formControlName="phone" type="tel" inputmode="tel"
-              autocomplete="tel" maxlength="30" placeholder="(00) 00000-0000"
-              (input)="onPhoneInput($event)" [class]="inputClass + ' tabular-nums'" />
-          </app-form-field>
-        </form>
+        <app-invite-person-form
+          #person
+          class="px-4 pb-4"
+          (submitted)="person.send()"
+          (created)="onCreated($event)"
+        />
       }
 
       <div sheetFooter>
@@ -232,13 +180,13 @@ interface SentInvite {
             <button
               type="submit"
               form="invite-manager-form"
-              [disabled]="sending()"
-              [attr.aria-busy]="sending() ? 'true' : null"
+              [disabled]="personForm()?.sending()"
+              [attr.aria-busy]="personForm()?.sending() ? 'true' : null"
               class="min-h-12 w-full px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2
                      bg-primary-500 text-white hover:bg-primary-600 shadow-sm disabled:opacity-60
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
             >
-              <app-members-icon name="mail" [size]="18" />{{ sending() ? 'Enviando…' : 'Enviar convite' }}
+              <app-members-icon name="mail" [size]="18" />{{ personForm()?.sending() ? 'Enviando…' : 'Enviar convite' }}
             </button>
             <p class="text-xs text-fg-subtle leading-relaxed">Enviaremos um link por e-mail.</p>
           </div>
@@ -274,12 +222,11 @@ interface SentInvite {
     </app-members-sheet>
     @if (scene(); as invite) {
       <app-invite-sent-scene [email]="invite.email" [name]="invite.name" [role]="invite.role" [link]="invite.link"
-        [companyName]="invite.companyName" (another)="another()" (closed)="closed.emit()" />
+        [companyName]="invite.companyName" [sees]="sees()" (another)="another()" (closed)="closed.emit()" />
     }
   `,
 })
 export class InviteSheet {
-  private readonly fb = inject(FormBuilder);
   private readonly invites = inject(InvitesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly session = inject(SessionService);
@@ -291,6 +238,9 @@ export class InviteSheet {
   readonly canInviteOwner = input(false);
   /** Opened from a link (old Convites, an owner's detail): the step to start on. */
   readonly start = input<InviteStart | null>(null);
+  /** `STAFF_ACCESS` on: who to invite is chosen in `app-team-invite`, and Back returns there. */
+  readonly team = input(false);
+  readonly choose = output<void>();
   readonly closed = output<void>();
   /** The invite as the list stores it: the one-time link is NOT in this payload. */
   readonly sent = output<InviteResponse>();
@@ -304,7 +254,7 @@ export class InviteSheet {
   /** The owner picked (or preselected by the link) for the owner e-mail step. */
   protected readonly ownerId = signal<string | null>(null);
   protected readonly driverChosen = signal(false);
-  protected readonly sending = signal(false);
+  protected readonly personForm = viewChild(InvitePersonForm);
   protected readonly createError = signal<string | null>(null);
   protected readonly sentInvite = signal<SentInvite | null>(null);
   protected readonly invitable = signal<InvitableDriver[]>([]);
@@ -315,7 +265,13 @@ export class InviteSheet {
   private readonly next = inject(UiNext).on;
   /** New look: "Convite enviado" takes the whole screen (board `LuxoConvite`). */
   readonly scene = computed(() => (this.next() && this.open() ? this.sentInvite() : null));
+  protected readonly sees = computed(() => {
+    const start = this.start();
+    return start?.step === 'sent' ? start.sees : null;
+  });
 
+  /** Only the drivers: the choice of who to invite was made before this sheet. */
+  protected readonly drivers = computed(() => this.team() && this.step() === 'role');
   protected readonly managerLabel = companyRoleLabel('MANAGER');
   protected readonly sheetTitle = computed(() => {
     switch (this.step()) {
@@ -327,7 +283,7 @@ export class InviteSheet {
       case 'ownerEmail':
         return 'Convidar proprietário';
       default:
-        return 'Quem você quer convidar?';
+        return this.drivers() ? 'Convidar motorista' : 'Quem você quer convidar?';
     }
   });
   protected readonly sheetSubtitle = computed(() => {
@@ -341,45 +297,13 @@ export class InviteSheet {
       case 'ownerEmail':
         return 'Confira o e-mail e envie. Ele aparece em Membros até aceitar.';
       default:
-        return 'Escolha o nível de acesso da pessoa.';
+        return this.drivers()
+          ? 'Ele vê os próprios aluguéis e faz as vistorias do carro dele.'
+          : 'Escolha o nível de acesso da pessoa.';
     }
   });
   protected readonly driverLabel = companyRoleLabel('DRIVER');
   protected readonly driverRoute = DRIVER_CREATE_ROUTE;
-
-  /** §4.2 control at 16px (`text-base`): below 16px iOS zooms the page on focus. */
-  protected readonly inputClass =
-    'w-full min-h-12 bg-canvas border border-edge-field dark:border-transparent rounded-xl px-4 ' +
-    'text-base text-fg-body ' +
-    'placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
-    'focus:border-primary-400 disabled:opacity-60 disabled:cursor-not-allowed';
-
-  protected readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(180)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    // The control holds MASKED TEXT, so both validators read text.
-    cpf: ['', [Validators.required, cpfShapeValidator(), cpfValidator()]],
-    phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
-  });
-
-  protected readonly nameMessages = {
-    required: 'Informe o nome de quem vai gerenciar.',
-    maxlength: 'O nome deve ter no máximo 180 caracteres.',
-  };
-  protected readonly emailMessages = {
-    required: 'Informe o e-mail de quem você quer convidar.',
-    email: 'Informe um e-mail válido.',
-    maxlength: 'O e-mail deve ter no máximo 255 caracteres.',
-  };
-  protected readonly cpfMessages = {
-    required: 'Informe o CPF do gerenciador.',
-    cpfShape: 'CPF inválido. Use o formato 000.000.000-00.',
-    cpfInvalid: 'CPF inválido.',
-  };
-  protected readonly phoneMessages = {
-    required: 'Informe o telefone do gerenciador.',
-    pattern: 'Telefone inválido. Use DDD + número.',
-  };
 
   constructor() {
     // Every opening starts at step 1. A caller with a single option has it pre-chosen.
@@ -394,6 +318,8 @@ export class InviteSheet {
       this.createError.set(null);
       // Tracked: a link that arrives while the sheet is open moves it to its step.
       const start = this.start();
+      if (start?.step === 'sent') return untracked(() => this.onCreated(start.invite));
+      if (start?.step === 'driver') return untracked(() => this.chooseDriver());
       if (start?.step === 'owner' && untracked(() => this.canInviteOwner())) {
         this.ownerId.set(start.ownerId);
         this.step.set(start.ownerId ? 'ownerEmail' : 'owner');
@@ -518,6 +444,7 @@ export class InviteSheet {
   /** "Convidar outra pessoa": back to the access levels, without the link that was on screen. */
   protected another(): void {
     this.sentInvite.set(null);
+    if (this.team()) return this.choose.emit();
     this.driverChosen.set(false);
     this.step.set('role');
     if (!this.canInviteManager()) this.chooseDriver();
@@ -543,58 +470,8 @@ export class InviteSheet {
 
   /** E-mail step → owner list → access levels. */
   protected goBack(): void {
-    this.step.set(this.step() === 'ownerEmail' ? 'owner' : 'role');
-  }
-
-  protected onCpfInput(event: Event): void {
-    applyMaskedDocumentInput(event, this.form.controls.cpf, maskCpf);
-  }
-
-  protected onPhoneInput(event: Event): void {
-    applyMaskedPhoneInput(event, this.form.controls.phone);
-  }
-
-  protected submit(): void {
-    if (this.sending() || !this.canInviteManager()) return;
-    clearServerErrors(this.form);
-    this.createError.set(null);
-
-    // Mobile keyboards append a space after an address; trim BEFORE validating.
-    const email = this.form.controls.email;
-    const trimmed = email.value.trim();
-    if (trimmed !== email.value) email.setValue(trimmed);
-
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const raw = this.form.getRawValue();
-    const payload: CreateInviteRequest = {
-      email: raw.email,
-      role: 'MANAGER',
-      name: raw.name.trim(),
-      cpf: normalizeCpf(raw.cpf),
-      phone: phoneDigits(raw.phone),
-    };
-    this.sending.set(true);
-    this.invites.create(payload).subscribe({
-      next: (invite) => {
-        this.sending.set(false);
-        this.form.reset();
-        this.onCreated(invite);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.sending.set(false);
-        // Invite statuses with their own copy go to the banner; 400 field errors go inline.
-        const specific = inviteErrorCopy(err, 'manage');
-        if (specific) {
-          this.apiErrors.claim(err);
-          this.createError.set(specific);
-          return;
-        }
-        this.createError.set(this.apiErrors.handleForm(err, this.form, CREATE_FALLBACK).formMessage);
-      },
-    });
+    if (this.step() === 'ownerEmail') this.step.set('owner');
+    else if (this.team()) this.choose.emit();
+    else this.step.set('role');
   }
 }

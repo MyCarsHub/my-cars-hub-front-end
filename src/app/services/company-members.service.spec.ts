@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyMembersService } from './company-members.service';
@@ -30,16 +30,18 @@ describe('CompanyMembersService', () => {
 
   let httpGet: ReturnType<typeof vi.fn>;
   let httpDelete: ReturnType<typeof vi.fn>;
+  let httpPut: ReturnType<typeof vi.fn>;
   let service: CompanyMembersService;
 
   function build(companyId: string | null = COMPANY): CompanyMembersService {
     TestBed.resetTestingModule();
     httpGet = vi.fn(() => of([manager, driver]));
     httpDelete = vi.fn(() => of(undefined));
+    httpPut = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({
       providers: [
         CompanyMembersService,
-        { provide: HttpClient, useValue: { get: httpGet, delete: httpDelete } },
+        { provide: HttpClient, useValue: { get: httpGet, delete: httpDelete, put: httpPut } },
         {
           provide: SessionService,
           useValue: { getCompanyIdFromToken: vi.fn(() => companyId) },
@@ -99,6 +101,39 @@ describe('CompanyMembersService', () => {
     service.remove('user-motorista').subscribe({ error: () => undefined });
 
     expect(service.members()).toEqual([manager, driver]);
+  });
+
+  it('le do servidor o que pode ser liberado, sem copia na tela', () => {
+    httpGet.mockReturnValueOnce(of({ permissions: [], startingPoints: [] }));
+    service.accessOptions().subscribe();
+    expect(httpGet).toHaveBeenCalledWith(`${BASE}/access-options`);
+  });
+
+  it('muda o acesso da pessoa e so depois rele a lista, que traz o acesso novo', () => {
+    service.list().subscribe();
+    const body = { role: 'STAFF', accessName: 'Caixa', permissions: { CHARGES: 'VIEW' } } as const;
+    const answer = new Subject<void>();
+    httpPut.mockReturnValueOnce(answer);
+    const done = vi.fn();
+    service.changeAccess('user-gerente', body).subscribe(done);
+    expect(httpPut).toHaveBeenCalledWith(`${BASE}/user-gerente/access`, body);
+    expect(httpGet).toHaveBeenCalledTimes(1);
+
+    const caixa = { ...manager, role: 'STAFF' as const };
+    httpGet.mockReturnValueOnce(of([caixa]));
+    answer.next();
+    answer.complete();
+    expect(service.members()).toEqual([caixa]);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('acesso mudado e lista que nao voltou: continua sendo sucesso', () => {
+    httpGet.mockReturnValueOnce(throwError(() => new Error('rede')));
+    const done = vi.fn();
+    const failed = vi.fn();
+    service.changeAccess('user-gerente', { role: 'MANAGER' }).subscribe({ next: done, error: failed });
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
   });
 
   it('reset zera o cache por empresa — ele nao atravessa troca de tenant', () => {

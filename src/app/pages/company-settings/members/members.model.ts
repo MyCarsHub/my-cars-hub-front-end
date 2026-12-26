@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CompanyMemberResponse } from '../../../types/company-member.types';
 import { InviteResponse } from '../../../types/invite.types';
+import type { AccessSet } from '../../../types/staff-access-options.types';
 import { companyRoleLabel } from '../../../utils/role-labels';
 
 /**
@@ -32,9 +33,11 @@ export interface MemberRow {
   name: string;
   email: string;
   initial: string;
-  /** Raw role (`OWNER` | `MANAGER` | `DRIVER`) — what the Acesso filter compares. */
+  /** Raw role (`OWNER` | `MANAGER` | `STAFF` | `DRIVER`) — what the Acesso filter compares. */
   role: string;
   roleLabel: string;
+  /** What a person of the team may do. `null` in every other role. */
+  permissions: AccessSet | null;
   memberSince: string;
   /** Is this row ME? Changes the verb: leaving the company, not removing someone. */
   isSelf: boolean;
@@ -169,7 +172,9 @@ export function toMemberRow(
     email: member.email,
     initial: initialOf(member.name || member.email),
     role: member.role,
-    roleLabel: companyRoleLabel(member.role),
+    // A person of the team is known by the name of the access, as the invite gave it.
+    roleLabel: member.access?.name || companyRoleLabel(member.role),
+    permissions: member.access?.permissions ?? null,
     memberSince: member.memberSince,
     isSelf,
     canRemove,
@@ -247,7 +252,7 @@ export function toInviteRow(
     subtitle: name ? invite.email : '',
     initial: initialOf(name || invite.email),
     role: invite.role,
-    roleLabel: companyRoleLabel(invite.role),
+    roleLabel: invite.accessName || companyRoleLabel(invite.role),
     sentAt: invite.createDate,
     expired: invite.status === 'EXPIRED',
     validity: validityChip(invite, now),
@@ -362,7 +367,7 @@ export function inviteActionMessage(
 // ------------------------------------------------------------------ the unified list
 
 export type PersonStatus = 'ACTIVE' | 'PENDING' | 'EXPIRED';
-export type AccessFilter = '' | 'OWNER' | 'MANAGER' | 'DRIVER' | 'VEHICLE_OWNER';
+export type AccessFilter = '' | 'OWNER' | 'MANAGER' | 'STAFF' | 'DRIVER' | 'VEHICLE_OWNER';
 export type StatusFilter = '' | PersonStatus;
 
 export interface PeopleFilters {
@@ -380,6 +385,13 @@ export const ACCESS_OPTIONS: readonly { value: AccessFilter; label: string }[] =
   { value: 'MANAGER', label: 'Gerenciador' },
   { value: 'DRIVER', label: 'Motorista' },
   { value: 'VEHICLE_OWNER', label: 'Proprietário' },
+];
+
+/** With `STAFF_ACCESS` on, or when someone of the team is already there to be found. */
+export const ACCESS_OPTIONS_TEAM: typeof ACCESS_OPTIONS = [
+  ...ACCESS_OPTIONS.slice(0, 3),
+  { value: 'STAFF', label: 'Equipe' },
+  ...ACCESS_OPTIONS.slice(3),
 ];
 
 /**

@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CompanyMemberResponse } from '../types/company-member.types';
+import type { AccessOptions, ChangeMemberAccessRequest } from '../types/staff-access-options.types';
 import { SessionService } from './session.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
@@ -82,6 +83,22 @@ export class CompanyMembersService {
     return this.http
       .delete<void>(`${this.rosterUrl()}/${userId}`)
       .pipe(tap(() => this._members.update((list) => list.filter((m) => m.userId !== userId))));
+  }
+
+  /** `GET .../access-options`: what can be given to a person of the team, and where to start. */
+  accessOptions(): Observable<AccessOptions> {
+    return this.http.get<AccessOptions>(`${this.rosterUrl()}/access-options`);
+  }
+
+  /**
+   * `PUT .../{userId}/access` (204): new permissions for a person of the team, or another role. The
+   * answer has no body, so the roster is read again; if that read fails the change is still done.
+   */
+  changeAccess(userId: string, body: ChangeMemberAccessRequest): Observable<void> {
+    return this.http.put<void>(`${this.rosterUrl()}/${userId}/access`, body).pipe(
+      switchMap(() => this.list().pipe(catchError(() => of(null)))),
+      map(() => undefined),
+    );
   }
 
   reset(): void {

@@ -11,6 +11,7 @@ import { DRIVER_CREATE_ROUTE } from './invite-sheet';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
+import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { InvitesService } from '../../../services/invites.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerAccessService } from '../../../services/owner-access.service';
@@ -223,6 +224,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
         provideNoopAnimations(),
         ApiErrorService,
         { provide: LayoutStore, useValue: { isMobile } },
+        // `STAFF_ACCESS` off: the page of today. With it on, see `members-team.spec.ts`.
+        { provide: FeatureFlagsService, useValue: { staffAccess: signal(false) } },
         // The Proprietário step of the invite sheet lists the owners with their access state.
         {
           provide: OwnersService,

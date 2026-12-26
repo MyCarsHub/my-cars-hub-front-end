@@ -47,11 +47,15 @@ import {
   MEMBERS_OWNER_PARAM,
   ownerParamId,
 } from '../../../utils/owner-access-view';
+import { isTeam } from './access/access-rights';
+import { TeamAccess } from './access/team-access';
+import { TeamSheets } from './access/team-sheets';
 import { InviteLinkSheet } from './invite-link-sheet';
 import { InviteSheet, InviteStart } from './invite-sheet';
 import { MembersOwnerInvites } from './members-owner-invites';
 import {
   ACCESS_OPTIONS,
+  ACCESS_OPTIONS_TEAM,
   AccessFilter,
   InviteRow,
   MemberRow,
@@ -122,9 +126,10 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
     RowActionsSheet,
     InviteSheet,
     InviteLinkSheet,
+    TeamSheets,
   ],
   templateUrl: './members.html',
-  providers: [MembersOwnerInvites],
+  providers: [MembersOwnerInvites, TeamAccess],
 })
 export class CompanyMembers implements OnInit {
   private readonly members = inject(CompanyMembersService);
@@ -139,12 +144,14 @@ export class CompanyMembers implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly next = inject(UiNext).on;
+  protected readonly team = inject(TeamAccess);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** The app's single breakpoint source (< 1024px): cards + sheets vs table + menus. */
   protected readonly isMobile = inject(LayoutStore).isMobile;
 
   /** Caller's role, from the TOKEN — the same source as `roleGuard`. */
-  private readonly callerRole = this.session.getCompanyRoleFromToken();
+  protected readonly callerRole = this.session.getCompanyRoleFromToken();
+  protected readonly companyName = this.session.getItem('selectedCompanyName')?.trim() || null;
   /**
    * Third barrier, not the first: the route has `roleGuard(['OWNER', 'MANAGER'])` and the
    * backend answers 403 to a driver. It earns its place by what it RENDERS — a sentence
@@ -159,7 +166,8 @@ export class CompanyMembers implements OnInit {
   protected readonly query = signal('');
   protected readonly access = signal<AccessFilter>('');
   protected readonly status = signal<StatusFilter>('');
-  protected readonly accessOptions = ACCESS_OPTIONS;
+  protected readonly hasTeam = computed(() => this.team.on() || this.memberRows().some((m) => m.permissions));
+  protected readonly accessOptions = computed(() => (this.hasTeam() ? ACCESS_OPTIONS_TEAM : ACCESS_OPTIONS));
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -212,7 +220,7 @@ export class CompanyMembers implements OnInit {
   /** Everyone with access: the whole company, whatever the filters say. */
   protected readonly totalCount = computed(() => this.members.members().length);
   protected readonly managementCount = computed(
-    () => this.members.members().filter((m) => m.role === 'OWNER' || m.role === 'MANAGER').length,
+    () => this.members.members().filter((m) => m.role === 'OWNER' || isTeam(m)).length,
   );
   protected readonly driversCount = computed(
     () => this.members.members().filter((m) => m.role === 'DRIVER').length,
@@ -267,12 +275,11 @@ export class CompanyMembers implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const intent = params.get(MEMBERS_INVITE_PARAM);
       if (intent !== 'pessoa' && intent !== 'proprietario') return;
-      this.inviteStart.set(
+      this.openInvite(
         intent === 'proprietario'
           ? { step: 'owner', ownerId: ownerParamId(params.get(MEMBERS_OWNER_PARAM)) }
           : { step: 'role' },
       );
-      this.inviteOpen.set(true);
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: { [MEMBERS_INVITE_PARAM]: null, [MEMBERS_OWNER_PARAM]: null },
@@ -375,7 +382,9 @@ export class CompanyMembers implements OnInit {
 
   /** Phone kebab: the sheet is keyed by what the row IS (member or invite). */
   protected openPerson(person: PersonRow): void {
-    if (person.member) this.openActions({ kind: 'member', row: person.member });
+    const row = person.member;
+    if (row && this.team.opens(row)) this.team.person.set({ row, start: 'view' });
+    else if (row) this.openActions({ kind: 'member', row });
     else if (person.invite) this.openActions({ kind: 'invite', row: person.invite });
   }
 
@@ -507,11 +516,11 @@ export class CompanyMembers implements OnInit {
   }
 
   private async deliver(row: InviteRow, link: string, mode: ShareMode): Promise<void> {
-    const company = this.session.getItem('selectedCompanyName')?.trim() || null;
+    const { companyName } = this;
     const done =
-      mode === 'copy' ? await this.share.copy(link) : this.share.openWhatsApp(link, company);
+      mode === 'copy' ? await this.share.copy(link) : this.share.openWhatsApp(link, companyName);
     if (!done) {
-      this.sharedLink.set({ link, recipient: row.title, companyName: company });
+      this.sharedLink.set({ link, recipient: row.title, companyName });
       return;
     }
     this.notifications.success(
@@ -521,9 +530,11 @@ export class CompanyMembers implements OnInit {
 
   // ------------------------------------------------------------------ invite
 
-  protected openInvite(): void {
-    this.inviteStart.set(null);
-    this.inviteOpen.set(true);
+  /** With `STAFF_ACCESS` on, choosing who to invite has a sheet of its own; the rest is here. */
+  protected openInvite(start: InviteStart | null = null): void {
+    this.team.inviting.set(this.team.on() && (start?.step ?? 'role') === 'role');
+    this.inviteStart.set(start);
+    this.inviteOpen.set(!this.team.inviting());
   }
 
   protected closeInvite(): void {
