@@ -54,6 +54,16 @@ export const PLAN_PRICES = {
 export const FINE_LOOKUP_PRICE_CENTS = 536;
 
 /**
+ * O plano do motorista com carro próprio, para as páginas públicas e os Termos.
+ *
+ * Mesma fonte da página "Plano" do motorista: a linha `DRIVER_MONTHLY_STRIPE` da tabela `plans`
+ * (V220) e os dias de teste de `app.driver-plan.trial-days`. Lá o servidor responde em
+ * `GET /v1/driver/plan`, que exige login; aqui é a cópia, pelo mesmo motivo dos preços acima.
+ * Este plano não aceita cupom.
+ */
+export const DRIVER_PLAN = { monthlyCents: 2490, trialDays: 7 } as const;
+
+/**
  * Cupom da primeira assinatura: vale no primeiro mês dos planos mensais. O código é criado no
  * painel de cupons do admin; a página só o anuncia.
  */

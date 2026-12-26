@@ -1,0 +1,56 @@
+/* Um trecho de documento legal em componente próprio. As variáveis (--ink, --brand…) vêm da
+   página, por herança; aqui ficam só as regras de texto que o escopo de estilo não deixa passar.
+   Mesmos valores de `legal.styles.css`. */
+:host {
+  display: block;
+}
+
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  margin: 20px 0 8px;
+  color: var(--ink);
+  scroll-margin-top: 120px;
+}
+
+p,
+li {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+ul {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+li {
+  margin: 4px 0;
+}
+
+strong {
+  font-weight: 600;
+}
+
+a {
+  color: var(--brand-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  color: var(--brand);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 2px;
+}

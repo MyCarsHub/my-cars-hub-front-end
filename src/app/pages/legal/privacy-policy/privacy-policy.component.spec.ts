@@ -326,7 +326,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-25');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-26');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -411,7 +411,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-25');
+    expect(text).toContain('Last updated: 2026-12-26');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
@@ -678,5 +678,31 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
 
   it.each(['pt', 'en'] as const)('%s: não lista mais o plano escolhido', async (lang) => {
     expect(await visit(lang)).not.toMatch(/planIntent|plano escolhido|chosen plan/);
+  });
+
+  it.each([
+    [
+      'pt',
+      'Pode receber também o CPF ou CNPJ e o endereço de quem assina',
+      '2.9 Motorista com carro próprio',
+      'usado na nota fiscal do plano',
+      'continua guardado depois que a conta é excluída',
+      'O código do CPF (seção 2.9) fica também depois dela.',
+      'o Dono e o Gerenciador veem o histórico da empresa: o que cada pessoa fez e quando',
+      'veem dados de motoristas e de aluguéis conforme o acesso que receberam',
+    ],
+    [
+      'en',
+      "It may also receive the subscriber's CPF or CNPJ and address",
+      '2.9 Drivers with their own car',
+      "used on the plan's service invoice",
+      'is kept after the account is deleted',
+      'The CPF code (section 2.9) is kept after that too.',
+      'the Owner and the Manager see the company history: what each person did and when',
+      'see driver and rental data according to the access they were given',
+    ],
+  ] as const)('%s: motorista com carro próprio, Stripe e quem vê o histórico', async (lang, ...facts) => {
+    const text = await visit(lang);
+    for (const fact of facts) expect(text).toContain(fact);
   });
 });
