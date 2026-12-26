@@ -11,7 +11,7 @@ import {
 import type { NavItem } from './nav-items';
 
 /** The pages that only the driver with his own car has. */
-export const OWN_CAR_PAGES: readonly string[] = ['/meu-carro'];
+export const OWN_CAR_PAGES: readonly string[] = ['/meu-carro', '/meu-plano'];
 
 /**
  * Menu of the driver with his own car (drawing `MdoMenu`): his money, his car and his account. It
@@ -37,6 +37,7 @@ export const OWN_CAR_NAV: readonly NavItem[] = [
   { route: '/meu-painel/custos', label: 'Custos', icon: ICON_BILLING, glyph: 'wallet' },
   { route: '/meu-carro', label: 'Meu carro', icon: ICON_VEHICLES, glyph: 'car', dock: 'Carro' },
   { route: '/meu-painel/metas', label: 'Metas', icon: ICON_REPORTS, glyph: 'target' },
+  { route: '/meu-plano', label: 'Plano', icon: ICON_BILLING, glyph: 'card' },
   {
     route: '/novidades',
     label: 'Novidades',

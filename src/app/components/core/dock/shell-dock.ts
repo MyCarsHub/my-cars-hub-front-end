@@ -34,10 +34,10 @@ import { leadsWithMoney, teamBar } from './team-bar';
 
 /**
  * Telas com o próprio rodapé de ação: criar, editar, a captura da vistoria, os passos de cadastro e
- * do contrato, e o "Salvar preços" do admin. Nelas a barra sai, para haver uma ação só embaixo do polegar.
+ * do contrato, o plano do motorista e o "Salvar preços" do admin. Nelas a barra sai, para haver uma ação só embaixo do polegar.
  */
 const OWN_FOOTER =
-  /^\/(?:onboarding|adicionar-locadora|configuracoes\/contratos|admin\/preco-multas)(?:\/|$)|\/(?:novo|nova|editar|captura)$/;
+  /^\/(?:onboarding|adicionar-locadora|meu-plano|configuracoes\/contratos|admin\/preco-multas)(?:\/|$)|\/(?:novo|nova|editar|captura)$/;
 
 export function hasOwnFooter(url: string): boolean {
   return OWN_FOOTER.test(url.split(/[?#]/, 1)[0]);

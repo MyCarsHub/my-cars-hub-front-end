@@ -25,4 +25,11 @@ export const DRIVER_OWNER_ROUTES: Routes = [
       { path: 'editar', loadComponent: ownForm, data: { pageTitle: 'Editar carro' } },
     ],
   },
+  {
+    // The path is the server's: Stripe brings him back here.
+    path: 'meu-plano',
+    canActivate: [accessGuard(ROUTE_ACCESS.driverPanel), ownSpaceGuard],
+    loadComponent: () => import('./plan/plan-page').then((m) => m.PlanPage),
+    data: { pageTitle: 'Plano' },
+  },
 ];
