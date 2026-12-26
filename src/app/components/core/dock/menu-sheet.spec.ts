@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
@@ -23,6 +23,9 @@ import { LayoutStore } from '../layouts/layout.store';
 import { dueLine } from './menu-lines';
 import { currentPage, placeMenu } from './menu-plan';
 import { ShellDock } from './shell-dock';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubPage {}

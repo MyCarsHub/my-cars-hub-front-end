@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { NEVER, type Observable, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../../components/core/bottom-sheet/sheet.testing';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
@@ -20,6 +20,9 @@ import type { InvitableDriver } from '../../../types/invite.types';
 import { ACCESS_OPTIONS } from './access/access-options.testing';
 import { CompanyMembers } from './members';
 import { ROLE_CHANGE_NOTE } from './members.model';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 const [financeiro] = ACCESS_OPTIONS.startingPoints;
 const since = '2026-03-02T12:00:00Z';

@@ -4,12 +4,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionSet, STAFF_SETS, signInStaff } from '../../../services/staff-access.testing';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { LayoutStore } from '../layouts/layout.store';
 import { ShellDock } from './shell-dock';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubPage {}

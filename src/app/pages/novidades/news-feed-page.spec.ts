@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { NewsUnreadBadgeStore } from '../../services/news-unread-badge.store';
 import { AnnouncementFeedItem } from '../../types/announcement-feed.types';
@@ -10,6 +10,9 @@ import { routes } from '../../app.routes';
 import { isRoleGuard } from '../../services/role.guard';
 import { Route } from '@angular/router';
 import { NewsFeedPage, feedDate } from './news-feed-page';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 function findRoute(list: readonly Route[], path: string): Route | undefined {
   for (const r of list) {

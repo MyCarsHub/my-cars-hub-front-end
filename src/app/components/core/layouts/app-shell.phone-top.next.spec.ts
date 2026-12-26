@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_MENU } from '../../../pages/admin/shell/admin-menu';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
@@ -20,6 +20,9 @@ import { NAV_ITEMS, NavItem, buildDriverNavItems } from '../../sidebar/nav-items
 import { visibleNavItems } from '../../sidebar/nav-menu';
 import { AppShell } from './app-shell';
 import { LayoutStore } from './layout.store';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 /**
  * O topo do celular no visual novo (pedido do dono: sem menu hambúrguer), com a casca inteira na

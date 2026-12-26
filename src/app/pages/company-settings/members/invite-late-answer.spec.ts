@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { type Observable, Subject, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../../components/core/bottom-sheet/sheet.testing';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
@@ -20,6 +20,9 @@ import type { InvitableDriver } from '../../../types/invite.types';
 import { ACCESS_OPTIONS } from './access/access-options.testing';
 import { INVITE_UNKNOWN } from './invite-failure';
 import { CompanyMembers } from './members';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 type Page = ComponentFixture<CompanyMembers>;
 

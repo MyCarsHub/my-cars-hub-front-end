@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { FipeService } from '../../services/fipe.service';
@@ -12,6 +12,9 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 /**
  * Trava no aluguel (08/12): the rental's "Completar" opens Editar veículo with `?abrir=renavam`

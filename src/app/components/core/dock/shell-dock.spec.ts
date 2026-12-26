@@ -11,7 +11,7 @@ import {
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from '../../../app.routes';
 import { AdminCapabilitiesService } from '../../../services/admin-capabilities.service';
@@ -25,6 +25,9 @@ import { ActionsMenu } from '../actions-menu/actions-menu';
 import { DockActionOffer, DockBack, DockCreate, DockStore } from './dock.store';
 import { dockPlaces } from './dock';
 import { ShellDock, hasOwnFooter, parentPage } from './shell-dock';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 /**
  * A barra de baixo do visual novo, papel por papel, pelo DOM: o que ela mostra sai dos modelos de

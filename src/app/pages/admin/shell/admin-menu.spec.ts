@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Route } from '@angular/router';
 import { routes } from '../../../app.routes';
 import { AppShell } from '../../../components/core/layouts/app-shell';
@@ -10,6 +10,9 @@ import {
   isAdminAreaUrl,
   visibleAdminMenu,
 } from './admin-menu';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 /** Acha a rota `admin` e a cadeia de rotas acima dela. */
 function findAdmin(list: Route[], above: Route[]): { admin: Route; ancestors: Route[] } | null {

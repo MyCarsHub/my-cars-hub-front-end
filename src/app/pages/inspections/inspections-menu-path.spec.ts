@@ -10,7 +10,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { of } from 'rxjs';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { Sidebar } from '../../components/sidebar/sidebar';
 import { LayoutStore } from '../../components/core/layouts/layout.store';
@@ -20,6 +20,9 @@ import { RentalService } from '../rentals/rental.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { routes as APP_ROUTES } from '../../app.routes';
 import type { InspectionListItem } from '../../types/inspection.types';
+
+// The worker is reused: a lazy import still open at the end breaks that file for the next specs.
+afterAll(() => vi.dynamicImportSettled());
 
 /**
  * FEAT-0142 — o PERCURSO INTEIRO: menu -> rota -> tela com LISTA.
