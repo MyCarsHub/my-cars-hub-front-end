@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import type { DriverFine, DriverLookup, DriverLookupStatus } from '../../../type
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { lookup, lookupStatus } from '../plan/plan.testing';
 import { CHECK_EVERY_MS, CONFIRM_AFTER_MS, GIVE_UP_MS, SETTLED_MS } from './lookup-desk';
+import { OwnFineRecords } from './own-fine-records';
 import { OwnFinesPage } from './own-fines-page';
 import { PAID_FINE, driverFine } from './own-fines.testing';
 
@@ -101,6 +103,19 @@ describe('fines of his own car', () => {
     expect(text()).toContain('Paga em 01/09');
     expect(q('[data-list-count]')?.textContent).toBe('2 multas');
     expect(q('[data-lookup-line]')!.textContent).toMatch(/1 busca grátis por mês\. Depois, R\$\s5,36/);
+  });
+
+  /** FEAT-0856: a cancelled fine is not a debt. */
+  it('a cancelled fine offers no payment, in the menu and in the sheet', () => {
+    open([driverFine({ status: 'CANCELED' })]);
+    press('[aria-label^="Ações da multa"]');
+    expect(q('[data-fine-edit]')).not.toBeNull();
+    expect(q('[data-fine-pay]')).toBeNull();
+    fixture.debugElement.query(By.directive(OwnFineRecords)).componentInstance.open.emit(driverFine({ status: 'CANCELED' }));
+    fixture.detectChanges();
+    expect(q('[data-fine-sheet]')).not.toBeNull();
+    expect(q('[data-sheet-pay]')).toBeNull();
+    expect(text()).not.toContain('Marcar como paga');
   });
 
   it('with none, the first thing is to enter one by hand', () => {

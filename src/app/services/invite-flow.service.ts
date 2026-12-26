@@ -1,6 +1,6 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, switchMap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   InviteAcceptAsMemberResponse,
@@ -14,7 +14,10 @@ import {
 } from '../types/invite-flow.types';
 import { AuthService } from './auth.service';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
+import { inviteFlowErrorCode } from './invite-flow-errors';
+import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { SessionService } from './session.service';
+import { UnfinishedInviteService, inviteRefused } from './unfinished-invite.service';
 
 const INVITES = `${environment.apiUrl}/invites`;
 const ONBOARDING = `${environment.apiUrl}/invite-onboarding`;
@@ -26,12 +29,18 @@ const ONBOARDING = `${environment.apiUrl}/invite-onboarding`;
  */
 const owned = () => new HttpContext().set(SILENT_HTTP_ERRORS, true);
 
+/** What `select-company` answered about the invite, in the codes the registration already explains. */
+const onboardingRefusal = (code: 'ONBOARDING_TOKEN_REVOKED' | 'ONBOARDING_ALREADY_DONE') =>
+  new HttpErrorResponse({ status: 409, error: { code } });
+
 /** HTTP client of the new invite flow plus the one place that turns an ACCESS token into a session. */
 @Injectable({ providedIn: 'root' })
 export class InviteFlowService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly session = inject(SessionService);
+  private readonly invites = inject(UnfinishedInviteService);
+  private readonly onboardingToken = inject(InviteOnboardingTokenStore);
 
   /** `POST /v1/invites/validate` - public. */
   validate(token: string): Observable<InviteValidateResponse> {
@@ -91,21 +100,52 @@ export class InviteFlowService {
   }
 
   loadOnboarding(): Observable<InviteOnboardingContext> {
-    return this.http.get<InviteOnboardingContext>(ONBOARDING, { context: owned() });
+    return this.inTime(
+      this.http.get<InviteOnboardingContext>(ONBOARDING, { context: owned() }),
+    );
   }
 
   /** `POST /v1/invite-onboarding/manager`. */
   submitManager(payload: ManagerOnboardingRequest): Observable<ManagerOnboardingResponse> {
-    return this.http.post<ManagerOnboardingResponse>(`${ONBOARDING}/manager`, payload, {
-      context: owned(),
-    });
+    return this.inTime(
+      this.http.post<ManagerOnboardingResponse>(`${ONBOARDING}/manager`, payload, {
+        context: owned(),
+      }),
+    );
   }
 
   /** `POST /v1/invite-onboarding/driver` - the interceptor attaches the onboarding token. */
   submitDriver(payload: DriverOnboardingRequest): Observable<DriverOnboardingResponse> {
-    return this.http.post<DriverOnboardingResponse>(`${ONBOARDING}/driver`, payload, {
-      context: owned(),
-    });
+    return this.inTime(
+      this.http.post<DriverOnboardingResponse>(`${ONBOARDING}/driver`, payload, {
+        context: owned(),
+      }),
+    );
+  }
+
+  /**
+   * The onboarding token lives half an hour, and who left the page open comes back later. The
+   * server refuses it before reading the body, so with a new token the same request goes again,
+   * once. A second refusal, or nobody signed in to ask for a new one, reaches the screen as it is.
+   */
+  private inTime<T>(request: Observable<T>): Observable<T> {
+    return request.pipe(
+      catchError((expired: unknown) => {
+        const renewal =
+          inviteFlowErrorCode(expired) === 'TOKEN_EXPIRED' ? this.invites.renew() : null;
+        if (!renewal) throw expired;
+        return renewal.pipe(
+          catchError((error: unknown) => {
+            throw inviteRefused(error) ? onboardingRefusal('ONBOARDING_TOKEN_REVOKED') : error;
+          }),
+          switchMap((opens) => {
+            if (opens) return request;
+            this.onboardingToken.clear();
+            throw onboardingRefusal('ONBOARDING_ALREADY_DONE');
+          }),
+        );
+      }),
+    );
   }
 
   /**

@@ -41,17 +41,21 @@ export function sessionIdentity(session: SessionService): string {
 }
 
 function readIdentity(token: string | null): unknown[] | null {
+  const claims = tokenIds(token);
+  if (typeof claims?.['sub'] !== 'string') return null;
+  // `jti` is the id of the support session; it stays the same when the session is extended.
+  const support = claims[IMPERSONATION_CLAIM] === true ? (claims['jti'] ?? token) : null;
+  return [claims['sub'], claims['companyId'] ?? null, support];
+}
+
+/** The claims of a token, for its ids only (ASCII): the bytes are not decoded as UTF-8. */
+export function tokenIds(token: string | null): Record<string, unknown> | null {
   try {
     const payload = token?.split('.')[1] ?? '';
-    // The claims read here are ids (ASCII), so the bytes need no UTF-8 decoding.
-    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<
       string,
       unknown
     >;
-    if (typeof claims['sub'] !== 'string') return null;
-    // `jti` is the id of the support session; it stays the same when the session is extended.
-    const support = claims[IMPERSONATION_CLAIM] === true ? (claims['jti'] ?? token) : null;
-    return [claims['sub'], claims['companyId'] ?? null, support];
   } catch {
     return null;
   }

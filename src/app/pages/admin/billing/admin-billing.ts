@@ -117,7 +117,22 @@ const ISSUE_REASON_LABELS: Record<string, string> = {
   PAST_DUE: 'Pagamento do ciclo em atraso',
   PLAN_MISMATCH: 'Plano da assinatura diverge do plano cobrado',
   ZERO_AMOUNT_PAID_PLAN: 'Pagamento registrado com valor zero em um plano pago',
-  PAID_AFTER_CANCEL: 'Fatura paga depois do fim da assinatura',
+  SUPERSEDED_CANCEL_FAILED:
+    'Assinatura anterior não cancelada no gateway. As duas podem estar cobrando: cancele a antiga',
+  AMOUNT_MISMATCH: 'Valor pago diferente do preço do plano',
+  PERIOD_DID_NOT_ADVANCE: 'Pagamento confirmado, mas o período não avançou',
+  AMOUNT_UNVERIFIABLE: 'Não deu para conferir o valor pago',
+  PLAN_CHANGE_NOT_APPLIED:
+    'Troca de plano aceita no gateway e não registrada aqui. Repita a troca para corrigir',
+  PAID_CHECKOUT_WITHOUT_PENDING: 'Pagamento sem contratação em aberto',
+  PAID_PLAN_DIFFERS: 'Renovação paga por um plano diferente do registrado',
+  SCHEDULED_CHANGE_NOT_APPLIED: 'Renovação paga sem a troca de plano agendada',
+  REPLACED_INVOICE_VOID_FAILED:
+    'Fatura da assinatura substituída não foi anulada. O link ainda pode ser pago',
+  PROVIDER_CHANGE_FAILED: 'O gateway recusou a mudança na assinatura. Ela continua cobrando',
+  REPLACED_INVOICE_PAID: 'Fatura da assinatura substituída foi paga. Decida se estorna o valor',
+  PAID_AFTER_CANCEL:
+    'Fatura paga depois do fim da assinatura. Escolha entre devolver o acesso e estornar o valor',
 };
 
 /** `PLAN_MISMATCH` → `Plan mismatch`. Só para valores sem rótulo mapeado. */

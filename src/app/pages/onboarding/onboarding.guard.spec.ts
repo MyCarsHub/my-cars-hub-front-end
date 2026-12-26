@@ -130,12 +130,6 @@ describe('onboardingGuard with an invite to finish', () => {
   const noCompanyYet = () =>
     http.expectOne(`${API}/onboarding`).flush({}, { status: 404, statusText: 'Not Found' });
 
-  it('the registration is open in this tab: back to it, asking nothing', () => {
-    TestBed.inject(InviteOnboardingTokenStore).set('invite');
-    open();
-    expect(went()).toBe('/convite/cadastro');
-  });
-
   it('nothing open in this tab: opens the invite again, by the same rule as the login', () => {
     open();
     noCompanyYet();
@@ -168,10 +162,24 @@ describe('onboardingGuard with an invite to finish', () => {
     expect(went()).toBe('/onboarding');
   });
 
-  it('the invites could not be read: creates the company, as before', () => {
+  it.each([500, 503, 0])('the invites could not be read (%s): the login says so', (status) => {
     open();
     noCompanyYet();
-    http.expectOne(`${API}/auth/me`).flush({}, { status: 500, statusText: 'x' });
-    expect(went()).toBe('/onboarding');
+    const request = http.expectOne(`${API}/auth/me`);
+    if (status) request.flush({}, { status, statusText: 'x' });
+    else request.error(new ProgressEvent('offline'));
+    expect(went()).toBe('/login?erro=dados');
+  });
+
+  it.each([
+    [403, 'convite'],
+    [410, 'convite'],
+    [503, 'dados'],
+  ])('the invite could not be opened (%s): the login says why', (status, reason) => {
+    open();
+    noCompanyYet();
+    http.expectOne(`${API}/auth/me`).flush(me([invite('MANAGER')]));
+    http.expectOne(`${API}/auth/select-company/c-MANAGER`).flush({}, { status, statusText: 'x' });
+    expect(went()).toBe(`/login?erro=${reason}`);
   });
 });

@@ -260,6 +260,7 @@ export class DriverOnboarding {
         return;
       }
       case 'revoked':
+      case 'expired':
         this.onboardingToken.clear();
         this.blocked.emit(failure.message);
         return;

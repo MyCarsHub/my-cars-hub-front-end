@@ -11,7 +11,10 @@ import { homeRouteForRole } from '../../utils/home-route';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
 import {
   INVITE_REGISTRATION_ROUTE,
+  LOGIN_ERROR_INVITE,
+  LOGIN_ERROR_UNREAD,
   UnfinishedInviteService,
+  inviteRefused,
 } from '../../services/unfinished-invite.service';
 import type { Membership } from '../../types/membership.type';
 
@@ -179,15 +182,15 @@ export class OauthSuccess implements OnInit {
       },
       error: (error: unknown) => {
         if (!(error instanceof EmptyError)) this.sessionService.clear();
-        this.failToLogin();
+        this.failToLogin(inviteRefused(error) ? LOGIN_ERROR_INVITE : LOGIN_ERROR_UNREAD);
       },
     });
   }
 
-  /** Back to the login screen WITH the reason, so it can say the sign-in failed. */
-  private failToLogin(): void {
+  /** Back to the login screen WITH the reason, so it can say what failed. */
+  private failToLogin(reason: string = LOGIN_ERROR_GOOGLE): void {
     this.router.navigate(['/login'], {
-      queryParams: { [LOGIN_ERROR_PARAM]: LOGIN_ERROR_GOOGLE },
+      queryParams: { [LOGIN_ERROR_PARAM]: reason },
       replaceUrl: true,
     });
   }

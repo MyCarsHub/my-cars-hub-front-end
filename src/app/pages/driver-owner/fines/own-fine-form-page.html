@@ -67,7 +67,7 @@
             <app-form-field label="Situação" controlId="own-fine-status" [control]="form().controls.status">
               <app-field-box select>
                 <select appFieldControl formControlName="status" [class]="control">
-                  @for (option of statuses; track option.value) {
+                  @for (option of statuses(); track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
                   }
                 </select>

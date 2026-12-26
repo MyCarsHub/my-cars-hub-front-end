@@ -121,6 +121,18 @@ describe('a fine by hand', () => {
     expect(host().querySelector('[data-fine-failure]')!.textContent).toContain('não sabemos se a multa foi salva');
   });
 
+  it.each([
+    ['CANCELED', false],
+    ['PENDING', true],
+  ] as const)('editing a %s fine offers "Paga": %s', (status, offers) => {
+    open('f-1');
+    http.expectOne({ method: 'GET', url: `${FINES}/f-1` }).flush(driverFine({ status }));
+    fixture.detectChanges();
+    const select = host().querySelector<HTMLSelectElement>('#own-fine-status')!;
+    expect(select.value).toBe(status);
+    expect([...select.options].some((o) => o.value === 'PAID')).toBe(offers);
+  });
+
   it('edits with what was there, and keeps the points of the same severity', () => {
     open('f-1');
     http.expectOne({ method: 'GET', url: `${FINES}/f-1` }).flush(driverFine({ points: 0 }));

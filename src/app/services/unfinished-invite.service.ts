@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, of, switchMap, throwIfEmpty } from 'rxjs';
 
@@ -6,9 +7,26 @@ import type { Membership } from '../types/membership.type';
 import { AuthService } from './auth.service';
 import { pickLoginCompany } from './company-role-priority';
 import { CompanySelectionService } from './company-selection.service';
+import { ownedErrors } from './http-errors.context';
+import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
+import { tokenIds } from './same-session';
+import { SessionService } from './session.service';
 
 /** The registration of an accepted invite. Its guard asks for the token of the invite. */
 export const INVITE_REGISTRATION_ROUTE = '/convite/cadastro';
+
+/**
+ * Reasons `/login` explains (`?erro=`) when an invite left halfway does not open: the server refused
+ * it, or it could not be read.
+ */
+export const LOGIN_ERROR_INVITE = 'convite';
+export const LOGIN_ERROR_UNREAD = 'dados';
+
+/** Refused for good (cancelled, expired, no longer his)? Anything else may work on the next try. */
+export function inviteRefused(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse)) return false;
+  return [400, 403, 404, 409, 410].includes(error.status);
+}
 
 /**
  * An invite accepted and left halfway (FIX-1096). Who has no other company to open goes back to THAT
@@ -18,6 +36,8 @@ export const INVITE_REGISTRATION_ROUTE = '/convite/cadastro';
 export class UnfinishedInviteService {
   private readonly auth = inject(AuthService);
   private readonly companySelection = inject(CompanySelectionService);
+  private readonly registrationToken = inject(InviteOnboardingTokenStore);
+  private readonly session = inject(SessionService);
 
   /**
    * The invite whose registration opens. With two, the same rule as the login: the highest role,
@@ -33,8 +53,9 @@ export class UnfinishedInviteService {
    * True: the registration is ready to open. False: it was finished somewhere else in the meantime,
    * and this tab now has the session of the company, with its list of companies.
    */
-  open(invite: Membership): Observable<boolean> {
-    return this.companySelection.selectDetailed(invite.companyId).pipe(
+  open(invite: Pick<Membership, 'companyId'>): Observable<boolean> {
+    // The caller tells the refusal in its own words: no second notice over it.
+    return this.companySelection.selectDetailed(invite.companyId, ownedErrors()).pipe(
       switchMap(({ kind }) =>
         kind === 'INVITE_ONBOARDING'
           ? of(true)
@@ -44,5 +65,16 @@ export class UnfinishedInviteService {
             ),
       ),
     );
+  }
+
+  /**
+   * The token of the registration lives half an hour. A new one for the SAME invite, asked by the
+   * session of this tab; `null` when that session is of nobody, or of somebody else.
+   */
+  renew(): Observable<boolean> | null {
+    const { sub, companyId } = tokenIds(this.registrationToken.get()) ?? {};
+    const person = this.session.getIdentityFromToken()?.id;
+    if (!person || sub !== person || typeof companyId !== 'string') return null;
+    return this.open({ companyId });
   }
 }

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoginService } from './loginService';
 import { AuthService } from './auth.service';
+import { INVITE_ONBOARDING_TOKEN_KEY } from './invite-onboarding-token.store';
 import { AUTH_METHOD_KEY } from './conversion-events.service';
 import { environment } from '../../environments/environment';
 
@@ -51,5 +52,15 @@ describe('LoginService', () => {
       .flush('no', { status: 401, statusText: 'Unauthorized' });
 
     expect(sessionStorage.getItem(AUTH_METHOD_KEY)).toBeNull();
+  });
+
+  /** The registration of an invite belongs to who was here before, never to who signs in now. */
+  it('entrar com senha esquece o cadastro de convite que outra pessoa deixou aberto na aba', () => {
+    sessionStorage.setItem(INVITE_ONBOARDING_TOKEN_KEY, 'convite-de-outra-pessoa');
+    service.login('a@b.com', 'x').subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush({ token: 'jwt' });
+
+    expect(sessionStorage.getItem(INVITE_ONBOARDING_TOKEN_KEY)).toBeNull();
+    expect(sessionStorage.getItem('token')).toBe('jwt');
   });
 });

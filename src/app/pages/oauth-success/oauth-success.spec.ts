@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { convertToParamMap } from '@angular/router';
 import { EMPTY, EmptyError, Observable, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -259,7 +259,7 @@ describe('OauthSuccess routing (systemRole aware)', () => {
       async (role) => {
         const select = toRegistration();
         const { navigate } = await setup(invited(membership(role)), {}, null, select);
-        expect(select).toHaveBeenCalledExactlyOnceWith(`c-${role}`);
+        expect(select).toHaveBeenCalledExactlyOnceWith(`c-${role}`, expect.anything());
         expect(navigate).toHaveBeenCalledExactlyOnceWith(['/convite/cadastro'], { replaceUrl: true });
       },
     );
@@ -286,14 +286,14 @@ describe('OauthSuccess routing (systemRole aware)', () => {
     it('dois convites: abre o do papel mais alto; no mesmo papel, o mais antigo', async () => {
       const byRole = toRegistration();
       await setup(invited(membership('DRIVER'), membership('MANAGER')), {}, null, byRole);
-      expect(byRole).toHaveBeenCalledExactlyOnceWith('c-MANAGER');
+      expect(byRole).toHaveBeenCalledExactlyOnceWith('c-MANAGER', expect.anything());
 
       TestBed.resetTestingModule();
       const byAge = toRegistration();
       const older = membership('STAFF', { companyId: 'c-old' });
       const newer = membership('STAFF', { companyId: 'c-new' });
       await setup(invited(older, newer), {}, null, byAge);
-      expect(byAge).toHaveBeenCalledExactlyOnceWith('c-old');
+      expect(byAge).toHaveBeenCalledExactlyOnceWith('c-old', expect.anything());
     });
 
     it('o cadastro acabou em outra aba: a resposta é a sessão da empresa, e a pessoa entra', async () => {
@@ -307,11 +307,15 @@ describe('OauthSuccess routing (systemRole aware)', () => {
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/meu-painel']);
     });
 
-    it('o servidor não abriu o convite: volta ao login com o motivo, nunca ao de criar empresa', async () => {
-      const select = vi.fn(() => throwError(() => new Error('500')));
+    it.each([
+      [new HttpErrorResponse({ status: 403 }), 'convite'],
+      [new HttpErrorResponse({ status: 503 }), 'dados'],
+      [new Error('sem token'), 'dados'],
+    ])('o servidor não abriu o convite: volta ao login com o motivo, nunca ao de criar empresa', async (error, erro) => {
+      const select = vi.fn(() => throwError(() => error));
       const { navigate } = await setup(invited(membership('STAFF')), {}, null, select);
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
-        queryParams: { erro: 'google' },
+        queryParams: { erro },
         replaceUrl: true,
       });
     });

@@ -67,7 +67,11 @@ export class OwnFineFormPage {
   protected readonly today = inject(DRIVER_FINANCE_TODAY)();
   protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
   protected readonly severities = FINE_SEVERITY_FILTER_OPTIONS.filter((o) => o.value !== '');
-  protected readonly statuses = FINE_STATUS_FILTER_OPTIONS.filter((o) => o.value !== '');
+  /** A cancelled fine is not paid: the list and the sheet do not offer it either (`canPay`). */
+  protected readonly statuses = computed(() => {
+    const cancelled = this.before()?.status === 'CANCELED';
+    return FINE_STATUS_FILTER_OPTIONS.filter((o) => o.value !== '' && !(cancelled && o.value === 'PAID'));
+  });
   protected readonly control =
     'w-full min-h-12 rounded-field border bg-[var(--field-fill,var(--color-surface))] px-4 text-base text-fg ' +
     'placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400';
