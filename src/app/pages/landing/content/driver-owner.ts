@@ -1,7 +1,8 @@
+import { formatBrl } from '../../../pipes/brl.pipe';
 import { DRIVER_SIGNUP_QUERY } from '../../google-login/login-mode';
 import { DRIVER_LANDING_PATH } from '../driver-landing-open';
 import { CAR_ALT, DRIVER_SHOT, type LandingContent } from '../landing-content';
-import { DRIVER_PLAN } from '../landing-plans';
+import { DRIVER_PLAN, FINE_LOOKUP_PRICE_CENTS } from '../landing-plans';
 
 const GOALS_SHOT = { image: 'metas-celular', alt: 'Tela de metas' } as const;
 
@@ -44,7 +45,7 @@ export const DRIVER_OWNER_LANDING: LandingContent = {
   singlePrice: {
     title: 'Um preço só.',
     monthlyCents: DRIVER_PLAN.monthlyCents,
-    text: 'por mês, com uma busca de multa grátis todo mês.',
+    text: `por mês, com uma busca de multa grátis todo mês. Cada busca a mais custa ${formatBrl(FINE_LOOKUP_PRICE_CENTS)}.`,
   },
   questions: [
     {
