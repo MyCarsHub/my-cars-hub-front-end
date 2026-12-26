@@ -96,14 +96,6 @@
 .usage .u-h { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
 .usage .u-h b { color: var(--color-fg); font-weight: 600; }
 .usage .u-h span { color: var(--b-muted); }
-.deadline { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--color-surface-muted); border: 1px solid var(--b-edge); }
-.deadline .d-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; }
-.deadline .d-top b { font-family: var(--font-display); font-size: 19px; color: var(--color-fg); letter-spacing: -0.02em; }
-.deadline .d-top span { font-size: 14px; color: var(--b-muted); }
-.deadline .bar { margin-top: 10px; }
-.deadline p { font-size: 13.5px; color: var(--b-muted); margin-top: 8px; }
-.reason { display: flex; gap: 10px; margin-top: 14px; font-size: 14.5px; color: var(--color-fg-body); }
-.reason svg { width: 18px; height: 18px; flex: none; color: var(--b-warn-fill); margin-top: 1px; }
 .actions { display: grid; gap: 10px; margin-top: 20px; }
 @media (min-width: 1024px) { .actions { grid-template-columns: auto auto; justify-content: start; } }
 
