@@ -1,3 +1,5 @@
+import { afterEach, beforeEach } from 'vitest';
+
 /** Tokens and permission sets for specs. The sets are examples of what a person may have. */
 
 const encode = (payload: Record<string, unknown>): string =>
@@ -79,6 +81,14 @@ export const STAFF_COMPANY = 'company-staff';
 
 export const staffToken = (companyId = STAFF_COMPANY): string =>
   jwt({ sub: 'user-1', role: 'STAFF', companyId });
+
+/** Every test of the spec runs as the owner of a company, unless it signs in someone else. */
+export function everyTestAsOwner(): void {
+  beforeEach(() =>
+    sessionStorage.setItem('token', jwt({ sub: 'user-1', role: 'OWNER', companyId: 'c1' })),
+  );
+  afterEach(() => sessionStorage.removeItem('token'));
+}
 
 /** Puts a person of the team in the session, with the access already read from `/auth/me`. */
 export function signInStaff(

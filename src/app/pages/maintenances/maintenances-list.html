@@ -1,6 +1,8 @@
 @if (ui.on()) {
 <app-default-page-layout title="Manutenções" [description]="carLine()">
-  <app-list-create pageActions link="/manutencoes/novo" label="Nova manutenção" />
+  @if (access.canChange('MAINTENANCE')) {
+    <app-list-create pageActions link="/manutencoes/novo" label="Nova manutenção" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <!-- Sem busca: o servidor ainda não procura manutenção por placa ou serviço. -->
@@ -14,7 +16,7 @@
       [resultCount]="filtered() && !loading() && !error() ? total() : null"
       [resultNoun]="noun"
     >
-      @if (!vehicleIdPrefilter()) {
+      @if (!vehicleIdPrefilter() && access.canSee('VEHICLES')) {
         <label listFilters>Veículo <select listFilterSelect (change)="vehicleFilter.set($any($event.target).value); onFilterChange()">
           <option value="" [selected]="!vehicleFilter()">Todos</option>
           @for (v of vehicles(); track v.id) {
@@ -64,6 +66,7 @@
 >
   <app-page-card title="Lista">
     <div cardActions>
+      @if (access.canChange('MAINTENANCE')) {
       <a
         appDockCreate
         routerLink="/manutencoes/novo"
@@ -77,11 +80,12 @@
         </svg>
         Nova manutenção
       </a>
+      }
     </div>
 
     <div class="p-3 sm:p-4 space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        @if (!vehicleIdPrefilter()) {
+        @if (!vehicleIdPrefilter() && access.canSee('VEHICLES')) {
           <div class="sm:col-span-2">
             <label class="sr-only" for="maint-vehicle">Veículo</label>
             <select
@@ -181,10 +185,12 @@
             </svg>
           </div>
           <p class="text-sm text-fg-subtle">Nenhuma manutenção encontrada com esses filtros.</p>
+          @if (access.canChange('MAINTENANCE')) {
           <a routerLink="/manutencoes/novo"
             class="inline-flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-400">
             Cadastrar primeira manutenção
           </a>
+          }
         </div>
       }
 

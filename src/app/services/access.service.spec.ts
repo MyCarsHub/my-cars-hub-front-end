@@ -124,14 +124,18 @@ describe('no list of permissions by role in the front end', () => {
     expect(sources.length).toBeGreaterThan(500);
   });
 
-  it('the permission keys are declared once and used in the map of the pages', () => {
+  it('the permission keys are declared once and used in the maps of the pages and of the actions', () => {
     const keys = new RegExp(`['"](${['CHARGE_DISCOUNT_CANCEL', 'PAYOUTS'].join('|')})['"]`);
     expect(
       sources
         .filter(({ text }) => keys.test(text))
         .map(({ file }) => file)
         .sort(),
-    ).toEqual(['services/route-access.ts', 'services/staff-permissions.ts']);
+    ).toEqual([
+      'services/action-access.ts',
+      'services/route-access.ts',
+      'services/staff-permissions.ts',
+    ]);
   });
 
   it('STAFF is never put in a list of roles, and no role has a set of its own', () => {

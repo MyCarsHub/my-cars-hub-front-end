@@ -5,6 +5,8 @@ import { signal } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { VehiclesList } from './vehicles-list';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
@@ -32,6 +34,8 @@ function item(id: string, missingDetranData?: boolean, sold = false): VehicleLis
     ...(missingDetranData === undefined ? {} : { missingDetranData }),
   };
 }
+
+everyTestAsOwner();
 
 describe('VehiclesList — Detran passo 1', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<VehiclesList>>;

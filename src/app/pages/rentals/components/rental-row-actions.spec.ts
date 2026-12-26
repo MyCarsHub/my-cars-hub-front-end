@@ -4,6 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
 import { DriverService } from '../../../services/driver.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import { ImpersonationService } from '../../../services/impersonation.service';
@@ -22,6 +24,8 @@ const RENTAL: RentalListItemDto = {
   billingFrequency: 'DAILY',
   automaticCharge: false,
 };
+
+everyTestAsOwner();
 
 describe('RentalRowActions', () => {
   let fixture: ComponentFixture<RentalRowActions>;

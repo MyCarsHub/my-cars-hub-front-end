@@ -4,6 +4,13 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  type PermissionSet,
+  STAFF_SETS,
+  everyTestAsOwner,
+  signInStaff,
+} from '../../../../services/staff-access.testing';
+
 import { FineLookupService } from '../../../../services/fine-lookup.service';
 import { provideUiNextOn } from '../../../../services/ui-next.testing';
 
@@ -66,6 +73,8 @@ class SheetHost {
   readonly events: string[] = [];
 }
 
+everyTestAsOwner();
+
 describe.each([
   { look: 'visual de hoje', on: false },
   { look: 'visual novo', on: true },
@@ -124,6 +133,53 @@ describe.each([
       'Vender',
       'Excluir',
     ]);
+  });
+
+  it.each<[string, PermissionSet, string[], number]>([
+    ['Financeiro', STAFF_SETS.Financeiro, [finesLabel, 'Nova anotação'], 1],
+    ['Oficina', STAFF_SETS.Oficina, ['Nova vistoria', finesLabel], 1],
+    [
+      'Administrativo',
+      STAFF_SETS.Administrativo,
+      [
+        'Editar',
+        'Trocar foto',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Conferir inventário',
+        'Nova vistoria',
+        finesLabel,
+        'Nova anotação',
+      ],
+      1,
+    ],
+    [
+      'quem muda carros, vende e exclui',
+      { ...STAFF_SETS['Sem nada'], VEHICLES: 'MANAGE', VEHICLE_SELL: 'ON', RECORD_DELETE: 'ON' },
+      [
+        'Editar',
+        'Trocar foto',
+        'Marcar em manutenção',
+        'Marcar inativo',
+        'Conferir inventário',
+        'Vender',
+        'Excluir',
+      ],
+      0,
+    ],
+  ])('%s: só o que a pessoa pode fazer', (_who, permissions, expected, priceReads) => {
+    signInStaff(permissions);
+    const { labels, root } = render((h) => h.status.set('AVAILABLE'));
+    root.querySelector('button')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(labels()).toEqual(expected);
+    expect(lookupStatus).toHaveBeenCalledTimes(priceReads);
+  });
+
+  it('quem só vê o carro, e mais nada, não tem o menu', () => {
+    signInStaff({ ...STAFF_SETS['Sem nada'], VEHICLES: 'VIEW' });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBeNull();
   });
 
   it('sem foto não há Trocar foto: o herói mostra "Adicionar foto"', () => {

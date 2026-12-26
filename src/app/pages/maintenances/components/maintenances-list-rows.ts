@@ -17,6 +17,7 @@ import {
   MAINTENANCE_STATUS_FILTER_OPTIONS,
   MAINTENANCE_TYPE_FILTER_OPTIONS,
 } from '../../../utils/status-maps';
+import { maintenanceRights } from '../maintenance-rights';
 import { canTransition } from '../maintenance-row';
 
 /** As linhas da lista no visual de hoje: cartões no celular, tabela no computador. */
@@ -36,7 +37,9 @@ export class MaintenancesListRows {
 
   private readonly router = inject(Router);
   private readonly today = todayInBusinessTz();
-  protected readonly canTransition = canTransition;
+  protected readonly can = maintenanceRights();
+  protected readonly canTransition = (m: MaintenanceListItem): boolean =>
+    this.can.change() && canTransition(m);
 
   protected typeInfo(t: MaintenanceType): { label: string; chip: string } {
     const o = MAINTENANCE_TYPE_FILTER_OPTIONS.find((x) => x.value === t);

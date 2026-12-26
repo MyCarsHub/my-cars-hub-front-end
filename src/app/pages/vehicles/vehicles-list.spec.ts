@@ -6,6 +6,8 @@ import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
 import { VehiclesList } from './vehicles-list';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
@@ -17,6 +19,8 @@ import type { VehicleListItem } from '../../types/vehicle.types';
  *  - "Remover" só chama o service depois da confirmação no diálogo;
  *  - erro do servidor mantém o item na lista e mostra a mensagem do backend inline.
  */
+everyTestAsOwner();
+
 describe('VehiclesList — menu de ações', () => {
   const vehicle: VehicleListItem = {
     id: 'v-1',

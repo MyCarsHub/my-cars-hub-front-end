@@ -17,6 +17,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -82,6 +83,7 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
 export class VehiclesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
   protected readonly ui = inject(UiNext);
+  protected readonly access = inject(AccessService);
   private readonly life = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly notify = inject(NotificationService);
@@ -285,10 +287,12 @@ export class VehiclesList implements OnInit {
     this.loadMissingDetranCount();
   }
 
+  /** O painel e os aluguéis só para quem os vê: o servidor nega, e a página não precisa deles. */
   private loadTotals(): void {
     if (!this.ui.on()) return;
-    this.totals.load(fleetTotalSources(this.vehiclesService, this.injector.get(DashboardService)));
-    this.holders.load(this.injector.get(RentalService));
+    const dashboard = this.access.canSee('REPORTS') ? this.injector.get(DashboardService) : null;
+    this.totals.load(fleetTotalSources(this.vehiclesService, dashboard));
+    if (this.access.canSee('RENTALS')) this.holders.load(this.injector.get(RentalService));
   }
 
   /** "Ver só esses" ↔ "Mostrar todos". */
@@ -299,6 +303,8 @@ export class VehiclesList implements OnInit {
 
   /** Falha é silenciosa: sem a contagem o aviso só não aparece, a lista segue. */
   private loadMissingDetranCount(): void {
+    // O aviso pede para completar o cadastro: não é para quem só vê os carros.
+    if (!this.access.canChange('VEHICLES')) return;
     this.vehiclesService.countMissingDetranData().pipe(takeUntilDestroyed(this.life)).subscribe({
       next: (count) => {
         this.missingDetranCount.set(count);

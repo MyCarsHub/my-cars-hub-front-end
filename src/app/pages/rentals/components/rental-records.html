@@ -84,7 +84,7 @@
       <app-rental-row-actions [rental]="r" [opened]="opened" [phone]="driverPhone(r)" (act)="act.emit({ action: $event, rental: r })" />
     </ng-template>
 
-    @if (!readOnly()) {
+    @if (canChange()) {
       <a dataListEmptyAction appButton="neutral" routerLink="/alugueis/novo">Cadastrar primeiro aluguel</a>
     }
   </app-data-list>

@@ -10,6 +10,7 @@ import {
 } from '../../services/impersonation.context';
 import { ImpersonationService } from '../../services/impersonation.service';
 import { NotificationService } from '../../services/notification.service';
+import { jwt } from '../../services/staff-access.testing';
 import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import { RentalsList } from './rentals-list';
@@ -41,7 +42,8 @@ describe('RentalsList: support session', () => {
     );
 
   function enter(mode: 'READ' | 'EDIT'): void {
-    sessionStorage.setItem('token', 'support.fake.token');
+    // The support token carries no `role`; the session reads it as the owner.
+    sessionStorage.setItem('token', jwt({ sub: 'admin-1', impersonation: true }));
     sessionStorage.setItem('features', JSON.stringify(['CHARGES_FLEX']));
     sessionStorage.setItem(IMPERSONATION_ADMIN_TOKEN_KEY, 'admin.fake.token');
     sessionStorage.setItem(

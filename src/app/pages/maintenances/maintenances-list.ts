@@ -22,6 +22,7 @@ import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { ListLoad } from '../../components/lists/list-load';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
 import { ListFilterSelect, ListSummary, ListToolbar } from '../../components/lists/list-toolbar/list-toolbar';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { UiNext } from '../../services/ui-next.service';
@@ -77,6 +78,7 @@ export class MaintenancesList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly life = inject(DestroyRef);
   protected readonly ui = inject(UiNext);
+  protected readonly access = inject(AccessService);
   private readonly today = todayInBusinessTz();
 
   /**
@@ -188,11 +190,13 @@ export class MaintenancesList implements OnInit {
     if (prefilter) {
       this.vehicleFilter.set(prefilter);
     }
-    // No visual novo, com a foto, e sem trocar a lista da página Veículos.
-    everyCar(this.vehiclesService, this.ui.on()).pipe(takeUntilDestroyed(this.life)).subscribe({
-      next: (more) => this.vehicles.update((all) => [...all, ...more]),
-      error: () => undefined,
-    });
+    if (this.access.canSee('VEHICLES')) {
+      // No visual novo, com a foto, e sem trocar a lista da página Veículos.
+      everyCar(this.vehiclesService, this.ui.on()).pipe(takeUntilDestroyed(this.life)).subscribe({
+        next: (more) => this.vehicles.update((all) => [...all, ...more]),
+        error: () => undefined,
+      });
+    }
     this.list.start();
   }
 

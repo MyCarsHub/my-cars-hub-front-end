@@ -19,6 +19,7 @@ import {
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import type { MaintenanceListItem } from '../../../types/maintenance.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
+import { maintenanceRights } from '../maintenance-rights';
 import type { MaintenanceRowView } from '../maintenance-row';
 
 /**
@@ -62,6 +63,7 @@ export class MaintenanceRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
+  protected readonly can = maintenanceRights();
 
   protected readonly noun = ['manutenção', 'manutenções'] as const;
   protected readonly columns: readonly DataListColumn<MaintenanceRowView>[] = [

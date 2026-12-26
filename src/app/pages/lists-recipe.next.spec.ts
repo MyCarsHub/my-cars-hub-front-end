@@ -9,6 +9,7 @@ import { DashboardService } from '../services/dashboard.service';
 import { DriverService } from '../services/driver.service';
 import { NotificationService } from '../services/notification.service';
 import { SessionService } from '../services/session.service';
+import { everyTestAsOwner } from '../services/staff-access.testing';
 import { DockStore } from '../components/core/dock/dock.store';
 import { provideUiNextOn } from '../services/ui-next.testing';
 import { VehiclesService } from '../services/vehicles.service';
@@ -172,6 +173,7 @@ function menuOf(el: HTMLElement, row: number): string[] {
   return items;
 }
 
+everyTestAsOwner();
 afterEach(() => TestBed.resetTestingModule());
 
 describe.each(PAGES)('$name, new look', ({ page, own, create, tabs }) => {
