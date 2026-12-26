@@ -110,8 +110,9 @@ const ISSUE_KINDS: Record<string, IssueKindStyle> = {
 /**
  * Razões dos problemas. `PAST_DUE` é a de `SUBSCRIPTION_PAST_DUE`, fixa na consulta do backend
  * (`AdminBillingRepositoryImpl`); as outras são de `RECONCILIATION_PENDING`, vocabulário real
- * lido da migration V35 e das constantes `REASON_*` de `BillingReconciliationRepository`. Não
- * adicione chave por plausibilidade: valor novo cai no `humanize()` de `issueReason()`.
+ * lido da migration V35 e das constantes `REASON_*` de `BillingReconciliationRepository` e de
+ * `StripeInvoicePix`. Não adicione chave por plausibilidade: valor novo cai no `humanize()` de
+ * `issueReason()`.
  */
 const ISSUE_REASON_LABELS: Record<string, string> = {
   PAST_DUE: 'Pagamento do ciclo em atraso',
@@ -133,6 +134,19 @@ const ISSUE_REASON_LABELS: Record<string, string> = {
   REPLACED_INVOICE_PAID: 'Fatura da assinatura substituída foi paga. Decida se estorna o valor',
   PAID_AFTER_CANCEL:
     'Fatura paga depois do fim da assinatura. Escolha entre devolver o acesso e estornar o valor',
+  PIX_DOUBLE_PAYMENT_REFUNDED:
+    'O cliente pagou a mesma fatura duas vezes. O Pix foi devolvido por inteiro',
+  PIX_INVOICE_NOT_PAYABLE_REFUNDED:
+    'Pix pago em uma fatura que não estava mais em aberto. O valor foi devolvido por inteiro',
+  PIX_AMOUNT_MISMATCH_REFUNDED:
+    'O valor da fatura mudou depois que o Pix foi gerado. O Pix foi devolvido por inteiro e o cliente precisa gerar outro',
+  PIX_SETTLE_FAILED:
+    'Pix pago, mas a fatura ou a assinatura não foi atualizada. Confira as duas no Stripe e acerte à mão',
+  PIX_REFUND_FAILED: 'A devolução do Pix falhou. Devolva o valor à mão',
+  PIX_DISPUTE:
+    'O cliente contestou o Pix no banco dele e não dá para recorrer. Decida se a assinatura volta a ficar em atraso',
+  PIX_LEGACY_ACCOUNT_NOT_SETTLED:
+    'Pix pago na conta antiga do Stripe, e a fatura de lá continua em aberto. Quite a fatura ou devolva o Pix no painel dessa conta',
 };
 
 /** `PLAN_MISMATCH` → `Plan mismatch`. Só para valores sem rótulo mapeado. */

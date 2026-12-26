@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, of, switchMap, throwIfEmpty } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap, throwIfEmpty } from 'rxjs';
 
 import type { MeResponse } from '../types/me-response.type';
 import type { Membership } from '../types/membership.type';
@@ -11,6 +11,7 @@ import { ownedErrors } from './http-errors.context';
 import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { tokenIds } from './same-session';
 import { SessionService } from './session.service';
+import { TenantCachesService } from './tenant-caches.service';
 
 /** The registration of an accepted invite. Its guard asks for the token of the invite. */
 export const INVITE_REGISTRATION_ROUTE = '/convite/cadastro';
@@ -38,6 +39,7 @@ export class UnfinishedInviteService {
   private readonly companySelection = inject(CompanySelectionService);
   private readonly registrationToken = inject(InviteOnboardingTokenStore);
   private readonly session = inject(SessionService);
+  private readonly tenantCaches = inject(TenantCachesService);
 
   /**
    * The invite whose registration opens. With two, the same rule as the login: the highest role,
@@ -54,16 +56,45 @@ export class UnfinishedInviteService {
    * and this tab now has the session of the company, with its list of companies.
    */
   open(invite: Pick<Membership, 'companyId'>): Observable<boolean> {
+    const before = {
+      token: this.session.getItem('token'),
+      companyId: this.session.getItem('selectedCompanyId'),
+    };
     // The caller tells the refusal in its own words: no second notice over it.
     return this.companySelection.selectDetailed(invite.companyId, ownedErrors()).pipe(
-      switchMap(({ kind }) =>
-        kind === 'INVITE_ONBOARDING'
+      switchMap((outcome) =>
+        outcome.kind === 'INVITE_ONBOARDING'
           ? of(true)
           : this.auth.hydrateSession().pipe(
+              tap((me) => this.enter(invite.companyId, me, before.companyId)),
               map(() => false),
               throwIfEmpty(),
+              catchError((error: unknown) => {
+                // Unread companies: back to the token of before, that matches what is selected.
+                // Not when the session ended or changed in the meantime.
+                if (before.token && this.session.getItem('token') === outcome.token) {
+                  this.session.setToken(before.token);
+                }
+                throw error;
+              }),
             ),
       ),
+    );
+  }
+
+  /**
+   * The company of the token is the one on the screen. `hydrateSession()` selects by role priority,
+   * so who already owns another company would see that one while the requests go to this one.
+   */
+  private enter(companyId: string, me: MeResponse, previous: string | null): void {
+    // Before the new selection: what this tab holds is of the company that is left.
+    if (previous !== companyId) this.tenantCaches.resetAll();
+    const company = me.companies?.find((c) => c.companyId === companyId);
+    this.session.setItem('selectedCompanyId', companyId);
+    this.session.setItem('selectedCompanyName', company?.companyName ?? '');
+    this.session.setItem(
+      'selectedRole',
+      company?.role ?? this.session.getCompanyRoleFromToken() ?? '',
     );
   }
 
