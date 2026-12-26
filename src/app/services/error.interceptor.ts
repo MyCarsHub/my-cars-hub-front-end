@@ -202,6 +202,21 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
+      // The token still says "team" and the server already treats the person as driver or vehicle
+      // owner: the role moved with the tab open. Reads it again, renews the token and leaves the page.
+      if (isMovedOutOfTeam(status, parsed, session)) {
+        injector.get(AccessSyncService).refresh().subscribe();
+        return throwError(() => error);
+      }
+
+      // A pessoa da equipe pediu o que o acesso dela não permite: diz a frase e relê o acesso, que o
+      // dono pode ter mudado agora. A tela dona dos próprios erros mostra o dela.
+      if (status === 403 && parsed.code === STAFF_SCOPE_ERROR_CODE) {
+        if (!req.context.get(OWNED_HTTP_ERRORS)) explainStaffRefusal(notifications);
+        injector.get(AccessSyncService).refresh().subscribe();
+        return throwError(() => error);
+      }
+
       // --- Token de motorista incompleto: RE-AUTENTICAR, não negar -------------
       //
       // Precede a política genérica pelo mesmo motivo que os desvios acima: cair
@@ -212,25 +227,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       // Está ACIMA de `OWNED_HTTP_ERRORS` de propósito: a tela pode ser dona dos
       // erros de negócio dela, mas credencial incompleta é assunto de sessão,
       // como o 401.
-      // The token still says "team" and the server already treats the person as driver or vehicle
-      // owner: the role moved with the tab open. Reads it again, renews the token and leaves the page.
-      if (isMovedOutOfTeam(status, parsed, session)) {
-        injector.get(AccessSyncService).refresh().subscribe();
-        return throwError(() => error);
-      }
-
       // ANTES do desvio de identidade de propósito: são dois 403 de motorista
       // separados só pelo `code`, e este não tem recuperação possível. Sair
       // aqui garante que nenhuma reemissão de token seja disparada por ele.
       if (isDriverScopeRefusal(status, parsed)) {
-        return throwError(() => error);
-      }
-
-      // A pessoa da equipe pediu o que o acesso dela não permite: diz a frase e relê o acesso, que o
-      // dono pode ter mudado agora. A tela dona dos próprios erros mostra o dela.
-      if (status === 403 && parsed.code === STAFF_SCOPE_ERROR_CODE) {
-        if (!req.context.get(OWNED_HTTP_ERRORS)) explainStaffRefusal(notifications);
-        injector.get(AccessSyncService).refresh().subscribe();
         return throwError(() => error);
       }
 
