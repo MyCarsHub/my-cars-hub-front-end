@@ -78,6 +78,68 @@ describe('own car form page', () => {
     req.flush(OWN_CAR);
   });
 
+  describe('the answer of the save got lost', () => {
+    const lose = (method: string, url = URL) => {
+      http.expectOne({ method, url }).error(new ProgressEvent('error'), { status: 0 });
+      fixture.detectChanges();
+    };
+    const readCar = (car: OwnCar | null) => {
+      http
+        .expectOne({ method: 'GET', url: URL })
+        .flush(car, car ? {} : { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+    };
+
+    it('it had been saved: finds it and goes on', () => {
+      const go = open(null);
+      fill();
+      save();
+      lose('POST');
+      readCar(OWN_CAR);
+      expect(go).toHaveBeenCalledWith('/meu-carro');
+    });
+
+    it('not found yet: says that it does not know, and checks before registering again', () => {
+      const go = open(null);
+      fill();
+      save();
+      lose('POST');
+      readCar(null);
+      expect(text()).toContain('não sabemos se o carro foi salvo');
+      expect(text()).not.toMatch(/[Tt]ente de novo/);
+      typeIn(host(), 'own-car-color', 'Preto');
+      save();
+      http.expectNone({ method: 'POST', url: URL });
+      readCar(OWN_CAR);
+      // It is there after all: what he typed since then goes as a change of that car.
+      const req = http.expectOne({ method: 'PUT', url: `${URL}/car-1` });
+      expect(req.request.body).toMatchObject({ color: 'Preto' });
+      req.flush(OWN_CAR);
+      expect(go).toHaveBeenCalledWith('/meu-carro');
+    });
+
+    it('checked and not there: registers', () => {
+      open(null);
+      fill();
+      save();
+      lose('POST');
+      lose('GET');
+      expect(text()).toContain('não sabemos se o carro foi salvo');
+      save();
+      readCar(null);
+      http.expectOne({ method: 'POST', url: URL });
+    });
+
+    it('in a change, saving again repeats nothing', () => {
+      open(OWN_CAR);
+      save();
+      lose('PUT', `${URL}/car-1`);
+      expect(text()).toContain('não sabemos se a mudança foi salva');
+      save();
+      http.expectOne({ method: 'PUT', url: `${URL}/car-1` });
+    });
+  });
+
   it('a repeated plate is shown on the plate, and what was typed stays', () => {
     open(null);
     fill();

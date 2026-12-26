@@ -30,6 +30,7 @@ import { clearServerErrors, parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { AuthService } from '../../../services/auth.service';
 import { LoggerService } from '../../../services/logger.service';
+import { lostAnswer } from '../../../services/lost-answer';
 import { OWN_SPACE_LABEL } from '../../../services/own-space';
 import type { OwnCar } from '../../../types/own-car.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -46,6 +47,8 @@ import { StepDriverAccount } from './step-driver-account';
 
 /** The server refused because new driver accounts are not open to this person. */
 const CLOSED = 'INDEPENDENT_DRIVER_DISABLED';
+const LOST_ACCOUNT =
+  'Ficamos sem resposta e não sabemos se a sua conta foi criada. Confira a internet e toque em Continuar: antes de criar, vemos se ela já existe.';
 
 /**
  * Sign-up of the driver with his own car, full screen (drawings `MdoDados`, `MdoCarro`, `MdoPronto`):
@@ -121,7 +124,12 @@ export class DriverSignup {
   });
   protected readonly licenseValid = computed(() => this.license().startsWith('CNH em dia'));
 
-  protected readonly busy = computed(() => this.onboarding.loading() || this.draft.saving());
+  /** The answer of the sign-up got lost: the account may exist. */
+  private unsure = false;
+  private readonly looking = signal(false);
+  protected readonly busy = computed(
+    () => this.onboarding.loading() || this.looking() || this.draft.saving(),
+  );
   protected readonly failure = computed(() =>
     this.phase() === 'data' ? this.personFailure() : this.draft.failure(),
   );
@@ -165,6 +173,11 @@ export class DriverSignup {
     }
     clearServerErrors(step.form);
     this.personFailure.set(null);
+    if (this.unsure) this.lookForAccount(() => this.sendAccount(person));
+    else this.sendAccount(person);
+  }
+
+  private sendAccount(person: DriverOnboardingPayload): void {
     this.onboarding
       .finishDriver(person)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -182,8 +195,44 @@ export class DriverSignup {
             this.show('closed');
             return;
           }
+          if (lostAnswer(err)) {
+            this.apiErrors.claim(err);
+            this.unsure = true;
+            this.lookForAccount(() => this.personFailure.set(LOST_ACCOUNT));
+            return;
+          }
+          const form = this.account()?.form;
           const fallback = 'Não foi possível criar sua conta de motorista. Tente novamente.';
-          this.personFailure.set(this.apiErrors.handleForm(err, step.form, fallback).formMessage);
+          this.personFailure.set(
+            form
+              ? this.apiErrors.handleForm(err, form, fallback).formMessage
+              : this.apiErrors.messageFor(err, fallback),
+          );
+        },
+      });
+  }
+
+  /** After a lost answer: created, he goes on to the car. Not known, he stays and nothing is sent. */
+  private lookForAccount(missing: () => void): void {
+    this.looking.set(true);
+    this.auth
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ companies }) => {
+          this.looking.set(false);
+          if (!companies.some((company) => company.kind === 'PERSONAL')) {
+            missing();
+            return;
+          }
+          this.unsure = false;
+          this.layout.refreshTenants();
+          this.show('car');
+        },
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.looking.set(false);
+          this.personFailure.set(LOST_ACCOUNT);
         },
       });
   }

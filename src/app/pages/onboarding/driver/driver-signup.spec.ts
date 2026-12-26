@@ -28,6 +28,7 @@ describe('sign-up of the driver with his own car', () => {
   let applyFinishResponse: ReturnType<typeof vi.fn>;
   let create: ReturnType<typeof vi.fn>;
   let go: ReturnType<typeof vi.fn>;
+  let getMe: ReturnType<typeof vi.fn>;
   const host = () => fixture.nativeElement as HTMLElement;
   const text = () => host().textContent?.replace(/\s+/g, ' ') ?? '';
   const settle = () => {
@@ -46,6 +47,7 @@ describe('sign-up of the driver with his own car', () => {
     finishDriver = vi.fn().mockReturnValue(of(FINISH));
     applyFinishResponse = vi.fn();
     create = vi.fn().mockReturnValue(of(OWN_CAR));
+    getMe = vi.fn().mockReturnValue(of({ companies: [] }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -54,10 +56,10 @@ describe('sign-up of the driver with his own car', () => {
         { provide: OnboardingService, useValue: { loading: signal(false), finishDriver } },
         {
           provide: AuthService,
-          useValue: { applyFinishResponse, hydrateSession: () => of(void 0), logout: vi.fn() },
+          useValue: { applyFinishResponse, hydrateSession: () => of(void 0), getMe, logout: vi.fn() },
         },
         { provide: LayoutStore, useValue: { refreshTenants: vi.fn() } },
-        { provide: OwnCarService, useValue: { create } },
+        { provide: OwnCarService, useValue: { create, get: () => of(null) } },
       ],
     });
     go = vi.fn().mockResolvedValue(true);
@@ -147,6 +149,47 @@ describe('sign-up of the driver with his own car', () => {
     toCar();
     expect(text()).toContain('Você já tem uma conta de motorista.');
     expect(text()).toContain('Passo 1 de 2');
+  });
+
+  describe('the answer of the sign-up got lost', () => {
+    const lost = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+    const mine = of({ companies: [{ companyId: 'p-1', companyName: 'D', role: 'DRIVER', kind: 'PERSONAL' }] });
+
+    it('says that it does not know, and checks before creating again', () => {
+      finishDriver.mockReturnValueOnce(lost());
+      toCar();
+      expect(text()).toContain('não sabemos se a sua conta foi criada');
+      expect(text()).not.toMatch(/[Tt]ente (de )?nov/);
+      expect(text()).toContain('Passo 1 de 2');
+      getMe.mockReturnValue(mine);
+      press('[data-signup-next]');
+      expect(finishDriver).toHaveBeenCalledTimes(1);
+      expect(text()).toContain('Passo 2 de 2');
+    });
+
+    it('it had been created: goes on by itself', () => {
+      finishDriver.mockReturnValueOnce(lost());
+      getMe.mockReturnValue(mine);
+      toCar();
+      expect(text()).toContain('Passo 2 de 2');
+    });
+
+    it('not created: the next touch checks and only then creates', () => {
+      finishDriver.mockReturnValueOnce(lost());
+      toCar();
+      press('[data-signup-next]');
+      expect(finishDriver).toHaveBeenCalledTimes(2);
+      expect(text()).toContain('Passo 2 de 2');
+    });
+
+    it('the check failed too: still unknown, and nothing is sent', () => {
+      finishDriver.mockReturnValueOnce(lost());
+      getMe.mockReturnValue(lost());
+      toCar();
+      press('[data-signup-next]');
+      expect(finishDriver).toHaveBeenCalledTimes(1);
+      expect(text()).toContain('não sabemos se a sua conta foi criada');
+    });
   });
 
   it('sign-up closed has its own screen, and nothing says that an account was created', () => {
