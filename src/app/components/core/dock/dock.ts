@@ -124,10 +124,11 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
           </a>
         } @else {
           <button
+            #round
             type="button"
             [class]="actionClass()"
             [attr.aria-label]="act.label"
-            (click)="actionClick.emit()"
+            (click)="actionClick.emit(round)"
             data-dock-action
           >
             <app-icon [name]="act.icon ?? 'plus'" [size]="28" />
@@ -196,7 +197,8 @@ export class Dock {
 
   readonly menuClick = output<void>();
   /** Só da ação sem `route`. */
-  readonly actionClick = output<void>();
+  /** Leva o botão: é a ele que o foco volta quando a ação abre um menu. */
+  readonly actionClick = output<HTMLElement>();
 
   /** A página não é de nenhum lugar da barra: ela veio do Menu, e é ele que fica marcado. */
   protected readonly elsewhere = computed(() => !this.places().some((place) => place.active));

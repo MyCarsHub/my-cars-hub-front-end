@@ -6,10 +6,12 @@ import { AdminChargesService } from '../../../pages/admin/charges/admin-charges.
 import { addDays, brl, daysBetween, ddmm } from '../../../pages/driver-finance/driver-finance.calc';
 import { HttpDriverFinanceSource } from '../../../pages/driver-finance/driver-finance.source';
 import type { DriverDashboardData } from '../../../pages/driver-finance/driver-finance.types';
+import { kmText } from '../../../pages/driver-owner/car/own-car.model';
 import { DriverProfileService } from '../../../services/driver-profile.service';
 import { FinesService } from '../../../services/fines.service';
 import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { InspectionsService } from '../../../services/inspections.service';
+import { OwnCarService } from '../../../services/own-car.service';
 import { NotesService } from '../../../services/notes.service';
 import { SupportTicketService } from '../../../services/support-ticket.service';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -56,13 +58,15 @@ export class MenuLines {
       HttpDriverFinanceSource,
       AdminChargesService,
       SupportTicketService,
+      OwnCarService,
     ],
   });
 
   /** Cada linha chega quando chega; uma não espera a outra. `routes`: os cartões que estão na folha. */
   read(area: MenuArea, routes: readonly string[]): Observable<MenuLine> {
     const today = todayInBusinessTz();
-    if (area === 'driver') return this.driver(today);
+    if (area === 'driver') return merge(this.driver(today), this.rent(today));
+    if (area === 'ownCar') return merge(this.driver(today), this.ownCar());
     return area === 'admin' ? this.admin() : this.company(today, routes);
   }
 
@@ -92,20 +96,28 @@ export class MenuLines {
     const goal = ({ goals }: DriverDashboardData): string | null =>
       goals && (goals.goal ? `${goals.today.percent}% do dia` : 'Defina a meta do dia');
     const none = { '/meu-painel/ganhos': null, '/meu-painel/custos': null, '/meu-painel/metas': null };
-    return merge(
-      settled(
-        source.dashboard(today, today).pipe(
-          map((data) => ({
-            '/meu-painel/ganhos': todayLine(data.today.incomeCents),
-            '/meu-painel/custos': todayLine(data.today.expenseCents),
-            '/meu-painel/metas': goal(data),
-          })),
-        ),
-        none,
+    return settled(
+      source.dashboard(today, today).pipe(
+        map((data) => ({
+          '/meu-painel/ganhos': todayLine(data.today.incomeCents),
+          '/meu-painel/custos': todayLine(data.today.expenseCents),
+          '/meu-painel/metas': goal(data),
+        })),
       ),
-      line('/alugueis', source.context(), ({ rental }) =>
-        rental?.nextCharge ? dueLine(rental.nextCharge.dueDate, today) : null,
-      ),
+      none,
+    );
+  }
+
+  private rent(today: string): Observable<MenuLine> {
+    const source = this.quiet.get(HttpDriverFinanceSource);
+    return line('/alugueis', source.context(), ({ rental }) =>
+      rental?.nextCharge ? dueLine(rental.nextCharge.dueDate, today) : null,
+    );
+  }
+
+  private ownCar(): Observable<MenuLine> {
+    return line('/meu-carro', this.quiet.get(OwnCarService).get(), (car) =>
+      car ? kmText(car.hodometer) : 'Cadastre o seu carro',
     );
   }
 

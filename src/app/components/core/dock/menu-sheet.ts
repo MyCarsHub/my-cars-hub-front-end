@@ -21,6 +21,7 @@ import {
   isFeatureListed,
 } from '../../../services/features-session';
 import { NewsUnreadBadgeStore } from '../../../services/news-unread-badge.store';
+import { OWN_SPACE_LABEL } from '../../../services/own-space';
 import { SessionService } from '../../../services/session.service';
 import { ThemeService } from '../../../services/theme.service';
 import { AccessService } from '../../../services/access.service';
@@ -283,6 +284,7 @@ export class MenuSheet implements OnInit {
   /** O que a gaveta dizia embaixo do nome. */
   protected readonly role = computed(() => {
     if (this.area() === 'admin') return this.caps.self()?.adminRoleLabel ?? '';
+    if (this.area() === 'ownCar') return OWN_SPACE_LABEL;
     const { name, role } = this.layout.selectedTenant();
     const label = this.access.roleLabel(role);
     return this.area() === 'driver' && name ? [name, label].filter(Boolean).join(', ') : label;

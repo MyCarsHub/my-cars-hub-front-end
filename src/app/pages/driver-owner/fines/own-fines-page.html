@@ -1,0 +1,109 @@
+<app-default-page-layout title="Multas">
+  @if (!store.firstUse() && !dock.visible()) {
+    <!-- With the dock on screen, its + does this. -->
+    <a pageActions appButton routerLink="/minhas-multas/nova" data-action="new"><app-icon name="plus" [size]="20" /> Lançar</a>
+  }
+
+  <div class="space-y-stack">
+    @if (store.stale()) {
+      <div class="grid justify-items-start gap-3" data-stale>
+        <app-alert-banner class="w-full" variant="error" message="Não foi possível atualizar a página. O que aparece aqui é de antes." />
+        <button type="button" appButton="neutral" (click)="store.refresh()">Tentar de novo</button>
+      </div>
+    }
+
+    @if (store.firstUse()) {
+      <div dataListState="empty" text="Nenhuma multa por aqui. Se chegar uma, lance para não perder o desconto." data-state="empty">
+        <a [appButton]="dock.visible() ? 'neutral' : 'primary'" routerLink="/minhas-multas/nova" data-action="first">Lançar uma multa</a>
+      </div>
+    } @else {
+      <app-list-toolbar
+        searchLabel="Buscar multa"
+        searchPlaceholder="Buscar multa"
+        [query]="store.query()"
+        (queryChange)="store.search($event)"
+        [resultCount]="store.filtered() && store.state() === 'ready' ? store.total() : null"
+        [resultNoun]="noun"
+        [filtersActive]="store.filtered()"
+        (clearFilters)="store.clear()"
+      >
+        <label listFilters
+          >Situação
+          <select #tab listFilterSelect data-tab (change)="setTab(tab.value)">
+            @for (o of tabOptions; track o.value) {
+              <option [value]="o.value" [selected]="o.value === store.tab()">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        <label listFilters
+          >Ordenar por
+          <select #order listFilterSelect="sort" data-order (change)="setOrder(order.value)">
+            @for (o of orders; track o.value) {
+              <option [value]="o.value" [selected]="o.value === store.order()">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        @if (store.state() !== 'error') {
+          <app-list-kpis listSummary ariaLabel="Resumo das multas" [cards]="store.kpis()" [loading]="store.state() === 'loading'" />
+        }
+      </app-list-toolbar>
+
+      @if (store.state() !== 'error') {
+        <app-filter-chip-group
+          class="block"
+          ariaLabel="Situação"
+          [options]="store.tabs()"
+          [value]="store.tab()"
+          [scrollable]="true"
+          (selectionChange)="store.show($event)"
+        />
+      }
+
+      <app-own-fine-records
+        [today]="store.today"
+        [rows]="store.rows()"
+        [loading]="store.state() === 'loading'"
+        [error]="store.state() === 'error' ? store.failure() : null"
+        [filtered]="store.filtered()"
+        [page]="store.page()"
+        [totalPages]="store.pages()"
+        [total]="store.total()"
+        (open)="reading.set($event)"
+        (pay)="paying.set($event)"
+        (remove)="removing.set($event)"
+        (pageChange)="store.goTo($event)"
+        (retry)="store.load()"
+        (clearFilters)="store.clear()"
+      />
+    }
+
+    <app-list-group heading="Quando quiser">
+      <button type="button" appListRow data-open-lookup (click)="looking.set(true)">
+        <app-icon name="search" [size]="24" class="shrink-0" />
+        <span class="t"><b>Buscar multas do carro</b><small data-lookup-line>{{ lookupText() }}</small></span>
+        <app-list-chevron />
+      </button>
+    </app-list-group>
+  </div>
+</app-default-page-layout>
+
+@if (reading(); as fine) {
+  <app-own-fine-sheet [fine]="fine" [today]="store.today" (pay)="payFrom(fine)" (closed)="reading.set(null)" />
+}
+@if (paying(); as fine) {
+  <app-own-fine-pay-sheet [fine]="fine" [today]="store.today" (paid)="wasPaid()" (closed)="paying.set(null)" />
+}
+@if (looking()) {
+  <app-lookup-sheet (closed)="looking.set(false)" />
+}
+<app-confirm-dialog
+  [open]="removing() !== null"
+  title="Excluir a multa?"
+  [message]="removeText()"
+  confirmLabel="Excluir"
+  cancelLabel="Voltar"
+  variant="danger"
+  [busy]="deleting()"
+  (confirmed)="remove()"
+  (cancelled)="removing.set(null)"
+/>

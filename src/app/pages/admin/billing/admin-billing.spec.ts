@@ -351,6 +351,19 @@ describe('AdminBilling', () => {
     expect(text).not.toContain('ZERO_AMOUNT_PAID_PLAN');
   });
 
+  it('fatura paga depois do fim da assinatura aparece em português', () => {
+    issues.set([{ ...ISSUE_NO_AMOUNT, reason: 'PAID_AFTER_CANCEL', amountCents: 2490 }]);
+    issuesTotal.set(1);
+    configure();
+
+    const fixture = TestBed.createComponent(AdminBilling);
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Fatura paga depois do fim da assinatura');
+    expect(text).not.toMatch(/paid after cancel/i);
+  });
+
   it('mostra o estado vazio de problemas sem sugerir que está tudo em dia', () => {
     configure();
 

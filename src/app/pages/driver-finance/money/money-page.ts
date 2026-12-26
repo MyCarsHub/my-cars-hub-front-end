@@ -33,6 +33,7 @@ import { RIDE_APP_LABEL, appLabel, brl, expenseLabel } from '../driver-finance.c
 import { ownedErrors } from '../../../services/http-errors.context';
 import { DriverFinanceSource } from '../driver-finance.source';
 import type { DriverRentalContext, LedgerType } from '../driver-finance.types';
+import { HistoryNotice } from '../history-notice';
 import { LedgerEntrySheet } from '../ledger-entry-sheet';
 import { ALL, LedgerPeriod } from './ledger-period';
 import {
@@ -102,6 +103,7 @@ const COPY: Record<LedgerType, MoneyCopy> = {
     DataListState,
     DefaultPageLayout,
     FilterChipGroup,
+    HistoryNotice,
     Icon,
     KvList,
     LedgerEntrySheet,

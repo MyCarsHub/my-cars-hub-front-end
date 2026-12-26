@@ -23,12 +23,8 @@ export function onboardingStepText(step: number): string {
   return `${onboardingStepLabel(step)}: ${ONBOARDING_STEPS[step - 1]}`;
 }
 
-/**
- * O caminho do motorista independente (fase 1, canvas "Motorista independente" v2 de 11/12):
- * "Seus dados" e a conta pronta. Carro, multas e plano entram nas fases 2 e 3 e alongam esta
- * lista, sem mexer no caminho da locadora acima.
- */
-export const DRIVER_ONBOARDING_STEPS = ['Seus dados', 'Conta pronta'] as const;
+/** O caminho do motorista com carro próprio (pranchas `MdoDados` e `MdoCarro`). */
+export const DRIVER_ONBOARDING_STEPS = ['Seus dados', 'Seu carro'] as const;
 
 export const DRIVER_ONBOARDING_TOTAL = DRIVER_ONBOARDING_STEPS.length;
 

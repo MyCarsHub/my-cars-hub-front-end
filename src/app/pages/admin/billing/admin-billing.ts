@@ -109,14 +109,15 @@ const ISSUE_KINDS: Record<string, IssueKindStyle> = {
 
 /**
  * Razões dos problemas. `PAST_DUE` é a de `SUBSCRIPTION_PAST_DUE`, fixa na consulta do backend
- * (`AdminBillingRepositoryImpl`); as outras duas são de `RECONCILIATION_PENDING`, vocabulário
- * real lido da migration V35 (`billing_reconciliations`). Não adicione chave por plausibilidade:
- * valor novo cai no `humanize()` de `issueReason()` e continua legível na tela.
+ * (`AdminBillingRepositoryImpl`); as outras são de `RECONCILIATION_PENDING`, vocabulário real
+ * lido da migration V35 e das constantes `REASON_*` de `BillingReconciliationRepository`. Não
+ * adicione chave por plausibilidade: valor novo cai no `humanize()` de `issueReason()`.
  */
 const ISSUE_REASON_LABELS: Record<string, string> = {
   PAST_DUE: 'Pagamento do ciclo em atraso',
   PLAN_MISMATCH: 'Plano da assinatura diverge do plano cobrado',
   ZERO_AMOUNT_PAID_PLAN: 'Pagamento registrado com valor zero em um plano pago',
+  PAID_AFTER_CANCEL: 'Fatura paga depois do fim da assinatura',
 };
 
 /** `PLAN_MISMATCH` → `Plan mismatch`. Só para valores sem rótulo mapeado. */

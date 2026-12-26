@@ -57,7 +57,11 @@ export class LedgerPeriod {
   readonly stale = signal(false);
 
   readonly loading = computed(() => this.state() === 'loading');
-  readonly firstUse = computed(() => this.state() === 'ready' && !this.hasAny() && !this.stale());
+  /** Older entries that he does not see are entries too: with them, it is not the first use. */
+  readonly firstUse = computed(
+    () =>
+      this.state() === 'ready' && !this.hasAny() && !this.stale() && !this.dash()?.history?.hasOlder,
+  );
   private readonly range = computed(() =>
     presetRange(this.period(), this.today(), { from: '', to: '' }),
   );

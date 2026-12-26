@@ -479,21 +479,6 @@ describe('OnboardingContainer — depois de criar a conta', () => {
  * o primeiro acesso pergunta "Dono de locadora ou Motorista" antes de qualquer passo.
  */
 describe('OnboardingContainer — motorista independente', () => {
-  function fillDriverForm(r: Rendered): void {
-    const set = (id: string, value: string) => {
-      const el = r.host.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
-      el.value = value;
-      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
-    };
-    set('obd-name', 'Marcos Silva');
-    set('obd-cpf', '529.982.247-25');
-    set('obd-phone', '(11) 98888-7777');
-    set('obd-cnh', 'A1B2C3D4E5F');
-    set('obd-cnh-category', 'B');
-    set('obd-cnh-expiry', '2030-05-10');
-    r.fixture.detectChanges();
-  }
-
   function chooseDriver(r: Rendered): void {
     r.host.querySelector<HTMLButtonElement>('[data-choose="driver"]')!.click();
     r.fixture.detectChanges();
@@ -527,70 +512,27 @@ describe('OnboardingContainer — motorista independente', () => {
     expect(r.host.querySelector('app-step-choose')).not.toBeNull();
   });
 
-  it('"Sou motorista" abre "Seus dados" no Passo 1 de 2, sem a linha do teste da locadora', () => {
+  it('"Sou motorista" abre "Seus dados" no Passo 1 de 2, sem a linha do teste da locadora', async () => {
     const r = render({ independentDriver: true });
     chooseDriver(r);
-    expect(r.host.querySelector('app-step-driver-account')).not.toBeNull();
-    const bar = squash(r.host.querySelector('app-onboarding-path-bar')?.textContent);
-    expect(bar).toContain('Seus dados');
-    expect(bar).toContain('Passo 1 de 2');
+    await vi.runAllTimersAsync();
+    const signup = r.host.querySelector('app-driver-signup');
+    expect(squash(signup?.textContent)).toContain('Passo 1 de 2');
+    expect(squash(signup?.textContent)).toContain('Seus dados');
+    expect(r.host.querySelector('.onboarding-card')).toBeNull();
     expect(r.host.querySelector('[data-trial-line]')).toBeNull();
-  });
-
-  it('com campo faltando, não chama nada', () => {
-    const r = render({ independentDriver: true });
-    chooseDriver(r);
-    createAccount(r);
-    expect(r.finishDriver).not.toHaveBeenCalled();
     expect(r.finish).not.toHaveBeenCalled();
   });
 
-  it('"Criar conta" cria a conta de motorista, grava a sessão e mostra a conta pronta', () => {
+  it('o "Voltar" do motorista leva de novo à escolha, e a locadora segue o caminho dela', async () => {
     const r = render({ independentDriver: true });
     chooseDriver(r);
-    fillDriverForm(r);
-    createAccount(r);
-
-    expect(r.finishDriver).toHaveBeenCalledWith({
-      name: 'Marcos Silva',
-      cpf: '52998224725',
-      phone: '11988887777',
-      licenseNumber: 'A1B2C3D4E5F',
-      licenseCategory: 'B',
-      licenseExpiry: '2030-05-10',
-    });
-    expect(r.saveStep).not.toHaveBeenCalled();
-    expect(r.finish).not.toHaveBeenCalled();
-    expect(r.applyFinishResponse).toHaveBeenCalledWith(FINISH_DRIVER_OK);
-    expect(r.host.querySelector('app-step-driver-done')).not.toBeNull();
-    expect(squash(r.host.querySelector('app-onboarding-path-bar')?.textContent)).toContain('Passo 2 de 2');
-  });
-
-  it('"Ir para o meu painel" vai para a casa do motorista', () => {
-    const r = render({ independentDriver: true });
-    chooseDriver(r);
-    fillDriverForm(r);
-    createAccount(r);
-    r.host.querySelector<HTMLButtonElement>('[data-driver-done]')!.click();
-    expect(r.navigateByUrl).toHaveBeenCalledWith('/meu-painel', { replaceUrl: true });
-  });
-
-  it('409 "já tem conta de motorista" aparece na tela e não avança', () => {
-    const r = render({ independentDriver: true });
-    r.finishDriver.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { message: 'Você já tem uma conta de motorista.' },
-          }),
-      ),
-    );
-    chooseDriver(r);
-    fillDriverForm(r);
-    createAccount(r);
-
-    expect(alertText(r)).toContain('Você já tem uma conta de motorista.');
-    expect(r.host.querySelector('app-step-driver-done')).toBeNull();
+    await vi.runAllTimersAsync();
+    r.host.querySelector<HTMLButtonElement>('[data-onboarding-back]')!.click();
+    r.fixture.detectChanges();
+    expect(r.host.querySelector('app-step-choose')).not.toBeNull();
+    r.host.querySelector<HTMLButtonElement>('[data-choose="rental"]')!.click();
+    r.fixture.detectChanges();
+    expect(r.host.querySelector('app-step-account')).not.toBeNull();
   });
 });

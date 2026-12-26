@@ -102,6 +102,7 @@
             : 'lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]'
         "
       >
+        <div class="min-w-0 space-y-stack">
         <app-money-records
           [type]="type()"
           [today]="ledger.today()"
@@ -118,6 +119,8 @@
           (retry)="ledger.load()"
           (clearFilters)="ledger.clear()"
         />
+        <app-history-notice [history]="ledger.dash()?.history" />
+        </div>
 
         @if (ledger.state() === 'ready') {
           <div class="grid min-w-0 items-start gap-stack md:grid-cols-2 lg:grid-cols-1" data-side>
