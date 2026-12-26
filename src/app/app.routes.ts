@@ -1139,6 +1139,16 @@ export const routes: Routes = [
                                     ).then((m) => m.CompanyMembers),
                                 data: { pageTitle: 'Membros' },
                             },
+                            {
+                                // Who did what in the company: the "Atividade" tab of Membros.
+                                path: 'membros/atividade',
+                                canActivate: [accessGuard(ROUTE_ACCESS.settings)],
+                                loadComponent: () =>
+                                    import(
+                                        './pages/company-settings/history/company-history'
+                                    ).then((m) => m.CompanyHistory),
+                                data: { pageTitle: 'Atividade' },
+                            },
                         ],
                     },
                     {

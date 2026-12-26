@@ -1,0 +1,65 @@
+<app-default-page-layout title="Membros">
+  <div class="space-y-stack max-sm:space-y-4">
+    <app-people-tabs [active]="route" />
+
+    @if (closed()) {
+      <app-alert-banner
+        variant="info"
+        message="A atividade abre só para o dono e os gerenciadores da empresa."
+      />
+    } @else {
+      <app-history-toolbar
+        [value]="filters.range()"
+        [people]="people()"
+        [person]="filters.person()"
+        [query]="filters.query()"
+        (rangeChange)="onRange($event)"
+        (personChange)="onPerson($event)"
+        (queryChange)="onQuery($event)"
+      />
+
+      <app-list-toolbar
+        [search]="false"
+        [statusOptions]="tabs()"
+        [status]="filters.type()"
+        statusLabel="Filtrar por tipo"
+        (statusChange)="onType($event)"
+        [filtersActive]="filters.any()"
+        (clearFilters)="clearFilters()"
+        [resultCount]="filters.any() && !loading() && !error() ? total() : null"
+        [resultNoun]="noun"
+      >
+        @if (!error()) {
+          <app-list-kpis
+            listSummary
+            ariaLabel="Resumo da atividade"
+            [cards]="cards()"
+            [loading]="loading() && !data()"
+          />
+        }
+      </app-list-toolbar>
+
+      <app-history-records
+        [rows]="rows()"
+        [emptyText]="emptyText()"
+        [loading]="loading()"
+        [error]="error()"
+        [filtered]="filters.any()"
+        [page]="page()"
+        [totalPages]="totalPages()"
+        [total]="total()"
+        (opened)="open.set($event)"
+        (pageChange)="reload($event)"
+        (retry)="retry()"
+        (clearFilters)="clearFilters()"
+      />
+      @if (startsOn(); as words) {
+        <p data-history-start class="px-1 text-sm text-fg-subtle">{{ words }}</p>
+      }
+    }
+  </div>
+
+  @if (open(); as row) {
+    <app-history-entry-sheet [row]="row" (closed)="open.set(null)" />
+  }
+</app-default-page-layout>

@@ -41,6 +41,11 @@ export interface DataListColumn<T> {
    * Omitted = header and value.
    */
   readonly card?: 'end' | 'line' | 'below' | 'none';
+  /**
+   * A row without this value is normal (an act with no amount): the table leaves the cell empty,
+   * and the phone row of the new look leaves the column out, instead of a dash.
+   */
+  readonly blank?: boolean;
   /** Words before the value in the running line ("Caução R$ 500,00"), which has no headers. */
   readonly cardLabel?: string;
 }
@@ -72,6 +77,8 @@ export interface DataListMenuHeader {
 export interface DataListRowView {
   readonly row: unknown;
   readonly id: string | number;
+  /** The words above this row, when a new group starts here. */
+  readonly group: string | null;
   readonly cells: readonly DataListCellView[];
   readonly title: DataListCellView;
   /** Labelled pairs of the card: every other column (in the new look, without the placed ones). */
@@ -91,7 +98,7 @@ export const NO_VALUE = '—';
 
 export function cellText(column: DataListColumn<unknown>, row: unknown): string {
   const raw = column.value(row);
-  if (raw === null || raw === undefined || raw === '') return NO_VALUE;
+  if (raw === null || raw === undefined || raw === '') return column.blank ? '' : NO_VALUE;
   if (column.kind === 'money-cents') return formatKpiNumber('brl-cents', Number(raw));
   if (column.kind === 'integer') return formatKpiNumber('integer', Number(raw));
   return String(raw);
