@@ -201,7 +201,7 @@ export class Profile implements OnInit, OnDestroy {
       status: this.billingStatusLabel(sub),
       detail: free
         ? 'Sem cobrança'
-        : `${this.billingCycleLabel(sub)} · ${sub.status === 'TRIALING' ? 'fim do teste' : 'próxima cobrança'} ${date}`,
+        : `${this.billingCycleLabel(sub)} · ${this.billingDateLabel(sub).toLowerCase()} ${date}`,
       pending,
       cta: pending ? 'Concluir pagamento' : free ? 'Escolher um plano' : 'Gerenciar',
     };
@@ -337,6 +337,12 @@ export class Profile implements OnInit, OnDestroy {
     if (sub.status === 'PENDING' || sub.status === 'INCOMPLETE') return sub.planCode;
     return null;
   });
+
+  /** O que acontece na data de `billingNextDate`. Quem não vai renovar não tem próxima cobrança. */
+  protected billingDateLabel(sub: SubscriptionResponse): string {
+    if (sub.status === 'TRIALING') return 'Fim do teste';
+    return sub.cancelAtPeriodEnd ? 'Acesso até' : 'Próxima cobrança';
+  }
 
   protected billingNextDate(sub: SubscriptionResponse): string {
     const iso = sub.status === 'TRIALING' ? sub.trialEndsAt : sub.currentPeriodEnd;

@@ -23,6 +23,11 @@ describe('PageLoader', () => {
     expect(root().querySelector('.animate-spin')).not.toBeNull();
   });
 
+  it('stops turning and breathes for who asked for less motion, like the button ring', () => {
+    const ring = root().querySelector('.animate-spin');
+    expect(ring?.classList.contains('motion-reduce:animate-pulse')).toBe(true);
+  });
+
   it('is a polite live status region and the ring is hidden from assistive tech', () => {
     const main = root().querySelector('main') as HTMLElement;
     expect(main.getAttribute('role')).toBe('status');

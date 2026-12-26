@@ -221,6 +221,15 @@ describe('OnboardingContainer — a tela "Criar sua conta"', () => {
     expect(button(r.host, 'Voltar')).toBeNull();
   });
 
+  it('salvando, com menos movimento, o anel para de girar e respira', () => {
+    const r = render();
+    r.loading.set(true);
+    r.fixture.detectChanges();
+    const ring = r.host.querySelector('[aria-label="Salvando..."] .animate-spin');
+
+    expect(ring?.classList.contains('motion-reduce:animate-pulse')).toBe(true);
+  });
+
   it('tem "Sair": encerra a sessão e volta ao login', () => {
     const r = render();
     button(r.host, 'Sair')!.click();

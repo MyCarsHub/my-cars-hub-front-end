@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NEVER, Subject, TimeoutError, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Billing } from './billing';
 import { BillingAccessService } from '../../services/billing-access.service';
@@ -55,6 +55,9 @@ const PRO_Y = row({
   trialDays: 0,
 });
 const PLANS = [TRIAL, STARTER, PRO, STARTER_Y, PRO_Y];
+
+/** 500 e 503 não provam que nada mudou: o servidor responde 500 com a troca já feita no provedor. */
+const NOT_CONFIRMED_RE = /Não conseguimos confirmar agora\. Veja como está sua assinatura e tente de novo\./;
 
 const serverTime = (msFromNow: number): string =>
   new Date(Date.now() + msFromNow).toISOString().slice(0, 19);
@@ -222,7 +225,11 @@ describe('Billing: upgrade decidido pelo servidor', () => {
   let notifications: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
   let tab: { blocked: boolean; navigate: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
+    // O `timeout()` dos pedidos sem resposta vive num setInterval: falso, ele morre com o teste.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     subscriptionSignal = signal<SubscriptionResponse | null>(subscription());
     summarySignal = signal<BillingSummary | null>(summary());
     plansSignal = signal<PlanResponse[]>(PLANS);
@@ -444,15 +451,17 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       [409, 'UPGRADE_NOT_AVAILABLE', /disponível/i, false],
       [409, 'UPGRADE_CHECKOUT_IN_PROGRESS', /pagamento em andamento/i, false],
       [409, 'UPGRADE_PROVIDER_MISMATCH', /stripe/i, false],
-      [503, undefined, /stripe não respondeu.*nada mudou/i, true],
-      [500, undefined, /Não conseguimos concluir a alteração do plano\. Tente de novo em instantes\./, true],
+      [503, undefined, NOT_CONFIRMED_RE, true],
+      [500, undefined, NOT_CONFIRMED_RE, true],
       [403, undefined, /dono da conta/i, false],
     ];
 
-    it.each(REFUSALS)('%i %s: traduz, nada muda, sem checkout', (status, code, copy, canRetry) => {
+    it.each(REFUSALS)('%i %s: traduz e relê, sem checkout', (status, code, copy, canRetry) => {
       billing.upgrade.mockReturnValue(throwError(() => apiError(status, code)));
       const view = startUpgrade();
+      const reads = billing.loadSubscription.mock.calls.length;
       confirm(view);
+      expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
       expect(view.c.sheet()).toBe('upgrade');
       expect(byTest(view.el, 'upgrade-error')?.textContent).toMatch(copy);
       expect(byTest(view.el, 'upgrade-error')?.textContent).not.toContain(`servidor ${status}`);
@@ -1024,8 +1033,8 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       [409, 'UPGRADE_NOT_AVAILABLE', /disponível/i, false],
       [409, 'UPGRADE_CHECKOUT_IN_PROGRESS', /pagamento em andamento/i, false],
       [409, 'UPGRADE_PROVIDER_MISMATCH', /stripe/i, false],
-      [503, undefined, /stripe não respondeu.*nada mudou/i, true],
-      [500, undefined, /Não conseguimos concluir a alteração do plano/, true],
+      [503, undefined, NOT_CONFIRMED_RE, true],
+      [500, undefined, NOT_CONFIRMED_RE, true],
       [403, undefined, /dono da conta/i, false],
       [504, undefined, /Não conseguimos confirmar a troca/, false],
     ];
@@ -1255,9 +1264,9 @@ describe('Billing: upgrade decidido pelo servidor', () => {
 
     it.each([
       [409, 'PLAN_CHANGE_TOO_LATE', /renovação já aconteceu/i],
-      [503, undefined, /stripe não respondeu.*nada mudou/i],
+      [503, undefined, NOT_CONFIRMED_RE],
       [403, undefined, /dono da conta/i],
-      [500, undefined, /Não conseguimos concluir o desfazer. Tente de novo em instantes./],
+      [500, undefined, NOT_CONFIRMED_RE],
       [504, undefined, /Não conseguimos confirmar/],
     ])('%i %s ao desfazer: traduz e relê', (status, code, copy) => {
       billing.undoPlanChange.mockReturnValue(throwError(() => apiError(status, code, 'servidor')));
@@ -1482,6 +1491,24 @@ describe('Billing: upgrade decidido pelo servidor', () => {
         expect(notifications.success).not.toHaveBeenCalled();
       });
 
+      it('voltar ao gratuito: diz que não confirmou, relê e não promete que falhou', () => {
+        billing.downgrade.mockReturnValue(throwError(lost));
+        onPro();
+        const { c, el, fixture } = render();
+        c.onPlanCta(TRIAL);
+        const reads = billing.loadSubscription.mock.calls.length;
+        const summaryReads = billing.loadSummary.mock.calls.length;
+        c.confirmDowngrade();
+        fixture.detectChanges();
+        expect(byTest(el, 'bottom-sheet')?.textContent).toContain('Não deu para confirmar');
+        expect(textOf(el, 'plan-notice-message')).toBe(
+          'Não conseguimos confirmar a volta ao plano gratuito. Atualize a página para ver como ficou sua assinatura.',
+        );
+        expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
+        expect(billing.loadSummary.mock.calls.length).toBeGreaterThan(summaryReads);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
       it('reativar: o mesmo, sem empurrar para os planos', () => {
         billing.reactivate.mockReturnValue(throwError(lost));
         onPro({ cancelAtPeriodEnd: true });
@@ -1515,6 +1542,35 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('voltar ao gratuito que nunca responde solta o botão e avisa', () => {
+      vi.useFakeTimers();
+      try {
+        billing.downgrade.mockReturnValue(NEVER);
+        onPro();
+        const { c } = render();
+        c.onPlanCta(TRIAL);
+        c.confirmDowngrade();
+        expect(c.planCtaDisabled(PRO)).toBe(true);
+        vi.advanceTimersByTime(20_001);
+        expect(c.sheet()).toBe('notice');
+        expect(c.planCtaLabel(TRIAL)).not.toBe('Processando…');
+        expect(billing.downgrade).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('voltar ao gratuito recusado de verdade guarda a frase do servidor no cartão', () => {
+      billing.downgrade.mockReturnValue(throwError(() => apiError(400, undefined, 'Plano inválido.')));
+      onPro();
+      const { c } = render();
+      c.onPlanCta(TRIAL);
+      const reads = billing.loadSubscription.mock.calls.length;
+      c.confirmDowngrade();
+      expect(c.planCardError(TRIAL)).toBe('Plano inválido.');
+      expect(billing.loadSubscription.mock.calls.length).toBe(reads);
     });
 
     it('a recusa do cancelamento chega como texto, porque /cancel responde texto', () => {

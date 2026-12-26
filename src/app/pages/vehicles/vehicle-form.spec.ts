@@ -1649,6 +1649,17 @@ describe.each(LOOKS)('VehicleForm — busca pela placa (FEAT-0082) ($look)', ({ 
     expect(lookupButton(fixture)).not.toBeNull();
   });
 
+  it('buscando, com menos movimento, o anel para de girar e respira', () => {
+    plateLookup.mockReturnValue(NEVER);
+    const fixture = render();
+    typePlate(fixture, 'ABC1D23');
+    lookupButton(fixture)!.click();
+    fixture.detectChanges();
+
+    const ring = lookupButton(fixture)!.querySelector('.animate-spin');
+    expect(ring?.classList.contains('motion-reduce:animate-pulse')).toBe(true);
+  });
+
   it('501 já visto na sessão → botão VISÍVEL porém desabilitado (não some sob o cursor)', () => {
     plateLookupUnavailable.set(true);
     const fixture = render();

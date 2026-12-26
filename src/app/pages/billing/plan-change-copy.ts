@@ -18,6 +18,13 @@ export const USE_SCHEDULE_CODE = 'PLAN_CHANGE_USE_SCHEDULE';
 export const UNKNOWN_OUTCOME_MESSAGE =
   'Não conseguimos confirmar a troca. Atualize a página para ver seu plano.';
 
+/**
+ * 500 e 503 deixam repetir, mas não provam que nada mudou: o servidor também os devolve com a troca
+ * já aceita no provedor. A frase manda olhar a assinatura, que a página relê.
+ */
+const NOT_CONFIRMED_MESSAGE =
+  'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.';
+
 /** A prévia nunca chega a cobrar: a falha dela só precisa dizer isso. */
 export const PREVIEW_FAILED_MESSAGE =
   'Não conseguimos conferir esta mudança agora. Nada foi cobrado. Tente de novo.';
@@ -230,9 +237,8 @@ export function upgradeErrorMessage(err: unknown): string {
     case 403:
       return 'Só o dono da conta pode mudar o plano, e nunca em sessão somente leitura.';
     case 503:
-      return 'A Stripe não respondeu. Nada mudou e nada foi cobrado. Tente de novo.';
     case 500:
-      return 'Não conseguimos concluir a alteração do plano. Tente de novo em instantes.';
+      return NOT_CONFIRMED_MESSAGE;
     default:
       return err.status === 0 || err.status >= 500
         ? UNKNOWN_OUTCOME_MESSAGE
@@ -249,9 +255,8 @@ export function undoErrorMessage(err: unknown): string {
     case 403:
       return 'Só o dono da conta pode desfazer a mudança, e nunca em sessão somente leitura.';
     case 503:
-      return 'A Stripe não respondeu. Nada mudou. Tente de novo.';
     case 500:
-      return 'Não conseguimos concluir o desfazer. Tente de novo em instantes.';
+      return NOT_CONFIRMED_MESSAGE;
     default:
       return err.status === 0 || err.status >= 500
         ? UNDO_UNKNOWN_MESSAGE
@@ -264,9 +269,7 @@ export function undoErrorMessage(err: unknown): string {
  * Ele também vem da hospedagem, ou de um pedido que o provedor aceitou e não confirmou.
  */
 export function providerDownMessage(err: unknown): string | null {
-  return err instanceof HttpErrorResponse && err.status === 503
-    ? 'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.'
-    : null;
+  return err instanceof HttpErrorResponse && err.status === 503 ? NOT_CONFIRMED_MESSAGE : null;
 }
 
 export const CANCEL_UNKNOWN_MESSAGE =
@@ -275,9 +278,22 @@ export const CANCEL_UNKNOWN_MESSAGE =
 export const REACTIVATE_UNKNOWN_MESSAGE =
   'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.';
 
-/** Cancelar e reativar: a resposta se perdeu, e o pedido pode ter valido. Quem decide é a releitura. */
+const DOWNGRADE_UNKNOWN_MESSAGE =
+  'Não conseguimos confirmar a volta ao plano gratuito. Atualize a página para ver como ficou sua assinatura.';
+
+/** A resposta se perdeu, e o pedido pode ter valido. Quem decide é a releitura. */
 export function answerLost(err: unknown): boolean {
   return !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500;
+}
+
+/** O aviso de uma volta ao gratuito que não deu certo. `null`: a recusa fica no cartão do plano. */
+export function downgradeNotice(err: unknown): PlanNotice | null {
+  const refused = refusalNotice(err);
+  if (refused || !answerLost(err)) return refused;
+  return {
+    title: 'Não deu para confirmar',
+    message: providerDownMessage(err) ?? DOWNGRADE_UNKNOWN_MESSAGE,
+  };
 }
 
 /** Cancelar com mudança agendada: nada é desfeito em silêncio. */

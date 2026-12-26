@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -583,6 +584,80 @@ describe('Billing: visual novo', () => {
     expect(api['reactivate']).toHaveBeenCalledTimes(1);
   });
 
+  describe('a mudança ficou sem resposta', () => {
+    const NOT_CONFIRMED =
+      'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.';
+    const failing = (status: number) => () =>
+      throwError(() => new HttpErrorResponse({ status, error: { code: status, message: 'x' } }));
+    const inPlace = {
+      mode: 'IN_PLACE',
+      reasonCode: null,
+      message: null,
+      currentPlanCode: 'PRO_MONTHLY_STRIPE',
+      planCode: 'SCALE_MONTHLY_STRIPE',
+      planName: 'SCALE',
+      amountTodayCents: 0,
+      listAmountCents: 29990,
+      nextChargeAt: '2027-01-10T12:00:00',
+      nextAmountCents: 29990,
+      discountAfterChange: null,
+      vehicleCount: 12,
+      targetVehicleLimit: 90,
+      fleetOverLimit: false,
+    };
+    const reads = (): number => api['loadSummary'].mock.calls.length;
+
+    it.each([503, 500])('%i ao subir de plano: não diz que nada mudou, e relê', (status) => {
+      api['planChangePreview'].mockImplementation(() => of(inPlace));
+      api['upgrade'].mockImplementation(failing(status));
+      const { click, text } = render(summary());
+      click('plan-cta-SCALE');
+      const before = reads();
+      click('upgrade-confirm');
+      expect(text('upgrade-error')).toBe(NOT_CONFIRMED);
+      expect(reads()).toBeGreaterThan(before);
+    });
+
+    it('503 ao desfazer a mudança: o mesmo, e relê', () => {
+      api['undoPlanChange'].mockImplementation(failing(503));
+      const scheduled = {
+        scheduledChangePlanCode: 'STARTER_MONTHLY_STRIPE',
+        scheduledChangeAt: '2027-01-10T12:00:00',
+      };
+      const { click, el } = render(
+        summary({ ...scheduled, actions: ['CHANGE_PLAN', 'UNDO_PLAN_CHANGE'] }),
+        scheduled,
+      );
+      const before = reads();
+      click('row-undo-plan-change');
+      expect(squash(el.textContent)).toContain(NOT_CONFIRMED);
+      expect(squash(el.textContent)).not.toMatch(/nada mudou/i);
+      expect(reads()).toBeGreaterThan(before);
+    });
+
+    it('voltar ao gratuito que nunca responde: solta o botão, avisa e relê', () => {
+      const { click, text, fixture, q, el } = render(owing(), { status: 'PAST_DUE' });
+      click('row-plan');
+      click('plan-cta-TRIAL');
+      const confirm = [...el.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find(
+        (b) => b.textContent?.includes('Confirmar mudança'),
+      );
+      confirm!.click();
+      fixture.detectChanges();
+      expect(api['downgrade']).toHaveBeenCalledTimes(1);
+      const before = reads();
+      vi.advanceTimersByTime(20_001);
+      fixture.detectChanges();
+      expect(text('plan-notice-message')).toBe(
+        'Não conseguimos confirmar a volta ao plano gratuito. Atualize a página para ver como ficou sua assinatura.',
+      );
+      expect(reads()).toBeGreaterThan(before);
+      click('plan-notice-close');
+      click('row-plan');
+      expect((q('plan-cta-TRIAL') as HTMLButtonElement).disabled).toBe(false);
+    });
+  });
+
   describe('devendo', () => {
     it('cartão recusado: valor, prazo, motivo no cartão e Pagar abre a fatura da Stripe', () => {
       const { text, q, click } = render(owing(), { status: 'PAST_DUE' });
@@ -651,6 +726,25 @@ describe('Billing: visual novo', () => {
       expect((q('row-card') as HTMLButtonElement).disabled).toBe(true);
       expect(text('billing-readonly')).toBe('Só o dono da empresa pode pagar.');
       expect(q('row-cancel')).toBeNull();
+    });
+
+    it('cancelar devendo: avisa que a fatura em aberto ainda pode ser cobrada', () => {
+      const { click, el } = render(owing(), { status: 'PAST_DUE' });
+      click('row-cancel');
+      expect(squash(el.querySelector('[data-testid="bottom-sheet"]')?.textContent)).toContain(
+        'O plano não renova. A fatura em aberto e as buscas de multas já feitas ainda podem ser cobradas.',
+      );
+      expect(api['cancel']).not.toHaveBeenCalled();
+    });
+
+    it('voltar ao gratuito devendo: o mesmo aviso antes de confirmar', () => {
+      const { click, el } = render(owing(), { status: 'PAST_DUE' });
+      click('row-plan');
+      click('plan-cta-TRIAL');
+      expect(squash(el.querySelector('app-confirm-dialog')?.textContent)).toContain(
+        'A fatura em aberto e as buscas de multas já feitas ainda podem ser cobradas.',
+      );
+      expect(api['downgrade']).not.toHaveBeenCalled();
     });
 
     it('pago com a página aberta: confirma no topo, com o recibo', () => {
