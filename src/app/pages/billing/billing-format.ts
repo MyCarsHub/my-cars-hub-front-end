@@ -30,6 +30,26 @@ export function brandName(brand: string | null | undefined): string {
   }
 }
 
+/** A bandeira na plaquinha do cartão: "VISA", "MC". */
+export function brandShort(brand: string | null | undefined): string {
+  switch ((brand ?? '').toLowerCase()) {
+    case 'mastercard':
+      return 'MC';
+    case 'amex':
+      return 'AMEX';
+    case '':
+      return '••';
+    default:
+      return (brand ?? '').slice(0, 4).toUpperCase();
+  }
+}
+
+/** "79,90", "299", "1.599", sem o "R$" (a grade o desenha menor); com `forceCents`, "R$ 299,00". */
+export function formatPlanPrice(value: number, forceCents = false): string {
+  const text = formatCents(Math.round(value * 100));
+  return forceCents ? text : text.replace(/^R\$\s*/, '').replace(/,00$/, '');
+}
+
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** "R$ 79,90" a partir de centavos. */

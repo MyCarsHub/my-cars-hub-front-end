@@ -38,6 +38,10 @@ export interface PlanColumn {
    */
   featured?: boolean;
   ctaLabel: string;
+  /** O que o botão faz sem repetir o plano ("Mudar", "Assinar"), para o cartão que já diz o nome. */
+  ctaShort?: string;
+  /** O plano grátis como volta possível: o botão chama `/downgrade`. */
+  backToFree?: boolean;
   ctaDisabled: boolean;
   /** Rótulo acessível do botão quando o visível é curto ("Plano atual"). */
   ctaAria: string;

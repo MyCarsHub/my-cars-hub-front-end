@@ -1,0 +1,62 @@
+<div class="facts" data-testid="billing-facts">
+  @if (charge(); as c) {
+    <section class="fact blue" aria-labelledby="fact-charge" data-testid="fact-charge">
+      <h2 id="fact-charge">Próxima cobrança</h2>
+      <p class="day">
+        <b>{{ c.day }}</b>{{ c.month }}
+      </p>
+      @if (c.amount; as a) {
+        <p class="value">
+          <small>R$</small>{{ a.reais }}<small>,{{ a.cents }}</small>
+        </p>
+      } @else {
+        <p class="value words" data-testid="hero-pending">A confirmar</p>
+      }
+      <p class="line">{{ c.when }}</p>
+      @if (c.math) {
+        <p class="line math" data-testid="hero-breakdown">{{ c.math }}</p>
+      }
+    </section>
+  }
+
+  <button
+    type="button"
+    class="fact white"
+    [disabled]="!canUpdateCard() || cardBusy()"
+    (click)="updateCard.emit()"
+    data-testid="row-card"
+  >
+    <span class="name">Cartão</span>
+    <i class="icon"><app-icon name="card" [size]="24" /></i>
+    @if (card(); as c) {
+      <span class="value digits"><span class="sr-only">final </span>{{ c.last4 }}</span>
+    } @else {
+      <span class="value words">{{ noCard().value }}</span>
+    }
+    <span class="line">
+      @if (failure(); as why) {
+        <span data-testid="billing-failure">{{ why }}</span>
+      } @else {
+        {{ card()?.text ?? noCard().text }}
+      }
+      @if (canUpdateCard()) {
+        &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : card() ? 'Trocar' : noCard().act }}</b>
+      }
+    </span>
+  </button>
+
+  @if (fines(); as f) {
+    <a class="fact night" routerLink="/multas" data-testid="fact-fines">
+      <span class="name">Buscas de multas</span>
+      <i class="icon"><app-icon name="fine" [size]="24" /></i>
+      <span class="value"
+        ><small>R$</small>{{ f.reais }}<small>,{{ f.cents }}</small></span
+      >
+      <span class="line">{{ f.text }}</span>
+    </a>
+  }
+</div>
+
+@if (showsList()) {
+  <app-billing-charge-list [summary]="summary()" />
+}

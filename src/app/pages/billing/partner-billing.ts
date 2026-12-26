@@ -8,6 +8,7 @@ import type {
   PlanResponse,
   ReferralDiscount,
 } from '../../types/billing.types';
+import { NOT_RENEWING } from './renewal-copy';
 
 /**
  * Programa de parceiros na Assinatura (08/12/2026). Puro, para os specs lerem as mesmas frases.
@@ -57,7 +58,7 @@ export function partnerEndsLine(partner: PartnerPlanInfo): string | null {
 export function partnerStartsLine(partner: PartnerPlanInfo): string | null {
   const day = partnerDate(partner.startsAt);
   return day
-    ? `Seu plano parceiro ${partner.planName} começa em ${day}. Até lá, segue o que você já pagou; o cartão não é cobrado de novo.`
+    ? `Seu plano parceiro ${partner.planName} começa em ${day}. Até lá, segue o que você já pagou. ${NOT_RENEWING}`
     : null;
 }
 

@@ -1,0 +1,132 @@
+/* Prancha AssinaturaTela: as linhas de Faturas e de Conta. Quem separa é o espaço, não um traço. */
+.block {
+  min-width: 0;
+}
+.block > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+}
+.block h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.all {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--color-primary-700);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+:host-context(.dark) .all {
+  color: var(--color-primary-300);
+}
+
+.rows {
+  margin: 0.25rem 0 0;
+  padding: 0.5rem 0;
+  border-radius: 1.75rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  list-style: none;
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  padding: 0 0.375rem 0 0;
+}
+.go-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 4.125rem;
+  padding: 0.375rem 0.625rem 0.375rem 0.875rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* Linha só de leitura: não promete toque. */
+div.go-row {
+  cursor: default;
+}
+.go-row:active:not(:disabled, div) {
+  opacity: 0.7;
+}
+.go-row:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.go-row:focus-visible,
+.all:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: -2px;
+}
+.go-row > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--color-chip-neutral);
+}
+.go-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.go-row b {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.go-row small {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--color-fg-muted);
+}
+.go-row strong {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.go-row > app-icon {
+  color: var(--color-fg-faint);
+}
+/* Celular estreito: a data e o valor precisam da linha inteira. */
+@media (max-width: 359px) {
+  .go-row:has(strong) > i {
+    display: none;
+  }
+}
+.danger b {
+  color: var(--color-danger);
+}
+.danger > i {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.empty {
+  padding: 1rem 1.125rem !important;
+  font-size: 0.9375rem;
+  color: var(--color-fg-muted);
+}
