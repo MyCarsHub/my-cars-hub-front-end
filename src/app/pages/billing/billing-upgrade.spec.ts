@@ -1403,10 +1403,12 @@ describe('Billing: upgrade decidido pelo servidor', () => {
   });
 
   describe('503 em cancelar, voltar ao gratuito e reativar', () => {
-    const NOTHING_CHANGED = /stripe não respondeu.*nada mudou.*tente de novo/i;
-    const unavailable = (): HttpErrorResponse => apiError(503, undefined, 'Não conseguimos falar com o Stripe agora.');
+    // O 503 também vem da hospedagem, ou de uma mudança que o provedor aceitou e não confirmou.
+    const NOT_CONFIRMED = 'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.';
+    const unavailable = (): HttpErrorResponse =>
+      apiError(503, undefined, 'Não conseguimos concluir agora. Nada mudou na sua assinatura. Tente de novo em instantes.');
 
-    it('cancelar: diz que nada mudou e não finge que deu certo', () => {
+    it('cancelar: não promete que nada mudou, relê e não finge que deu certo', () => {
       billing.cancel.mockReturnValue(throwError(unavailable));
       onPro();
       summarySignal.set(proSummary({ actions: ['UPDATE_CARD', 'CHANGE_PLAN', 'CANCEL'] }));
@@ -1414,10 +1416,10 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       const subscriptionReads = billing.loadSubscription.mock.calls.length;
       c.onCancelConfirmed();
       fixture.detectChanges();
-      expect(c.accountActionError()).toMatch(NOTHING_CHANGED);
-      expect(el.textContent).toMatch(NOTHING_CHANGED);
+      expect(c.accountActionError()).toBe(NOT_CONFIRMED);
+      expect(el.textContent).toContain(NOT_CONFIRMED);
       expect(notifications.success).not.toHaveBeenCalled();
-      expect(billing.loadSubscription.mock.calls.length).toBe(subscriptionReads);
+      expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(subscriptionReads);
       expect(billing.clearError).toHaveBeenCalled();
       expect(byTest(el, 'row-cancel')).not.toBeNull();
     });
@@ -1427,10 +1429,13 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       billing.downgrade.mockReturnValue(throwError(unavailable));
       const { c, el, fixture } = render();
       c.onPlanCta(TRIAL);
+      const subscriptionReads = billing.loadSubscription.mock.calls.length;
       c.confirmDowngrade();
       fixture.detectChanges();
       expect(c.sheet()).toBe('notice');
-      expect(textOf(el, 'plan-notice-message')).toMatch(NOTHING_CHANGED);
+      expect(textOf(el, 'plan-notice-message')).toBe(NOT_CONFIRMED);
+      expect(byTest(el, 'bottom-sheet')?.textContent).not.toMatch(/nada mudou/i);
+      expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(subscriptionReads);
       expect(notifications.success).not.toHaveBeenCalled();
       expect(billing.clearError).toHaveBeenCalled();
     });
@@ -1439,8 +1444,10 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       billing.reactivate.mockReturnValue(throwError(unavailable));
       onPro({ cancelAtPeriodEnd: true });
       const { c } = render();
+      const subscriptionReads = billing.loadSubscription.mock.calls.length;
       c.reactivate();
-      expect(c.accountActionError()).toMatch(NOTHING_CHANGED);
+      expect(c.accountActionError()).toBe(NOT_CONFIRMED);
+      expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(subscriptionReads);
       expect(c.sheet()).toBeNull();
       expect(notifications.success).not.toHaveBeenCalled();
     });
@@ -1454,12 +1461,60 @@ describe('Billing: upgrade decidido pelo servidor', () => {
       expect(c.sheet()).toBe('plans');
     });
 
-    it('sem resposta não afirma que nada mudou', () => {
-      billing.cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
-      onPro();
-      const { c } = render();
-      c.onCancelConfirmed();
-      expect(c.accountActionError()).not.toMatch(/nada mudou/i);
+    describe.each([
+      ['a rede caiu', () => new HttpErrorResponse({ status: 0 })],
+      ['tempo esgotado', () => new TimeoutError()],
+      ['504 sem corpo', () => new HttpErrorResponse({ status: 504 })],
+      ['500', () => apiError(500, undefined, 'Erro interno.')],
+    ])('a resposta se perdeu (%s): o resultado é desconhecido', (_, lost) => {
+      it('cancelar: não diz que falhou nem que nada mudou, e relê a assinatura', () => {
+        billing.cancel.mockReturnValue(throwError(lost));
+        onPro();
+        const { c } = render();
+        const reads = billing.loadSubscription.mock.calls.length;
+        const summaryReads = billing.loadSummary.mock.calls.length;
+        c.onCancelConfirmed();
+        expect(c.accountActionError()).toBe(
+          'Não conseguimos confirmar o cancelamento. Atualize a página para ver como ficou sua assinatura.',
+        );
+        expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
+        expect(billing.loadSummary.mock.calls.length).toBeGreaterThan(summaryReads);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('reativar: o mesmo, sem empurrar para os planos', () => {
+        billing.reactivate.mockReturnValue(throwError(lost));
+        onPro({ cancelAtPeriodEnd: true });
+        const { c } = render();
+        const reads = billing.loadSubscription.mock.calls.length;
+        const summaryReads = billing.loadSummary.mock.calls.length;
+        c.reactivate();
+        expect(c.accountActionError()).toBe(
+          'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.',
+        );
+        expect(c.sheet()).toBeNull();
+        expect(billing.loadSubscription.mock.calls.length).toBeGreaterThan(reads);
+        expect(billing.loadSummary.mock.calls.length).toBeGreaterThan(summaryReads);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+    });
+
+    it('cancelar e reativar que nunca respondem não prendem o botão', () => {
+      vi.useFakeTimers();
+      try {
+        billing.cancel.mockReturnValue(NEVER);
+        onPro();
+        const { c } = render();
+        c.onCancelConfirmed();
+        vi.advanceTimersByTime(20_001);
+        expect(c.accountActionError()).toMatch(/não conseguimos confirmar o cancelamento/i);
+        c.reactivate();
+        vi.advanceTimersByTime(20_001);
+        expect(c.accountActionError()).toMatch(/não conseguimos confirmar se a assinatura/i);
+        expect(billing.reactivate).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('a recusa do cancelamento chega como texto, porque /cancel responde texto', () => {

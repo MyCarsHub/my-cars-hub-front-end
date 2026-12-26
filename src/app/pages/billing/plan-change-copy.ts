@@ -54,7 +54,8 @@ const BLOCKED_MESSAGES: Partial<Record<PlanChangeReason, string>> = {
   PLAN_NOT_AVAILABLE: 'Este plano não está disponível para assinatura.',
   DOWNGRADE_SCHEDULED: UPGRADE_REFUSALS['UPGRADE_DOWNGRADE_SCHEDULED'],
   CANCELLATION_SCHEDULED: UPGRADE_REFUSALS['UPGRADE_CANCELLATION_SCHEDULED'],
-  DOWNGRADE_LOCKED_UNTIL_PAID: 'A volta para um plano menor fica disponível depois que a próxima fatura for paga.',
+  DOWNGRADE_LOCKED_UNTIL_PAID:
+    'A volta para um plano menor fica disponível depois que a próxima fatura for paga.',
   PROVIDER_MISMATCH:
     'A Stripe mostra a assinatura diferente do que temos aqui. Nada foi alterado. Fale com o suporte.',
 };
@@ -102,7 +103,9 @@ function offerNotes(preview: PlanChangePreview): Pick<PlanOfferCopy, 'discountNo
   const ceiling = limit !== null ? limit + bonus : null;
   return {
     discountNote:
-      preview.discountAfterChange === 'LOST' ? 'O desconto atual não continua no novo plano.' : null,
+      preview.discountAfterChange === 'LOST'
+        ? 'O desconto atual não continua no novo plano.'
+        : null,
     fleetNote:
       preview.fleetOverLimit && limit !== null
         ? `Sua frota tem ${preview.vehicleCount} veículos e o ${planLabel(preview.planName)} vai até ${reach}. Nenhum veículo é removido e todos continuam editáveis. Só não dá para adicionar novos até a frota ficar abaixo de ${ceiling}.`
@@ -257,13 +260,24 @@ export function undoErrorMessage(err: unknown): string {
 }
 
 /**
- * 503 em cancelar, voltar ao gratuito e reativar: o contrato garante que nada
- * mudou e que repetir é seguro. Os outros status não garantem, e ficam de fora.
+ * 503 em cancelar, voltar ao gratuito e reativar: repetir é seguro, mas nada garante que nada mudou.
+ * Ele também vem da hospedagem, ou de um pedido que o provedor aceitou e não confirmou.
  */
 export function providerDownMessage(err: unknown): string | null {
   return err instanceof HttpErrorResponse && err.status === 503
-    ? 'A Stripe não respondeu. Nada mudou e sua assinatura segue como estava. Tente de novo.'
+    ? 'Não conseguimos confirmar agora. Veja como está sua assinatura e tente de novo.'
     : null;
+}
+
+export const CANCEL_UNKNOWN_MESSAGE =
+  'Não conseguimos confirmar o cancelamento. Atualize a página para ver como ficou sua assinatura.';
+
+export const REACTIVATE_UNKNOWN_MESSAGE =
+  'Não conseguimos confirmar se a assinatura foi reativada. Atualize a página para ver como ficou.';
+
+/** Cancelar e reativar: a resposta se perdeu, e o pedido pode ter valido. Quem decide é a releitura. */
+export function answerLost(err: unknown): boolean {
+  return !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500;
 }
 
 /** Cancelar com mudança agendada: nada é desfeito em silêncio. */

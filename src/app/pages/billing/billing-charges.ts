@@ -5,6 +5,7 @@ import {
   ChargeLineKind,
   DiscountDetail,
 } from '../../types/billing.types';
+import { showsAsUnlimited } from '../../utils/plan-limits';
 import { bonusDay } from '../../utils/vehicle-bonus';
 import { formatFullDate, parseServerTime } from '../../utils/server-time';
 import { displayPlanName, formatCents } from './billing-format';
@@ -36,7 +37,7 @@ export interface ChargeRow {
 export interface ChargeTotal {
   /** O `totalCents` do servidor em reais, "A confirmar", ou nulo quando não há próxima cobrança. */
   amount: string | null;
-  /** "Próxima cobrança · 10/01/2027" ou "Sem próxima cobrança · termina em 10/01/2027". */
+  /** "Próxima cobrança · 10/01/2027" ou "O plano não renova · termina em 10/01/2027". */
   label: string;
   /** O Stripe não soube dizer o total: a tela não arrisca um número. */
   pending: boolean;
@@ -51,14 +52,22 @@ export const KIND_NOUNS: Readonly<Record<string, [string, string]>> = {
 };
 
 /** "10 carros conferidos", "1 consulta", "3 unidades": a quantidade com o nome do tipo. */
-export function quantityOf(kind: string, quantity: number): string {
-  const [one, many] = KIND_NOUNS[kind] ?? ['unidade', 'unidades'];
+export function quantityOf(
+  kind: string,
+  quantity: number,
+  [one, many]: readonly [string, string] = KIND_NOUNS[kind] ?? ['unidade', 'unidades'],
+): string {
   return `${quantity} ${quantity === 1 ? one : many}`;
 }
 
-function times(kind: string, quantity: number | null, unitCents: number | null): string | null {
+function times(
+  kind: string,
+  quantity: number | null,
+  unitCents: number | null,
+  noun?: readonly [string, string],
+): string | null {
   if (quantity == null) return null;
-  const what = quantityOf(kind, quantity);
+  const what = quantityOf(kind, quantity, noun);
   return unitCents != null ? `${what} × ${formatCents(unitCents)}` : what;
 }
 
@@ -109,7 +118,27 @@ export function couponSub(detail: DiscountDetail | null | undefined): string | n
     .join(' · ');
 }
 
-function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
+/** O nome das mesmas coisas em cada visual. */
+export interface ChargeWords {
+  readonly vehicle: readonly [string, string];
+  readonly lookups: string;
+  readonly lookup: readonly [string, string];
+}
+
+const CLASSIC_WORDS: ChargeWords = {
+  vehicle: ['veículo', 'veículos'],
+  lookups: 'Consultas avulsas',
+  lookup: ['consulta', 'consultas'],
+};
+
+/** O visual novo fala como os cartões do topo: carros e buscas. */
+export const NEXT_WORDS: ChargeWords = {
+  vehicle: ['carro', 'carros'],
+  lookups: 'Buscas de multas',
+  lookup: ['busca', 'buscas'],
+};
+
+function rowOf(line: ChargeLine, sum: BillingSummary, words: ChargeWords): ChargeRow {
   const base = {
     kind: line.kind,
     sub: null,
@@ -125,10 +154,10 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
       return {
         ...base,
         title: name ? `Plano ${name}` : 'Plano',
-        sub:
-          limit != null
-            ? `${limit} veículos · ${cycle}`
-            : cycle.charAt(0).toUpperCase() + cycle.slice(1),
+        // O teto do Enterprise é uma trava interna: nunca aparece.
+        sub: showsAsUnlimited(sum.plan?.name, limit)
+          ? cycle.charAt(0).toUpperCase() + cycle.slice(1)
+          : `${limit} ${words.vehicle[1]} · ${cycle}`,
       };
     }
     case 'VEHICLE_BONUS': {
@@ -138,8 +167,8 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
         ...base,
         title:
           n != null
-            ? `Bônus de ${n} ${n === 1 ? 'veículo' : 'veículos'}`
-            : line.label || 'Bônus de veículos',
+            ? `Bônus de ${n} ${words.vehicle[n === 1 ? 0 : 1]}`
+            : line.label || `Bônus de ${words.vehicle[1]}`,
         sub: until ? `Até ${until}` : null,
         amount: line.amountCents === 0 ? 'Grátis' : base.amount,
         tone: line.amountCents === 0 ? 'free' : null,
@@ -157,8 +186,8 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
     case 'FINES_MANUAL_LOOKUP':
       return {
         ...base,
-        title: 'Consultas avulsas',
-        sub: times(line.kind, line.quantity, line.unitCents),
+        title: words.lookups,
+        sub: times(line.kind, line.quantity, line.unitCents, words.lookup),
         link: '/multas',
       };
     case 'DISCOUNT':
@@ -173,9 +202,9 @@ function rowOf(line: ChargeLine, sum: BillingSummary): ChargeRow {
   }
 }
 
-export function chargeRows(sum: BillingSummary | null): ChargeRow[] {
+export function chargeRows(sum: BillingSummary | null, words = CLASSIC_WORDS): ChargeRow[] {
   const lines = sum?.whatYouPay?.lines ?? [];
-  return sum ? lines.map((line) => rowOf(line, sum)) : [];
+  return sum ? lines.map((line) => rowOf(line, sum, words)) : [];
 }
 
 /** O servidor disse que não há próxima cobrança: o topo não cai no preço do plano. */
@@ -204,7 +233,8 @@ export function totalPending(sum: BillingSummary | null): boolean {
 /**
  * A linha de total do card, por estado (nulo = sem linha):
  * - devendo (PAST_DUE/BLOCKED): sem linha, o topo já mostra o valor "em aberto";
- * - cancelando, ou o servidor diz NO_NEXT_CHARGE: "Sem próxima cobrança · termina em …";
+ * - cancelando: "O plano não renova · termina em …" (uma busca já feita ainda pode ser cobrada);
+ * - o servidor diz NO_NEXT_CHARGE sem cancelamento: "Sem próxima cobrança · termina em …";
  * - total do servidor: o número;
  * - total nulo com extra (ou PREVIEW_FAILED): "A confirmar";
  * - em dia, total nulo, sem extra: o preço do plano, o mesmo número do topo.
@@ -218,7 +248,8 @@ export function chargeTotal(sum: BillingSummary | null): ChargeTotal | null {
     sum.cancelAtPeriodEnd ||
     (detail.totalCents == null && detail.totalReason === 'NO_NEXT_CHARGE')
   ) {
-    const label = at ? `Sem próxima cobrança · termina em ${at}` : 'Sem próxima cobrança';
+    const what = sum.cancelAtPeriodEnd ? 'O plano não renova' : 'Sem próxima cobrança';
+    const label = at ? `${what} · termina em ${at}` : what;
     return { amount: null, label, pending: false };
   }
   const label = at ? `Próxima cobrança · ${at}` : 'Próxima cobrança';
@@ -256,6 +287,36 @@ export function heroBreakdown(sum: BillingSummary | null): string | null {
   if (other) parts.push(`+ ajustes ${formatCents(other)}`);
   if (credit) parts.push(`− desconto ${formatCents(credit)}`);
   return parts.join(' ');
+}
+
+/**
+ * As buscas de multas num cartão só: a soma das linhas do servidor e a conta por veículo ("3 buscas
+ * de R$ 5,36"). Com o total na mão elas já estão na próxima cobrança; sem ele, quando entram fica a
+ * confirmar. `null` quando o servidor não disse nada das buscas: sem próxima cobrança ele não as
+ * manda, e zero seria inventado.
+ */
+export function finesFact(sum: BillingSummary | null): { cents: number; text: string } | null {
+  const detail = sum?.whatYouPay;
+  if (!detail) return null;
+  const known = detail.totalCents != null;
+  const lines = detail.lines.filter((line) => EXTRA_KINDS.has(line.kind));
+  if (!lines.length) return known ? { cents: 0, text: 'Nenhuma busca para cobrar' } : null;
+  const cents = lines.reduce((total, line) => total + line.amountCents, 0);
+  const count = lines.reduce((total, line) => total + (line.quantity ?? 0), 0);
+  const unit = lines.every((line) => line.unitCents === lines[0].unitCents)
+    ? lines[0].unitCents
+    : null;
+  const what = count ? `${count} ${count === 1 ? 'busca' : 'buscas'}` : 'Buscas do mês';
+  const each = count && unit != null ? ` de ${formatCents(unit)}` : '';
+  return { cents, text: `${what}${each}, ${known ? 'já na próxima cobrança' : 'a confirmar'}` };
+}
+
+/** Há linha que os cartões do topo não contam: desconto, bônus, ajuste, dois tipos de busca ou total a confirmar. */
+export function listAddsToCards(sum: BillingSummary | null): boolean {
+  const lines = sum?.whatYouPay?.lines ?? [];
+  const fines = lines.filter((line) => EXTRA_KINDS.has(line.kind)).length;
+  const others = lines.filter((line) => line.kind !== 'PLAN' && !EXTRA_KINDS.has(line.kind)).length;
+  return others > 0 || fines > 1 || totalPending(sum);
 }
 
 /** Nome da frequência da linha de multas automáticas. */

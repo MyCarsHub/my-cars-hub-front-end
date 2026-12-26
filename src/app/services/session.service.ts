@@ -87,8 +87,7 @@ export class SessionService {
 
   /**
    * Guarda o que precisa atravessar um wipe da sessão (os rascunhos e o "voltar para") e devolve
-   * a função que os recoloca. Mesmo idioma de `PlanIntentService.preserveAcrossSessionWipe`:
-   * ler antes, recolocar depois.
+   * a função que os recoloca: ler antes, recolocar depois.
    */
   preserveAcrossRelogin(): () => void {
     const kept: Array<[string, string]> = [];
@@ -438,7 +437,7 @@ export class SessionService {
 }
 
 /** Telas de entrada: voltar a elas depois do login seria um laço. */
-const ENTRY_ROUTES = ['/', '/login', '/signup', '/oauth-success', '/landing'];
+const ENTRY_ROUTES = ['/', '/administradora', '/login', '/signup', '/oauth-success', '/landing'];
 
 /**
  * Telas de passagem e de fluxo (troca de empresa, onboarding, convite): voltar a elas depois de

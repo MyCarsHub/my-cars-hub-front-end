@@ -1,5 +1,5 @@
 import { inject, type BeforeSend } from '@vercel/analytics';
-import { readVariant, tagAnalyticsUrl } from '../pages/landing/ab/lp-variant';
+import { tagLoginVisit } from './landing-click';
 
 /**
  * Liga o Vercel Web Analytics — coleta cookieless de pageviews, sem consentimento extra.
@@ -14,8 +14,9 @@ import { readVariant, tagAnalyticsUrl } from '../pages/landing/ab/lp-variant';
  * same-origin na Vercel, então o CSP atual (`script-src 'self'`, `connect-src 'self'`)
  * já os cobre. SPA: o script detecta `pushState` sozinho — nada de hook no Router.
  *
- * `beforeSend` tira do endereço toda query fora de `CAMPAIGN_PARAMS` e o fragmento, e marca o teste A/B da landing em `utm_content` (só no que vai para o
- * Vercel; a URL do navegador não muda). Ver `pages/landing/ab/lp-variant.ts`.
+ * `beforeSend` tira do endereço toda query fora de `CAMPAIGN_PARAMS` e o fragmento, e marca em
+ * `utm_content` a visita ao login que veio de um clique na página pública (só no que vai para o
+ * Vercel; a URL do navegador não muda). Ver `landing-click.ts`.
  *
  * @returns true se o script foi injetado, false se pulou (dev).
  */
@@ -27,7 +28,7 @@ export function initVercelAnalytics(
   if (!isProduction) {
     return false;
   }
-  injectFn({ mode: 'production', beforeSend: landingAbBeforeSend(win) });
+  injectFn({ mode: 'production', beforeSend: cleanBeforeSend(win) });
   return true;
 }
 
@@ -69,11 +70,11 @@ function campaignOnlyUrl(rawUrl: string): string | null {
 }
 
 /**
- * Limpa o endereço ANTES de marcar o teste A/B, então nem o caminho de erro de
- * `tagAnalyticsUrl` (que devolve a URL como veio) vê o valor bruto.
+ * Limpa o endereço ANTES de marcar o clique, então nem o caminho de erro de
+ * `tagLoginVisit` (que devolve a URL como veio) vê o valor bruto.
  * `null` faz o script da Vercel descartar o envio.
  */
-export function landingAbBeforeSend(win: Window | undefined): BeforeSend {
+export function cleanBeforeSend(win: Window | undefined): BeforeSend {
   return (event) => {
     const url = campaignOnlyUrl(event.url);
     if (url === null) return null;
@@ -84,6 +85,6 @@ export function landingAbBeforeSend(win: Window | undefined): BeforeSend {
     } catch {
       storage = null;
     }
-    return { ...event, url: tagAnalyticsUrl(url, readVariant(win.document), storage) };
+    return { ...event, url: tagLoginVisit(url, storage) };
   };
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ENTERPRISE_YEARLY_TOTAL, PLAN_PRICES } from './landing-plans';
+import { FINE_LOOKUP_PRICE_CENTS, FIRST_SUBSCRIPTION_COUPON, PLAN_PRICES } from './landing-plans';
 
 /**
- * A landing é pública e `GET /v1/billing/plans` exige autenticação, então estes
+ * As páginas públicas não leem `GET /v1/billing/plans` (exige autenticação), então estes
  * preços são uma CÓPIA da tabela `plans`. Este spec é o único ponto em que a
  * cópia é confrontada com a migration — `landing-structured-data.spec.ts` deriva
  * de `PLAN_PRICES` e por isso continuaria verde com o catálogo inteiro errado.
@@ -16,6 +16,8 @@ describe('PLAN_PRICES', () => {
     expect(PLAN_PRICES.starterYearlyTotal).toBe(799); // V59:481
     expect(PLAN_PRICES.proMonthly).toBe(149.9); // V129
     expect(PLAN_PRICES.proYearlyTotal).toBe(1499); // V129
+    expect(PLAN_PRICES.scaleMonthly).toBe(299); // V127
+    expect(PLAN_PRICES.scaleYearlyTotal).toBe(2990); // V127
     expect(PLAN_PRICES.enterpriseMonthly).toBe(299); // V59:484
     expect(PLAN_PRICES.enterpriseYearlyTotal).toBe(2990); // V59:485
   });
@@ -26,14 +28,11 @@ describe('PLAN_PRICES', () => {
   });
 
   /**
-   * O total anual é TABELADO, não calculado. `ENTERPRISE_YEARLY_TOTAL` era
-   * `enterpriseMonthly * 12 * 0.85` = 3049,80 e a V59 fixou 2990,00 — a fórmula
-   * batia por coincidência e passou a mentir. Se alguém a reintroduzir, este
-   * teste é o que quebra.
+   * O total anual é TABELADO, não calculado: a fórmula `mensal * 12 * 0,85` batia por
+   * coincidência e passou a mentir na V59. Se alguém a reintroduzir, este teste quebra.
    */
   it('não deriva o total anual do mensal', () => {
-    expect(ENTERPRISE_YEARLY_TOTAL).toBe(PLAN_PRICES.enterpriseYearlyTotal);
-    expect(ENTERPRISE_YEARLY_TOTAL).not.toBe(PLAN_PRICES.enterpriseMonthly * 12 * 0.85);
+    expect(PLAN_PRICES.enterpriseYearlyTotal).not.toBe(PLAN_PRICES.enterpriseMonthly * 12 * 0.85);
     expect(PLAN_PRICES.proYearlyTotal).not.toBe(PLAN_PRICES.proMonthly * 12 * 0.8);
   });
 
@@ -48,4 +47,13 @@ describe('PLAN_PRICES', () => {
     expect(PLAN_PRICES.starterYearlyTotal).toBeLessThan(PLAN_PRICES.proYearlyTotal);
     expect(PLAN_PRICES.proYearlyTotal).toBeLessThan(PLAN_PRICES.enterpriseYearlyTotal);
   });
+});
+
+/** Fontes ligadas na semente da V210 (210 + 190 + 36) mais a margem (100). */
+it('a busca de multas custa a soma das fontes mais a margem da V210', () => {
+  expect(FINE_LOOKUP_PRICE_CENTS).toBe(210 + 190 + 36 + 100);
+});
+
+it('o cupom anunciado é o decidido pelo dono', () => {
+  expect(FIRST_SUBSCRIPTION_COUPON).toEqual({ code: 'BEMVINDO50', percentOff: 50 });
 });

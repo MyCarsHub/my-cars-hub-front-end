@@ -1,0 +1,47 @@
+/*
+ * O movimento de cada desenho da semana. Sem as classes (`LandingWeekScene.motion`) o desenho está
+ * pronto e parado: é assim no prerender e sem JavaScript. `waiting` segura o primeiro quadro até o
+ * desenho entrar na tela.
+ *
+ * As animações ficam FORA do `@media`: dentro dele, no CSS minificado, o Angular renomeia o
+ * `@keyframes` mas não o nome usado em `{animation:`, e em produção nada se move.
+ */
+:host(.moving) .charge {
+  animation: drop 0.7s cubic-bezier(0.16, 0.84, 0.2, 1) both;
+  animation-delay: calc(0.1s + var(--i) * 0.22s);
+}
+:host(.moving) .paper path {
+  stroke-dasharray: 1;
+  animation: sign 1.8s 0.3s ease-in-out both;
+}
+:host(.moving) .away {
+  animation: arrive 1.1s cubic-bezier(0.16, 0.84, 0.2, 1) both;
+}
+:host(.waiting) .charge,
+:host(.waiting) .paper path,
+:host(.waiting) .away {
+  animation-play-state: paused;
+}
+@media print, (prefers-reduced-motion: reduce) {
+  :host(.moving) .charge,
+  :host(.moving) .paper path,
+  :host(.moving) .away {
+    animation: none;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.96);
+  }
+}
+@keyframes sign {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateX(90px);
+  }
+}

@@ -14,6 +14,7 @@ import { inject } from '@angular/core';
 import { billingAccessGuard } from './services/billing-access.guard';
 import { firstVehicleGuard } from './services/first-vehicle.guard';
 import { ConstructorPage } from './pages/constructor-page/constructor-page';
+import { landingRoutes } from './pages/landing/landing.routes';
 import { OauthSuccess } from './pages/oauth-success/oauth-success';
 import {
     onboardingGuard,
@@ -28,33 +29,8 @@ import {
 } from './pages/vehicles/vehicle-legacy-links';
 
 export const routes: Routes = [
-    {
-        // SEO: `data.seo` marks a route as PUBLIC and indexable. Routes without it get
-        // `noindex, nofollow` and no canonical from `PageTitleStrategy` — fail-closed, so
-        // the authenticated tree can never leak into Google by someone forgetting a flag.
-        // Prerendered at build time; see `app.routes.server.ts`.
-        // A new public route must also be listed in `public/sitemap.xml` and
-        // `public/llms.txt` (public URLs only, pt-BR, never a private path).
-        path: '',
-        pathMatch: 'full',
-        loadComponent: () =>
-            import('./pages/landing/page/landing.component').then(
-                (m) => m.LandingComponent
-            ),
-        data: {
-            // The title names what the BUYER searches ("sistema para locadora"), not what
-            // the driver searches ("aluguel de carros", owned by 99/Uber/Localiza). Keep the
-            // full branded title within ~60 chars so Google does not truncate it.
-            pageTitle: 'Sistema para locadora de carros de aplicativo',
-            seo: {
-                description:
-                    'Sistema de gestão de aluguel de veículos para quem aluga carro a ' +
-                    'motorista de app: contratos, cobranças, multas, manutenção e vistoria. ' +
-                    'Teste grátis.',
-                canonicalPath: '/',
-            },
-        },
-    },
+    // Públicas e indexáveis: `data.seo` é o que as marca (regra completa no arquivo).
+    ...landingRoutes,
     {
         // Impresso no QR code dos adesivos: este endereço nunca pode sair do ar. Provisório até a
         // página do motorista; o mesmo redirecionamento está em `vercel.json`, e aqui atende quem

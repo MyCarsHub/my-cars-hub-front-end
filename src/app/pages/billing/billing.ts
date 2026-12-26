@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, timeout } from 'rxjs';
+import { Observable, finalize, timeout } from 'rxjs';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
@@ -63,6 +63,7 @@ import { ExternalNavigationService } from '../../services/external-navigation.se
 import { LoggerService } from '../../services/logger.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   BillingCycle,
   BillingState,
@@ -79,15 +80,25 @@ import {
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
-import { brandName, displayPlanName, formatCents } from './billing-format';
+import { brandName, brandShort, displayPlanName, formatCents, formatPlanPrice } from './billing-format';
+import type { HeroView } from './hero-view';
+import { BillingAccount } from './next/billing-account';
+import { BillingFacts } from './next/billing-facts';
+import { BillingPlans, PlansLoad } from './next/billing-plans';
+import { BillingStage } from './next/billing-stage';
+import { plansRule } from './next/plans-note';
+import { StageActionKind, isEnding, providerUnread, stageView } from './next/stage-view';
 import { heroBreakdown, noNextCharge, totalPending } from './billing-charges';
 import { BillingInvoices } from './billing-invoices/billing-invoices';
 import { BillingWhatYouPay } from './billing-what-you-pay/billing-what-you-pay';
 import {
+  CANCEL_UNKNOWN_MESSAGE,
   PREVIEW_FAILED_MESSAGE,
   PREVIEW_FAILED_NOTICE,
   PlanNotice,
   PlanOfferCopy,
+  REACTIVATE_UNKNOWN_MESSAGE,
+  answerLost,
   blockedNotice,
   cancelRefusal,
   isRerouted,
@@ -99,26 +110,8 @@ import {
   upgradeCopy,
   upgradeErrorMessage,
 } from './plan-change-copy';
-
-/**
- * What the CTA of a given plan card means for THIS customer. Derived from
- * (subscription status × current plan × target plan) — never from the plan
- * code alone, which is what let an unpaid checkout render as "Plano atual".
- */
-export type PlanIntent =
-  | 'CURRENT'
-  | 'PENDING_PAYMENT'
-  | 'SUBSCRIBE'
-  | 'UPGRADE'
-  /** Target is the FREE plan — the only thing `/downgrade` accepts. */
-  | 'DOWNGRADE'
-  /** Plano pago menor, mesmo ciclo: agendado para a renovação, sem cobrança hoje. */
-  | 'PLAN_SWITCH'
-  | 'SCHEDULED'
-  /** Mensal → Anual: agendado para a renovação, sem cobrança hoje. */
-  | 'PERIOD_UPGRADE'
-  /** Anual → Mensal: agendado para a renovação, sem cobrança hoje. */
-  | 'PERIOD_DOWNGRADE';
+import { PlanCta, PlanIntent, changeCta } from './plan-cta';
+import { LOOKUPS_STILL_BILLED, NOT_RENEWING } from './renewal-copy';
 
 /** `visibilitychange` + `focus` fire together; don't double-fetch. */
 const REVALIDATE_THROTTLE_MS = 2000;
@@ -186,36 +179,6 @@ const PIX_URGENT_MS = 5 * 60_000;
 /** Quanto tempo o "Código Pix copiado" fica à vista. */
 const PIX_TOAST_MS = 2400;
 
-/** Tom do cartão de status v2. */
-type HeroTone = 'ok' | 'owe' | 'blk' | 'paid';
-
-interface HeroStop {
-  cls: 'done' | 'now' | '';
-  date: string;
-  label: string;
-}
-
-/** Tudo o que o cartão de status v2 desenha, menos as ações. */
-interface HeroView {
-  tone: HeroTone;
-  chip: { cls: 'g' | 'o' | 'w'; label: string };
-  amount: { reais: string; cents: string } | null;
-  per: string;
-  reasonIcon: 'check' | 'alert' | 'lock';
-  reason: string;
-  ring: {
-    /** 0–100: o quanto do anel está desenhado. */
-    pct: number;
-    value: string | null;
-    unit: string | null;
-    icon: 'lock' | 'check' | null;
-    caption: string;
-    sub: string;
-    label: string;
-  };
-  timeline: { fill: number; stops: HeroStop[] };
-}
-
 const DAY_MS = 86_400_000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
 
@@ -223,31 +186,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
 const INVOICE_POLL_MS = 4000;
 /** …por no máximo este tempo (3-D Secure e app do banco levam minutos). */
 const INVOICE_WATCH_MS = 15 * 60 * 1000;
-
-
-function brandShort(brand: string | null | undefined): string {
-  switch ((brand ?? '').toLowerCase()) {
-    case 'mastercard':
-      return 'MC';
-    case 'amex':
-      return 'AMEX';
-    case '':
-      return '••';
-    default:
-      return (brand ?? '').slice(0, 4).toUpperCase();
-  }
-}
-
-/** "79,90", "299", "1.599" — sem o "R$" (a grade o desenha menor). */
-function formatPlanPrice(value: number, forceCents = false): string {
-  const whole = Math.abs(value - Math.round(value)) < 0.005;
-  const out = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: whole && !forceCents ? 0 : 2,
-    maximumFractionDigits: whole && !forceCents ? 0 : 2,
-  }).format(value);
-  return forceCents ? `R$ ${out}` : out;
-}
-
 
 @Component({
   selector: 'app-billing',
@@ -268,6 +206,10 @@ function formatPlanPrice(value: number, forceCents = false): string {
     BillingChipTonePipe,
     BillingInvoices,
     BillingWhatYouPay,
+    BillingStage,
+    BillingFacts,
+    BillingPlans,
+    BillingAccount,
   ],
   templateUrl: './billing.html',
   styleUrls: ['./billing-kit.css', './billing.css', './billing-pix.css'],
@@ -285,7 +227,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-
+  protected readonly next = inject(UiNext).on;
 
   protected readonly plans = this.billingService.plans;
   protected readonly subscription = this.billingService.subscription;
@@ -386,6 +328,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly subscriptionReading = signal(false);
   private readonly subscriptionEverRead = signal(false);
   private readonly plansFailed = signal(false);
+  private readonly plansReading = signal(false);
 
   private visibilityListener: (() => void) | null = null;
   private focusListener: (() => void) | null = null;
@@ -555,14 +498,10 @@ export class Billing implements OnInit, OnDestroy {
     () => this.subscriptionReading() && !this.subscriptionEverRead() && this.subscription() === null,
   );
 
-  /** A primeira leitura em voo também trava a compra, mas não é falha para mostrar. */
+  /** A primeira leitura em voo também trava a compra, mas não é falha para mostrar. Nem durante um pagamento. */
   protected readonly planRetryVisible = computed(
-    () => this.planDataUnknown() && !this.firstReadPending(),
+    () => this.planDataUnknown() && !this.firstReadPending() && !this.awaitingPayment(),
   );
-
-  // ---------------------------------------------------------------------------
-  // Blocked-access reason (arrives as `?reason=` from the guard / paywall).
-  // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
   // Plan rows
@@ -630,7 +569,9 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   private loadPlanCatalog(): void {
-    this.billingService.loadPlans().subscribe({
+    this.plansReading.set(true);
+    const read = this.billingService.loadPlans().pipe(finalize(() => this.plansReading.set(false)));
+    read.subscribe({
       next: () => this.plansFailed.set(false),
       error: (err: unknown) => {
         this.plansFailed.set(true);
@@ -709,6 +650,7 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   protected retryPlanData(): void {
+    if (this.unread()) this.summaryLoaded.set(false);
     this.loadPlanCatalog();
     this.refreshSubscription();
     this.refreshSummary();
@@ -960,7 +902,7 @@ export class Billing implements OnInit, OnDestroy {
         // be a statement about money the UI cannot back.
         return this.burnsPaidPeriod()
           ? 'Vale a partir do fim do período já pago.'
-          : 'Sem cobranças. Você volta para o plano gratuito.';
+          : 'Você volta para o plano gratuito, sem mensalidade.';
       case 'SCHEDULED': {
         const at = this.scheduledDowngradeAt() ?? this.subscription()?.scheduledChangeAt ?? null;
         return at ? `Entra em vigor em ${this.formatDate(at)}.` : 'Já agendado.';
@@ -991,7 +933,7 @@ export class Billing implements OnInit, OnDestroy {
 
   /** Single entry point for every plan CTA. Branches by intent, not by code. */
   protected onPlanCta(plan: PlanResponse): void {
-    if (this.planCtaDisabled(plan)) return;
+    if (this.planCtaDisabled(plan) || (this.next() && !this.canManage())) return;
     this.ctaError.set(null);
     // A leftover "abra o checkout manualmente" link points at the PREVIOUS
     // plan's session; it must not survive the click on another card.
@@ -1408,17 +1350,11 @@ export class Billing implements OnInit, OnDestroy {
           : 'Não foi possível voltar ao plano gratuito nesta situação. Escolha um plano ou fale com o suporte.';
         const message = this.errorText(err, fallback);
         this.billingService.clearError();
-        const refused = refusalNotice(err);
-        if (refused) {
-          this.showPlanNotice(refused);
-          return;
-        }
-        const providerDown = providerDownMessage(err);
-        if (providerDown) {
-          this.showPlanNotice({ title: 'Nada mudou', message: providerDown });
-          return;
-        }
-        this.ctaError.set({ planId: plan.id, message });
+        const down = providerDownMessage(err);
+        const notice = refusalNotice(err) ?? (down ? { title: 'Não deu para confirmar', message: down } : null);
+        if (notice) this.showPlanNotice(notice);
+        else this.ctaError.set({ planId: plan.id, message });
+        if (down) this.revalidateAfterImmediateChange();
       },
     });
   }
@@ -1471,15 +1407,15 @@ export class Billing implements OnInit, OnDestroy {
     // access left to keep, so promising it would be a lie about money.
     if (this.burnsPaidPeriod()) {
       const until = this.formatDate(this.subscription()?.currentPeriodEnd ?? null);
-      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. Nenhuma cobrança nova é feita agora.`;
+      return `Você continua com o acesso pago até ${until}. A partir dessa data sua conta passa para o plano gratuito. ${NOT_RENEWING}`;
     }
     // CANCELED / EXPIRED: the backend applies the change IMMEDIATELY (outcome
     // `APPLIED`, `effectiveAt: null`). No paid period exists, so no date is
     // promised — and the wording matches what actually happens on confirm.
-    if (this.isImmediateDowngrade()) {
-      return 'Sua conta é liberada agora no plano gratuito, com os limites desse plano. Nenhuma cobrança nova é feita, e você pode assinar um plano pago quando quiser.';
-    }
-    return 'Sua conta passa para o plano gratuito, com os limites do plano gratuito. Nenhuma cobrança nova é feita agora, e você pode assinar um plano pago quando quiser.';
+    const what = this.isImmediateDowngrade()
+      ? 'Sua conta é liberada agora no plano gratuito, com os limites desse plano.'
+      : 'Sua conta passa para o plano gratuito, com os limites desse plano.';
+    return `${what} ${LOOKUPS_STILL_BILLED} Você pode assinar um plano pago quando quiser.`;
   });
 
   protected readonly downgradeDialogTitle = computed<string>(() =>
@@ -1608,7 +1544,7 @@ export class Billing implements OnInit, OnDestroy {
     this.sheet.set(null);
     this.accountActionError.set(null);
     this.accountActionBusy.set(true);
-    this.billingService.cancel().subscribe({
+    this.billingService.cancel().pipe(timeout(CHECKOUT_REQUEST_TIMEOUT_MS)).subscribe({
       next: () => {
         // `/cancel` also drops the pending checkout server-side, so the local
         // "voltando do gateway" marker would otherwise strand the page in
@@ -1622,15 +1558,19 @@ export class Billing implements OnInit, OnDestroy {
         this.notifications.success('Cancelamento agendado para o fim do período atual.');
       },
       error: (err: unknown) => {
-        this.accountActionBusy.set(false);
-        const message = this.errorText(
-          err,
-          'Não foi possível cancelar a assinatura. Tente novamente.',
-        );
-        this.accountActionError.set(cancelRefusal(err) ?? providerDownMessage(err) ?? message);
-        this.billingService.clearError();
+        const message = this.errorText(err, 'Não foi possível cancelar a assinatura. Tente novamente.');
+        this.accountActionFailed(err, cancelRefusal(err) ?? message, CANCEL_UNKNOWN_MESSAGE);
       },
     });
+  }
+
+  /** Recusa clara fica com a frase dela. Resposta perdida pode ter valido: diz isso e relê. */
+  private accountActionFailed(err: unknown, refusal: string, unknown: string): void {
+    const lost = answerLost(err);
+    this.accountActionBusy.set(false);
+    this.accountActionError.set(providerDownMessage(err) ?? (lost ? unknown : refusal));
+    this.billingService.clearError();
+    if (lost) this.revalidateAfterImmediateChange();
   }
 
   protected onCancelDismissed(): void {
@@ -1645,23 +1585,17 @@ export class Billing implements OnInit, OnDestroy {
     if (this.accountActionBusy()) return;
     this.accountActionError.set(null);
     this.accountActionBusy.set(true);
-    this.billingService.reactivate().subscribe({
+    this.billingService.reactivate().pipe(timeout(CHECKOUT_REQUEST_TIMEOUT_MS)).subscribe({
       next: (res) => {
         this.accountActionBusy.set(false);
         this.refreshSummary();
         this.notifications.success(res.message ?? 'Assinatura reativada.');
       },
       error: (err: unknown) => {
-        this.accountActionBusy.set(false);
-        const message = this.errorText(
-          err,
-          'Não foi possível reativar. Escolha um plano para retomar o acesso.',
-        );
-        const providerDown = providerDownMessage(err);
-        this.accountActionError.set(providerDown ?? message);
-        this.billingService.clearError();
-        // A assinatura segue viva: os planos seriam um convite a pagar de novo.
-        if (!providerDown) this.sheet.set('plans');
+        const message = this.errorText(err, 'Não foi possível reativar. Escolha um plano para retomar o acesso.');
+        this.accountActionFailed(err, message, REACTIVATE_UNKNOWN_MESSAGE);
+        // A assinatura segue viva, ou pode seguir: os planos seriam um convite a pagar de novo.
+        if (!answerLost(err)) this.openPlans();
       },
     });
   }
@@ -1874,17 +1808,6 @@ export class Billing implements OnInit, OnDestroy {
 
   protected readonly graceEnd = computed(() => parseServerTime(this.summary()?.graceEndsAt ?? null));
   protected readonly deadlineLabel = computed(() => remainingLabel(this.graceEnd(), this.now()));
-  protected readonly deadlineAt = computed(() => formatDayMonthTime(this.graceEnd()));
-  /** Barra que esvazia: tempo que resta da carência. */
-  protected readonly deadlinePct = computed(() => {
-    const end = this.graceEnd();
-    const start = parseServerTime(this.summary()?.pastDueSince ?? null);
-    if (!end || !start) return 0;
-    const total = end.getTime() - start.getTime();
-    const left = end.getTime() - this.now().getTime();
-    if (total <= 0) return 0;
-    return Math.max(0, Math.min(100, (left / total) * 100));
-  });
 
   /**
    * Uso de veículos. `limit` é o teto do PLANO; `bonus` são os veículos bônus que o admin deu e
@@ -1914,7 +1837,7 @@ export class Billing implements OnInit, OnDestroy {
     const u = this.usage();
     if (!u) return null;
     const bonus = u.bonus > 0 ? ` + ${u.bonus} bônus` : '';
-    return `Você usa ${u.vehicles} de ${u.limit} veículos do ${this.planName()}${bonus}.`;
+    return `Você usa ${u.vehicles} de ${u.limit} ${this.next() ? 'carros' : 'veículos'} do ${this.planName()}${bonus}.`;
   });
 
   protected readonly trialEnd = computed(() =>
@@ -2031,7 +1954,7 @@ export class Billing implements OnInit, OnDestroy {
     const dayMonth = formatDayMonth(end);
     let reason: string;
     if (!end) reason = 'Plano ativo.';
-    else if (ending) reason = `Acesso até ${formatFullDate(end)}. Sem novas cobranças.`;
+    else if (ending) reason = `Acesso até ${formatFullDate(end)}. ${NOT_RENEWING}`;
     else if (this.scheduledChangeCode()) {
       reason = `Em ${formatDayMonth(this.scheduledChangeAt() ?? end)} você passa para o ${this.scheduledChangeName()}.`;
     } else
@@ -2063,7 +1986,7 @@ export class Billing implements OnInit, OnDestroy {
               unit,
               icon: null,
               caption: ending ? `Termina em ${dayMonth}` : `Renova em ${dayMonth}`,
-              sub: ending ? 'sem nova cobrança' : 'cobrança automática',
+              sub: ending ? 'o plano não renova' : 'cobrança automática',
               label: `${days} ${unit} até ${ending ? 'o fim do acesso' : 'a renovação'}`,
             },
       timeline: {
@@ -2210,6 +2133,84 @@ export class Billing implements OnInit, OnDestroy {
         ],
       },
     };
+  }
+
+  // ===================================================== visual novo (prancha AssinaturaTela)
+
+  private readonly inlinePlans = viewChild(BillingPlans);
+
+  /** O resumo não chegou: a página diz isso, e não que falta plano, cartão ou fatura. */
+  protected readonly unread = computed(() => this.summaryLoaded() && !this.summary() && !this.partner());
+  protected readonly providerUnread = computed(() => providerUnread(this.summary(), this.subscription(), this.subscriptionFailed()));
+  protected readonly plansLoad = computed<PlansLoad>(() =>
+    this.plans().length ? 'ready' : this.plansReading() ? 'loading' : 'failed',
+  );
+  /** A faixa do topo; some quando o palco ou os planos já dizem a mesma falha, com o "Tentar de novo". */
+  protected readonly loadError = computed(() => {
+    const said = this.unread() || (this.planRetryVisible() && !this.partner() && !this.owing());
+    return this.next() && said ? null : this.error();
+  });
+  protected readonly choosing = computed(() => this.showsInlinePicker() || this.partnerEnds() !== null);
+  protected readonly plansRule = computed(() =>
+    plansRule({
+      choosing: this.choosing(),
+      owing: this.owing(),
+      partnership: this.partnerStarts() !== null,
+      ending: isEnding(this.summary(), this.subscription()),
+      scheduled: !!(this.scheduledChangeCode() ?? this.scheduledDowngradeCode()),
+      canManage: this.canManage(),
+      current: this.currentPlan(),
+      cycle: this.cycle(),
+    }),
+  );
+
+  protected readonly stage = computed(() => {
+    const p = this.partner();
+    return stageView({
+      unread: this.unread(),
+      chargeAt: this.chargeAt(),
+      state: this.state(),
+      summary: this.summary(),
+      subscription: this.subscription(),
+      plan: this.planName(),
+      card: this.card()?.label ?? null,
+      amount: this.hero()?.amount ?? null,
+      usage: this.usage(),
+      periodEnd: this.periodEnd(),
+      graceEnd: this.graceEnd(),
+      trialEnd: this.trialEnd(),
+      trialDays: this.trialDaysLeft(),
+      scheduled: this.scheduledChangeCode() ? (this.hero()?.reason ?? null) : null,
+      paid: this.showsPaidHero() ? this.paidReceipt() : null,
+      partner: p && { planName: p.planName, ends: this.partnerEnds(), usage: this.partnerUsage() },
+      canManage: this.canManage(),
+      canPay: this.canPayNow(),
+      canUpdateCard: this.has('UPDATE_CARD'),
+      canReactivate: this.canReactivate() && !this.partnerStarts(),
+      hasLastInvoice: this.lastPaidInvoice() !== null,
+      cardBusy: this.cardBusy(),
+      busy: this.accountActionBusy(),
+    });
+  });
+
+  /** O dia da próxima cobrança; nulo sem o resumo, devendo, com o fim marcado ou sem valor a cobrar. */
+  protected readonly chargeAt = computed(() => {
+    const none = !this.summary() || this.owing() || isEnding(this.summary(), this.subscription()) || noNextCharge(this.summary());
+    return !none && (this.heroAmount() || this.heroPending()) ? this.periodEnd() : null;
+  });
+
+  protected onStage(kind: StageActionKind): void {
+    const run: Record<StageActionKind, () => void> = {
+      plans: () => this.openPlans(),
+      invoice: () => this.openLastInvoice(),
+      pay: () => this.payNow(),
+      card: () => this.openCardUpdate(),
+      reactivate: () => this.reactivate(),
+      receipt: () => this.openPaidReceipt(),
+      help: () => this.openHelp(),
+      retry: () => this.retryPlanData(),
+    };
+    run[kind]();
   }
 
   /** `stroke-dasharray` do anel: o arco desenhado e o resto. */
@@ -2541,7 +2542,8 @@ export class Billing implements OnInit, OnDestroy {
         tier,
         name: copy.name,
         pitch: copy.pitch,
-        price: contact ? 'Sob consulta' : tier === 'TRIAL' || !shownPrice ? 'Grátis' : formatPlanPrice(shownPrice),
+        price: contact ? 'Sob consulta' : tier === 'TRIAL' || shownPrice === 0 ? 'Grátis'
+          : shownPrice == null ? 'Indisponível' : formatPlanPrice(shownPrice),
         was: referral && price ? formatPlanPrice(price, true) : null,
         per: contact || tier === 'TRIAL' || !price ? null : yearly ? '/ano' : '/mês',
         sub: contact
@@ -2557,6 +2559,8 @@ export class Billing implements OnInit, OnDestroy {
         current: isCurrent,
         recommended: tier === 'PRO',
         ctaLabel: cta.label,
+        ctaShort: cta.short,
+        backToFree: tier === 'TRIAL' && !!row && !this.planDataUnknown() && !this.isPaidActive() && this.planIntent(row) === 'DOWNGRADE',
         ctaDisabled: cta.disabled,
         ctaAria: cta.aria ?? `${cta.label} — plano ${copy.name}`,
         // A grade fica limpa (mockups 09/12): o custo de uma troca aparece no
@@ -2588,7 +2592,7 @@ export class Billing implements OnInit, OnDestroy {
     row: PlanResponse | null,
     contact: boolean,
     currentTier: PlanTier | null,
-  ): { label: string; disabled: boolean; aria?: string } {
+  ): PlanCta {
     if (contact) return { label: 'Falar com a gente', disabled: false };
     if (this.planDataUnknown()) {
       return {
@@ -2623,19 +2627,7 @@ export class Billing implements OnInit, OnDestroy {
     if (row.purchasable === false) {
       return { label: 'Em breve', disabled: true, aria: `Plano ${name} em breve` };
     }
-    const disabled = this.planCtaDisabled(row);
-    switch (intent) {
-      case 'UPGRADE':
-        return { label: currentTier === 'TRIAL' || !currentTier ? `Assinar ${name}` : `Subir para ${name}`, disabled };
-      case 'PLAN_SWITCH':
-        return { label: `Mudar para ${name}`, disabled };
-      case 'PERIOD_UPGRADE':
-        return { label: `${name} anual`, disabled };
-      case 'PERIOD_DOWNGRADE':
-        return { label: `${name} mensal`, disabled };
-      default:
-        return { label: `Assinar ${name}`, disabled };
-    }
+    return changeCta(intent, name, !currentTier || currentTier === 'TRIAL', this.planCtaDisabled(row));
   }
 
   protected onColumn(col: PlanColumn): void {
@@ -2668,8 +2660,11 @@ export class Billing implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------- sheets
 
+  /** Com os planos na página, leva até eles; senão, abre a folha. */
   protected openPlans(): void {
-    this.sheet.set('plans');
+    const inline = this.inlinePlans();
+    if (inline) inline.show();
+    else this.sheet.set('plans');
   }
 
   protected openPay(): void {

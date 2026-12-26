@@ -1,0 +1,94 @@
+/*
+ * As seções medem a largura da página (`@container lp`), não a da janela. As cores e a margem
+ * lateral (`--x`) nascem aqui e descem para todas.
+ */
+:host {
+  display: block;
+}
+.lp {
+  --lp-orange: var(--color-primary-500);
+  --lp-glow: var(--color-primary-400);
+  --lp-blue: var(--color-brand-blue);
+  --lp-green: var(--color-emerald-700);
+  --lp-dark: #0e0e0e; /* gate-ok: fe-hex-color preto do cartão do desenho aprovado; não existe token claro para ele */
+  --font-lp: -apple-system, BlinkMacSystemFont, 'DM Sans', system-ui, sans-serif;
+
+  container: lp / inline-size;
+  position: relative;
+  overflow-x: clip;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-lp);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+/* Cor do contorno do foco (a regra é global, em `src/styles.css`). */
+.lp {
+  --lp-focus: var(--color-ink);
+}
+app-landing-header,
+app-landing-banner,
+app-landing-closing {
+  --lp-focus: var(--lp-blue);
+}
+app-landing-header,
+main {
+  --x: 20px;
+  --lp-bar: 68px;
+}
+app-landing-end {
+  --x: 20px;
+}
+app-landing-header {
+  position: absolute;
+  inset: 12px 12px auto;
+  z-index: 5;
+  color: white;
+}
+app-landing-banner,
+app-landing-closing {
+  margin-inline: 12px;
+  border-radius: 36px;
+}
+app-landing-banner {
+  margin-top: 12px;
+  background: black;
+}
+
+@container lp (min-width: 700px) {
+  app-landing-header,
+  main,
+  app-landing-end {
+    --x: 40px;
+  }
+  app-landing-header {
+    inset-inline: 20px;
+  }
+  app-landing-banner,
+  app-landing-closing {
+    margin-inline: 20px;
+  }
+}
+
+@container lp (min-width: 1100px) {
+  app-landing-header,
+  main {
+    --x: 64px;
+    --lp-bar: 84px;
+  }
+  app-landing-end {
+    --x: 64px;
+  }
+  app-landing-header {
+    inset: 20px 24px auto;
+  }
+  app-landing-banner,
+  app-landing-closing {
+    margin-inline: 24px;
+    border-radius: 44px;
+  }
+  app-landing-banner {
+    margin-top: 20px;
+  }
+}

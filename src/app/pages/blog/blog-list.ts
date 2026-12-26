@@ -8,8 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { LandingNavComponent } from '../landing/components/landing-nav/landing-nav.component';
-import { LandingFooterComponent } from '../landing/components/landing-footer/landing-footer.component';
+import { PublicFooter } from '../../components/public-footer/public-footer';
+import { PublicNav } from '../../components/public-nav/public-nav';
 import { BLOG_CATEGORIES, BlogPostCategory, BlogPostListItem, blogCategoryLabel } from '../../types/blog.types';
 import { BlogService } from './blog.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -17,13 +17,13 @@ import { ApiErrorService } from '../../services/api-error.service';
 /**
  * Página pública /blog. Grid de cards estilo abacatepay: capa (ou placeholder
  * com gradient laranja + logo mark), categoria pill, título, excerpt, meta.
- * Mobile-first. Reutiliza nav e footer da landing.
+ * Mobile-first. Cabeçalho e rodapé das páginas públicas.
  */
 @Component({
   selector: 'app-blog-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [RouterModule, LandingNavComponent, LandingFooterComponent],
+  imports: [RouterModule, PublicNav, PublicFooter],
   templateUrl: './blog-list.html',
   styleUrl: './blog-list.css',
 })

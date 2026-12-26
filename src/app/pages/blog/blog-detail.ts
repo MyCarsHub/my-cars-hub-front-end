@@ -9,8 +9,8 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { BackLink } from '../../components/core/back-link/back-link';
-import { LandingNavComponent } from '../landing/components/landing-nav/landing-nav.component';
-import { LandingFooterComponent } from '../landing/components/landing-footer/landing-footer.component';
+import { PublicFooter } from '../../components/public-footer/public-footer';
+import { PublicNav } from '../../components/public-nav/public-nav';
 import { BlogPostDetail, blogCategoryLabel } from '../../types/blog.types';
 import { SeoService } from '../../services/seo.service';
 import { BREADCRUMB_JSONLD_ID, breadcrumbListJsonLd } from '../../services/structured-data';
@@ -39,7 +39,7 @@ function isMissing(status: number): boolean {
   selector: 'app-blog-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [BackLink, LandingNavComponent, LandingFooterComponent],
+  imports: [BackLink, PublicNav, PublicFooter],
   templateUrl: './blog-detail.html',
   styleUrl: './blog-detail.css',
 })
