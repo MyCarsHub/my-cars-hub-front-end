@@ -95,7 +95,7 @@ jobs:
       # never plays. Exit 2 ("could not measure") is red on purpose, as above.
       - name: Assert animations (every name has its keyframes)
         if: steps.same_tree.outputs.skip != 'true'
-        run: node scripts/assert-animations.mjs
+        run: node --test scripts/assert-animations.test.mjs && node scripts/assert-animations.mjs
 
       - name: Upload dist artifact
         if: github.ref == 'refs/heads/main'
