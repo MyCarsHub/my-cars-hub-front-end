@@ -36,11 +36,12 @@ export type FineTotal =
 /**
  * Os números da empresa, ou de um carro. O resumo de multas é da empresa inteira: no carro ele
  * mentiria ao lado da lista. Ali o valor em aberto vem do resumo do carro, e os outros cartões
- * contam (o total da listagem, com o filtro de cada um), sem dinheiro.
+ * contam (o total da listagem, com o filtro de cada um), sem dinheiro. Quem não vê o resultado do
+ * carro não pede esse resumo (`summary: null`): o valor em aberto também vira uma contagem.
  */
 export function fineTotalSources(
   service: Pick<FinesService, 'query' | 'summary'>,
-  car?: { readonly id: string; readonly summary: Observable<GerenciaSummary> },
+  car?: { readonly id: string; readonly summary: Observable<GerenciaSummary> | null },
 ): Record<FineTotal, Observable<number | null>> {
   const vehicleId = car?.id;
   const count = (filters: FineFilters): Observable<number | null> =>
@@ -55,12 +56,12 @@ export function fineTotalSources(
     CANCELED: count({ status: 'CANCELED' }),
   };
   if (car) {
-    const own = car.summary.pipe(shareReplay({ bufferSize: 1, refCount: true }));
+    const own = car.summary?.pipe(shareReplay({ bufferSize: 1, refCount: true }));
     const none = of(null);
     return {
       ...tabs,
-      open: own.pipe(map((s) => s.fines?.openAmountCents ?? null)),
-      openCount: own.pipe(map((s) => s.fines?.openCount ?? null)),
+      open: own?.pipe(map((s) => s.fines?.openAmountCents ?? null)) ?? count({ status: 'PENDING' }),
+      openCount: own?.pipe(map((s) => s.fines?.openCount ?? null)) ?? none,
       driver: count({ paidBy: 'DRIVER' }),
       driverCount: none,
       driverPaidCents: none,
@@ -105,6 +106,8 @@ export function fineKpis(
   active: FineTileKey | null,
   nextDue: string | null,
   oneCar: boolean,
+  /** De um carro, sem o valor em aberto (ver `fineTotalSources`). */
+  onlyCounts = false,
 ): ListKpis {
   const decide = total('decide');
   const decideCents = total('decideCents');
@@ -116,14 +119,16 @@ export function fineKpis(
     key,
     value: total(key),
     selected: key === active,
-    ...(key === 'open' || (key === 'driver' && !oneCar) ? { format: 'brl-cents' as const } : {}),
+    ...((key === 'open' && !onlyCounts) || (key === 'driver' && !oneCar)
+      ? { format: 'brl-cents' as const }
+      : {}),
     ...rest,
   });
   return [
     card('open', {
       label: 'Em aberto',
       icon: 'receipt',
-      detail: open === null ? null : fines(open),
+      detail: onlyCounts ? 'Falta pagar' : open === null ? null : fines(open),
     }),
     card('driver', {
       label: 'Com motorista',

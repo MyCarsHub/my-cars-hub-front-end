@@ -4,6 +4,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { FieldBox } from '../../../components/form-field/field-box';
 import { FormDate } from '../../../components/form-field/form-date';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { type FieldsLock, LockedFields } from '../../../components/form-field/locked-fields';
 import type { SegmentedToggleOption } from '../../../components/segmented-toggle/segmented-toggle';
 import type { RentalLateFineType } from '../../../types/rental.types';
 import { applyPtBrMoneyMaskToControl } from '../../../utils/ptbr-money-mask';
@@ -30,11 +31,14 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
 @Component({
   selector: 'app-rf-terms',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChoiceField, FieldBox, FieldControl, FormDate, FormField, KmNumber, ReactiveFormsModule],
+  imports: [ChoiceField, FieldBox, FieldControl, FormDate, FormField, KmNumber, LockedFields, ReactiveFormsModule],
   host: { class: '@container block space-y-7' },
   template: `
     <section class="space-y-3" aria-labelledby="rf-due">
       <h3 id="rf-due" class="text-base text-fg">Vencimento</h3>
+      @if (locks()?.firstPayment; as l) {
+      <app-locked-fields data-testid="first-payment-locked" [rows]="l.rows" [why]="l.why" />
+      } @else {
       <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
         <app-form-date
           label="Primeira cobrança vence em"
@@ -46,10 +50,14 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
           [messages]="messages().firstPayment"
         />
       </div>
+      }
     </section>
 
     <section class="space-y-3" aria-labelledby="rf-late">
       <h3 id="rf-late" class="text-base text-fg">Se atrasar</h3>
+      @if (locks()?.late; as l) {
+      <app-locked-fields data-testid="late-locked" [rows]="l.rows" [why]="l.why" />
+      } @else {
       <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2" [formGroup]="group()">
         <div class="min-w-0 space-y-2">
           <app-rf-choice
@@ -135,6 +143,7 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
           }
         </app-form-field>
       </div>
+      }
     </section>
 
     <section class="space-y-3" aria-labelledby="rf-km">
@@ -175,7 +184,11 @@ const INPUT = 'w-full border bg-surface-muted px-4 text-fg-body tabular-nums dis
             </app-field-box>
           </app-form-field>
         </div>
-        @if (limited()) {
+        @if (locks()?.extraKm; as l) {
+          @if (l.rows.length) {
+            <app-locked-fields data-testid="extra-km-locked" [rows]="l.rows" [why]="l.why" />
+          }
+        } @else if (limited()) {
           @if (hasLimit()) {
             <app-form-field
               label="Cada km a mais custa"
@@ -259,6 +272,12 @@ export class TermsFields {
   readonly texts = input.required<TermsTexts>();
   readonly messages = input.required<TermsMessages>();
   readonly locked = input(false);
+  /** The parts read as text by who does not change charges. */
+  readonly locks = input<{
+    readonly firstPayment: FieldsLock | null;
+    readonly late: FieldsLock;
+    readonly extraKm: FieldsLock;
+  } | null>(null);
 
   readonly fineTypeChange = output<RentalLateFineType>();
 

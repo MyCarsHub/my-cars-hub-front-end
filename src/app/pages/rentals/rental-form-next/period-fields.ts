@@ -11,6 +11,7 @@ import { SwitchRow } from '../../../components/access-row/switch-row';
 import { DateField } from '../../../components/core/date-field/date-field';
 import { FormDate } from '../../../components/form-field/form-date';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { type FieldsLock, LockedFields } from '../../../components/form-field/locked-fields';
 import type { RentalGroup } from './rental-form-next';
 
 /** A retirada em pedaços: a hora, e o dia só quando ele não é o primeiro do aluguel. */
@@ -40,11 +41,15 @@ export function joinPickup(parts: PickupParts, start: string): string {
 @Component({
   selector: 'app-rf-period',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DateField, FieldControl, FormDate, FormField, SwitchRow],
+  imports: [DateField, FieldControl, FormDate, FormField, LockedFields, SwitchRow],
   host: { class: '@container block' },
   template: `
+    @if (dates(); as l) {
+      <app-locked-fields class="mb-5" data-testid="dates-locked" [rows]="l.rows" [why]="l.why" />
+    }
     <div class="grid gap-x-4 gap-y-5 @lg:grid-cols-2">
-      <div class="grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] gap-3">
+      <div [class]="dates() ? 'min-w-0' : 'grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] gap-3'">
+        @if (!dates()) {
         <app-form-date
           label="Pega o carro em"
           controlId="rental-start"
@@ -52,8 +57,9 @@ export function joinPickup(parts: PickupParts, start: string): string {
           [control]="group().controls.startDate"
           [messages]="startMessages()"
         />
+        }
         <app-form-field
-          label="Às"
+          [label]="dates() ? 'Hora da retirada' : 'Às'"
           controlId="rental-pickup-time"
           [required]="true"
           [error]="parts().otherDay ? null : pickupError()"
@@ -70,6 +76,7 @@ export function joinPickup(parts: PickupParts, start: string): string {
           />
         </app-form-field>
       </div>
+      @if (!dates()) {
       <div class="min-w-0">
         <app-form-date
           label="Devolve em"
@@ -85,6 +92,7 @@ export function joinPickup(parts: PickupParts, start: string): string {
           </p>
         }
       </div>
+      }
       <app-switch-row
         class="@lg:col-span-2"
         label="Ele pega o carro em outro dia"
@@ -119,6 +127,8 @@ export class PeriodFields {
   /** O valor de `pickupDate`. */
   readonly pickup = input('');
   readonly locked = input(false);
+  /** First and last day as text, for who does not change charges; the pickup stays a field. */
+  readonly dates = input<FieldsLock | null>(null);
   /** "204 dias, 29 semanas." */
   readonly length = input('');
   readonly endBeforeStart = input(false);

@@ -13,6 +13,9 @@ import { OwnersService } from '../../../services/owners.service';
 import { NotificationService } from '../../../services/notification.service';
 import { ApiErrorService } from '../../../services/api-error.service';
 import type { Fine } from '../../../types/fine.types';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * A lista abre o detalhe já na ação (`?acao=cobrar` / `?acao=paga`, FINE_DETAIL_ACTION_QUERY):

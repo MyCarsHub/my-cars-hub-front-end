@@ -19,6 +19,7 @@ import {
   DriverRentalContext,
   GoalProgress,
   LedgerFilter,
+  LedgerHistory,
   LedgerItem,
   LedgerItemRequest,
   LedgerType,
@@ -380,9 +381,12 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
   const breakdown = obj(r['breakdown']);
   const weekdays = obj(r['weekdays']);
   const stats = obj(r['expenseStats']);
+  const history = toHistory(r['history']);
+  const start = str(r['from'], from);
+  const end = str(r['to'], to);
   return {
-    from: str(r['from'], from),
-    to: str(r['to'], to),
+    from: start,
+    to: end,
     totals: {
       incomeCents: cents(totals['incomeCents']),
       expenseCents: cents(totals['expenseCents']),
@@ -406,7 +410,10 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
     },
     goals: r['goals'] ? toGoalsState(r['goals']) : null,
     efficiency: toEfficiency(r['efficiency']),
-    previousEfficiency: r['previousEfficiency'] ? toEfficiency(r['previousEfficiency']) : null,
+    previousEfficiency:
+      r['previousEfficiency'] && !hidesPrevious(history, start, end)
+        ? toEfficiency(r['previousEfficiency'])
+        : null,
     breakdown: {
       incomeCents: cents(breakdown['incomeCents']),
       expenseCents: cents(breakdown['expenseCents']),
@@ -436,7 +443,20 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       odometerSpanKm: opt(stats['odometerSpanKm']),
       costPerKmCents: opt(stats['costPerKmCents']),
     },
+    history,
   };
+}
+
+/** The period before (same length) has entries that he does not see: comparing with it would be wrong. */
+function hidesPrevious(history: LedgerHistory | null, from: string, to: string): boolean {
+  if (!history?.hasOlder || !history.visibleFrom || !from || !to) return false;
+  return addDays(from, -(daysBetween(from, to) + 1)) < history.visibleFrom;
+}
+
+function toHistory(raw: unknown): LedgerHistory | null {
+  const { limited, visibleFrom, hasOlder } = obj(raw);
+  if (typeof limited !== 'boolean') return null;
+  return { limited, visibleFrom: str(visibleFrom) || null, hasOlder: hasOlder === true };
 }
 
 const CALENDAR_TYPES = new Set<CalendarItemType>([
@@ -453,6 +473,7 @@ export function toCalendar(raw: unknown, month: string): DriverCalendarData {
   const totals = obj(r['totals']);
   return {
     month: str(r['month'], `${month}-01`),
+    history: toHistory(r['history']),
     totals: {
       incomeCents: cents(totals['incomeCents']),
       outflowCents: cents(totals['outflowCents']),

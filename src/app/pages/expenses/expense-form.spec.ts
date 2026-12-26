@@ -13,6 +13,9 @@ import { VehiclesService } from '../../services/vehicles.service';
 import { Expense } from '../../types/expense.types';
 import { EXPENSE_MONTHS_AHEAD, lastDayOfMonth, shiftMonth } from '../../utils/expenses-view';
 import { ExpenseForm } from './expense-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 type FormApi = {
   form: {

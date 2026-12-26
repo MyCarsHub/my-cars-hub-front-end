@@ -19,6 +19,7 @@ import { InventoryTaskCreator } from '../../../../components/inventory/inventory
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { InventoryService } from '../../../../services/inventory.service';
 import { NotificationService } from '../../../../services/notification.service';
+import { recordRights } from '../../../../services/record-rights';
 import { RentalInventoryDiff, VehicleInventoryItem } from '../../../../types/inventory.types';
 import { RentalStatus } from '../../../../types/rental.types';
 import {
@@ -64,7 +65,7 @@ const ALLOWED: Readonly<Record<InventoryCheckKind, readonly RentalStatus[]>> = {
         </div>
         @if (lockReason(); as reason) {
           <p class="m-0 flex min-h-11 items-center gap-2 text-[13px] font-medium text-fg-soft sm:max-w-64 sm:text-right" data-inventory-check-lock>{{ reason }}</p>
-        } @else {
+        } @else if (can.change()) {
           <button type="button" data-inventory-check-open (click)="open()" [disabled]="loading() || !!loadError()"
             class="press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold
                    disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
@@ -101,6 +102,8 @@ export class RentalInventoryCheck {
   private readonly notify = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tasks = inject(InventoryTaskCreator);
+  /** The check is written on the car. */
+  protected readonly can = recordRights('VEHICLES');
 
   readonly rentalId = input.required<string>();
   readonly vehicleId = input.required<string>();
@@ -130,6 +133,7 @@ export class RentalInventoryCheck {
       const who = this.confirmedBy();
       return `Confirmados em ${inventoryStamp(at)}${who ? ` por ${who}` : ''}.`;
     }
+    if (!this.can.change()) return 'Ainda não conferidos.';
     return this.kind() === 'CHECKIN'
       ? 'Confira estepe, macaco, chave reserva e os outros itens antes de entregar o carro.'
       : 'Confira o que voltou com o carro: o que faltar aparece logo abaixo.';

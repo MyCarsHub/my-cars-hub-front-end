@@ -11,6 +11,9 @@ import { OwnersService } from '../../services/owners.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import type { Owner } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 describe('OwnerForm no visual novo', () => {
   it('a taxa ganha o próprio cartão, uma vez só, e a barra salva', () => {

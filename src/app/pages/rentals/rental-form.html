@@ -39,9 +39,7 @@
               @if (line.link; as link) {
                 <a [routerLink]="link.commands" [queryParams]="link.queryParams"
                   [attr.aria-label]="line.sentence.ariaLabel || null"
-                  class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700
-                         focus-visible:ring-offset-2">
+                  class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2">
                   Completar
                 </a>
               }
@@ -52,9 +50,7 @@
               <span>{{ entry.text }}</span>
               @if (entry.link; as link) {
                 <a [routerLink]="link.commands" [queryParams]="link.queryParams"
-                  class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700
-                         focus-visible:ring-offset-2">
+                  class="mt-1 flex min-h-[44px] w-fit items-center font-medium underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2">
                   {{ link.label }}
                 </a>
               }
@@ -92,8 +88,11 @@
       </div>
     }
 
-    <!-- 1-4: veículo, motorista, datas, frequência -->
+    <!-- 1-4: veículo, motorista e datas; como texto para quem não mexe em cobranças. -->
     <app-page-card title="Contrato">
+      @if (locks.contract(); as l) {
+      <app-locked-fields class="p-4 sm:p-6" data-testid="contract-fields-locked" [rows]="l.rows" [why]="l.why" />
+      } @else {
       <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         <app-form-field
           label="Veículo"
@@ -118,9 +117,7 @@
           @if (!vehicles().length) {
             <p class="text-sm text-fg-subtle mt-1">{{ emptyVehiclesMessage() }}</p>
           }
-          <!-- A troca de período derrubou a escolha anterior: o campo foi limpo,
-               então o aviso precisa dizer por quê. role="alert" porque a
-               alteração no formulário não partiu deste campo. -->
+          <!-- A troca de período derrubou a escolha anterior: o aviso diz por quê. -->
           @if (vehicleUnavailableNotice()) {
             <p class="text-sm text-amber-800 dark:text-amber-200 mt-1" role="alert">
               O veículo escolhido não está livre no período informado. Selecione outro.
@@ -188,8 +185,7 @@
               class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
-          <!-- Erro de GRUPO (endDate < startDate): não pertence a um controle só,
-               então fica fora do app-form-field, com role="alert" próprio. -->
+          <!-- Erro de GRUPO (endDate < startDate): fora do app-form-field, com role="alert" próprio. -->
           @if (formHasEndBeforeStart()) {
             <p class="text-base text-rose-600 dark:text-rose-300 mt-1" role="alert">
               A data final deve ser igual ou depois do início.
@@ -197,12 +193,11 @@
           }
         </div>
       </div>
+      }
     </app-page-card>
 
-    <!-- 5-7: valores (frequência ANTES do valor, com label dinâmico) -->
-    <!-- N12 — cronograma emitido: período, valor e frequência travados desde a abertura, com o
-         mesmo texto que o servidor devolveria no salvar. -->
-    @if (scheduleEmitted()) {
+    <!-- N12 — cronograma emitido: período, valor e frequência travados desde a abertura. -->
+    @if (scheduleEmitted() && !locks.held()) {
       <div data-testid="schedule-frozen-note">
         <app-alert-banner variant="info" [message]="scheduleFrozenMessage" />
       </div>
@@ -211,6 +206,7 @@
     <app-page-card title="Valores">
       <div class="p-4 sm:p-6 space-y-4 sm:space-y-6">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+          @if (!locks.held()) {
           <app-form-field
             label="Frequência de cobrança"
             controlId="rental-billing-frequency"
@@ -229,7 +225,14 @@
               }
             </select>
           </app-form-field>
-
+          }
+          @if (locks.money(); as m) {
+          <app-locked-fields role="status" data-testid="rate-locked" [rows]="m.rate.rows" [why]="m.rate.why" />
+          @if (locks.failed()) {
+            <button type="button" class="min-h-11 text-left text-base underline" (click)="locks.retry()">Tentar de novo</button>
+          }
+          <app-locked-fields data-testid="deposit-locked" [rows]="m.deposit.rows" [why]="m.deposit.why" />
+          } @else {
           <app-form-field
             [label]="rateLabel()"
             controlId="rental-daily"
@@ -238,8 +241,7 @@
             [control]="form.controls.periodRateReais"
             [messages]="rateMessages"
           >
-            <!-- type="text" + inputmode: `type="number"` recusa a vírgula do
-                 teclado pt-BR e impede a máscara de milhar de escrever. -->
+            <!-- type="text": `type="number"` recusa a vírgula do teclado pt-BR e a máscara de milhar. -->
             <input
               appFieldControl
               type="text"
@@ -255,7 +257,7 @@
           <app-form-field
             label="Caução (R$)"
             controlId="rental-caucao"
-            hint="Reembolsada ao concluir o aluguel. Deixe vazio para não cobrar."
+            [hint]="locks.depositHint() ?? 'Reembolsada ao concluir o aluguel. Deixe vazio para não cobrar.'"
             [control]="form.controls.caucaoReais"
             [messages]="caucaoMessages"
           >
@@ -270,9 +272,10 @@
               class="w-full text-base bg-surface-muted border rounded-xl px-4 py-3 text-fg-body tabular-nums
                      focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
           </app-form-field>
+          }
         </div>
 
-        @if (caucaoAmountPositive()) {
+        @if (caucaoAmountPositive() && !locks.money()) {
           <div class="space-y-3">
             <label
               for="rental-caucao-paid"
@@ -307,9 +310,8 @@
             @if (caucaoPaidOn() && isEdit()) {
               <div data-testid="caucao-paid-confirmation"
                 class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                  stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
                 </svg>
                 <div class="min-w-0 text-xs leading-relaxed">
@@ -323,7 +325,7 @@
         }
 
         <!-- FEAT-0573 — Dividir a caução e Como cobrar (só com a chave, só na criação). -->
-        @if (showChargePlan()) {
+        @if (showChargePlan() && !locks.money()) {
           <app-charge-plan-editor
             [frequency]="billingFrequency()"
             [rateCents]="rateCentsForPlan()"
@@ -447,9 +449,7 @@
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
             </app-form-field>
 
-            <!-- NÃO migrado para <app-form-field>: a retirada tem validação de GRUPO
-                 (pickupWithinPeriodValidator) + min/max derivados e mensagem própria
-                 já no padrão (role="alert" em #rental-pickup-date-error). -->
+            <!-- Fora do <app-form-field>: validação de GRUPO (pickupWithinPeriodValidator) e mensagem própria. -->
             <div>
               <label class="block text-sm font-medium text-fg-soft mb-1.5" for="rental-pickup-date">
                 Data/hora da retirada <span class="text-rose-600 dark:text-rose-300">*</span>
@@ -489,7 +489,9 @@
                 </p>
               }
             </div>
-
+            @if (locks.firstPayment(); as l) {
+            <app-locked-fields data-testid="first-payment-locked" [rows]="l.rows" [why]="l.why" />
+            } @else {
             <app-form-field
               label="Data da 1ª cobrança"
               controlId="rental-first-payment"
@@ -505,7 +507,10 @@
                 class="w-full text-base bg-surface-muted border rounded-xl px-4 py-2.5 text-fg-body
                        focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
             </app-form-field>
-
+            }
+            @if (locks.money(); as m) {
+            <app-locked-fields data-testid="late-locked" [rows]="m.late.rows" [why]="m.late.why" />
+            } @else {
             <app-form-field
               label="Juros ao mês (%)"
               controlId="rental-late-interest"
@@ -557,11 +562,8 @@
               [control]="form.controls.lateFineValueInput"
               [messages]="lateFineValueMessages"
             >
-              <!-- Campo DUPLO: em FIXED é dinheiro e leva máscara; em PERCENT é
-                   percentagem pura e fica como sempre foi. São dois <input> e não
-                   um `[type]` dinâmico porque o value accessor do Angular é
-                   escolhido no match da diretiva e NÃO acompanharia a troca:
-                   `type="number"` entrega número, `type="text"` entrega texto. -->
+              <!-- Dois <input>, não um `[type]` dinâmico: o value accessor do Angular não acompanha a
+                   troca (`number` entrega número, `text` entrega texto com máscara). -->
               @if (lateFineIsFixed()) {
                 <input
                   appFieldControl
@@ -585,7 +587,7 @@
                          focus:ring-2 focus:ring-primary-600 focus:border-primary-600 transition-colors" />
               }
             </app-form-field>
-
+            }
             <app-form-field
               label="Franquia diária (km)"
               controlId="rental-franchise-km"
@@ -605,7 +607,11 @@
             </app-form-field>
 
             <!-- V113: só existe com limite de km; texto pt-BR, centavos no payload. -->
-            @if (hasKmLimit()) {
+            @if (locks.money(); as m) {
+              @if (m.extraKm.rows.length) {
+              <app-locked-fields data-testid="extra-km-locked" [rows]="m.extraKm.rows" [why]="m.extraKm.why" />
+              }
+            } @else if (hasKmLimit()) {
               <app-form-field
                 label="Valor do km excedente (R$)"
                 controlId="rental-extra-km-price"
@@ -701,12 +707,9 @@
         @if (useContractTemplateOn() && !isEdit()) {
           @if (!hasContractTemplate()) {
             <div class="rounded-xl bg-amber-100 dark:bg-amber-500/15 border border-amber-400 text-amber-900 dark:text-amber-200 text-sm p-3 flex items-start gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" class="shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" aria-hidden="true">
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
               <div class="min-w-0">
                 <p class="font-semibold">Nenhum template de contrato configurado.</p>
@@ -725,8 +728,7 @@
             </div>
           } @else {
             <div class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
               </svg>
@@ -754,6 +756,9 @@
 
     <!-- 9: toggle cobrança automática — disponível em qualquer plano -->
     <app-page-card title="Cobrança">
+      @if (locks.money(); as m) {
+      <app-locked-fields class="p-4 sm:p-6" data-testid="billing-locked" [rows]="m.billing.rows" [why]="m.billing.why" />
+      } @else {
       <div class="p-4 sm:p-6 space-y-3">
         <div class="flex items-start gap-4">
           <div class="min-w-0 flex-1">
@@ -783,12 +788,9 @@
         @if (automaticChargeOn()) {
           @if (!asaasConnected()) {
             <div class="rounded-xl bg-amber-100 dark:bg-amber-500/15 border border-amber-400 text-amber-900 dark:text-amber-200 text-sm p-3 flex items-start gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" class="shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" aria-hidden="true">
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
               <div class="min-w-0">
                 <p class="font-semibold">Nenhuma integração Asaas configurada.</p>
@@ -807,8 +809,7 @@
             </div>
           } @else {
             <div class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-blue-900 dark:text-blue-200 text-sm p-3 flex items-start gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" class="shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
               </svg>
@@ -845,6 +846,7 @@
           </p>
         }
       </div>
+      }
     </app-page-card>
 
     @if (preflightBlocked()) {
@@ -881,9 +883,7 @@
   </form>
   }
 
-  <!-- Confirmação da cobrança automática: criar o aluguel JÁ gera as cobranças no
-       Asaas, então o usuário vê o resumo da prévia antes. "Voltar e editar" não
-       chama nada e devolve o formulário como ele deixou. -->
+  <!-- Criar o aluguel JÁ gera as cobranças no Asaas: o resumo da prévia vem antes. -->
   <app-confirm-dialog
     [open]="chargeConfirmOpen()"
     title="Criar aluguel e cobranças"

@@ -19,6 +19,7 @@ import {
   VehicleThumb,
   VehicleThumbSource,
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import { recordRights } from '../../../services/record-rights';
 import type { RentalStatus } from '../../../types/rental.types';
 import {
   PhotoCount,
@@ -172,7 +173,7 @@ const RESERVED_SPACE: Record<RentalStatus, string> = {
                           [attr.aria-pressed]="view(row.step.key) === 'photos'"
                           (click)="show(row.step.key, 'photos')"
                         >
-                          {{ photos.done === 0 ? 'Tirar as fotos' : 'Fotos e laudo' }}
+                          {{ photos.done === 0 && rental.change() ? 'Tirar as fotos' : 'Fotos e laudo' }}
                         </button>
                         <button
                           appButton="outline"
@@ -181,7 +182,7 @@ const RESERVED_SPACE: Record<RentalStatus, string> = {
                           [attr.aria-pressed]="view(row.step.key) === 'items'"
                           (click)="show(row.step.key, 'items')"
                         >
-                          Conferir itens
+                          {{ vehicleRights.change() ? 'Conferir itens' : 'Itens do carro' }}
                         </button>
                       </div>
                       @if (view(row.step.key); as current) {
@@ -226,6 +227,8 @@ const RESERVED_SPACE: Record<RentalStatus, string> = {
   `,
 })
 export class RentalProgressNext {
+  protected readonly rental = recordRights('RENTALS');
+  protected readonly vehicleRights = recordRights('VEHICLES');
   /** Documents and photos not here yet: nothing is said to be missing before they answer. */
   readonly loading = input(false);
   /** Only for the space kept while it loads. */

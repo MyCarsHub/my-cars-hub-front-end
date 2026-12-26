@@ -492,13 +492,12 @@
         </app-form-field>
       </ng-template>
       <ng-template #owner>
+        @if (locks.owner(); as held) { <app-locked-fields class="col-span-full" data-testid="owner-locked" [rows]="held.rows" [why]="held.why" /> } @else {
         <app-vehicle-document-owner
-          [choice]="ownerChoice()"
-          [companyName]="companyName()" [companyDocumentType]="companyDocumentType()"
+          [choice]="ownerChoice()" [companyName]="companyName()" [companyDocumentType]="companyDocumentType()"
           [owner]="form.controls.ownerId" [documentType]="form.controls.ownerDocumentType"
           [legacyMasked]="ownerDocumentMasked()" [storedOwnerId]="storedOwnerId" [storedDocumentType]="storedDocumentType"
-          [disabled]="sold()" (chosen)="onOwnerChoice($event)" (nameChange)="ownerName.set($event)"
-        />
+          [disabled]="sold()" (chosen)="onOwnerChoice($event)" (nameChange)="ownerName.set($event)" /> }
       </ng-template>
       <ng-template #hodometer>
         <div>
@@ -531,7 +530,7 @@
         <app-form-date label="Data da compra" controlId="veiculo-purchase-date" [control]="form.controls.purchaseDate" />
       </ng-template>
       <ng-template #price>
-        <div>
+        @if (locks.price(); as held) { <app-locked-fields data-testid="price-locked" [rows]="held.rows" [why]="held.why" /> } @else { <div>
           <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-price">{{ next() ? 'Valor pago' : 'Valor total (R$)' }}</label>
           <app-field-box prefix="R$">
             <!-- type="text" + inputmode: `type="number"` recusa a vírgula do
@@ -554,7 +553,7 @@
           <p class="text-xs next:text-sm text-fg-subtle mt-1">
             {{ next() ? 'Entra no resultado do carro.' : 'Valor pago pelo veículo. Entra no resultado da Gerência como custo de aquisição.' }}
           </p>
-        </div>
+        </div> }
       </ng-template>
       <ng-template #fipe>
         @if (fipeBlockVehicleId(); as vehicleId) {
@@ -563,14 +562,13 @@
         }
       </ng-template>
       <ng-template #extras>
-        <app-vehicle-extra-blocks
+        @if (locks.pays()) { <app-vehicle-extra-blocks
           [vehicleId]="editingId()" [locked]="sold()" [lockReason]="soldLockReason()"
           [ipvaSeries]="ipvaSeries" [ipvaRequired]="ipvaSeriesRequired()" [ipvaExisting]="ipvaExisting()"
           [showIpva]="showIpva()" (ipvaToggled)="toggleIpva()"
           [financingForm]="financingForm" [existingFinancing]="existingFinancing()"
           [showFinancing]="showFinancing()" (financingToggled)="toggleFinancing()"
-          [insuranceForm]="insuranceForm" [showInsurance]="showInsurance()" (insuranceToggled)="toggleInsurance()"
-        />
+          [insuranceForm]="insuranceForm" [showInsurance]="showInsurance()" (insuranceToggled)="toggleInsurance()" /> }
       </ng-template>
       <ng-template #documents>
         <app-pending-documents-block class="next:[&>div]:pt-0"

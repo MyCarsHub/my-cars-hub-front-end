@@ -276,6 +276,12 @@ describe('GoogleLogin — modos cadastro e entrar', () => {
     expect(signup.querySelector('.login-intro')).toBeNull();
   });
 
+  it('um código que não é nosso não escreve nada na tela', async () => {
+    const el = await open('/login?erro=ligue-para-este-numero');
+    expect(el.querySelector('[data-login-error]')).toBeNull();
+    expect(el.textContent).not.toContain('ligue');
+  });
+
   it('sem erro, não há aviso', async () => {
     const el = await open('/login');
     expect(el.querySelector('[data-login-error]')).toBeNull();

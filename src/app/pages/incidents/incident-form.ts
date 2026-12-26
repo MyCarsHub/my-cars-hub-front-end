@@ -51,6 +51,8 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PlatePipe } from '../../pipes/plate.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { LockedFields } from '../../components/form-field/locked-fields';
+import { incidentLocks } from './form/incident-locks';
 import { incidentSaved } from './incident-moment';
 
 /**
@@ -71,7 +73,7 @@ import { incidentSaved } from './incident-moment';
 @Component({
   selector: 'app-incident-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, PaidByField, BackLink, FieldBox, FormLoading, IncidentFormBoard, NgTemplateOutlet, RouterLink],
+  imports: [PersonNamePipe, PlatePipe, VehicleLabelPipe, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, PaidByField, BackLink, FieldBox, FormLoading, IncidentFormBoard, LockedFields, NgTemplateOutlet, RouterLink],
   templateUrl: './incident-form.html',
 })
 export class IncidentForm implements OnInit {
@@ -162,6 +164,7 @@ export class IncidentForm implements OnInit {
     const id = this.form.controls.driverId.value;
     return formatPersonName(this.drivers().find((d) => d.id === id)?.name) || '';
   });
+  protected readonly locks = incidentLocks(this.stored, this.driverName);
 
   ngOnInit(): void {
     everyDriver(this.driverService, { sort: 'name_asc' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -264,6 +267,7 @@ export class IncidentForm implements OnInit {
       thirdPartyPlate: this.plateOf(raw.thirdPartyPlate.trim().toUpperCase()) || null,
       notes: raw.notes?.trim() || null,
       paidBy: raw.paidBy,
+      ...this.lockedValues(),
     };
 
     if (this.isEdit()) {
@@ -292,6 +296,13 @@ export class IncidentForm implements OnInit {
       next: (incident) => this.onRegistered(incident, raw.takeVehicleOutOfService),
       error: (err: HttpErrorResponse) => this.handleError(err),
     });
+  }
+
+  /** The server fills the deductible from the policy: who does not write values sends what it stored. */
+  private lockedValues(): Partial<Pick<VehicleIncident, 'estimatedCostCents' | 'deductibleCents' | 'paidBy'>> {
+    const stored = this.stored();
+    if (!stored || !this.locks.values()) return {};
+    return { estimatedCostCents: stored.estimatedCostCents, deductibleCents: stored.deductibleCents, paidBy: stored.paidBy };
   }
 
   /** O telefone e a placa abrem escritos por extenso; quem não mexeu neles manda o que estava gravado. */
@@ -330,6 +341,7 @@ export class IncidentForm implements OnInit {
       );
     }
     if (left || this.files.waiting().length === 0) return;
+    this.stored.set(incident);
     this.nowEditing(incident.id);
   }
 

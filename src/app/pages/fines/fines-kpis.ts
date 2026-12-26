@@ -84,8 +84,9 @@ export function fineKpiDetail(key: TileKey, s: FineSummary): string {
  */
 export function fineDriverProgress(s: FineSummary): number | null {
   const assumed = s.driverAssumedCents ?? 0;
-  if (assumed <= 0) return null;
-  return Math.min(1, (s.driverAssumedPaidCents ?? 0) / assumed);
+  // Quem não vê cobranças não recebe quanto já foi pago: sem o número, sem barra.
+  if (assumed <= 0 || s.driverAssumedPaidCents == null) return null;
+  return Math.min(1, s.driverAssumedPaidCents / assumed);
 }
 
 /**

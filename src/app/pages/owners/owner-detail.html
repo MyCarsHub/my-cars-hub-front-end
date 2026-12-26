@@ -4,7 +4,8 @@
   <div pageActions data-page-actions="desktop" class="hidden lg:flex next:hidden shrink-0 items-center gap-3">
     @if (detail(); as d) {
       <app-detail-actions
-        [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+        [editRouterLink]="editLink()"
+        [deletable]="can.remove()"
         [deleteDisabled]="deleteReason() !== null"
         [deleteDisabledReason]="deleteReason()"
         (delete)="confirming.set(true)"
@@ -19,7 +20,8 @@
       label="Ações do proprietário"
       [heading]="d.owner.fullName"
       [subtitle]="subtitle()"
-      [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+      [editRouterLink]="editLink()"
+      [deletable]="can.remove()"
       [deleteDisabled]="deleteReason() !== null"
       [deleteDisabledReason]="deleteReason()"
       (delete)="confirming.set(true)"
@@ -27,17 +29,17 @@
       <a dataListMenuItem [routerLink]="['/proprietarios', d.owner.id, 'repasse']" [queryParams]="payout()?.statementQuery() ?? {}" data-owner-menu-statement>
         <app-icon name="receipt" [size]="24" /> Ver prestação de contas
       </a>
-      @if (payout()?.datesEditable()) {
+      @if (can.change() && payout()?.datesEditable()) {
         <button type="button" dataListMenuItem (click)="payout()?.changeDates()" data-owner-menu-dates>
           <app-icon name="calendar" [size]="24" /> Mudar datas do repasse
         </button>
       }
-      @if (address()) {
+      @if (can.change() && address()) {
         <button type="button" dataListMenuItem="danger" (click)="removeStored()?.ask('address')" data-owner-menu-remove="address">
           <app-icon name="trash" [size]="24" /> Remover endereço
         </button>
       }
-      @if (d.owner.administratorName) {
+      @if (can.change() && d.owner.administratorName) {
         <button type="button" dataListMenuItem="danger" (click)="removeStored()?.ask('administrator')" data-owner-menu-remove="administrator">
           <app-icon name="trash" [size]="24" /> Remover administradora
         </button>
@@ -72,15 +74,21 @@
             [showDocument]="!!d.owner.cpfMasked && !!d.owner.cnpjMasked"
             (changed)="reloadHistory()"
           />
-          <app-owner-access-card
-            [ownerId]="d.owner.id"
-            [ownerName]="d.owner.fullName"
-            [hasCpf]="!!d.owner.cpfMasked"
-            [autoInvite]="autoInvite"
-            (autoInviteDone)="clearInviteParam()"
-          >
-            <app-owner-statement-email-card [ownerId]="d.owner.id" />
-          </app-owner-access-card>
+          @if (invites()) {
+            <app-owner-access-card
+              [ownerId]="d.owner.id"
+              [ownerName]="d.owner.fullName"
+              [hasCpf]="!!d.owner.cpfMasked"
+              [autoInvite]="autoInvite"
+              (autoInviteDone)="clearInviteParam()"
+            >
+              <app-owner-statement-email-card [ownerId]="d.owner.id" />
+            </app-owner-access-card>
+          } @else {
+            <app-page-card title="E-mail" [class.hidden]="!mail.shown()">
+              <div class="p-4 sm:p-6"><app-owner-statement-email-card #mail [ownerId]="d.owner.id" /></div>
+            </app-page-card>
+          }
         </div>
         <div class="grid min-w-0 items-start gap-(--spacing-stack) md:max-lg:grid-cols-2">
           <app-page-card title="Dados" data-owner-data>
@@ -179,14 +187,16 @@
           </dl>
         </app-list-group>
 
-        <app-owner-access-card
-          class="lg:order-3"
-          [ownerId]="d.owner.id"
-          [ownerName]="d.owner.fullName"
-          [hasCpf]="!!d.owner.cpfMasked"
-          [autoInvite]="autoInvite"
-          (autoInviteDone)="clearInviteParam()"
-        />
+        @if (invites()) {
+          <app-owner-access-card
+            class="lg:order-3"
+            [ownerId]="d.owner.id"
+            [ownerName]="d.owner.fullName"
+            [hasCpf]="!!d.owner.cpfMasked"
+            [autoInvite]="autoInvite"
+            (autoInviteDone)="clearInviteParam()"
+          />
+        }
 
         <app-owner-statement-email-card class="lg:order-4" [ownerId]="d.owner.id" />
 
@@ -207,7 +217,8 @@
 
       <div class="lg:hidden next:hidden" data-page-actions="mobile">
         <app-detail-actions
-          [editRouterLink]="['/proprietarios', d.owner.id, 'editar']"
+          [editRouterLink]="editLink()"
+          [deletable]="can.remove()"
           [deleteDisabled]="deleteReason() !== null"
           [deleteDisabledReason]="deleteReason()"
           (delete)="confirming.set(true)"

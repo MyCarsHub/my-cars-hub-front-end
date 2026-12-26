@@ -15,6 +15,7 @@ import { AsaasIntegrationService } from '../../company-settings/integrations/asa
 import { ContractTemplateService } from '../../company-settings/contract-template/contract-template-service';
 import { RentalService } from '../rental.service';
 import { RentalCreate } from './rental-create';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 /** O que só existe com a chave ligada: a barra de baixo, "Aluguel criado" e "A internet caiu". */
 const PREVIEW = {
@@ -93,6 +94,7 @@ describe('RentalCreate no visual novo', () => {
     vi.clearAllMocks();
     vehicles.list.mockImplementation(() => of(CARS));
     sessionStorage.clear();
+    signInOwner();
     preflight = () => of({ ok: true, issues: [], warnings: [], limits: null });
     answer = () => of({ id: 'ren-1', chargeSync: null });
     gate = () => of(true);

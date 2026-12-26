@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Button } from '../../../components/core/button/button';
@@ -20,6 +20,7 @@ import {
 import { BrlPipe } from '../../../pipes/brl.pipe';
 import type { VehicleIncidentListItem } from '../../../types/vehicle-incident.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
+import { incidentRights } from '../incident-rights';
 import type { IncidentRowView } from '../incident-row';
 
 /**
@@ -64,7 +65,11 @@ export class IncidentRecords {
   private readonly router = inject(Router);
 
   protected readonly noun = ['sinistro', 'sinistros'] as const;
-  protected readonly columns: readonly DataListColumn<IncidentRowView>[] = [
+  protected readonly can = incidentRights();
+  protected readonly columns = computed(() =>
+    this.can.seesValues() ? this.all : this.all.filter((column) => column.kind !== 'money-cents'),
+  );
+  private readonly all: readonly DataListColumn<IncidentRowView>[] = [
     { key: 'vehicle', header: 'Veículo', value: (r) => r.plate, primary: true },
     { key: 'type', header: 'Tipo', value: (r) => r.item.incidentTypeLabel, card: 'below' },
     { key: 'day', header: 'Data', value: (r) => r.day, card: 'none', nowrap: true },

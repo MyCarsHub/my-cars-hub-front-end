@@ -20,6 +20,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import type { Fine } from '../../../types/fine.types';
 import type { DecideFineAppealRequest, FineAppeal } from '../../../types/fine-appeal.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { recordRights } from '../../../services/record-rights';
 import { RecordWrites } from '../../../services/record-write';
 import { fineName } from '../fine-write';
 import { APPEAL_FIELD_CLASS, appealTitle } from './fine-appeal-model';
@@ -54,13 +55,13 @@ const OPTIONS: readonly { value: Answer; label: string; detail: string }[] = [
             [disabled]="saving()" [value]="resultDate()" (valueChange)="resultDate.set($event)" />
         } @else {
         <div class="flex flex-col gap-2" role="radiogroup" aria-label="Resposta do órgão" data-result-options>
-          @for (opt of options; track opt.value) {
+          @for (opt of options(); track opt.value) {
             <button
               type="button"
               role="radio"
               [attr.data-result]="opt.value"
               [attr.aria-checked]="answer() === opt.value"
-              [disabled]="saving()"
+              [disabled]="opt.blocked || saving()"
               (click)="answer.set(opt.value)"
               class="press press-soft flex w-full min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left text-base
                      bg-surface-muted text-fg-body transition-colors
@@ -132,7 +133,15 @@ export class FineAppealResultSheet {
   readonly closed = output<void>();
 
   private readonly sheet = viewChild(BottomSheet);
-  protected readonly options = OPTIONS;
+  /** Deferido tira a despesa da multa: o servidor pede quem pode mexer em gastos. */
+  private readonly expenses = recordRights('EXPENSES');
+  protected readonly options = computed(() =>
+    OPTIONS.map((o) =>
+      o.value === 'ACCEPTED' && !this.expenses.change()
+        ? { ...o, blocked: true, detail: 'Quem pode mexer em gastos registra essa resposta.' }
+        : { ...o, blocked: false },
+    ),
+  );
   protected readonly field = APPEAL_FIELD_CLASS;
   protected readonly today = todayInBusinessTz();
   protected readonly title = computed(() => appealTitle(this.appeal()));
@@ -143,7 +152,12 @@ export class FineAppealResultSheet {
 
   /** As mesmas opções, no formato da peça compartilhada. */
   protected readonly choices = computed(() =>
-    OPTIONS.map((o) => ({ value: o.value, label: o.label, hint: o.detail, disabled: this.saving() })),
+    this.options().map((o) => ({
+      value: o.value,
+      label: o.label,
+      hint: o.detail,
+      disabled: o.blocked || this.saving(),
+    })),
   );
 
   protected choose(value: readonly string[]): void {

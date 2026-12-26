@@ -9,6 +9,9 @@ import { NotificationService } from '../../services/notification.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.types';
 import { OwnerStatementEmailCard } from './owner-statement-email-card';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 describe('OwnerStatementEmailCard', () => {
   let read: Subject<OwnerStatementEmailOwner>;

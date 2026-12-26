@@ -85,6 +85,7 @@
             {{ monthTitle() }} · total {{ money(summary().totalCents) }}. Manutenção, multas, IPVA, seguro e financiamento têm tela própria.
           </p>
         </div>
+        @if (can.change()) {
         <a
           appDockCreate
           routerLink="/gastos/novo"
@@ -94,6 +95,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Lançar gasto
         </a>
+        }
       </div>
 
       <!-- O veículo da URL (link da página do veículo): fica visível até no mês vazio, para dar como sair. -->
@@ -131,8 +133,9 @@
             }
           </h3>
           <p class="max-w-md text-sm leading-[21px] text-fg-muted">
-            Lance combustível, taxas, lavagem e outras despesas da locadora. Elas entram em Despesas e diminuem o Lucro do mês no painel.
+            {{ can.change() ? 'Lance combustível, taxas, lavagem e outras despesas da locadora. Elas entram em Despesas e diminuem o Lucro do mês no painel.' : 'Combustível, taxas, lavagem e outras despesas da locadora aparecem aqui.' }}
           </p>
+          @if (can.change()) {
           <a
             routerLink="/gastos/novo"
             class="mt-2 w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold px-4 rounded-xl transition-colors"
@@ -140,6 +143,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             Lançar primeiro gasto
           </a>
+          }
         </div>
       }
 
@@ -238,19 +242,23 @@
                     <span class="text-sm font-semibold text-fg tabular-nums">{{ money(e.amountCents) }}</span>
                   </div>
                   <div class="absolute top-1.5 right-0 lg:static">
+                    @if (can.change()) {
                     <app-actions-menu label="Ações do gasto" [menuWidth]="208">
                       <a
                         role="menuitem"
                         [routerLink]="['/gastos', e.id, 'editar']"
                         class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]"
                       >Editar</a>
+                      @if (can.remove()) {
                       <button
                         type="button"
                         role="menuitem"
                         (click)="askDelete(e, $event)"
                         class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left"
                       >Excluir</button>
+                      }
                     </app-actions-menu>
+                    }
                   </div>
                 </li>
               }

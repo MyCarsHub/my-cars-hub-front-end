@@ -77,16 +77,17 @@ import { FineLookupTurnOnSheet } from './fine-lookup-turn-on-sheet';
             [block]="b"
             [usage]="c.usage()"
             [canLookupNow]="c.canLookupNow() && b.kind !== 'failed'"
+            [fixesCars]="c.fixesCars()"
             (retry)="c.load()"
             (lookupNow)="c.openLookupNow()"
             (complete)="c.completeRenavam($event)"
           >
-            @if (b.kind !== 'failed' && (runs() || c.usage())) {
+            @if (b.kind !== 'failed' && (runs() || c.seesSpending())) {
               <app-actions-menu label="Opções da busca automática" [menuWidth]="248" [pop]="true">
                 @if (runs()) {
                   <button type="button" dataListMenuItem data-lookup-frequency (click)="c.openFrequency(false)">Mudar frequência ou dia</button>
                 }
-                @if (c.usage()) {
+                @if (c.seesSpending()) {
                   <button type="button" dataListMenuItem data-lookup-usage (click)="c.openUsage()">Ver buscas do mês</button>
                 }
                 @if (c.canEdit()) {

@@ -21,6 +21,7 @@ import { BackLink } from '../../../components/core/back-link/back-link';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { isNoAccess } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { recordRights } from '../../../services/record-rights';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { GerenciaSummary } from '../../../types/gerencia-summary.types';
 import type { Vehicle } from '../../../types/vehicle.types';
@@ -99,13 +100,15 @@ export function subpageKind(value: unknown): VehicleSubpageKind {
         />
         @if (kind === 'multas') {
           <app-actions-menu page label="Ações das multas" data-subpage-actions>
-            <a
-              role="menuitem"
-              routerLink="/multas/novo"
-              [queryParams]="{ vehicleId: id }"
-              class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
-              >Registrar multa</a
-            >
+            @if (records.change()) {
+              <a
+                role="menuitem"
+                routerLink="/multas/novo"
+                [queryParams]="{ vehicleId: id }"
+                class="flex items-center px-4 py-3 text-sm text-fg-soft hover:bg-canvas min-h-11"
+                >Registrar multa</a
+              >
+            }
             <a
               role="menuitem"
               [routerLink]="['/veiculos', id, 'multas', 'lista']"
@@ -189,6 +192,8 @@ export class VehicleSubpage implements OnInit {
   private readonly vehicles = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Fines of the car. */
+  protected readonly records = recordRights('FINES');
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly kind = subpageKind(this.route.snapshot.data['subpage']);

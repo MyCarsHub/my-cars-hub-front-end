@@ -87,6 +87,7 @@ export type OnboardingFailure =
   | { kind: 'field'; field: 'name' | 'phone'; message: string }
   | { kind: 'terms'; message: string }
   | { kind: 'revoked'; message: string }
+  | { kind: 'expired'; message: string }
   | { kind: 'wrong-role'; message: string }
   | { kind: 'done'; message: string }
   | { kind: 'generic'; message: string };
@@ -111,6 +112,13 @@ export function onboardingFailure(error: unknown): OnboardingFailure {
         kind: 'revoked',
         message:
           'Este cadastro não pode mais ser concluído por aqui. Entre na sua conta ou peça um novo convite.',
+      };
+    // The token of the registration ran out and this tab could not get another (`InviteFlowService`).
+    case 'TOKEN_EXPIRED':
+      return {
+        kind: 'expired',
+        message:
+          'O tempo para concluir este cadastro acabou. Entre com o e-mail que recebeu o convite para continuar.',
       };
     case 'ONBOARDING_ROLE_MISMATCH':
       return {

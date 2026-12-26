@@ -351,6 +351,51 @@ describe('AdminBilling', () => {
     expect(text).not.toContain('ZERO_AMOUNT_PAID_PLAN');
   });
 
+  it('fatura paga depois do fim da assinatura aparece em português', () => {
+    issues.set([{ ...ISSUE_NO_AMOUNT, reason: 'PAID_AFTER_CANCEL', amountCents: 2490 }]);
+    issuesTotal.set(1);
+    configure();
+
+    const fixture = TestBed.createComponent(AdminBilling);
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Fatura paga depois do fim da assinatura');
+    expect(text).toContain('Escolha entre devolver o acesso e estornar o valor');
+    expect(text).not.toMatch(/paid after cancel/i);
+  });
+
+  /** FIX-1107: every `REASON_*` of `BillingReconciliationRepository` and `StripeInvoicePix`, never the raw code. */
+  it.each([
+    ['SUPERSEDED_CANCEL_FAILED', 'Assinatura anterior não cancelada no gateway'],
+    ['AMOUNT_MISMATCH', 'Valor pago diferente do preço do plano'],
+    ['PERIOD_DID_NOT_ADVANCE', 'Pagamento confirmado, mas o período não avançou'],
+    ['AMOUNT_UNVERIFIABLE', 'Não deu para conferir o valor pago'],
+    ['PLAN_CHANGE_NOT_APPLIED', 'Troca de plano aceita no gateway e não registrada aqui'],
+    ['PAID_CHECKOUT_WITHOUT_PENDING', 'Pagamento sem contratação em aberto'],
+    ['PAID_PLAN_DIFFERS', 'Renovação paga por um plano diferente do registrado'],
+    ['SCHEDULED_CHANGE_NOT_APPLIED', 'Renovação paga sem a troca de plano agendada'],
+    ['REPLACED_INVOICE_VOID_FAILED', 'Fatura da assinatura substituída não foi anulada'],
+    ['PROVIDER_CHANGE_FAILED', 'O gateway recusou a mudança na assinatura'],
+    ['REPLACED_INVOICE_PAID', 'Fatura da assinatura substituída foi paga'],
+    ['PIX_DOUBLE_PAYMENT_REFUNDED', 'O cliente pagou a mesma fatura duas vezes'],
+    ['PIX_INVOICE_NOT_PAYABLE_REFUNDED', 'Pix pago em uma fatura que não estava mais em aberto'],
+    ['PIX_AMOUNT_MISMATCH_REFUNDED', 'O valor da fatura mudou depois que o Pix foi gerado'],
+    ['PIX_SETTLE_FAILED', 'Pix pago, mas a fatura ou a assinatura não foi atualizada'],
+    ['PIX_REFUND_FAILED', 'A devolução do Pix falhou. Devolva o valor à mão'],
+    ['PIX_DISPUTE', 'O cliente contestou o Pix no banco dele e não dá para recorrer'],
+    ['PIX_LEGACY_ACCOUNT_NOT_SETTLED', 'Pix pago na conta antiga do Stripe'],
+  ])('%s aparece em português', (reason, label) => {
+    issues.set([{ ...ISSUE_NO_AMOUNT, reason }]);
+    issuesTotal.set(1);
+    configure();
+    const fixture = TestBed.createComponent(AdminBilling);
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain(label);
+    expect(text).not.toContain(reason.charAt(0) + reason.slice(1).replace(/_/g, ' ').toLowerCase());
+  });
+
   it('mostra o estado vazio de problemas sem sugerir que está tudo em dia', () => {
     configure();
 

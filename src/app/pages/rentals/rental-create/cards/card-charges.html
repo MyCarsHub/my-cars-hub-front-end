@@ -18,6 +18,14 @@
       inactiveClass="text-fg-muted hover:text-fg" textClass="text-base"
       (selectionChange)="frequencyChange.emit($event)" />
   </div>
+  @if (lock(); as l) {
+  <div class="rc-fld" role="status">
+    <app-locked-fields data-testid="rate-locked" [rows]="l.rows" [why]="l.why" />
+    @if (lockFailed()) {
+      <button type="button" class="rc-lnk" data-testid="rate-retry" (click)="retryLock.emit()">Tentar de novo</button>
+    }
+  </div>
+  } @else {
   <div class="rc-fld">
     <label class="rc-lb" for="rc-rate">Valor de cada {{ words().lower }} <span class="pe-req" aria-hidden="true">*</span></label>
     <div class="rc-mny big" [class.bad]="!!errors()['periodRateReais']">
@@ -34,11 +42,13 @@
       <p class="rc-hint" id="rc-rate-hint" data-testid="rate-hint">{{ rateHint() }}</p>
     }
   </div>
+  }
 </div>
 
+@if (!lock()) {
 <div>
   <span class="rc-sub" id="rc-chg-how">Como cobrar {{ theMany() }}</span>
-  <p class="rc-hint">Desconto e parcelar podem ir juntos.</p>
+  @if (canDiscount()) { <p class="rc-hint">Desconto e parcelar podem ir juntos.</p> }
   <div class="rc-checks" role="group" aria-labelledby="rc-chg-how">
     <button type="button" class="rc-chk" role="checkbox" [attr.aria-checked]="full()"
       data-testid="charges-full" (click)="check.emit('full')">
@@ -46,6 +56,7 @@
       <span class="pe-ot"><b>Valor cheio</b>
         <span>{{ rateCents() > 0 ? rateText() : 'O mesmo valor' }} em {{ allMany() }}.</span></span>
     </button>
+    @if (canDiscount()) {
     <div class="rc-ckw">
       <div class="rc-ckr">
         <button type="button" class="rc-chk" role="checkbox" [attr.aria-checked]="descOn()"
@@ -59,6 +70,7 @@
         O desconto vale só para as primeiras cobranças. Depois, volta ao valor cheio.
       </p>
     </div>
+    }
     <div class="rc-ckw">
       <div class="rc-ckr">
         <button type="button" class="rc-chk" role="checkbox" [attr.aria-checked]="splitOn()"
@@ -74,6 +86,7 @@
     </div>
   </div>
 </div>
+}
 
 @if (descOn()) {
   <div class="rc-prt rc-desc">

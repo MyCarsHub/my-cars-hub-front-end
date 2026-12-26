@@ -197,9 +197,12 @@
     <app-painted-card class="next:grow" tone="orange" role="status" data-sold-banner>
       <div class="flex flex-col gap-1.5 min-w-0">
         <span class="text-xs uppercase tracking-wide text-white/80 next:text-sm next:font-medium next:normal-case next:tracking-normal next:text-white">Vendido</span>
-        <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
-          {{ formatMoney(saleInfo.saleValueCents) }}
-        </span>
+        <!-- Sem o acesso a Gastos o servidor não manda o valor: ele some, não vira traço. -->
+        @if (saleInfo.saleValueCents !== undefined) {
+          <span class="text-2xl font-semibold tracking-tight leading-tight tabular-nums">
+            {{ formatMoney(saleInfo.saleValueCents) }}
+          </span>
+        }
         <span class="text-sm text-white/85 leading-snug next:text-base next:text-white [overflow-wrap:anywhere]">
           Veículo vendido em {{ formatDate(saleInfo.saleDate) }} para {{ saleInfo.buyerName | personName }}.
         </span>
@@ -207,7 +210,7 @@
       <div class="pt-3 flex flex-col gap-1">
         <p class="m-0 text-xs text-white/85 leading-snug next:text-sm next:text-white">
           Ele saiu da frota: a tela fica só para consulta e as ações de operação ficam
-          desabilitadas. Para voltar a operar, desfaça a venda.
+          desabilitadas.@if (sells()) { Para voltar a operar, desfaça a venda.}
         </p>
         <!-- Efeito na vaga (FIX-0262): mesma frase do diálogo de vender, e
              condicional de propósito: vendido-mas-alugado não libera vaga. -->

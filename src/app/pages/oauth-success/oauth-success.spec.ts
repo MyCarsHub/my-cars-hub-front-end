@@ -1,14 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { convertToParamMap } from '@angular/router';
-import { EmptyError, of, throwError } from 'rxjs';
+import { EMPTY, EmptyError, Observable, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { OauthSuccess } from './oauth-success';
 import { AuthService } from '../../services/auth.service';
 import { SessionService } from '../../services/session.service';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
+import { CompanySelectionService } from '../../services/company-selection.service';
+import { Membership } from '../../types/membership.type';
 import { MeResponse } from '../../types/me-response.type';
 
 describe('OauthSuccess', () => {
@@ -70,10 +72,14 @@ describe('OauthSuccess routing (systemRole aware)', () => {
     me: MeResponse,
     stored: Record<string, string> = {},
     companyRole: string | null = null,
+    selectDetailed = vi.fn((_companyId: string): Observable<unknown> => EMPTY),
   ) {
     const navigate = vi.fn();
     const navigateByUrl = vi.fn();
-    const authService = { getMe: vi.fn().mockReturnValue(of(me)) };
+    const authService = {
+      getMe: vi.fn().mockReturnValue(of(me)),
+      hydrateSession: vi.fn(() => of(me)),
+    };
     const store = { ...stored };
     const sessionService = {
       clear: vi.fn(() => {
@@ -112,6 +118,7 @@ describe('OauthSuccess routing (systemRole aware)', () => {
         { provide: Router, useValue: { navigate, navigateByUrl } },
         { provide: AuthService, useValue: authService },
         { provide: SessionService, useValue: sessionService },
+        { provide: CompanySelectionService, useValue: { selectDetailed } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -226,6 +233,92 @@ describe('OauthSuccess routing (systemRole aware)', () => {
       }),
     );
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
+
+  /** FIX-1096: quem aceitou o convite e parou no meio volta para o cadastro DO CONVITE. */
+  describe('convite aceito, cadastro por terminar', () => {
+    const membership = (role: Membership['role'], more: Partial<Membership> = {}): Membership => ({
+      companyId: `c-${role}`,
+      companyName: 'Locadora Exemplo',
+      role,
+      roleLabel: role,
+      status: 'ONBOARDING',
+      lastSelectedAt: null,
+      needsOnboarding: true,
+      ...more,
+    });
+    const invited = (...memberships: Membership[]) =>
+      buildMe({ memberships, hasCompletedOnboarding: false, needsOwnerOnboarding: false });
+    const toRegistration = () =>
+      vi.fn((_companyId: string): Observable<unknown> =>
+        of({ kind: 'INVITE_ONBOARDING', token: 'invite', next: 'MANAGER_ONBOARDING' }),
+      );
+
+    it.each<Membership['role']>(['STAFF', 'MANAGER', 'DRIVER'])(
+      '%s sem empresa ativa: cai no cadastro do convite, não no de criar empresa',
+      async (role) => {
+        const select = toRegistration();
+        const { navigate } = await setup(invited(membership(role)), {}, null, select);
+        expect(select).toHaveBeenCalledExactlyOnceWith(`c-${role}`, expect.anything());
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/convite/cadastro'], { replaceUrl: true });
+      },
+    );
+
+    it('com uma empresa ativa, o convite pendente não muda o caminho de hoje', async () => {
+      const select = toRegistration();
+      const me = {
+        ...invited(membership('STAFF')),
+        companies: [{ companyId: 'c-1', companyName: 'A', role: 'OWNER' as const }],
+        hasCompletedOnboarding: true,
+      };
+      const { navigate } = await setup(me, {}, 'OWNER', select);
+      expect(select).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/dashboard']);
+    });
+
+    it('sem vínculo nenhum: continua criando a empresa', async () => {
+      const select = toRegistration();
+      const { navigate } = await setup(invited(), {}, null, select);
+      expect(select).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/onboarding']);
+    });
+
+    it('dois convites: abre o do papel mais alto; no mesmo papel, o mais antigo', async () => {
+      const byRole = toRegistration();
+      await setup(invited(membership('DRIVER'), membership('MANAGER')), {}, null, byRole);
+      expect(byRole).toHaveBeenCalledExactlyOnceWith('c-MANAGER', expect.anything());
+
+      TestBed.resetTestingModule();
+      const byAge = toRegistration();
+      const older = membership('STAFF', { companyId: 'c-old' });
+      const newer = membership('STAFF', { companyId: 'c-new' });
+      await setup(invited(older, newer), {}, null, byAge);
+      expect(byAge).toHaveBeenCalledExactlyOnceWith('c-old', expect.anything());
+    });
+
+    it('o cadastro acabou em outra aba: a resposta é a sessão da empresa, e a pessoa entra', async () => {
+      const select = vi.fn(() => of({ kind: 'ACCESS', token: 'session' }));
+      const { navigate, authService } = await setup(invited(membership('DRIVER')), {}, 'DRIVER', select);
+      // A lista de empresas desta aba ainda era a de antes, vazia: é lida de novo com o token da empresa.
+      expect(authService.hydrateSession).toHaveBeenCalledOnce();
+      expect(authService.hydrateSession.mock.invocationCallOrder[0]).toBeLessThan(
+        navigate.mock.invocationCallOrder[0],
+      );
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/meu-painel']);
+    });
+
+    it.each([
+      [new HttpErrorResponse({ status: 403 }), 'convite'],
+      [new HttpErrorResponse({ status: 503 }), 'dados'],
+      [new Error('sem token'), 'dados'],
+    ])('o servidor não abriu o convite: volta ao login com o motivo, nunca ao de criar empresa', async (error, erro) => {
+      const select = vi.fn(() => throwError(() => error));
+      const { navigate } = await setup(invited(membership('STAFF')), {}, null, select);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
+        queryParams: { erro },
+        replaceUrl: true,
+      });
+    });
   });
 
   it('sessão que caiu: o rascunho atravessa o login de novo e o MESMO usuário volta à tela', async () => {

@@ -76,14 +76,14 @@
         }
       </section>
 
-      <app-inspection-schedules-block [vehicleOptions]="vehicleOptions()" class="block" />
+      @if (setsUp()) { <app-inspection-schedules-block [vehicleOptions]="vehicleOptions()" class="block" /> }
     }
 
     <app-page-card title="Lista">
       <div cardActions class="flex items-center gap-3">
-        @if (!isDriver) {
+        @if (can.change()) {
           <!--
-            A porta do DONO/GERENTE para fotografar um carro agora. O desenho nao a traz, mas
+            A porta da empresa para fotografar um carro agora. O desenho nao a traz, mas
             ela era a UNICA entrada da captura para quem nao e motorista — tirar a tela dela
             deixaria a captura sem porta. Outline, porque a acao principal desta pagina nao
             e fotografar.
@@ -105,7 +105,7 @@
       </div>
 
       <div class="px-4 sm:px-6 pb-4 sm:pb-6 space-y-4">
-        @if (!isDriver && startOpen()) {
+        @if (can.change() && startOpen()) {
           <div class="rounded-xl border border-edge bg-surface p-4 space-y-3">
             <label for="start-vehicle" class="block text-sm font-semibold text-fg">
               Qual carro você vai vistoriar agora?
@@ -280,7 +280,7 @@
               class="py-8 mx-auto max-w-[46ch] text-center text-sm text-fg-muted leading-relaxed"
             >
               Nenhuma vistoria ainda. Quando um motorista enviar as fotos pelo celular, ela
-              aparece aqui para você aprovar.
+              aparece aqui{{ can.change() ? ' para você aprovar.' : '.' }}
             </p>
           }
         }

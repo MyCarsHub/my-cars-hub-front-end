@@ -65,6 +65,7 @@ describe('invite-flow-errors', () => {
     ['ONBOARDING_PHONE_INVALID', 'field'],
     ['TERMS_VERSION_MISMATCH', 'terms'],
     ['ONBOARDING_TOKEN_REVOKED', 'revoked'],
+    ['TOKEN_EXPIRED', 'expired'],
     ['ONBOARDING_ROLE_MISMATCH', 'wrong-role'],
     ['ONBOARDING_ALREADY_DONE', 'done'],
     ['WHATEVER', 'generic'],
@@ -91,6 +92,7 @@ describe('driverOnboardingFailure', () => {
     ['ONBOARDING_ROLE_MISMATCH', 'wrong-role'],
     ['ONBOARDING_ALREADY_DONE', 'done'],
     ['ONBOARDING_TOKEN_REVOKED', 'revoked'],
+    ['TOKEN_EXPIRED', 'expired'],
     ['ONBOARDING_NAME_INVALID', 'generic'],
     ['WHATEVER', 'generic'],
   ])('%s is %s', (code, kind) => {

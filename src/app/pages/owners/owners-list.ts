@@ -12,6 +12,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { Owner, OwnerPayoutSummary } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -68,6 +69,7 @@ export class OwnersList {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly ui = inject(UiNext);
+  protected readonly can = recordRights('PAYOUTS');
   protected readonly isMobile = inject(LayoutStore).isMobile;
 
   private readonly today = todayInBusinessTz();

@@ -15,7 +15,7 @@
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
       Multas
     </a>
-    @if (fine()) {
+    @if (fine() && can.any()) {
       <app-actions-menu page class="lg:hidden" label="Ações da multa" [menuWidth]="208" [pop]="true">
         <ng-container [ngTemplateOutlet]="menuItems" />
       </app-actions-menu>
@@ -29,7 +29,7 @@
 
   @if (next() && fine(); as f) {
       <app-detail-actions pageActions menu label="Ações da multa" [heading]="shortName()" [subtitle]="statusChip()?.label ?? null"
-        [editRouterLink]="['/multas', f.id, 'editar']" (delete)="askDelete()">
+        [editRouterLink]="can.change() ? ['/multas', f.id, 'editar'] : null" [deletable]="can.remove()" (delete)="askDelete()">
         @if (canAppeal()) {
           <button type="button" dataListMenuItem data-menu="appeal" aria-haspopup="dialog" (click)="appealOpen.set(true)">
             <app-icon name="flag" [size]="24" /> Recorrer</button>
@@ -39,7 +39,7 @@
             <app-icon name="check" [size]="24" /> Marcar como paga</button>
         }
       </app-detail-actions>
-  } @else if (!next() && fine()) {
+  } @else if (!next() && fine() && can.any()) {
     <div pageActions class="hidden lg:flex self-start">
       <app-actions-menu label="Ações da multa" [menuWidth]="208" [pop]="true">
         <ng-container [ngTemplateOutlet]="menuItems" />
@@ -99,10 +99,12 @@
 
 <ng-template #menuItems>
   @if (fine(); as f) {
-    <a role="menuitem" data-menu="edit" [routerLink]="['/multas', f.id, 'editar']"
-      class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted">
-      Editar
-    </a>
+    @if (can.change()) {
+      <a role="menuitem" data-menu="edit" [routerLink]="['/multas', f.id, 'editar']"
+        class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted">
+        Editar
+      </a>
+    }
     @if (canAppeal()) {
       <button type="button" role="menuitem" data-menu="appeal" aria-haspopup="dialog" (click)="appealOpen.set(true)"
         class="flex items-center min-h-11 px-3 text-sm text-fg-soft hover:bg-surface-muted text-left">
@@ -115,10 +117,12 @@
         Marcar como paga
       </button>
     }
-    <button type="button" role="menuitem" data-menu="delete" (click)="askDelete()"
-      class="flex items-center min-h-11 px-3 text-sm text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left">
-      Excluir
-    </button>
+    @if (can.remove()) {
+      <button type="button" role="menuitem" data-menu="delete" (click)="askDelete()"
+        class="flex items-center min-h-11 px-3 text-sm text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-left">
+        Excluir
+      </button>
+    }
   }
 </ng-template>
 

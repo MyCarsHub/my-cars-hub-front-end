@@ -14,6 +14,7 @@ import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { RentalFormPage } from '../rental-form-page';
 import { KmNumber } from './km-number';
 import { joinPickup, splitPickup } from './period-fields';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 const RENTAL = {
   id: 'r-1', vehicleId: 'veh-1', driverId: 'drv-1', startDate: '2026-12-23', endDate: '2027-07-15',
@@ -34,6 +35,7 @@ describe('RentalFormNext', () => {
   beforeEach(() => {
     route = new BehaviorSubject(convertToParamMap({ id: 'r-1' }));
     sessionStorage.clear();
+    signInOwner();
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: /min-width/.test(media), media, addEventListener: () => undefined, removeEventListener: () => undefined,
     }));

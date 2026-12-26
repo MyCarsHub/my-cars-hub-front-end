@@ -10,6 +10,9 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { FinancingListItem } from '../../types/vehicle.types';
 import { FinancingsList } from './financings-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * STORY-VEHICLE-FINANCE — topo com os números da frota (do servidor) e "Adicionar

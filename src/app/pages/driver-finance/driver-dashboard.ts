@@ -21,6 +21,9 @@ import { DriverDaySheet } from './home/driver-day-sheet';
 import { DriverHome } from './home/driver-home';
 import type { DriverHomeView } from './home/driver-home.model';
 import { UiNext } from '../../services/ui-next.service';
+import { inOwnSpace } from '../../services/own-space';
+import { SessionService } from '../../services/session.service';
+import { OwnCarHomeCard } from '../driver-owner/car/own-car-home-card';
 import {
   DASHBOARD_PRESETS,
   DashboardPreset,
@@ -111,6 +114,7 @@ function latest<K, V>(requests: Subject<K>, call: (key: K) => Observable<V>) {
     LedgerEntrySheet,
     DriverDaySheet,
     DriverHome,
+    OwnCarHomeCard,
     PageTop,
     RouterLink,
     DriverCompanyBadge,
@@ -134,6 +138,7 @@ export class DriverDashboard {
   private readonly heroAction = viewChild<ElementRef<HTMLElement>>('heroAction');
 
   protected readonly next = inject(UiNext).on;
+  protected readonly ownSpace = inOwnSpace(inject(SessionService));
   protected readonly ui = ui;
   protected readonly presets = DASHBOARD_PRESETS;
   protected readonly weekdayHead = WEEKDAY_HEAD;

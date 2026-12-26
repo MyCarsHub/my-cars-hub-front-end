@@ -48,7 +48,7 @@
           (click)="focus(next.key)"
           [appButton]="look() === 'none' ? 'neutral' : 'black'"
         >
-          Falta marcar também {{ next.label }}
+          {{ can.change() ? 'Falta marcar também' : 'Ver também' }} {{ next.label }}
         </button>
       }
     </div>
@@ -94,7 +94,7 @@
           }
         </div>
       }
-      @if (state() === 'ready' || state() === 'paid') {
+      @if ((state() === 'ready' && can.change()) || state() === 'paid') {
         <a
           [routerLink]="['/proprietarios', owner().id, 'repasse']"
           [queryParams]="statementQuery()"

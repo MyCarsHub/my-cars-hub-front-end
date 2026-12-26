@@ -8,6 +8,7 @@ import {
 } from '../../../components/documents/documents-card';
 import { MAX_DOCUMENT_LABEL } from '../../../components/documents/document-file-rules';
 import { FineAppealsService } from '../../../services/fine-appeals.service';
+import { recordRights } from '../../../services/record-rights';
 import type { FineAppeal, FineAppealDocument } from '../../../types/fine-appeal.types';
 
 const KIND = 'APPEAL';
@@ -41,12 +42,15 @@ function toDocument(doc: FineAppealDocument): DocumentLike {
       nounPlural="anexos"
       [slotDefs]="slotDefs"
       [ops]="ops"
+      [attachable]="can.change()"
+      [removable]="can.remove()"
       description="O recurso, o protocolo e a resposta do órgão."
     />
   `,
 })
 export class FineAppealDocuments {
   private readonly appeals = inject(FineAppealsService);
+  protected readonly can = recordRights('FINES');
 
   readonly fineId = input.required<string>();
   readonly appeal = input.required<FineAppeal>();

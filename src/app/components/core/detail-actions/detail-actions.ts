@@ -3,6 +3,7 @@ import {
   Component,
   booleanAttribute,
   computed,
+  contentChildren,
   inject,
   input,
   output,
@@ -43,6 +44,8 @@ import { Icon } from '../icon/icon';
 export class DetailActions {
   readonly editRouterLink = input<unknown[] | null>(null);
   readonly editDisabled = input<boolean>(false);
+  /** Who may not delete has no item at all; `deleteDisabled` is "not now", with its reason. */
+  readonly deletable = input(true);
   readonly deleteDisabled = input<boolean>(false);
   readonly deleteDisabledReason = input<string | null>(null);
   /** É o menu de 3 pontos do visual novo. Sem ele, são os botões de hoje. */
@@ -55,9 +58,14 @@ export class DetailActions {
   readonly delete = output<void>();
 
   protected readonly next = inject(UiNext).on;
+  private readonly others = contentChildren(DataListMenuItem, { descendants: true });
+  /** Without one action left, the 3 dots go too. */
+  protected readonly hasActions = computed(
+    () => !!this.editRouterLink() || this.deletable() || (this.menu() && this.others().length > 0),
+  );
   /** No visual que não é o dele, some de vez: vazio, ainda ocuparia o respiro de quem o contém. */
   protected readonly hostClass = computed(() => {
-    if (this.menu() !== this.next()) return 'hidden';
+    if (this.menu() !== this.next() || !this.hasActions()) return 'hidden';
     return this.menu() ? 'block shrink-0' : 'block w-full lg:w-auto';
   });
 

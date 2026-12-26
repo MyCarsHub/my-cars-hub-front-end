@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { Expense } from '../../../types/expense.types';
 import { ExpenseDetailBoard } from './expense-detail-board';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const EXPENSE: Expense = {
   id: 'g1', createdDate: null, modifyDate: null, companyId: 'c1', vehicleId: 'v1',

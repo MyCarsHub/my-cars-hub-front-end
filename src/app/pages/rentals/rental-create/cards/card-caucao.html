@@ -3,6 +3,9 @@
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l9-11"></path></svg>
 </ng-template>
 
+@if (lock(); as l) {
+<app-locked-fields data-testid="caucao-locked" [rows]="l.rows" [why]="l.why" />
+} @else {
 <div class="rc-g2">
   <div class="rc-fld">
     <div class="rc-lbi">
@@ -53,7 +56,7 @@
 } @else {
   <div>
     <span class="rc-sub" id="rc-cau-how">Como cobrar a caução</span>
-    <p class="rc-hint">Desconto e parcelar podem ir juntos.</p>
+    @if (canDiscount()) { <p class="rc-hint">Desconto e parcelar podem ir juntos.</p> }
     <div class="rc-checks" role="group" aria-labelledby="rc-cau-how">
       <button type="button" class="rc-chk" role="checkbox" [attr.aria-checked]="full()"
         data-testid="caucao-full" (click)="check.emit('full')">
@@ -61,6 +64,7 @@
         <span class="pe-ot"><b>Valor cheio</b>
           <span>{{ fullText() }}</span></span>
       </button>
+      @if (canDiscount()) {
       <div class="rc-ckw">
         <div class="rc-ckr">
           <button type="button" class="rc-chk" role="checkbox" [attr.aria-checked]="descOn()"
@@ -74,6 +78,7 @@
           A cobrança da caução sai com o desconto. No fim do aluguel, você devolve o que ele pagou.
         </p>
       </div>
+      }
       @if (manual()) {
         <p class="rc-hint" data-testid="caucao-split-manual-note">
           Para parcelar a caução, escolha a cobrança pelo Asaas. Recebendo por fora, a caução não vira
@@ -169,6 +174,7 @@
     </svg>
     Ver prévia da caução
   </button>
+}
 }
 
 @if (previewOpen() && preview(); as p) {

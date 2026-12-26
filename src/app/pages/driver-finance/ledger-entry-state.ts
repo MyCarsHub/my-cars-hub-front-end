@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Subject, catchError, finalize, of, timeout } from 'rxjs';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
+import { parseApiError } from '../../services/api-error';
 import { ownedErrors } from '../../services/http-errors.context';
 import { NotificationService } from '../../services/notification.service';
 import { RecordWrites, type WriteWords, isAnswerLost } from '../../services/record-write';
@@ -60,6 +61,9 @@ export function parseHours(raw: string): { value: number | null; error: string |
 /** The message a refused save shows: a 400 is about the values, not about the connection. */
 export function saveErrorMessage(error: unknown, action: 'salvar' | 'excluir'): string {
   if (error instanceof HttpErrorResponse) {
+    if (parseApiError(error).code === 'HISTORY_LIMIT') {
+      return 'Sem o plano, o caderno mostra só os últimos meses. Escolha uma data mais recente.';
+    }
     if (error.status === 400 || error.status === 422) {
       return 'O servidor recusou o lançamento. Confira os valores e tente de novo.';
     }

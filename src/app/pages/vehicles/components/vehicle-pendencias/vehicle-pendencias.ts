@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { ListChevron, ListGroup, ListRow } from '../../../../components/core/list-group/list-group';
 import { StatusChip } from '../../../../components/core/status-chip/status-chip';
+import { recordRights } from '../../../../services/record-rights';
 import { VehiclePendencia } from '../../../../types/vehicle-pendencia.types';
 import {
   brl,
@@ -154,8 +155,11 @@ export class VehiclePendencias {
 
   protected readonly lateNote = computed(() => overdueLabel(this.items()));
 
+  private readonly can = recordRights('VEHICLES');
+
   protected readonly rows = computed(() =>
-    this.items().map((p) => (isRenavamMissing(p) ? this.renavamRow(p) : {
+    // "Falta o RENAVAM" opens the form of the car: only for who changes it.
+    this.items().filter((p) => this.can.change() || !isRenavamMissing(p)).map((p) => (isRenavamMissing(p) ? this.renavamRow(p) : {
       id: p.id,
       type: p.type,
       title: pendenciaTitle(p),

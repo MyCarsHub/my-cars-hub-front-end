@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { PaintedCard, PaintedStats } from '../../../components/core/painted-card/painted-card';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodStatement } from '../../../types/owner-period.types';
+import { READER_READY } from '../../../utils/owner-payout-now';
 import { fullDate } from '../../../utils/owners-view';
 import { nextDueDate, statementSummary } from '../../../utils/payout-periods';
 
@@ -94,7 +95,7 @@ export interface ReceiptView {
             Nenhum aluguel recebido neste período, então não há repasse a marcar. O total acima é o que o período soma.
           }
         </p>
-        @if (!s.settledLater) {
+        @if (!s.settledLater && !readOnly()) {
           <button
             type="button"
             data-not-received-dates
@@ -107,6 +108,8 @@ export interface ReceiptView {
         <p class="text-sm text-fg-muted text-pretty" data-mark-later>
           O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
         </p>
+      } @else if (readOnly()) {
+        <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ readerReady }}</p>
       } @else {
         <button
           type="button"
@@ -155,6 +158,9 @@ export class StatementSummary {
   /** O período já terminou: o repasse pode ser marcado. */
   readonly markable = input(true);
   readonly markFrom = input<string | null>(null);
+  /** Quem só vê repasses: sem botão nenhum. */
+  readonly readOnly = input(false);
+  protected readonly readerReady = READER_READY;
   readonly mark = output<void>();
   readonly changeDates = output<void>();
 

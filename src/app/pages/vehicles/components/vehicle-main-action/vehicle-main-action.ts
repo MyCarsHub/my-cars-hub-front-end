@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, computed, effect, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { DockStore } from '../../../../components/core/dock/dock.store';
 import { LEGACY_ICONS } from '../../../../components/core/icon/legacy-icons';
 import { StickyActionBar } from '../../../../components/core/sticky-action-bar/sticky-action-bar';
+import { AccessService } from '../../../../services/access.service';
+import { ROUTE_ACCESS } from '../../../../services/route-access';
 import { PER_PERIOD, VehicleHero } from '../../vehicle-page.model';
 import { VehicleIconName } from '../vehicle-icon/vehicle-icon';
 
@@ -56,6 +58,19 @@ export function vehicleMainAction(
   };
 }
 
+/** The main action this access may take: "Novo aluguel" asks for the form of rentals. */
+export function allowedMainAction(
+  hero: () => VehicleHero | null,
+  sold: () => boolean,
+): Signal<VehicleMainAction | null> {
+  const access = inject(AccessService);
+  return computed(() => {
+    const action = vehicleMainAction(hero(), sold());
+    const creates = action?.link.join('/') === '/alugueis/novo';
+    return creates && !access.admits(ROUTE_ACCESS.rentalForm) ? null : action;
+  });
+}
+
 /**
  * A barra presa ao rodapé, só abaixo de `lg` (VdCel, 19/12). A ação é um botão que navega:
  * `app-sticky-action-bar` não leva query string, e "Novo aluguel" precisa de `?vehicleId=`.
@@ -87,7 +102,7 @@ export class VehicleMainActionBar {
   readonly sold = input(false);
 
   private readonly dock = inject(DockStore);
-  private readonly action = computed(() => vehicleMainAction(this.hero(), this.sold()));
+  private readonly action = allowedMainAction(this.hero, this.sold);
   protected readonly shown = computed(() =>
     this.dock.head() === 'detail' ? null : this.action(),
   );

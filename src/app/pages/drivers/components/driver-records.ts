@@ -15,6 +15,7 @@ import {
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
+import { recordRights } from '../../../services/record-rights';
 import { UiNext } from '../../../services/ui-next.service';
 import type { DriverListItem, DriverStatus } from '../../../types/driver.types';
 import type { RentalListItemDto } from '../../../types/rental.types';
@@ -81,6 +82,7 @@ export class DriverRecords {
 
   protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
+  protected readonly can = recordRights('DRIVERS');
 
   protected readonly noun = ['motorista', 'motoristas'] as const;
   protected readonly columns: readonly DataListColumn<DriverListItem>[] = [

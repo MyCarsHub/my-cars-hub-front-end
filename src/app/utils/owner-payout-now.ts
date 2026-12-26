@@ -94,6 +94,15 @@ export function nothingDueLine(p: Pick<PeriodBreakdown, 'status' | 'totalCents'>
     : `O total deste período é ${formatBRL(p.totalCents)}, então não há o que repassar.`;
 }
 
+export const READER_READY = 'O período fechou. Falta marcar como repassado.';
+export const READER_OPEN = 'O período ainda está aberto e o valor pode mudar.';
+
+/** The same line for who only reads payouts: what is missing, never an order to pay or to mark. */
+export function readerStateLine(p: PeriodBreakdown, state: PayoutState): string {
+  if (state === 'ready') return READER_READY;
+  return state === 'open' ? READER_OPEN : stateLine(p, state, null);
+}
+
 /** A frase do cartão: o que falta, ou o que já foi feito. */
 export function stateLine(
   p: PeriodBreakdown,

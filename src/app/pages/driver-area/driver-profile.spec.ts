@@ -2,10 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../services/api-error.service';
 import { AuthService } from '../../services/auth.service';
 import { CepService } from '../../services/cep.service';
+import { signInDriver } from '../../services/own-space.testing';
+import { SessionService } from '../../services/session.service';
 import { DriverProfileService } from '../../services/driver-profile.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverProfileData } from '../../types/driver-ledger.types';
@@ -86,6 +88,7 @@ describe('DriverProfile', () => {
 
   describe('leitura', () => {
     beforeEach(() => build());
+    afterEach(() => TestBed.inject(SessionService).clear());
 
     it('mostra quem é, com o CPF MASCARADO como o servidor mandou', () => {
       expect(q('[data-name]')!.textContent).toContain('Carlos Souza');
@@ -109,6 +112,14 @@ describe('DriverProfile', () => {
     it('mostra a locadora e o papel de motorista', () => {
       expect(q('[data-company]')!.textContent).toContain('Locadora Alfa');
       expect(text()).toContain('Motorista');
+    });
+
+    it('no espaço próprio, nada fala de locadora', () => {
+      signInDriver(TestBed.inject(SessionService), { kind: 'PERSONAL' });
+      TestBed.resetTestingModule();
+      build(() => of(profile({ companyName: 'Carlos Souza' })));
+      expect(text()).not.toMatch(/locadora/i);
+      expect(text()).toContain('Motorista, carro próprio');
     });
 
     // AXE `definition-list`: um <dl> só pode ter dt, dd e div como filhos diretos.

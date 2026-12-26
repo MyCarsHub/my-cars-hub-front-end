@@ -12,6 +12,7 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import { NotificationService } from '../../../services/notification.service';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { ImageCompressionService } from '../../../services/image-compression.service';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 /**
  * Cobre o fluxo de foto da vistoria: escolha da fonte (câmera vs galeria) e
@@ -86,6 +87,7 @@ describe('RentalInspectionCard — fonte da foto e compressão', () => {
   beforeEach(() => {
     // FIX-0638 (auto-defesa): token DRIVER sujo faz o card abrir a camera ao vivo.
     sessionStorage.clear();
+    signInOwner();
     vi.clearAllMocks();
     state.set({
       documents: [],
@@ -699,7 +701,7 @@ describe('RentalInspectionCard — fonte da foto e compressão', () => {
       });
 
       it('chega limpo e o card renderiza os inputs de arquivo, nao a camera (falha se o beforeEach perder a limpeza)', () => {
-        expect(sessionStorage.getItem('token')).toBeNull();
+        expect(sessionStorage.getItem('selectedRole')).toBeNull();
         const fixture = makeFixture();
         const host = fixture.nativeElement as HTMLElement;
         expect(host.querySelectorAll('input[type=file]').length).toBeGreaterThan(0);

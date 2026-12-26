@@ -10,6 +10,9 @@ import { DriversList } from './drivers-list';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import type { DriverListItem } from '../../types/driver.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Cobre a coluna de ações padronizada (menu de 3 pontos) da listagem de motoristas:

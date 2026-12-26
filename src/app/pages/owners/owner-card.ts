@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { recordRights } from '../../services/record-rights';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
 import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
@@ -51,9 +52,11 @@ import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../u
       <app-actions-menu class="-mt-2.5" [label]="'Ações de ' + row().owner.fullName" [menuWidth]="208">
         <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'repasse']" [queryParams]="{ mes: month() }"
           class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Ver prestação de contas</a>
-        <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'editar']"
-          class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
-        @if (row().owner.vehicleCount === 0) {
+        @if (can.change()) {
+          <a role="menuitem" [routerLink]="['/proprietarios', row().owner.id, 'editar']"
+            class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Editar</a>
+        }
+        @if (row().owner.vehicleCount === 0 && can.remove()) {
           <button type="button" role="menuitem" data-owner-delete (click)="remove.emit(row().owner)"
             class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">Excluir</button>
         }
@@ -62,6 +65,7 @@ import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../u
   `,
 })
 export class OwnerCard {
+  protected readonly can = recordRights('PAYOUTS');
   readonly row = input.required<OwnerRow>();
   /** Mês escolhido no topo (`YYYY-MM`): Ver prestação de contas abre este mês (proprietário mensal). */
   readonly month = input.required<string>();

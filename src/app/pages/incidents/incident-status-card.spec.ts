@@ -15,6 +15,9 @@ import type {
   IncidentResolutionStatus,
   VehicleIncident,
 } from '../../types/vehicle-incident.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * As DUAS máquinas de estado do sinistro — o coração da tela.

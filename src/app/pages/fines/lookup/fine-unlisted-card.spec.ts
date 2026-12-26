@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { FineLookupService } from '../../../services/fine-lookup.service';
 import { lookupRun, lookupUsage } from './fine-lookup.testing';
 import { FineUnlistedCard } from './fine-unlisted-card';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 describe('FineUnlistedCard', () => {
   function render(lastRun: ReturnType<typeof lookupRun> | null, vehicleId: string | null = null) {

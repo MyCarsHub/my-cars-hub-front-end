@@ -25,6 +25,7 @@ import { ApiErrorService } from '../../../../services/api-error.service';
 import { UiNext } from '../../../../services/ui-next.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
+import { sectionRights } from './section-access';
 import { nextColumns, nextFicha } from './vehicle-sections-next';
 import { SummaryRead, isNewVehicle, vehicleFicha, vehicleSections } from './vehicle-sections.model';
 
@@ -218,6 +219,7 @@ export class VehicleSections {
   private readonly vehicles = inject(VehiclesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly can = sectionRights();
   /** Só o carro novo pergunta pelos anexos: é ele que pode mostrar "Envie o CRLV". */
   private readonly hasCrlv = signal<boolean | null>(null);
   private crlvRead: Subscription | null = null;
@@ -255,9 +257,11 @@ export class VehicleSections {
     pendencias: this.pendencias(),
     hero: this.hero(),
     sold: this.sold(),
-    hasCrlv: this.hasCrlv(),
+    pays: this.can.pays(),
+    // "Envie o CRLV" is an invitation: who only sees the car keeps the row of documents.
+    hasCrlv: this.can.edits() ? this.hasCrlv() : null,
   }));
-  private readonly sections = computed(() => vehicleSections(this.data()));
+  private readonly sections = computed(() => this.can.of(vehicleSections(this.data())));
   protected readonly nextSections = computed(() =>
     nextColumns(this.sections(), {
       ...this.data(),
@@ -272,8 +276,9 @@ export class VehicleSections {
     return [left, right];
   });
   protected readonly ficha = computed(() => {
-    const rows = vehicleFicha(this.vehicle(), this.summary(), this.sold());
+    const rows = vehicleFicha(this.vehicle(), this.summary(), this.sold() || !this.can.pays());
     if (!this.next()) return rows;
-    return nextFicha(rows, this.sold() ? null : ['/veiculos', this.vehicle().id, 'editar']);
+    const form = this.sold() || !this.can.edits() ? null : ['/veiculos', this.vehicle().id, 'editar'];
+    return nextFicha(rows, form);
   });
 }

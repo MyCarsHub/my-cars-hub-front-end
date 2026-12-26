@@ -11,6 +11,9 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * `?abrir=financiamento|seguro` — vem das folhas "Adicionar …" de Financiamentos e Seguros, onde

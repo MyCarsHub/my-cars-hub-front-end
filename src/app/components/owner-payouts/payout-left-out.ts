@@ -35,14 +35,16 @@ import { PaintedCard } from '../core/painted-card/painted-card';
                 </h2>
                 <p class="mt-1 text-base">{{ c.why }}</p>
               </div>
-              <button
-                type="button"
-                appButton="black"
-                class="mt-4 max-lg:col-span-2 lg:col-start-2 lg:justify-self-start"
-                data-left-out-include
-                [attr.aria-label]="'Incluir o aluguel do ' + c.plate"
-                (click)="include.emit(c.vehicleId)"
-              ><app-icon name="plus" [size]="20" />Incluir</button>
+              @if (!readOnly()) {
+                <button
+                  type="button"
+                  appButton="black"
+                  class="mt-4 max-lg:col-span-2 lg:col-start-2 lg:justify-self-start"
+                  data-left-out-include
+                  [attr.aria-label]="'Incluir o aluguel do ' + c.plate"
+                  (click)="include.emit(c.vehicleId)"
+                ><app-icon name="plus" [size]="20" />Incluir</button>
+              }
             </li>
           }
         </ul>
@@ -54,14 +56,16 @@ import { PaintedCard } from '../core/painted-card/painted-card';
           @for (c of cars(); track c.vehicleId) {
             <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" data-left-out-car>
               <span class="min-w-0 text-pretty">{{ c.reason }} <span class="tabular-nums">{{ c.amount }}</span></span>
-              <button
-                type="button"
-                data-left-out-include
-                [attr.aria-label]="'Incluir o aluguel do ' + c.plate"
-                (click)="include.emit(c.vehicleId)"
-                class="press shrink-0 min-h-11 px-4 rounded-xl bg-surface text-fg text-sm font-semibold
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              >Incluir</button>
+              @if (!readOnly()) {
+                <button
+                  type="button"
+                  data-left-out-include
+                  [attr.aria-label]="'Incluir o aluguel do ' + c.plate"
+                  (click)="include.emit(c.vehicleId)"
+                  class="press shrink-0 min-h-11 px-4 rounded-xl bg-surface text-fg text-sm font-semibold
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                >Incluir</button>
+              }
             </li>
           }
         </ul>
@@ -73,6 +77,8 @@ export class PayoutLeftOut {
   protected readonly next = inject(UiNext).on;
   readonly leftOut = input.required<LeftOut | null>();
   readonly ownerName = input.required<string>();
+  /** Quem só vê repasses lê o que ficou de fora, sem o botão de incluir. */
+  readonly readOnly = input(false);
   /** O carro a incluir: o chamador abre "Desde quando conta?". */
   readonly include = output<string>();
 

@@ -17,6 +17,7 @@ import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { DetailLoading } from '../../components/core/detail-loading/detail-loading';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { formatVehicleLabel } from '../../utils/display-format';
 import { FinancingDetailBoard } from './components/financing-detail-board';
@@ -56,6 +57,7 @@ export class FinancingDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('EXPENSES');
 
   /** No visual novo a placa é o título, e o carro a linha de baixo. */
   protected readonly title = computed(() => {

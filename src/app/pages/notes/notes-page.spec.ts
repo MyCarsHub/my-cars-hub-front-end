@@ -8,6 +8,9 @@ import { environment } from '../../../environments/environment';
 import { noteFixture } from '../../components/notes/notes.testing';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { NotesPage, dayHeading } from './notes-page';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const BASE = `${environment.apiUrl}/notes`;
 const TODAY = todayInBusinessTz();

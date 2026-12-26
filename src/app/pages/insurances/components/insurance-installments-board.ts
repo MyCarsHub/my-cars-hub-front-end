@@ -10,6 +10,7 @@ import { PaintedCard } from '../../../components/core/painted-card/painted-card'
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { UnitBlocks } from '../../../components/core/unit-blocks/unit-blocks';
 import { BrlPipe } from '../../../pipes/brl.pipe';
+import { recordRights } from '../../../services/record-rights';
 import type { InsuranceInstallment } from '../../../types/insurance.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { fullDate } from '../../../utils/owners-view';
@@ -39,11 +40,13 @@ const SHOWN = 3;
         <span class="text-base">{{ dueLine() }}</span>
         <app-unit-blocks class="h-6.5" [total]="rows().length" [on]="paid().length" />
         <span class="text-sm tabular-nums">{{ paid().length }} de {{ rows().length }} parcelas pagas</span>
-        <button appButton="contrast" type="button" class="inline-flex min-h-12 self-start px-5"
-          appDockAction="Marcar como paga" [phase]="busyId() === r.id ? 'busy' : 'idle'"
-          [disabled]="busyId() !== null" (click)="pay.emit(r)">
-          <app-icon name="check" [size]="20" /> Marcar como paga
-        </button>
+        @if (can.change()) {
+          <button appButton="contrast" type="button" class="inline-flex min-h-12 self-start px-5"
+            appDockAction="Marcar como paga" [phase]="busyId() === r.id ? 'busy' : 'idle'"
+            [disabled]="busyId() !== null" (click)="pay.emit(r)">
+            <app-icon name="check" [size]="20" /> Marcar como paga
+          </button>
+        }
       </app-painted-card>
     } @else {
       <app-painted-card tone="green" data-card="settled">
@@ -76,12 +79,14 @@ const SHOWN = 3;
     }
 
     <app-list-group heading="Parcelas" headInside flushTop data-card="schedule">
-      <app-actions-menu groupNote label="Ações do cronograma" [menuWidth]="224" [pop]="true">
-        <button type="button" role="menuitem" data-erase [disabled]="deleting()" (click)="erase.emit()"
-          class="flex min-h-11 items-center px-3 text-left text-sm text-rose-700 hover:bg-surface-muted dark:text-rose-300">
-          Apagar cronograma
-        </button>
-      </app-actions-menu>
+      @if (can.remove()) {
+        <app-actions-menu groupNote label="Ações do cronograma" [menuWidth]="224" [pop]="true">
+          <button type="button" role="menuitem" data-erase [disabled]="deleting()" (click)="erase.emit()"
+            class="flex min-h-11 items-center px-3 text-left text-sm text-rose-700 hover:bg-surface-muted dark:text-rose-300">
+            Apagar cronograma
+          </button>
+        </app-actions-menu>
+      }
       @for (r of shown(); track r.id) {
         <div appListRow data-row>
           <span class="t">
@@ -97,6 +102,7 @@ const SHOWN = 3;
             }
           </span>
           <span class="v tabular-nums">{{ r.amountCents | brl }}</span>
+          @if (can.change()) {
           <app-actions-menu [label]="'Ações da parcela ' + r.number" [menuWidth]="208" [pop]="true">
             @if (r.paid) {
               <button type="button" role="menuitem" data-unpay [disabled]="busyId() !== null" (click)="unpay.emit(r)"
@@ -110,6 +116,7 @@ const SHOWN = 3;
               </button>
             }
           </app-actions-menu>
+          }
         </div>
       }
       @if (open().length > limit) {
@@ -145,6 +152,7 @@ export class InsuranceInstallmentsBoard {
   readonly unpay = output<InsuranceInstallment>();
   readonly erase = output<void>();
 
+  protected readonly can = recordRights('EXPENSES');
   protected readonly limit = SHOWN;
   protected readonly today = todayInBusinessTz();
   protected readonly paidOf = paidAmountOf;

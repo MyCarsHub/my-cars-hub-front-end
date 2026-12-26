@@ -2,7 +2,7 @@ import type { NavItem } from '../../sidebar/nav-items';
 import { isNavItemActive } from '../../sidebar/nav-menu';
 
 /** De quem é o menu aberto. */
-export type MenuArea = 'company' | 'driver' | 'admin';
+export type MenuArea = 'company' | 'driver' | 'ownCar' | 'admin';
 
 export interface CardPlace {
   readonly route: string;
@@ -94,6 +94,23 @@ const PLANS: Record<MenuArea, MenuPlan> = {
     groups: [
       { title: 'Veículo', routes: ['/vistorias', '/multas'] },
       { title: 'Você', routes: ['/meu-painel', '/perfil', '/novidades', '/suporte'] },
+    ],
+  },
+  /** O motorista com carro próprio (prancha `MdoMenu`). */
+  ownCar: {
+    onlyWithoutBar: ['/meu-painel'],
+    cards: [
+      { route: '/meu-painel/ganhos', text: 'O que você recebeu', live: true },
+      { route: '/meu-painel/custos', text: 'O que você gastou', live: true },
+      { route: '/meu-painel/metas', text: 'Dia, semana e mês', live: true },
+      { route: '/meu-carro', text: 'Placa e quilometragem', live: true },
+    ],
+    groups: [
+      { title: 'Carro', routes: ['/minhas-multas'] },
+      {
+        title: 'Você',
+        routes: ['/meu-painel', '/meu-plano', '/perfil', '/novidades', '/suporte'],
+      },
     ],
   },
   admin: {

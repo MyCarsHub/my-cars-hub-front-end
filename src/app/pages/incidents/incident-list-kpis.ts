@@ -26,20 +26,21 @@ export type IncidentTotal = IncidentTab | 'estimatedCents' | 'actualCents' | 'fi
 
 /**
  * As contagens são o total da listagem com cada situação; o dinheiro e o seguro vêm do resumo do
- * servidor. O resumo é da empresa inteira: na lista de um carro ele não é pedido, e os cartões são
- * só as contagens dele (`carIncidentKpis`).
+ * servidor. O resumo é da empresa inteira: na lista de um carro, e para quem não vê Gastos, ele não
+ * é pedido, e os cartões são só as contagens (`incidentCountKpis`).
  */
 export function incidentTotalSources(
   service: Pick<VehicleIncidentsService, 'query' | 'summary'>,
   vehicleId?: string,
+  money = !vehicleId,
 ): Record<IncidentTotal, Observable<number | null>> {
   const count = (resolutionStatus: IncidentTab): Observable<number | null> =>
     service
       .query({ vehicleId, resolutionStatus, page: 0, size: 1 }, ownedErrors())
       .pipe(map((res) => res.total ?? null));
-  const summary: Observable<VehicleIncidentSummary | null> = vehicleId
-    ? of(null)
-    : service.summary(ownedErrors()).pipe(shareReplay({ bufferSize: 1, refCount: true }));
+  const summary: Observable<VehicleIncidentSummary | null> = money
+    ? service.summary(ownedErrors()).pipe(shareReplay({ bufferSize: 1, refCount: true }))
+    : of(null);
   const read = (pick: (s: VehicleIncidentSummary) => number | null | undefined) =>
     summary.pipe(map((s) => (s ? (pick(s) ?? null) : null)));
   return {
@@ -98,8 +99,11 @@ export function incidentKpis(total: (key: IncidentTotal) => number | null): List
   ];
 }
 
-/** Os cartões da lista de um carro só: o servidor não tem o dinheiro por carro, só as contagens. */
-export function carIncidentKpis(total: (key: IncidentTotal) => number | null): ListKpis {
+/** Só as contagens: de um carro (o servidor não tem o dinheiro por carro) ou para quem não vê Gastos. */
+export function incidentCountKpis(
+  total: (key: IncidentTotal) => number | null,
+  whose: string,
+): ListKpis {
   const all = total('');
   const card = (key: string, label: string, icon: IconName, tab: IncidentTab): ListKpi => {
     const n = total(tab);
@@ -108,7 +112,7 @@ export function carIncidentKpis(total: (key: IncidentTotal) => number | null): L
       label,
       icon,
       value: n,
-      detail: n === null || all === null ? null : all === 0 ? 'Nenhum sinistro' : `De ${all} deste carro`,
+      detail: n === null || all === null ? null : all === 0 ? 'Nenhum sinistro' : `De ${all} ${whose}`,
       parts: all !== null && all <= MAX_BLOCKS ? partsOf(n, all) : null,
     };
   };

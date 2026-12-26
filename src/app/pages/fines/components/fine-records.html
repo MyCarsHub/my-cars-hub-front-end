@@ -14,6 +14,7 @@
   [rowTarget]="true"
   [animateRows]="true"
   [actionsLabel]="actionsLabel"
+  [hasActions]="can.any"
   [menuHeader]="menuHeader"
   [page]="page()"
   [totalPages]="totalPages()"
@@ -57,27 +58,31 @@
 
   <ng-template dataListActions let-row>
     @let r = asRow(row);
-    @if (r.fine.responsibilityPending) {
+    @if (mayDecide(can, r.fine)) {
       <button type="button" role="menuitem" dataListMenuItem data-fine-decide (click)="decide.emit(r.fine)">
         Decidir quem paga
       </button>
     }
     <!-- O detalhe abre já na ação: ?acao=cobrar / ?acao=paga (FINE_DETAIL_ACTION_QUERY). -->
-    @if (r.canCharge) {
+    @if (mayCharge(can, r)) {
       <a role="menuitem" dataListMenuItem data-fine-charge [routerLink]="['/multas', r.fine.id]" [queryParams]="chargeQuery">
         Cobrar do motorista
       </a>
     }
-    @if (r.fine.status === 'PENDING') {
+    @if (mayPay(can, r.fine)) {
       <a role="menuitem" dataListMenuItem="success" data-fine-paid [routerLink]="['/multas', r.fine.id]" [queryParams]="paidQuery">
         Marcar como paga
       </a>
     }
-    <a role="menuitem" dataListMenuItem [routerLink]="['/multas', r.fine.id, 'editar']">Editar</a>
-    <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.fine)">Excluir</button>
+    @if (can.change()) {
+      <a role="menuitem" dataListMenuItem [routerLink]="['/multas', r.fine.id, 'editar']">Editar</a>
+    }
+    @if (can.remove()) {
+      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.fine)">Excluir</button>
+    }
   </ng-template>
 
-  @if (!empty()) {
+  @if (!empty() && can.change()) {
     <a dataListEmptyAction appButton="neutral" routerLink="/multas/novo">Cadastrar multa</a>
   }
 </app-data-list>

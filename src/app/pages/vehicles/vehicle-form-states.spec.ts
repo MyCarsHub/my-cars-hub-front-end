@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DockStore } from '../../components/core/dock/dock.store';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const VEHICLE = {
   id: 'v1',

@@ -19,6 +19,7 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { filter, map, startWith } from 'rxjs';
 import { signal } from '@angular/core';
 import { LayoutStore, Tenant } from '../core/layouts/layout.store';
+import { OWN_SPACE_LABEL } from '../../services/own-space';
 import { SessionService } from '../../services/session.service';
 import { PopupMotion } from '../core/popup-motion/popup-motion';
 import { CompanySwitcher } from './company-switcher';
@@ -181,7 +182,8 @@ export class Sidebar {
     const card = this.headerCard();
     if (card) return card;
     const tenant = this.layout.selectedTenant();
-    return { initial: tenant.initial, name: tenant.name, subtitle: this.roleLabel(tenant.role) };
+    const subtitle = this.menu.ownSpace() ? OWN_SPACE_LABEL : this.roleLabel(tenant.role);
+    return { initial: tenant.initial, name: tenant.name, subtitle };
   });
 
   /** Bloco da empresa (papel em cinza, menu novo) ou cartão da área (papel em laranja, como era). */

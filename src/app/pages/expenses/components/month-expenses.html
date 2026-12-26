@@ -4,7 +4,9 @@
       Entram no lucro do painel e dos relatórios
     </p>
   }
-  <app-list-create pageActions link="/gastos/novo" label="Lançar gasto" />
+  @if (can.change()) {
+    <app-list-create pageActions link="/gastos/novo" label="Lançar gasto" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar

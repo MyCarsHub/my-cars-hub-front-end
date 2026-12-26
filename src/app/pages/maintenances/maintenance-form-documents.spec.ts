@@ -4,6 +4,12 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  STAFF_SETS,
+  everyTestAsOwner,
+  signInOwner,
+  signInStaff,
+} from '../../services/staff-access.testing';
 import { MaintenanceForm } from './maintenance-form';
 import { MaintenancesService } from '../../services/maintenances.service';
 import { VehiclesService } from '../../services/vehicles.service';
@@ -196,6 +202,8 @@ describe('MaintenanceForm — anexos no cadastro', () => {
     fixture.detectChanges();
   }
 
+  everyTestAsOwner();
+
   beforeEach(() => {
     create = vi.fn().mockReturnValue(of(CREATED));
     update = vi.fn().mockReturnValue(of(CREATED));
@@ -255,6 +263,22 @@ describe('MaintenanceForm — anexos no cadastro', () => {
     expect(pendingRows()).toHaveLength(1);
     // A mensagem diz PRIMEIRO que a manutenção foi salva.
     expect(component.error()).toContain('A manutenção foi salva.');
+  });
+
+  it('depois da falha, o custo já gravado vira texto para quem não mexe em gastos', () => {
+    const fail = () => {
+      uploadDocument.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      configure(null);
+      stage('NOTA_FISCAL', pdf('a.pdf'));
+      expect(host().querySelector('[data-locked]')).toBeNull();
+      component.submit();
+      fixture.detectChanges();
+      return host().querySelector('[data-locked]');
+    };
+    signInStaff(STAFF_SETS.Administrativo);
+    expect(fail()?.textContent).toContain('Só quem pode mexer em gastos muda isto.');
+    signInOwner();
+    expect(fail()).toBeNull();
   });
 
   it('o bloco de anexos CONTINUA na tela depois da falha parcial, para o reenvio', () => {

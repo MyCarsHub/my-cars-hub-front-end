@@ -12,6 +12,7 @@ import { DriverService } from '../../services/driver.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import type { CreateRentalRequest, RentalChargePreviewDto } from '../../types/rental.types';
+import { signInOwner } from '../../services/staff-access.testing';
 
 /**
  * FEAT-0573 — "Como cobrar" no Novo aluguel (jornadas A, B, C, H1). Prova os dois estados da
@@ -64,6 +65,7 @@ describe('RentalForm — Cobranças flexíveis (FEAT-0573)', () => {
   function mount(features: string[] | null): void {
     TestBed.resetTestingModule();
     sessionStorage.clear();
+    signInOwner();
     localStorage.clear();
     if (features) sessionStorage.setItem('features', JSON.stringify(features));
     chargePreview = vi.fn((): Observable<unknown> => of(PREVIEW));

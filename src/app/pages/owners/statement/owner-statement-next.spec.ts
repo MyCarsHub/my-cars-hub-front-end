@@ -12,6 +12,9 @@ import { VehiclesService } from '../../../services/vehicles.service';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type { PeriodStatement } from '../../../types/owner-period.types';
 import { OwnerStatement } from './owner-statement';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
 const PENDING: PeriodStatement = {

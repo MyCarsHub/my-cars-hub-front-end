@@ -24,6 +24,7 @@ import {
 } from '../../components/owner-payouts/payout-mark-flow';
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { recordRights } from '../../services/record-rights';
 import { formatBRL } from '../../types/dashboard.types';
 import type { PeriodStatement } from '../../types/owner-period.types';
 import type { Owner, OwnerPayoutRow } from '../../types/owner.types';
@@ -34,6 +35,7 @@ import {
   ownFeeLabel,
   payoutState,
   periodWord,
+  readerStateLine,
   readyPeriods,
   receivedLabel,
   stateLine,
@@ -66,6 +68,7 @@ export class OwnerPayoutNow {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly router = inject(Router);
   private readonly dock = inject(DockStore);
+  protected readonly can = recordRights('PAYOUTS');
   private readonly flow = viewChild.required(PayoutMarkFlow);
 
   readonly owner = input.required<Owner>();
@@ -103,7 +106,8 @@ export class OwnerPayoutNow {
   protected readonly line = computed(() => {
     const p = this.period();
     const state = this.state();
-    return p && state ? stateLine(p, state, this.owner().pixKeyMasked) : '';
+    if (!p || !state) return '';
+    return this.can.change() ? stateLine(p, state, this.owner().pixKeyMasked) : readerStateLine(p, state);
   });
   protected readonly split = computed(() => {
     const s = this.statement();
@@ -144,7 +148,8 @@ export class OwnerPayoutNow {
   });
 
   protected readonly main = computed<MainAction | null>(() => {
-    switch (this.state()) {
+    const state = this.state();
+    switch (state === 'ready' && !this.can.change() ? 'open' : state) {
       case 'ready':
         return {
           label: 'Marcar como repassado',

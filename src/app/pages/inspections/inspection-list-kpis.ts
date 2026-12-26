@@ -35,7 +35,10 @@ export function inspectionTotalSources(
   };
 }
 
-export function inspectionKpis(total: (key: InspectionTab) => number | null): ListKpis {
+export function inspectionKpis(
+  total: (key: InspectionTab) => number | null,
+  decides = true,
+): ListKpis {
   const all = total('');
   const blocks = (n: number | null) => (all !== null && all <= MAX_BLOCKS ? partsOf(n, all) : null);
   const words = (n: number | null, none: string, one: string, many: string) =>
@@ -50,7 +53,9 @@ export function inspectionKpis(total: (key: InspectionTab) => number | null): Li
       label: 'Para aprovar',
       icon: 'camera',
       value: waiting,
-      detail: words(waiting, 'Nada espera você', 'Espera você', 'Esperam você'),
+      detail: decides
+        ? words(waiting, 'Nada espera você', 'Espera você', 'Esperam você')
+        : words(waiting, 'Nenhuma agora', 'Espera a revisão', 'Esperam a revisão'),
       parts: blocks(waiting),
     },
     {

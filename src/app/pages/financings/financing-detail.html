@@ -185,7 +185,9 @@
                     >
                       {{ installmentChip(r.status).label }}
                     </span>
-                    @if (r.status !== 'PAID') {
+                    @if (!can.change()) {
+                      <!-- Quem só vê os gastos lê a situação no chip. -->
+                    } @else if (r.status !== 'PAID') {
                       <button
                         type="button"
                         class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-500 text-white
@@ -225,7 +227,7 @@
                     <th class="py-2 pr-4 font-medium">Valor</th>
                     <th class="py-2 pr-4 font-medium">Pago em</th>
                     <th class="py-2 pr-4 font-medium">Situação</th>
-                    <th class="py-2 pr-4 font-medium text-right">Ação</th>
+                    @if (can.change()) { <th class="py-2 pr-4 font-medium text-right">Ação</th> }
                   </tr>
                 </thead>
                 <tbody>
@@ -247,6 +249,7 @@
                           {{ installmentChip(r.status).label }}
                         </span>
                       </td>
+                      @if (can.change()) {
                       <td class="py-2.5 pr-4 text-right">
                         @if (r.status !== 'PAID') {
                           <button
@@ -272,6 +275,7 @@
                           </button>
                         }
                       </td>
+                      }
                     </tr>
                   }
                 </tbody>

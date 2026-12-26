@@ -24,6 +24,7 @@ import {
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { InsurancesService } from '../../services/insurances.service';
+import { recordRights } from '../../services/record-rights';
 import {
   InsuranceDetail as InsuranceDetailDto,
   InsuranceInstallment,
@@ -156,10 +157,12 @@ export class InsuranceDetail implements OnInit {
     return INSURANCE_PAYMENT_METHOD_LABELS[i.paymentMethod] ?? i.paymentMethodLabel ?? '—';
   });
 
+  protected readonly can = recordRights('EXPENSES');
+
   /** Apólice CANCELLED ou EXPIRED não pode ser editada nem cancelada. */
   protected readonly canModify = computed<boolean>(() => {
     const i = this.insurance();
-    if (!i) return false;
+    if (!i || !this.can.change()) return false;
     return i.status !== 'CANCELLED' && i.status !== 'EXPIRED';
   });
 

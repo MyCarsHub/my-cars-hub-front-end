@@ -16,6 +16,9 @@ import type { VehiclePendencia } from '../../../types/vehicle-pendencia.types';
 import { VehicleInventorySection } from '../components/vehicle-inventory/vehicle-inventory-section';
 import { VehicleIpva } from '../components/vehicle-ipva/vehicle-ipva';
 import { VehicleSubpage, subpageKind } from './vehicle-subpage';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** FEAT-0700, parte 2: os blocos que saíram da página do veículo, cada um na sua sub-página. */
 describe('VehicleSubpage', () => {

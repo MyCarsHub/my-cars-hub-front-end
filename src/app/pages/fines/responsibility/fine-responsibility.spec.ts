@@ -24,6 +24,9 @@ import { FineDetail } from '../fine-detail';
 import { FinesList } from '../fines-list';
 import { FineResponsibilitySheet, LIVE_CHARGE_MESSAGE } from './fine-responsibility-sheet';
 import { FineResponsibilitySubject, driverChargeRow } from './fine-responsibility';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * FEAT-0658 — "Quem assume a multa" (canvas telas 25 a 29): a pergunta na lista e no detalhe,

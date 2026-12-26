@@ -1,0 +1,125 @@
+<app-default-page-layout [class]="titleSize()" [title]="title()" [description]="line()">
+  @if (car()) {
+    <!-- On the phone the page has no description line (`place`), so the plate comes here. -->
+    <p pageSubtitle class="m-0 mt-1 text-base text-fg-muted tabular-nums lg:hidden" data-car-line>{{ line() }}</p>
+  }
+  @if (car()) {
+    <app-actions-menu pageActions page label="Mais ações do carro" [heading]="title()" [subtitle]="line()">
+      <button type="button" dataListMenuItem data-car-km (click)="editingKm.set(true)">
+        <app-icon name="gauge" [size]="24" /> Atualizar km
+      </button>
+      <a dataListMenuItem routerLink="/meu-carro/editar"><app-icon name="edit" [size]="24" /> Editar carro</a>
+    </app-actions-menu>
+  }
+
+  @if (state() === 'loading') {
+    <div class="grid gap-stack lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" role="status" aria-label="Carregando o seu carro" data-loading>
+      <div class="space-y-stack">
+        <div class="h-64 animate-pulse rounded-card bg-surface"></div>
+        <div class="grid grid-cols-2 gap-3">
+          @for (n of [1, 2, 3, 4]; track n) {
+            <div class="h-40 animate-pulse rounded-card bg-surface"></div>
+          }
+        </div>
+      </div>
+      <div class="h-64 animate-pulse rounded-card bg-surface"></div>
+    </div>
+  } @else if (state() === 'error') {
+    <app-load-failed [message]="failure()" [canGoBack]="false" (retry)="load()" />
+  } @else if (car(); as car) {
+    <div class="@container">
+      <div class="grid items-start gap-stack @4xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-stack">
+          <div class="grid place-items-center overflow-hidden rounded-card border border-edge bg-surface p-card" data-car-art>
+            @if (look(); as art) {
+              <app-car-image class="max-w-xl" [body]="art.body" [color]="art.color" [priority]="true" sizes="(min-width: 1024px) 576px, 90vw" />
+            } @else {
+              <app-icon name="car" [size]="28" class="my-20 text-fg-muted" />
+            }
+          </div>
+
+          <div app-summary-grid layout="4" class="lg:grid-cols-2!" data-car-tiles>
+            @for (tile of tiles(); track tile.label) {
+              <div
+                app-kpi-card
+                [variant]="tile.variant"
+                [label]="tile.label"
+                [icon]="tile.icon"
+                [value]="tile.value"
+                [loading]="monthLoading() && tile.label !== 'IPVA'"
+                numberFormat="brl-cents"
+                placeholder="dash"
+                [detail]="tile.hint"
+              ></div>
+            }
+          </div>
+          @if (monthFailed()) {
+            <app-load-failed message="Não foi possível carregar os números do mês." [canGoBack]="false" (retry)="loadMonth()" />
+          }
+
+          <app-list-group heading="Histórico">
+            <a appListRow routerLink="/meu-painel/custos">
+              <app-icon name="wrench" [size]="24" class="shrink-0" />
+              <span class="t"><b>Manutenção e lavagem</b><small>{{ upkeep() }}</small></span>
+              <app-list-chevron />
+            </a>
+            <a appListRow routerLink="/meu-painel/custos">
+              <app-icon name="fuel" [size]="24" class="shrink-0" />
+              <span class="t"><b>Gastos para rodar</b><small>{{ fuel() }}</small></span>
+              <app-list-chevron />
+            </a>
+            <a appListRow routerLink="/minhas-multas" data-car-fines>
+              <app-icon name="alert" [size]="24" class="shrink-0" />
+              <span class="t"><b>Multas</b><small>{{ finesText() }}</small></span>
+              <app-list-chevron />
+            </a>
+          </app-list-group>
+        </div>
+
+        <div class="grid min-w-0 items-start gap-x-stack @4xl:grid-cols-1" [class]="incomplete() ? '@2xl:grid-cols-2' : ''" data-car-side>
+          <app-list-group heading="O que vence" flushTop>
+            @for (row of dues(); track row.key) {
+              <a appListRow [routerLink]="row.key === 'license' ? '/perfil' : '/meu-carro/editar'" [attr.data-due]="row.key">
+                <app-icon [name]="row.icon" [size]="24" class="shrink-0" />
+                <span class="t"
+                  ><b>{{ row.title }}</b
+                  ><small [class]="row.late ? 'text-rose-700! dark:text-rose-300!' : ''">{{ row.text }}</small></span
+                >
+                @if (row.amount !== null) {
+                  <span class="v">{{ row.amount | brl }}</span>
+                }
+                <app-list-chevron />
+              </a>
+            } @empty {
+              <a appListRow routerLink="/meu-carro/editar" data-due-empty>
+                <app-icon name="calendar" [size]="24" class="shrink-0" />
+                <span class="t"><b>Nada com data ainda</b><small>Informe o IPVA e o licenciamento</small></span>
+                <app-list-chevron />
+              </a>
+            }
+          </app-list-group>
+          @if (incomplete()) {
+            <app-list-group heading="Quando quiser">
+              <a appListRow routerLink="/meu-carro/editar" data-car-complete>
+                <app-icon name="file" [size]="24" class="shrink-0" />
+                <span class="t"><b>Completar o cadastro</b><small>RENAVAM e estado da placa, para buscar multas</small></span>
+                <app-list-chevron />
+              </a>
+            </app-list-group>
+          }
+        </div>
+      </div>
+    </div>
+  } @else {
+    <app-painted-card tone="orange" class="mx-auto max-w-xl" data-no-car>
+      <app-car-image class="max-w-md self-center" body="hatch" color="white" tone="light" sizes="(min-width: 640px) 448px, 80vw" />
+      <h2 class="m-0 text-head-name font-medium">Cadastre o seu carro</h2>
+      <p class="m-0 text-base">Com ele aqui, você vê o custo por km e o que vence.</p>
+      <a appButton="black" full routerLink="/meu-carro/novo">Cadastrar carro</a>
+    </app-painted-card>
+  }
+</app-default-page-layout>
+
+@if (editingKm() && car(); as car) {
+  <app-own-car-km-sheet [car]="car" (saved)="kmSaved($event)" (closed)="editingKm.set(false)" />
+}

@@ -14,6 +14,7 @@ import { OwnerDetail } from '../../../pages/owners/owner-detail';
 import { RentalDetail } from '../../../pages/rentals/rental-detail';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { DetailActions } from './detail-actions';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 const said = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const items = (root: HTMLElement): string[] =>
@@ -271,7 +272,10 @@ describe('as ações de cada detalhe', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    signInOwner();
+  });
 
   it.each(PAGES)('$name: tudo no menu de 3 pontos do visual novo', (spec) => {
     const { fixture, root } = render(spec, true);

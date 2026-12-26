@@ -15,8 +15,11 @@ import { Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
+import { AccessService } from '../../../services/access.service';
+import { ACTION_ACCESS } from '../../../services/action-access';
 import { FineLookupNowRunner } from '../../../services/fine-lookup-now-runner.service';
 import { FineLookupService } from '../../../services/fine-lookup.service';
+import { recordRights } from '../../../services/record-rights';
 import { SessionService } from '../../../services/session.service';
 import {
   FINES_LOOKUP_BUSY,
@@ -77,15 +80,19 @@ const BLOCKED_TEXT: Record<string, string> = {
 
         @if (!st.queryable) {
           <p data-vehicle-lookup-now class="text-sm text-fg-muted leading-relaxed">
-            Este carro não é conferido: falta o RENAVAM. O Buscar agora fica disponível depois de cadastrar o RENAVAM.
+            Este carro não é conferido: falta o RENAVAM.
+            @if (pays()) { O Buscar agora fica disponível depois de cadastrar o RENAVAM. }
           </p>
-          <p>
-            <a [routerLink]="['/veiculos', vehicleId(), 'editar']" data-vehicle-lookup-renavam [class]="textLink"
-            >Completar o cadastro</a>
-          </p>
+          @if (vehicles.change()) {
+            <p>
+              <a [routerLink]="['/veiculos', vehicleId(), 'editar']" data-vehicle-lookup-renavam [class]="textLink"
+              >Completar o cadastro</a>
+            </p>
+          }
         } @else {
           <p data-vehicle-lookup-last class="text-sm text-fg-muted leading-relaxed">{{ summary() }}</p>
-          @if (blockedText(); as text) {
+          @if (!pays()) {
+          } @else if (blockedText(); as text) {
             <p class="text-sm text-fg-muted leading-relaxed">Buscar agora: <span data-vehicle-lookup-blocked>{{ text }}</span></p>
             @if (showChangeCap()) {
               <p>
@@ -104,7 +111,7 @@ const BLOCKED_TEXT: Record<string, string> = {
             >Buscar agora · {{ price() }} por veículo</button>
           }
         }
-        @if (next() && st.queryable && !blockedText()) {
+        @if (next() && pays() && st.queryable && !blockedText()) {
           <button cardAction type="button" appButton="positive" class="w-full shrink-0 @min-[592px]:w-auto" data-vehicle-lookup-now
             aria-haspopup="dialog" (click)="sheetOpen.set(true)"><app-icon name="search" /> Buscar agora, {{ price() }}</button>
         }
@@ -144,6 +151,10 @@ export class VehicleFineLookupCard {
   private readonly limitHit = signal<FineLookupLimitHit | null>(null);
 
   protected readonly isOwner = this.session.getCompanyRoleFromToken() === 'OWNER';
+  private readonly access = inject(AccessService);
+  /** Cada busca é paga: na equipe, sem essa permissão o cartão só conta o que já foi conferido. */
+  protected readonly pays = computed(() => this.access.meets(ACTION_ACCESS.fineLookup));
+  protected readonly vehicles = recordRights('VEHICLES');
   protected readonly advancedQuery = ADVANCED_QUERY;
   /** Canvas "Multas: redesenho (15/12)": o "Buscar agora" é verde sólido, como o da frota. */
   protected readonly nowButton = `${LOOKUP_NOW_LOOK} w-full @min-[592px]:w-auto`;

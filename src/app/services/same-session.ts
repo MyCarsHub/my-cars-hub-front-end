@@ -35,23 +35,27 @@ export function whileSameSession<T>(
  * same session. `clears` tells apart the same person who signed out and in again. A token that
  * cannot be read stands for itself, so any change to it counts as another session.
  */
-function sessionIdentity(session: SessionService): string {
+export function sessionIdentity(session: SessionService): string {
   const token = session.getToken();
   return JSON.stringify([session.clears, readIdentity(token) ?? token]);
 }
 
 function readIdentity(token: string | null): unknown[] | null {
+  const claims = tokenIds(token);
+  if (typeof claims?.['sub'] !== 'string') return null;
+  // `jti` is the id of the support session; it stays the same when the session is extended.
+  const support = claims[IMPERSONATION_CLAIM] === true ? (claims['jti'] ?? token) : null;
+  return [claims['sub'], claims['companyId'] ?? null, support];
+}
+
+/** The claims of a token, for its ids only (ASCII): the bytes are not decoded as UTF-8. */
+export function tokenIds(token: string | null): Record<string, unknown> | null {
   try {
     const payload = token?.split('.')[1] ?? '';
-    // The claims read here are ids (ASCII), so the bytes need no UTF-8 decoding.
-    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<
       string,
       unknown
     >;
-    if (typeof claims['sub'] !== 'string') return null;
-    // `jti` is the id of the support session; it stays the same when the session is extended.
-    const support = claims[IMPERSONATION_CLAIM] === true ? (claims['jti'] ?? token) : null;
-    return [claims['sub'], claims['companyId'] ?? null, support];
   } catch {
     return null;
   }

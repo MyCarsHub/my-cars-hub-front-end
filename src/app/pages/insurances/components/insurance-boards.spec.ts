@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import type { InsuranceDetail, InsuranceInstallment } from '../../../types/insurance.types';
 import { InsuranceFacts, InsuranceSide } from './insurance-facts';
 import { InsuranceInstallmentsBoard } from './insurance-installments-board';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const row = (number: number, over: Partial<InsuranceInstallment> = {}): InsuranceInstallment => ({
   id: `p${number}`, insuranceId: 'i1', number, dueDate: `2099-0${number}-10`, amountCents: 10_000,

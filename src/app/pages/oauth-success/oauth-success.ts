@@ -9,6 +9,14 @@ import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/in
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
+import {
+  INVITE_REGISTRATION_ROUTE,
+  LOGIN_ERROR_INVITE,
+  LOGIN_ERROR_UNREAD,
+  UnfinishedInviteService,
+  inviteRefused,
+} from '../../services/unfinished-invite.service';
+import type { Membership } from '../../types/membership.type';
 
 /** The exchange is one small POST; past this the screen leaves for /login instead of spinning. */
 const EXCHANGE_TIMEOUT_MS = 20_000;
@@ -46,6 +54,7 @@ export class OauthSuccess implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly sessionService = inject(SessionService);
+  private readonly invites = inject(UnfinishedInviteService);
   private readonly http = inject(HttpClient);
 
   ngOnInit(): void {
@@ -128,6 +137,13 @@ export class OauthSuccess implements OnInit {
           this.router.navigate(['/dashboard']);
           return;
         }
+        // Invite accepted and registration left halfway, with no other company to open: the
+        // person goes back to THAT registration, never to "create your company" (FIX-1096).
+        const unfinished = this.invites.of(user);
+        if (unfinished) {
+          this.finishInvite(unfinished);
+          return;
+        }
         // Derive onboarding state DIRECTLY from the emitted /auth/me response,
         // not from sessionStorage. Guarantees no race between writeSession()
         // side-effects and this read.
@@ -155,10 +171,26 @@ export class OauthSuccess implements OnInit {
     });
   }
 
-  /** Back to the login screen WITH the reason, so it can say the sign-in failed. */
-  private failToLogin(): void {
+  private finishInvite(invite: Membership): void {
+    this.invites.open(invite).subscribe({
+      next: (opens) => {
+        if (opens) {
+          this.router.navigate([INVITE_REGISTRATION_ROUTE], { replaceUrl: true });
+          return;
+        }
+        this.router.navigate([homeRouteForRole(this.sessionService.getCompanyRoleFromToken())]);
+      },
+      error: (error: unknown) => {
+        if (!(error instanceof EmptyError)) this.sessionService.clear();
+        this.failToLogin(inviteRefused(error) ? LOGIN_ERROR_INVITE : LOGIN_ERROR_UNREAD);
+      },
+    });
+  }
+
+  /** Back to the login screen WITH the reason, so it can say what failed. */
+  private failToLogin(reason: string = LOGIN_ERROR_GOOGLE): void {
     this.router.navigate(['/login'], {
-      queryParams: { [LOGIN_ERROR_PARAM]: LOGIN_ERROR_GOOGLE },
+      queryParams: { [LOGIN_ERROR_PARAM]: reason },
       replaceUrl: true,
     });
   }

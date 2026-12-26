@@ -20,6 +20,7 @@ import { FieldControl, FormField } from '../../components/form-field/form-field'
 import { FieldBox } from '../../components/form-field/field-box';
 import { ZeroClears } from '../../components/form-field/zero-clears';
 import { FormDate } from '../../components/form-field/form-date';
+import { LockedFields } from '../../components/form-field/locked-fields';
 import { FilterChipGroup } from '../../components/filter-chip-group/filter-chip-group';
 import { LockedVehicle } from '../../components/vehicles/locked-vehicle/locked-vehicle';
 import { UiNext } from '../../services/ui-next.service';
@@ -54,6 +55,7 @@ import { PendingDocumentsBlock, PendingSlotView } from '../../components/documen
 import { formatBRL } from '../../types/dashboard.types';
 import type { Vehicle, VehicleListItem } from '../../types/vehicle.types';
 import { MaintenanceFormBoard } from './form/maintenance-form-board';
+import { maintenanceLocks } from './form/maintenance-locks';
 import { MAINTENANCE_WRITES, maintenanceName, maintenanceTypeName } from './maintenance-words';
 import {
   DESCRIPTION_MESSAGES,
@@ -104,7 +106,7 @@ import { maintenanceSaved } from './maintenance-moment';
     PendingDocumentsBlock,
     PaidByField,
     SearchSelect, RouterLink,
-    BackLink, FieldBox, ZeroClears, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
+    BackLink, FieldBox, ZeroClears, FilterChipGroup, FormLoading, MaintenanceFormBoard, LockedFields, LockedVehicle, MaintenanceItemsField, NgTemplateOutlet,
   ],
   templateUrl: './maintenance-form.html',
   // Cartões das telas de criação (`rc-page`, `rc-card`, `rc-ch`, `rc-cb`), como no Novo motorista.
@@ -219,11 +221,8 @@ export class MaintenanceForm implements OnInit {
      * obrigatória diria o contrário ao usuário logo na abertura da tela.
      */
     items: this.fb.array<ItemGroup>([]),
-    // Texto, não número — ver `moneyValidator`. `'0,00'` é o zero escrito na mesma
-    // gramática que o campo aceita de volta, então o valor inicial já round-trips.
-    // `Validators.min(0)` saiu porque não tinha o que fazer aqui: `parseFloat` de
-    // '1.500,50' é 1.5, então o `min` antigo aprovava justamente o valor corrompido.
-    // Número negativo agora é recusado pela própria gramática.
+    // Texto, não número — ver `moneyValidator`, que também recusa o negativo. `'0,00'` é o zero
+    // escrito na mesma gramática que o campo aceita de volta: o valor inicial já round-trips.
     labourReais: ['0,00', [moneyValidator()]],
     discountReais: ['0,00', [moneyValidator()]],
     surchargeReais: ['0,00', [moneyValidator()]],
@@ -369,6 +368,7 @@ export class MaintenanceForm implements OnInit {
 
   /** A manutenção como o servidor a devolveu, na edição. */
   protected readonly stored = signal<Maintenance | null>(null);
+  protected readonly locks = maintenanceLocks(this.stored);
 
   ngOnInit(): void {
     this.form.controls.status.valueChanges
@@ -647,8 +647,8 @@ export class MaintenanceForm implements OnInit {
           // Outra manutenção já está aberta: salvar a dela gravaria por cima desta.
           if (watch.left()) return;
           this.editingId.set(m.id);
-          // A manutenção agora EXISTE, então a tela passou a ser edição de fato. O PUT do
-          // reenvio NÃO carrega `vehicleId`: uma troca de veículo seria descartada em silêncio.
+          if (this.pendingDocs().length) this.stored.set(m);
+          // Já EXISTE, a tela é de edição: o PUT do reenvio não leva `vehicleId`, a troca se perderia.
           this.form.controls.vehicleId.disable();
         }),
         switchMap((m) => this.documentsStep(m, name, watch.left, same)),

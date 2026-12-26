@@ -35,6 +35,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { FleetFinanceService } from '../../../services/fleet-finance.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { InsurancesService } from '../../../services/insurances.service';
+import { recordRights } from '../../../services/record-rights';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { VehiclePickerFilter } from '../../../types/fleet-finance.types';
 import type { InsuranceListItem } from '../../../types/insurance.types';
@@ -89,6 +90,7 @@ export class FleetInsurances implements OnInit {
   /** The car of the page around this list; empty = every car, and the person may filter by one. */
   readonly lockedCar = input('');
 
+  protected readonly can = recordRights('EXPENSES');
   protected readonly noun = ['apólice', 'apólices'] as const;
   protected readonly sorts = INSURANCE_SORT_OPTIONS;
   protected readonly windows = EXPIRING_OPTIONS;

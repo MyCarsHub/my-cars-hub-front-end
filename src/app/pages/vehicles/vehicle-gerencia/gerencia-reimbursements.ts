@@ -18,6 +18,7 @@ import {
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { recordRights } from '../../../services/record-rights';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { Reimbursement } from '../../../types/owner-period.types';
 import { Vehicle } from '../../../types/vehicle.types';
@@ -44,7 +45,7 @@ import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
     <app-default-page-layout title="Reembolsos ao proprietário" [description]="description()">
       <app-back-link pageBack placement="top" [link]="['/veiculos', vehicleId]" [label]="backLabel()" />
 
-      @if (vehicle()?.ownerId) {
+      @if (vehicle()?.ownerId && can.change()) {
         <div pageActions>
           <button
             type="button"
@@ -75,11 +76,13 @@ import { formatPlate, formatVehicleLabel } from '../../../utils/display-format';
             <p class="max-w-md text-sm text-fg-muted text-pretty">
               Reembolsos somam ao repasse do dono do carro. Escolha o proprietário no cadastro do veículo para registrá-los.
             </p>
-            <a
-              [routerLink]="['/veiculos', vehicleId, 'editar']"
-              class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold inline-flex items-center
-                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-            >Editar o veículo</a>
+            @if (setsOwner()) {
+              <a
+                [routerLink]="['/veiculos', vehicleId, 'editar']"
+                class="press mt-1 min-h-11 px-5 rounded-xl bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold inline-flex items-center
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+              >Editar o veículo</a>
+            }
           </div>
         } @else {
           <section class="rounded-2xl bg-surface p-4 lg:p-6 flex flex-col gap-4 enter-up" aria-labelledby="rb-list-title">
@@ -164,6 +167,11 @@ export class GerenciaReimbursements implements OnInit {
     const n = this.list().length;
     return n === 1 ? '1 reembolso' : `${n} reembolsos`;
   });
+
+  protected readonly can = recordRights('PAYOUTS');
+  private readonly cars = recordRights('VEHICLES');
+  /** The owner is chosen in the form of the car. */
+  protected readonly setsOwner = computed(() => this.can.change() && this.cars.change());
 
   ngOnInit(): void {
     this.load();

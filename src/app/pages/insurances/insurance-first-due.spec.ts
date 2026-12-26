@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { InsuranceFirstDue } from './insurance-first-due';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 describe.each(LOOKS)('InsuranceFirstDue ($look)', ({ next }) => {
   afterEach(() => vi.unstubAllGlobals());

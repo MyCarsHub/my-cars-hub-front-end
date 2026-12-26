@@ -42,6 +42,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
+import { recordRights } from '../../services/record-rights';
 import type { PayoutPeriodRef } from '../../types/owner-period.types';
 import type { Owner } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -113,6 +114,7 @@ export class OwnersOverview implements OnInit {
   private readonly url = new ListUrl();
   protected readonly flow = viewChild.required(PayoutMarkFlow);
 
+  protected readonly can = recordRights('PAYOUTS');
   private readonly today = todayInBusinessTz();
   protected readonly rhythmOptions = RHYTHM_OPTIONS;
   protected readonly noun = ['proprietário', 'proprietários'] as const;

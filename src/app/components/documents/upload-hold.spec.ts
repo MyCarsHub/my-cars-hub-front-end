@@ -11,6 +11,9 @@ import { DriverForm } from '../../pages/drivers/driver-form';
 import { MaintenanceForm } from '../../pages/maintenances/maintenance-form';
 import { NotificationService } from '../../services/notification.service';
 import { provideUiNextOn } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const MAINTENANCE = {
   id: 'a', vehicleId: 'v1', type: 'OIL', description: 'Troca de óleo', serviceDate: '2026-11-21', items: [],

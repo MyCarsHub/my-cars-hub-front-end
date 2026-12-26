@@ -17,6 +17,9 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * O `*` de cada campo diz exatamente o que trava o salvar. A regra de "obrigatório" é lida do

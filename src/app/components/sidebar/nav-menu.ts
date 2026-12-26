@@ -8,12 +8,14 @@ import {
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { AccessService } from '../../services/access.service';
 import { RouteAccess, admits } from '../../services/route-access';
+import { inOwnSpace } from '../../services/own-space';
 import { SessionService } from '../../services/session.service';
 import { accessSessionVersion } from '../../services/staff-access-session';
 import type { StaffPermissions } from '../../services/staff-permissions';
 import { LayoutStore } from '../core/layouts/layout.store';
 import { DRIVER_NAV_ROUTES } from './driver-nav';
 import { NAV_ITEMS, NavItem, buildDriverNavItems, promoted } from './nav-items';
+import { OWN_CAR_NAV } from './own-car-nav';
 
 /** Quem está olhando o menu. É daqui que sai tudo o que decide o que ele oferece. */
 export interface NavViewer {
@@ -70,6 +72,8 @@ export interface NavMenu {
    * oferecia o que o guard recusa, e ele REDIRECIONA em vez de mostrar um erro.
    */
   readonly role: Signal<string | null>;
+  /** O motorista está no espaço DELE (carro próprio), e não no de uma locadora? */
+  readonly ownSpace: Signal<boolean>;
   /** Itens de primeiro nível que a pessoa vê, com os filhos já filtrados. */
   readonly items: Signal<NavItem[]>;
   /** Os mesmos itens mais as páginas que na coluna são só uma aba (Roadmap). */
@@ -95,6 +99,10 @@ export function injectNavMenu(): NavMenu {
     accessSessionVersion();
     return session.getCompanyRoleFromToken();
   });
+  const ownSpace = computed(() => {
+    layout.selectedTenant();
+    return role() === 'DRIVER' && inOwnSpace(session);
+  });
   const permissions = computed(() => {
     layout.selectedTenant();
     return access.permissions();
@@ -118,7 +126,10 @@ export function injectNavMenu(): NavMenu {
   const visible = (withTabs: boolean) =>
     computed(() =>
       role() === 'DRIVER'
-        ? visibleNavItems(buildDriverNavItems(driverRoutes), { role: 'DRIVER', platformAdmin: false })
+        ? visibleNavItems(ownSpace() ? OWN_CAR_NAV : buildDriverNavItems(driverRoutes), {
+            role: 'DRIVER',
+            platformAdmin: false,
+          })
         : visibleNavItems(
             NAV_ITEMS,
             {
@@ -131,7 +142,7 @@ export function injectNavMenu(): NavMenu {
           ),
     );
 
-  return { role, items: visible(false), pages: visible(true) };
+  return { role, ownSpace, items: visible(false), pages: visible(true) };
 }
 
 /** O que diz de quem é uma URL. */

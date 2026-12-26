@@ -20,6 +20,7 @@ import {
 } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import type { FineListItem } from '../../../types/fine.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
+import { fineRights, mayCharge, mayDecide, mayPay } from '../fine-rights';
 import { FINE_DETAIL_ACTION_QUERY, type FineRowView } from '../fine-row';
 
 /**
@@ -65,6 +66,10 @@ export class FineRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
+  protected readonly can = fineRights();
+  protected readonly mayDecide = mayDecide;
+  protected readonly mayCharge = mayCharge;
+  protected readonly mayPay = mayPay;
 
   protected readonly chargeQuery = {
     [FINE_DETAIL_ACTION_QUERY.param]: FINE_DETAIL_ACTION_QUERY.charge,

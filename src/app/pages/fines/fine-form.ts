@@ -28,6 +28,8 @@ import { ownedErrors } from '../../services/http-errors.context';
 import { UiNext } from '../../services/ui-next.service';
 import { RentalVisit } from '../../services/rental-visit';
 import { FineFormBoard } from './form/fine-form-board';
+import { fineLocks } from './form/fine-locks';
+import { LockedFields } from '../../components/form-field/locked-fields';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { FormDate } from '../../components/form-field/form-date';
@@ -68,11 +70,15 @@ const SAVE_WORDS = { maybe: 'A multa pode ter sido salva.', refused: 'Não foi p
 
 const SEVERITY_VALUES: FineSeverity[] = ['LEVE', 'MEDIA', 'GRAVE', 'GRAVISSIMA'];
 const STATUS_VALUES: FineStatus[] = ['PENDING', 'PAID', 'CONTESTED', 'CANCELED'];
+const STATUS_CHOICES = FINE_STATUS_OPTIONS.filter((o) => o.value !== '').map((o) => ({
+  value: o.value as FineStatus,
+  label: o.label,
+}));
 
 @Component({
   selector: 'app-fine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle, FineLookupInvite],
+  imports: [RouterLink, ReactiveFormsModule, DefaultPageLayout, PageCard, AlertBanner, BannerInView, LoadFailed, FormField, FieldControl, FormDate, SearchSelect, FineRentalField, FineOriginCard, BackLink, FieldBox, FineFormBoard, FormLoading, Icon, NgTemplateOutlet, SegmentedToggle, FineLookupInvite, LockedFields],
   templateUrl: './fine-form.html',
 })
 export class FineForm implements OnInit {
@@ -88,8 +94,10 @@ export class FineForm implements OnInit {
   protected readonly next = inject(UiNext).on;
 
   protected readonly severityOptions = FINE_SEVERITY_OPTIONS.filter((o) => o.value !== '');
-  protected readonly statusOptions = FINE_STATUS_OPTIONS.filter((o) => o.value !== '');
-  protected readonly statusChoices = this.statusOptions.map((o) => ({ value: o.value as FineStatus, label: o.label }));
+  protected readonly statusChoices = computed(() => {
+    const allowed = this.locks.statuses();
+    return STATUS_CHOICES.filter((o) => !allowed || allowed.includes(o.value));
+  });
 
   protected readonly editingId = signal<string | null>(null);
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -197,6 +205,8 @@ export class FineForm implements OnInit {
   protected readonly statusValue = toSignal(this.form.controls.status.valueChanges, {
     initialValue: this.form.controls.status.value,
   });
+  /** O que esta pessoa só lê na edição: dinheiro que sai, e de quem é a multa. */
+  protected readonly locks = fineLocks(this.saved, this.driverText);
   private readonly suggestion = signal<FineRentalSuggestion | null>(null);
   /** De onde veio o motorista: a dica fica enquanto ele é o da sugestão. */
   protected readonly driverHint = computed(() => {
@@ -227,7 +237,7 @@ export class FineForm implements OnInit {
 
   /** O usuário trocou o aluguel: o motorista passa a ser o desse aluguel. */
   protected onRentalPicked(rental: FineRentalSummary | null): void {
-    if (rental?.driverId) {
+    if (rental?.driverId && !this.locks.driver()) {
       this.form.controls.driverId.setValue(rental.driverId);
       this.autoDriverId = rental.driverId;
     }

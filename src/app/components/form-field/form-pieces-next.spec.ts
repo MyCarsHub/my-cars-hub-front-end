@@ -19,6 +19,7 @@ import { DocumentPreviewService } from '../document-preview/document-preview.ser
 import { SearchSelect } from '../search-select/search-select';
 import { VehicleOwnerPicker } from '../vehicle-owner-picker/vehicle-owner-picker';
 import { FieldControl, FormField } from './form-field';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 @Component({
   imports: [AlertBanner],
@@ -333,6 +334,8 @@ describe('anexos no visual novo', () => {
 });
 
 describe('proprietário do veículo no visual novo', () => {
+  everyTestAsOwner();
+
   function mount(legacy: string | null, start = '', stored = '') {
     const control = new FormControl(start, { nonNullable: true });
     const owners = [

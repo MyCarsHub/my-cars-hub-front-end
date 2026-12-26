@@ -10,6 +10,9 @@ import { SessionService } from '../../services/session.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { InspectionFilters } from '../../types/inspection.types';
 import { InspectionsList } from './inspections-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CAR = '11111111-2222-4333-8444-555555555555';
 const row = (over: object) => ({

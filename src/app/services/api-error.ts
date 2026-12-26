@@ -242,6 +242,12 @@ export function applyFieldErrors(
   return { applied, unmatched };
 }
 
+/** What the server said about this field; for a field that is not an `app-form-field` (a date). */
+export function serverErrorOf(control: AbstractControl | null): string | null {
+  const error: unknown = control?.errors?.[SERVER_ERROR_KEY];
+  return isRecord(error) && typeof error['message'] === 'string' ? error['message'] : null;
+}
+
 /**
  * Removes every `serverError` flag under `control` and lets the real validators
  * recompute. Call before re-submitting so stale server messages don't linger.

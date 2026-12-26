@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Icon } from '../../../components/core/icon/icon';
@@ -8,6 +8,7 @@ import { SheetAmount } from '../../../components/core/sheet-amount/sheet-amount'
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { BrlPipe } from '../../../pipes/brl.pipe';
+import { AccessService } from '../../../services/access.service';
 import { EXPENSE_PAID_BY_LABELS, paidByOrDefault } from '../../../types/expense-paid-by.types';
 import type { Maintenance } from '../../../types/maintenance.types';
 import type { Vehicle } from '../../../types/vehicle.types';
@@ -35,6 +36,17 @@ import { maintenanceTypeName } from '../maintenance-words';
     @let m = item();
     <div class="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_23.75rem]">
       <div class="min-w-0 space-y-stack">
+        @if (!seesCost()) {
+          @if (m.items.length) {
+            <app-list-group heading="Peças" headInside flushTop data-card="parts">
+              <dl appKvList dense>
+                @for (part of m.items; track part.id) {
+                  <div data-part><dt class="min-w-0! wrap-anywhere">{{ part.name }}</dt><dd class="shrink-0">{{ quantity(part.quantity) }}</dd></div>
+                }
+              </dl>
+            </app-list-group>
+          }
+        } @else {
         <app-list-group heading="Custos" headInside flushTop data-card="costs">
           <app-sheet-amount class="px-card pb-3" [cents]="m.costCents" />
           <dl appKvList dense>
@@ -58,6 +70,7 @@ import { maintenanceTypeName } from '../maintenance-words';
             }
           </dl>
         </app-list-group>
+        }
 
         <app-maintenance-documents-card [maintenanceId]="m.id" />
       </div>
@@ -98,6 +111,9 @@ import { maintenanceTypeName } from '../maintenance-words';
   `,
 })
 export class MaintenanceDetailBoard {
+  private readonly access = inject(AccessService);
+  /** Without Gastos the server leaves the values out: the parts stay, by name. */
+  protected readonly seesCost = computed(() => this.access.canSee('EXPENSES'));
   readonly item = input.required<Maintenance>();
   readonly vehicle = input<Vehicle | null>(null);
   /** "Vencido" ou "Vence em N dias"; a data em dia fala sozinha. */

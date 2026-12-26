@@ -123,9 +123,11 @@
       } @else if (driversEmpty()) {
         <p class="text-sm text-fg-subtle mt-2" data-testid="adjustment-driver-empty">
           <span id="adjustment-driver-empty">Nenhum motorista cadastrado nesta empresa.</span>
-          <a routerLink="/motoristas/novo" class="ml-1 inline-flex items-center min-h-11 font-semibold text-primary-700 dark:text-primary-400 underline">
-            Cadastrar motorista
-          </a>
+          @if (createsDrivers()) {
+            <a routerLink="/motoristas/novo" class="ml-1 inline-flex items-center min-h-11 font-semibold text-primary-700 dark:text-primary-400 underline">
+              Cadastrar motorista
+            </a>
+          }
         </p>
       }
     </app-form-field>

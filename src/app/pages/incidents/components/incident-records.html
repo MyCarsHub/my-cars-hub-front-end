@@ -1,5 +1,5 @@
 <app-data-list
-  [columns]="columns"
+  [columns]="columns()"
   [rows]="rows()"
   [rowId]="rowId"
   [loading]="loading()"
@@ -12,6 +12,7 @@
   cardsBelow="lg"
   [fit]="true"
   [rowTarget]="true"
+  [hasActions]="can.edit"
   [animateRows]="true"
   [actionsLabel]="actionsLabel"
   [menuHeader]="menuHeader"
@@ -73,10 +74,14 @@
   <ng-template dataListActions let-row>
     @let r = asRow(row);
     <a role="menuitem" dataListMenuItem [routerLink]="['/sinistros', r.item.id, 'editar']">Editar</a>
-    <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+    @if (can.remove()) {
+      <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">Excluir</button>
+    }
   </ng-template>
 
-  <a dataListEmptyAction appButton="neutral" routerLink="/sinistros/novo">Registrar sinistro</a>
+  @if (can.change()) {
+    <a dataListEmptyAction appButton="neutral" routerLink="/sinistros/novo">Registrar sinistro</a>
+  }
 </app-data-list>
 <app-list-count
   [total]="total()"

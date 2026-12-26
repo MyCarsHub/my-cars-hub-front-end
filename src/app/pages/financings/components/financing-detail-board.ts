@@ -10,6 +10,7 @@ import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-g
 import { PaintedCard } from '../../../components/core/painted-card/painted-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { BrlPipe } from '../../../pipes/brl.pipe';
+import { recordRights } from '../../../services/record-rights';
 import type { FinancingDetail, FinancingInstallment } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPlate } from '../../../utils/display-format';
@@ -54,11 +55,13 @@ const month = (iso: string, withYear = true): string =>
             <span class="text-sm">Próxima parcela</span>
             <span class="text-2xl font-medium tabular-nums">Parcela {{ r.number }}, {{ r.amountCents | brl }}</span>
             <span class="text-base">{{ dueLine() }}</span>
-            <button appButton="contrast" type="button" class="inline-flex min-h-12 self-start px-5"
-              appDockAction="Marcar como paga" [phase]="paying() === r.id ? 'busy' : 'idle'"
-              [disabled]="paying() !== null" (click)="pay.emit(r)">
-              <app-icon name="check" [size]="20" /> Marcar como paga
-            </button>
+            @if (can.change()) {
+              <button appButton="contrast" type="button" class="inline-flex min-h-12 self-start px-5"
+                appDockAction="Marcar como paga" [phase]="paying() === r.id ? 'busy' : 'idle'"
+                [disabled]="paying() !== null" (click)="pay.emit(r)">
+                <app-icon name="check" [size]="20" /> Marcar como paga
+              </button>
+            }
           </app-painted-card>
         }
 
@@ -73,6 +76,7 @@ const month = (iso: string, withYear = true): string =>
                 <small>{{ rowLine(r) }}</small>
               </span>
               <span class="v tabular-nums">{{ r.amountCents | brl }}</span>
+              @if (can.change()) {
               <app-actions-menu [label]="'Ações da parcela ' + r.number" [menuWidth]="208" [pop]="true">
                 @if (r.status === 'PAID') {
                   <button type="button" role="menuitem" data-unpay [disabled]="paying() !== null" (click)="unpay.emit(r)"
@@ -86,6 +90,7 @@ const month = (iso: string, withYear = true): string =>
                   </button>
                 }
               </app-actions-menu>
+              }
             </div>
           } @empty {
             @if (!open().length && !paid().length) {
@@ -178,6 +183,7 @@ export class FinancingDetailBoard {
   readonly pay = output<FinancingInstallment>();
   readonly unpay = output<FinancingInstallment>();
 
+  protected readonly can = recordRights('EXPENSES');
   private readonly today = todayInBusinessTz();
   protected readonly allOpen = signal(false);
   protected readonly showPaid = signal(false);

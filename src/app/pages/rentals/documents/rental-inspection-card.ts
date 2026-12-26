@@ -24,6 +24,8 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
 import { LoggerService } from '../../../services/logger.service';
 import { NotificationService } from '../../../services/notification.service';
+import { recordRights } from '../../../services/record-rights';
+import { RentalInspectionGallery } from './rental-inspection-gallery';
 import { DriverService } from '../../../services/driver.service';
 import { VehiclesService } from '../../../services/vehicles.service';
 import { OPTIONAL_LABEL_SUFFIX } from '../../inspections/angle-label';
@@ -92,7 +94,7 @@ interface Slot {
 @Component({
   selector: 'app-rental-inspection-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageCard, ConfirmDialog, AlertBanner, LiveCameraSheet],
+  imports: [PageCard, ConfirmDialog, AlertBanner, LiveCameraSheet, RentalInspectionGallery],
   template: `
     <!-- Enquanto a folha está aberta ela é a única região alcançável: 'inert'
          tira o card inteiro do tab order e do cursor virtual do leitor de tela. -->
@@ -134,15 +136,20 @@ interface Slot {
               >
                 Abrir PDF
               </button>
+              @if (removes()) {
               <button type="button" (click)="askDelete()"
                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-edge hover:bg-surface-muted text-fg-soft text-sm font-medium transition-colors min-h-[44px]"
               >
                 Remover
               </button>
+              }
             </div>
           </div>
         }
 
+        @if (!shoots()) {
+          <app-rental-inspection-gallery [shots]="slots()" />
+        } @else {
         <p class="text-sm text-fg-muted">
           Tire uma foto de cada ângulo do veículo. O laudo em PDF é gerado a partir dessas fotos.
         </p>
@@ -229,7 +236,7 @@ interface Slot {
           }
         </div>
 
-        <div class="pt-2">
+        @if (reports()) { <div class="pt-2">
           @if (generatedDoc()) {
             <button
               type="button"
@@ -262,8 +269,8 @@ interface Slot {
               }
             </button>
           }
-        </div>
-
+        </div> }
+        }
       </div>
     </app-page-card>
 
@@ -271,14 +278,8 @@ interface Slot {
          browser abre a galeria/arquivos. Um só input não cobre os dois.
          Ficam FORA do card porque ele vira 'inert' com a folha aberta, e
          pickFromCamera/Gallery precisam clicá-los nesse exato instante.
-
-         NAO renderizados para o MOTORISTA: antes eles existiam no DOM dele e
-         o requisito ficava garantido por um DESVIO no codigo (openPicker sair
-         antes), nao pela AUSENCIA do elemento. Era essa superficie que o
-         espelho editavel explorava. Quem os aciona — pickFromCamera,
-         pickFromGallery e o clique direto do desktop — vive todo no ramo de
-         dono/gerente, entao o motorista nunca os alcancava mesmo. -->
-    @if (!isDriver()) {
+         NÃO existem no DOM do MOTORISTA (só câmera ao vivo) nem no de quem só acompanha. -->
+    @if (!isDriver() && shoots()) {
       <input
         #cameraPicker
         type="file"
@@ -541,9 +542,12 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
    * e `'OWNER'`. Entao "Ver como empresa" cai no ramo de dono e continua com
    * o seletor — que e o certo, porque quem esta olhando nao e o motorista.
    */
-  protected readonly isDriver = computed(
-    () => this.session.getCompanyRoleFromToken() === 'DRIVER',
-  );
+  protected readonly isDriver = computed(() => this.session.getCompanyRoleFromToken() === 'DRIVER');
+  private readonly can = recordRights('RENTALS');
+  private readonly inspections = recordRights('INSPECTIONS');
+  protected readonly reports = computed(() => this.isDriver() || this.inspections.change());
+  protected readonly shoots = computed(() => this.isDriver() || this.can.change());
+  protected readonly removes = computed(() => this.isDriver() || this.can.remove());
 
   /** Rotulo do angulo com a camera aberta; `null` = folha fechada. */
   protected readonly liveCameraLabel = signal<string | null>(null);
@@ -566,11 +570,7 @@ export class RentalInspectionCard implements OnInit, OnDestroy {
     this.sourceSheetOpen.set(true);
   }
 
-  /**
-   * Fechar a folha destrói o botão focado (`@if`), então o foco volta pro slot
-   * ANTES de abrir o diálogo nativo — se o usuário dispensá-lo sem escolher
-   * arquivo, o foco continua no slot em vez de cair no `<body>` (WCAG 2.4.3).
-   */
+  /** Fechar a folha destrói o botão focado: o foco volta ao slot antes do diálogo nativo (WCAG 2.4.3). */
   /** Frame da camera: entra pelo MESMO caminho do seletor (ver `ingestFile`). */
   protected onCameraCapture(file: File): void {
     const angle = this.pending;

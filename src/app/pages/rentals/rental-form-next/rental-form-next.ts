@@ -18,6 +18,7 @@ import { PageCard } from '../../../components/core/page-card/page-card';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { FieldBox } from '../../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { LOCKED_WHY, LockedFields } from '../../../components/form-field/locked-fields';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { SearchSelect, SearchSelectOption } from '../../../components/search-select/search-select';
 import type { SegmentedToggleOption } from '../../../components/segmented-toggle/segmented-toggle';
@@ -97,6 +98,7 @@ export type RentalGroup = RentalFormNext['group'];
     Icon,
     IconRow,
     LoadFailed,
+    LockedFields,
     PageCard,
     PeriodFields,
     ReactiveFormsModule,
@@ -176,10 +178,18 @@ export class RentalFormNext extends RentalForm {
     const status = this.editingStatus();
     return status === 'COMPLETED' || status === 'CANCELED';
   });
-  protected readonly pairLocked = computed(() => this.readOnly() || this.editingStatus() === 'ACTIVE');
-  protected readonly pairReason = computed(() =>
-    this.readOnly() ? null : 'Não muda com o aluguel ativo.',
+  protected readonly pairLocked = computed(
+    () => this.readOnly() || this.editingStatus() === 'ACTIVE' || this.locks.held(),
   );
+  protected readonly pairReason = computed(() => {
+    if (this.readOnly()) return null;
+    return this.editingStatus() === 'ACTIVE' ? 'Não muda com o aluguel ativo.' : LOCKED_WHY.charges;
+  });
+  /** What the terms card reads as text: the first due date only in an edit. */
+  protected readonly termsLocks = computed(() => {
+    const money = this.locks.money();
+    return money && { firstPayment: this.locks.firstPayment(), late: money.late, extraKm: money.extraKm };
+  });
   protected readonly planLocked = computed(() => this.readOnly() || this.scheduleEmitted());
   protected readonly readOnlyMessage = computed(() =>
     this.editingStatus() === 'CANCELED'
@@ -303,6 +313,7 @@ export class RentalFormNext extends RentalForm {
     return [
       ...lines.filter(([, names]) => names.length).map(([label, names]) => `${label}: ${sentence(names)}.`),
       ...this.refused().map((text) => `${text.replace(/\.$/, '')}.`),
+      ...[this.locks.problem()].filter((text) => text !== null),
     ];
   });
 
@@ -328,6 +339,8 @@ export class RentalFormNext extends RentalForm {
     const c = this.group.controls;
     const out = Object.keys(names).filter((key) => {
       const control = c[key as keyof typeof c];
+      // A value that comes from the last rental of the car is not a field to fill in.
+      if (key === 'periodRateReais' && this.locks.problem()) return false;
       return isWrong(control) && !!control.errors?.['required'] === empty;
     });
     if (!empty && this.group.errors?.['endBeforeStart']) out.push('endDate');

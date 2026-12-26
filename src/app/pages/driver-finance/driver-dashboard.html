@@ -1,6 +1,7 @@
 @if (next()) {
 <app-driver-home
   [view]="view()"
+  [description]="ownSpace ? 'Seu dia, sua semana e o seu carro.' : 'Seu dia, sua semana e seu aluguel.'"
   (launch)="openLaunch()"
   (dayPick)="openDay($event)"
   (presetChange)="selectPreset($event)"
@@ -20,6 +21,9 @@
         <app-driver-company-badge nextChargeBadge />
       }
     </app-driver-next-charge>
+  }
+  @if (ownSpace) {
+    <app-own-car-home-card homeRent />
   }
 </app-driver-home>
 } @else {

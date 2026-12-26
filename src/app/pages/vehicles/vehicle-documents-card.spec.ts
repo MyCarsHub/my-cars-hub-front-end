@@ -15,6 +15,9 @@ import { DocumentPreviewService } from '../../components/document-preview/docume
 import { ImageCompressionService } from '../../services/image-compression.service';
 import { NotificationService } from '../../services/notification.service';
 import type { VehicleDocument } from '../../types/vehicle.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Anexos do veículo: GRADE DE SLOTS, um por tipo esperado.

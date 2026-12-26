@@ -19,6 +19,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { Expense } from '../../types/expense.types';
@@ -51,6 +52,7 @@ export class ExpenseDetail implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('EXPENSES');
 
   protected readonly expense = signal<Expense | null>(null);
   protected readonly loading = signal(false);

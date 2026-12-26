@@ -192,6 +192,8 @@ export class EndRentalDialog {
    * vencidas" some e o pedido sai sempre com `removeOverdueCharges: false`.
    */
   allowRemoveOverdue = input<boolean>(true);
+  /** `false` for who does not change charges: the rental ends and the deposit stays undecided. */
+  readonly decidesDeposit = input(true);
 
   confirmed = output<EndRentalDialogPayload>();
   cancelled = output<void>();
@@ -284,15 +286,13 @@ export class EndRentalDialog {
     return this.rental().caucaoPaid ? 'PAID_OFFLINE' : 'UNPAID';
   });
 
-  /** Sempre que existir caução há o que perguntar — só some quando não existe. */
-  protected readonly showRefundSection = computed<boolean>(
-    () => this.caucaoRefundState() !== 'NO_CAUCAO',
-  );
+  private readonly hasDeposit = computed(() => this.caucaoRefundState() !== 'NO_CAUCAO');
+  protected readonly showRefundSection = computed(() => this.hasDeposit() && this.decidesDeposit());
+  protected readonly depositLeft = computed(() => this.hasDeposit() && !this.decidesDeposit());
 
   /**
-   * Só `GATEWAY` pode oferecer `AUTOMATIC`: o backend rejeita `AUTOMATIC` sem
-   * charge CAUCAO `PAID` (`RentalService:511-513`) e, mesmo aceitando, sem
-   * `externalId` nada seria estornado.
+   * Só `GATEWAY` pode oferecer `AUTOMATIC`: o backend o rejeita sem charge CAUCAO `PAID` e, mesmo
+   * aceitando, sem `externalId` nada seria estornado.
    */
   protected readonly canRefundViaGateway = computed<boolean>(
     () => this.allowAutomaticRefund() && this.caucaoRefundState() === 'GATEWAY',

@@ -37,6 +37,9 @@ import {
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatModel, formatPlate } from '../../../utils/display-format';
+import { AccessService } from '../../../services/access.service';
+import { recordRights } from '../../../services/record-rights';
+import { ROUTE_ACCESS } from '../../../services/route-access';
 import { INSPECTION_KIND_LABELS } from '../../../utils/status-maps';
 import {
   INSPECTION_TABS,
@@ -82,6 +85,10 @@ export class CompanyInspections implements OnInit {
   private readonly life = inject(DestroyRef);
   private readonly car = inject(VehicleQueryFilter);
   private readonly today = todayInBusinessTz();
+  protected readonly can = recordRights('INSPECTIONS');
+  /** The schedule of the fleet is a setting of the company: the team never reads it. */
+  private readonly access = inject(AccessService);
+  protected readonly setsUp = computed(() => this.access.admits(ROUTE_ACCESS.settings));
 
   protected readonly kinds = KINDS.map((value) => ({ value, label: INSPECTION_KIND_LABELS[value] }));
   protected readonly oldest = OLDEST;
@@ -115,11 +122,11 @@ export class CompanyInspections implements OnInit {
 
   protected readonly rows = computed(() => {
     const cars = new Map(this.cars().map((v) => [v.id, v]));
-    return this.service.items().map((i) => inspectionRowView(i, cars.get(i.vehicleId), this.today));
+    return this.service.items().map((i) => inspectionRowView(i, cars.get(i.vehicleId), this.today, this.can.change()));
   });
 
   protected readonly totals = new ListTotals<InspectionTab>();
-  protected readonly cards = computed(() => inspectionKpis((key) => this.totals.of(key)));
+  protected readonly cards = computed(() => inspectionKpis((key) => this.totals.of(key), this.can.change()));
   private readonly otherFilters = computed(() => this.query() !== '' || this.kind() !== '');
   protected readonly tabs = computed(() =>
     tabsWithCounts(INSPECTION_TABS, (key) => this.totals.of(key), !this.otherFilters()),

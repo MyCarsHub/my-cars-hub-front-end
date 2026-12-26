@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STAFF_SETS, signInStaff } from '../../services/staff-access.testing';
 import { VehicleForm } from './vehicle-form';
 import { VehiclesService } from '../../services/vehicles.service';
 import { InsurancesService } from '../../services/insurances.service';
@@ -256,6 +257,20 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(uploadDocument).toHaveBeenCalledTimes(2);
       expect(uploadDocument).toHaveBeenLastCalledWith(NEW_ID, 'PHOTO', photo);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID]);
+    });
+
+    it('a foto falhou: o preço e o proprietário já gravados viram texto para quem não os muda', async () => {
+      signInStaff(STAFF_SETS.Administrativo);
+      await setup({ role: 'STAFF' });
+      create.mockReturnValue(of({ id: NEW_ID, purchasePrice: 7_200_000, documentOwnerIsCompany: true }));
+      uploadDocument.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      fillValidVehicle();
+      await choose(photo);
+      expect(q('[data-testid="price-locked"]')).toBeNull();
+      api().submit();
+      fixture.detectChanges();
+      expect(q('[data-testid="price-locked"]')?.textContent?.replace(/\s/g, ' ')).toContain('R$ 72.000,00');
+      expect(q('[data-testid="owner-locked"]')?.textContent).toContain('Da minha empresa');
     });
 
     it('«Continuar sem a foto» leva ao veículo já criado', async () => {

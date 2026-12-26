@@ -1,3 +1,6 @@
+@if (loaded() && phase() === 'driver') {
+<app-driver-signup [googleName]="googleName()" (back)="onBackToChoose()" (logout)="onLogout()" />
+} @else {
 <!-- Full-screen backdrop -->
 <div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-canvas backdrop-blur-md p-4" @backdropFade
   role="presentation">
@@ -90,17 +93,6 @@
         <app-step-choose (choose)="onChooseKind($event)" />
       </div>
       }
-      @case ('driver') {
-      <div class="step-animate-forward">
-        <app-step-driver-account [googleName]="googleName()"
-          (formChange)="onDriverFormChange($event)" (isValid)="onStepValidityChange($event)" />
-      </div>
-      }
-      @case ('driverDone') {
-      <div class="step-animate-forward">
-        <app-step-driver-done (done)="onDriverDone()" />
-      </div>
-      }
       @case ('account') {
       @if (next()) {
       <app-painted-card tone="orange" data-account-preview>
@@ -135,11 +127,9 @@
 
     <!-- Footer of the form: the trial, why the button is blocked, and "Criar conta".
          The welcome screen has its own actions and no footer. -->
-    @if (phase() === 'account' || phase() === 'driver') {
+    @if (phase() === 'account') {
     <div class="px-5 sm:px-8 py-4 sm:py-5 next:mx-auto next:w-full next:max-w-xl next:pb-[max(1rem,env(safe-area-inset-bottom))]">
-      @if (phase() === 'account') {
       <app-onboarding-trial-line class="mb-3 next:hidden" [until]="trial().until" [vehicles]="trial().vehicles" />
-      }
 
       @if (nextBlockedReason(); as blockedReason) {
       <p id="onboarding-next-hint" class="text-xs text-gray-500 dark:text-fg-subtle mb-3" aria-live="polite">
@@ -165,7 +155,7 @@
           [class]="stepValid() && !busy() && loaded()
             ? 'bg-primary-500 hover:bg-primary-600 shadow-sm'
             : 'bg-neutral-600 cursor-not-allowed'"
-          [disabled]="busy() || !loaded()" (click)="phase() === 'driver' ? onCreateDriverAccount() : onCreateAccount()" [attr.aria-busy]="busy()"
+          [disabled]="busy() || !loaded()" (click)="onCreateAccount()" [attr.aria-busy]="busy()"
           [attr.aria-disabled]="!stepValid() || busy() || !loaded()"
           [attr.aria-describedby]="nextBlockedReason() ? 'onboarding-next-hint' : null">
           {{ nextLabel() }}
@@ -180,3 +170,4 @@
     }
   </div>
 </div>
+}

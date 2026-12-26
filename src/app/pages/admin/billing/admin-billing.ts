@@ -109,14 +109,44 @@ const ISSUE_KINDS: Record<string, IssueKindStyle> = {
 
 /**
  * Razões dos problemas. `PAST_DUE` é a de `SUBSCRIPTION_PAST_DUE`, fixa na consulta do backend
- * (`AdminBillingRepositoryImpl`); as outras duas são de `RECONCILIATION_PENDING`, vocabulário
- * real lido da migration V35 (`billing_reconciliations`). Não adicione chave por plausibilidade:
- * valor novo cai no `humanize()` de `issueReason()` e continua legível na tela.
+ * (`AdminBillingRepositoryImpl`); as outras são de `RECONCILIATION_PENDING`, vocabulário real
+ * lido da migration V35 e das constantes `REASON_*` de `BillingReconciliationRepository` e de
+ * `StripeInvoicePix`. Não adicione chave por plausibilidade: valor novo cai no `humanize()` de
+ * `issueReason()`.
  */
 const ISSUE_REASON_LABELS: Record<string, string> = {
   PAST_DUE: 'Pagamento do ciclo em atraso',
   PLAN_MISMATCH: 'Plano da assinatura diverge do plano cobrado',
   ZERO_AMOUNT_PAID_PLAN: 'Pagamento registrado com valor zero em um plano pago',
+  SUPERSEDED_CANCEL_FAILED:
+    'Assinatura anterior não cancelada no gateway. As duas podem estar cobrando: cancele a antiga',
+  AMOUNT_MISMATCH: 'Valor pago diferente do preço do plano',
+  PERIOD_DID_NOT_ADVANCE: 'Pagamento confirmado, mas o período não avançou',
+  AMOUNT_UNVERIFIABLE: 'Não deu para conferir o valor pago',
+  PLAN_CHANGE_NOT_APPLIED:
+    'Troca de plano aceita no gateway e não registrada aqui. Repita a troca para corrigir',
+  PAID_CHECKOUT_WITHOUT_PENDING: 'Pagamento sem contratação em aberto',
+  PAID_PLAN_DIFFERS: 'Renovação paga por um plano diferente do registrado',
+  SCHEDULED_CHANGE_NOT_APPLIED: 'Renovação paga sem a troca de plano agendada',
+  REPLACED_INVOICE_VOID_FAILED:
+    'Fatura da assinatura substituída não foi anulada. O link ainda pode ser pago',
+  PROVIDER_CHANGE_FAILED: 'O gateway recusou a mudança na assinatura. Ela continua cobrando',
+  REPLACED_INVOICE_PAID: 'Fatura da assinatura substituída foi paga. Decida se estorna o valor',
+  PAID_AFTER_CANCEL:
+    'Fatura paga depois do fim da assinatura. Escolha entre devolver o acesso e estornar o valor',
+  PIX_DOUBLE_PAYMENT_REFUNDED:
+    'O cliente pagou a mesma fatura duas vezes. O Pix foi devolvido por inteiro',
+  PIX_INVOICE_NOT_PAYABLE_REFUNDED:
+    'Pix pago em uma fatura que não estava mais em aberto. O valor foi devolvido por inteiro',
+  PIX_AMOUNT_MISMATCH_REFUNDED:
+    'O valor da fatura mudou depois que o Pix foi gerado. O Pix foi devolvido por inteiro e o cliente precisa gerar outro',
+  PIX_SETTLE_FAILED:
+    'Pix pago, mas a fatura ou a assinatura não foi atualizada. Confira as duas no Stripe e acerte à mão',
+  PIX_REFUND_FAILED: 'A devolução do Pix falhou. Devolva o valor à mão',
+  PIX_DISPUTE:
+    'O cliente contestou o Pix no banco dele e não dá para recorrer. Decida se a assinatura volta a ficar em atraso',
+  PIX_LEGACY_ACCOUNT_NOT_SETTLED:
+    'Pix pago na conta antiga do Stripe, e a fatura de lá continua em aberto. Quite a fatura ou devolva o Pix no painel dessa conta',
 };
 
 /** `PLAN_MISMATCH` → `Plan mismatch`. Só para valores sem rótulo mapeado. */

@@ -14,6 +14,7 @@ import { ContractTemplateService } from '../../company-settings/contract-templat
 import { RentalService } from '../rental.service';
 import { CREATE_DRAFT_PREFIX } from './create-draft';
 import { RentalCreate } from './rental-create';
+import { signInOwner } from '../../../services/staff-access.testing';
 
 /**
  * A tela já saiu (voltar do navegador, troca de empresa, sair da conta) e uma resposta chega depois:
@@ -52,6 +53,7 @@ describe('RentalCreate: respostas que chegam depois de a tela sair', () => {
     vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'));
     vi.clearAllMocks();
     sessionStorage.clear();
+    signInOwner();
     sessionStorage.setItem('id', 'user');
     sessionStorage.setItem('selectedCompanyId', 'empresa-a');
     gate = new Subject();

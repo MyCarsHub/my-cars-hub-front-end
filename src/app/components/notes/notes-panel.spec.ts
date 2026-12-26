@@ -9,6 +9,9 @@ import { environment } from '../../../environments/environment';
 import { provideUiNextOn } from '../../services/ui-next.testing';
 import { NotesPanel } from './notes-panel';
 import { noteFixture } from './notes.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const BASE = `${environment.apiUrl}/notes`;
 

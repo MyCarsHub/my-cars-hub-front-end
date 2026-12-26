@@ -124,18 +124,27 @@ describe('no list of permissions by role in the front end', () => {
     expect(sources.length).toBeGreaterThan(500);
   });
 
-  it('the permission keys are declared once and used in the maps of the pages and of the actions', () => {
-    const keys = new RegExp(`['"](${['CHARGE_DISCOUNT_CANCEL', 'PAYOUTS'].join('|')})['"]`);
-    expect(
-      sources
-        .filter(({ text }) => keys.test(text))
-        .map(({ file }) => file)
-        .sort(),
-    ).toEqual([
-      'services/action-access.ts',
-      'services/route-access.ts',
-      'services/staff-permissions.ts',
-    ]);
+  const MAPS = [
+    'services/action-access.ts',
+    'services/route-access.ts',
+    'services/staff-permissions.ts',
+  ];
+  const naming = (keys: readonly string[], of: (text: string) => string = (text) => text) => {
+    const quoted = new RegExp(`['"](${keys.join('|')})['"]`);
+    return sources.filter(({ text }) => quoted.test(of(text))).map(({ file }) => file);
+  };
+
+  it('the separate keys are used only in the maps of the pages and of the actions', () => {
+    expect(naming(PERMISSION_ACTS).filter((file) => !MAPS.includes(file))).toEqual([]);
+    expect(naming(['CHARGE_DISCOUNT_CANCEL', 'PAYOUTS']).sort()).toEqual(
+      expect.arrayContaining(MAPS),
+    );
+  });
+
+  it('out of the maps, an area is only named to ask about it', () => {
+    const ask = /\b(recordRights|rowAmounts|removeIn|canSee|canChange)\([^()]*\)/g;
+    const left = naming(['PAYOUTS'], (text) => text.replace(ask, ''));
+    expect(left.filter((file) => !MAPS.includes(file))).toEqual([]);
   });
 
   it('STAFF is never put in a list of roles, and no role has a set of its own', () => {

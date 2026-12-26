@@ -31,6 +31,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverService } from '../../../services/driver.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
+import { recordRights } from '../../../services/record-rights';
 import {
   ADJUSTMENT_QUERY_MAX,
   type Adjustment,
@@ -75,6 +76,7 @@ export class MonthAdjustments implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly life = inject(DestroyRef);
   protected readonly dock = inject(DockStore);
+  protected readonly can = recordRights('CHARGES');
   private readonly today = todayInBusinessTz();
 
   protected readonly noun = ['ajuste', 'ajustes'] as const;

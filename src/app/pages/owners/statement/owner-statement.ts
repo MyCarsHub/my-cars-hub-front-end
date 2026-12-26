@@ -42,6 +42,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { recordRights } from '../../../services/record-rights';
 import { UiNext } from '../../../services/ui-next.service';
 import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
@@ -159,6 +160,9 @@ export class OwnerStatement implements OnInit {
 
   protected readonly loading = computed(() => this.statement() === null && this.error() === null);
   protected readonly locked = computed(() => this.statement()?.status === 'PAID');
+  protected readonly can = recordRights('PAYOUTS');
+  /** Datas e reembolsos: enquanto o período não foi repassado, por quem pode mexer em repasses. */
+  protected readonly editable = computed(() => !this.locked() && this.can.change());
   protected readonly today = todayInBusinessTz();
   protected readonly markable = computed(() => {
     const s = this.statement();
@@ -167,7 +171,7 @@ export class OwnerStatement implements OnInit {
   /** Envio por e-mail: período encerrado, com carro e o back respondeu a leitura do proprietário. */
   protected readonly emailable = computed(() => {
     const s = this.statement();
-    return !!s && this.markable() && s.cars.length > 0 && this.email.owner() !== null;
+    return !!s && this.can.change() && this.markable() && s.cars.length > 0 && this.email.owner() !== null;
   });
   /** Dito pelo back: no lugar do vazio, "Itens incluídos em repasse posterior". */
   protected readonly settledLater = computed(() => !!this.statement()?.settledLater);
@@ -260,15 +264,15 @@ export class OwnerStatement implements OnInit {
       const s = this.statement();
       if (!this.next() || !s) return;
       const state = statementState(s, this.today);
-      const ready = state === 'ready';
-      const dates = nothingReceived(s);
+      const ready = state === 'ready' && this.can.change();
+      const dates = nothingReceived(s) && this.can.change();
       onCleanup(
         untracked(() =>
           this.dock.take({
             label: () => (dates ? 'Mudar datas' : ready ? 'Marcar como repassado' : 'Compartilhar'),
             icon: () => (dates ? 'calendar' : ready ? 'check' : 'upload'),
             // Embaixo do cartão laranja o botão da barra é o claro.
-            quiet: () => !dates && (state === 'open' || ready),
+            quiet: () => !dates && (state === 'open' || state === 'ready'),
             run: () => (dates ? this.changeDates() : ready ? this.marking.set(true) : this.share()),
           }),
         ),

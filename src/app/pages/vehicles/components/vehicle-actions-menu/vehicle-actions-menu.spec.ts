@@ -137,7 +137,7 @@ describe.each([
 
   it.each<[string, PermissionSet, string[], number]>([
     ['Financeiro', STAFF_SETS.Financeiro, [finesLabel, 'Nova anotação'], 1],
-    ['Oficina', STAFF_SETS.Oficina, ['Nova vistoria', finesLabel], 1],
+    ['Oficina', STAFF_SETS.Oficina, ['Nova vistoria'], 0],
     [
       'Administrativo',
       STAFF_SETS.Administrativo,
@@ -148,10 +148,9 @@ describe.each([
         'Marcar inativo',
         'Conferir inventário',
         'Nova vistoria',
-        finesLabel,
         'Nova anotação',
       ],
-      1,
+      0,
     ],
     [
       'quem muda carros, vende e exclui',

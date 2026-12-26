@@ -5,6 +5,9 @@ import type { FineLookupFrequency } from '../../../types/fine-lookup-settings.ty
 import { FineLookupOnScene } from './fine-lookup-on-scene';
 import { turnOnNotes } from './fine-lookup-turn-on-copy';
 import { lookupSettings } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const SOON = /próxima madrugada/;
 

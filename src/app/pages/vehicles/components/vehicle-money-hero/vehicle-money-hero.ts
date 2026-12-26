@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   PaintedAction,
@@ -6,6 +6,8 @@ import {
   PaintedRing,
   PaintedStats,
 } from '../../../../components/core/painted-card/painted-card';
+import { AccessService } from '../../../../services/access.service';
+import { ROUTE_ACCESS } from '../../../../services/route-access';
 import { GerenciaFinanceChunk } from '../../../../types/gerencia-summary.types';
 import { moneyHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
@@ -105,6 +107,7 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
   `,
 })
 export class VehicleMoneyHero {
+  private readonly access = inject(AccessService);
   readonly finance = input.required<GerenciaFinanceChunk>();
   readonly vehicleId = input.required<string>();
   /** Vendido é somente-leitura: o formulário de edição não abre. */
@@ -118,7 +121,9 @@ export class VehicleMoneyHero {
     if (empty.target === 'financing') {
       return ['/veiculos', this.vehicleId(), 'gerencia', 'financiamentos'];
     }
-    return this.sold() ? null : ['/veiculos', this.vehicleId(), 'editar'];
+    // The purchase amount is typed in the form of the car, by who changes expenses.
+    const types = this.access.admits(ROUTE_ACCESS.vehicleForm) && this.access.canChange('EXPENSES');
+    return this.sold() || !types ? null : ['/veiculos', this.vehicleId(), 'editar'];
   });
 
   protected trackWidth(percent: number): number {

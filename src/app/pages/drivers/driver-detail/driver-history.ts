@@ -11,6 +11,7 @@ import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-g
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { LinkedFinesCard } from '../../../components/fines/linked-fines-card';
 import { BrlPipe } from '../../../pipes/brl.pipe';
+import { AccessService } from '../../../services/access.service';
 import { AdjustmentsService } from '../../../services/adjustments.service';
 import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { FinesService } from '../../../services/fines.service';
@@ -152,6 +153,7 @@ const LAST = 5;
   `,
 })
 export class DriverHistory {
+  private readonly access = inject(AccessService);
   private readonly finesService = inject(FinesService);
   private readonly adjustmentsService = inject(AdjustmentsService);
   private readonly inspectionsService = inject(InspectionsService);
@@ -184,7 +186,9 @@ export class DriverHistory {
   });
   /** O servidor lê os ajustes por mês: a linha é a do mês corrente. */
   private readonly adjustments = rxResource({
-    params: () => ({ driverId: this.driverId(), month: this.today().slice(0, 7) }),
+    // Without the area nothing is asked, and the row does not exist.
+    params: () =>
+      this.access.canSee('CHARGES') ? { driverId: this.driverId(), month: this.today().slice(0, 7) } : undefined,
     stream: ({ params }) =>
       answer(this.adjustmentsService.list({ ...params, status: 'ALL', q: '', page: 0, size: READ }, OWNED)),
   });

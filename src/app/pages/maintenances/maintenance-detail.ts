@@ -34,6 +34,7 @@ import {
   isInputRejection,
 } from './components/conclude-maintenance-dialog/conclude-maintenance-dialog';
 import { MaintenanceDocumentsCard } from './maintenance-documents-card';
+import { AccessService } from '../../services/access.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { MaintenancesService } from '../../services/maintenances.service';
@@ -54,6 +55,7 @@ import { RentalVisit } from '../../services/rental-visit';
 import { titleSize } from '../../utils/title-size';
 import { MaintenanceDetailBoard } from './detail/maintenance-detail-board';
 import { formatQuantity } from './maintenance-cost';
+import { maintenanceRights } from './maintenance-rights';
 import { MAINTENANCE_WRITES, maintenanceName } from './maintenance-words';
 
 /** Transições de status disponíveis (backend: `/conclude`, `/cancel`). */
@@ -95,9 +97,16 @@ export class MaintenanceDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly access = inject(AccessService);
+  protected readonly can = maintenanceRights();
   protected readonly next = inject(UiNext).on;
 
   protected readonly item = signal<Maintenance | null>(null);
+  protected readonly editLink = computed(() => {
+    const id = this.item()?.id;
+    return id && this.can.edit() ? ['/manutencoes', id, 'editar'] : null;
+  });
+  protected readonly seesCost = computed(() => this.access.canSee('EXPENSES'));
   protected readonly car = signal<Vehicle | null>(null);
   protected readonly vehicle = computed<VehicleSummary | null>(() => this.car());
   /** O carro, embaixo do título do menu de ações. */
@@ -132,7 +141,7 @@ export class MaintenanceDetail implements OnInit {
    */
   protected readonly canTransition = computed(() => {
     const s = this.item()?.status;
-    return s != null && TRANSITIONABLE.includes(s);
+    return s != null && TRANSITIONABLE.includes(s) && this.can.change();
   });
 
   /** Leitura sugerida: a real do veículo quando carregada, senão a já gravada. */

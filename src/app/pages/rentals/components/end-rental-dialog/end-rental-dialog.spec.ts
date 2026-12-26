@@ -1031,3 +1031,46 @@ describe('EndRentalDialog — aluguel quitado, sem caucao e sem gateway', () => 
     expect(text()).not.toContain('vencidas e não pagas');
   });
 });
+
+/** Concluir e cancelar são de quem mexe em aluguéis; a caução é de quem mexe em cobranças. */
+describe('EndRentalDialog — a caução de quem não mexe em cobranças', () => {
+  const rental = {
+    id: 'r-1',
+    vehicleId: 'v-1',
+    driverId: 'd-1',
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    periodRate: 10_000,
+    totalAmount: 100_000,
+    caucaoAmount: 50_000,
+    caucaoPaid: true,
+    status: 'ACTIVE',
+    billingFrequency: 'MONTHLY',
+    charges: [],
+  } as unknown as RentalResponseDto;
+
+  function render(decidesDeposit: boolean): HTMLElement {
+    TestBed.configureTestingModule({ providers: [provideNoopAnimations()] });
+    const fixture = TestBed.createComponent(EndRentalDialog);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('rental', rental);
+    fixture.componentRef.setInput('intent', 'complete');
+    fixture.componentRef.setInput('decidesDeposit', decidesDeposit);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('não decide: nenhum campo da devolução, e uma linha diz de quem é', () => {
+    const el = render(false);
+    expect(el.querySelector('[data-testid="deposit-left"]')?.textContent).toContain(
+      'por quem pode mexer em cobranças',
+    );
+    expect(el.textContent).not.toContain('Máximo:');
+  });
+
+  it('decide: a devolução de sempre, sem a linha', () => {
+    const el = render(true);
+    expect(el.querySelector('[data-testid="deposit-left"]')).toBeNull();
+    expect(el.textContent).toMatch(/devol/i);
+  });
+});

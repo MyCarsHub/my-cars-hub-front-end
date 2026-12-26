@@ -10,6 +10,9 @@ import { OwnersService } from '../../services/owners.service';
 import { OwnerAddress, OwnerRequest } from '../../types/owner.types';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { OwnerForm } from './owner-form';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /** O cadastro não pede endereço nem administradora; o que já está gravado sobrevive à edição. */
 describe.each(LOOKS)('OwnerForm — sem endereço nem administradora ($look)', ({ next }) => {

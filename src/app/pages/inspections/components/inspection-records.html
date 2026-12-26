@@ -6,7 +6,7 @@
   [error]="error()"
   [filtered]="filtered()"
   noMatchText="Nenhuma vistoria encontrada com estes filtros."
-  emptyText="Nenhuma vistoria ainda. Quando um motorista enviar as fotos pelo celular, ela aparece aqui para você aprovar."
+  [emptyText]="'Nenhuma vistoria ainda. Quando um motorista enviar as fotos pelo celular, ela aparece aqui' + (can.change() ? ' para você aprovar.' : '.')"
   ariaLabel="Vistorias"
   pictureShape="wide"
   cardsBelow="lg"

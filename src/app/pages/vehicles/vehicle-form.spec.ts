@@ -15,6 +15,9 @@ import { FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 /**
  * Pilot for the feedback standard (phase 1):
@@ -65,7 +68,7 @@ describe.each(LOOKS)('VehicleForm — server field errors ($look)', ({ next }) =
         ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
-        { provide: VehiclesService, useValue: { create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
+        { provide: VehiclesService, useValue: { listDocuments: () => of([]), create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
         {
@@ -271,7 +274,7 @@ describe.each(LOOKS)('VehicleForm — financiamento na edição ($look)', ({ nex
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { getOne, update, createFinancing, create: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), getOne, update, createFinancing, create: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: createInsurance } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
@@ -559,7 +562,7 @@ describe.each(LOOKS)('VehicleForm — criação com falha no bloco filho ($look)
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { create, update, createFinancing, getOne: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), create, update, createFinancing, getOne: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: createInsurance } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
@@ -698,7 +701,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     if (!slot) throw new Error(`slot ${kind} não está na tela`);
     slot.click();
     fixture.detectChanges();
-    const input = host.querySelector<HTMLInputElement>('app-pending-documents-block input[type="file"]');
+    const input = [...host.querySelectorAll<HTMLInputElement>('app-pending-documents-block input[type="file"]')].find((field) => !field.closest('app-vehicle-photo-field'));
     if (!input) throw new Error('o seletor de arquivos não está na tela');
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
@@ -733,7 +736,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { create, update, uploadDocument, getOne: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), create, update, uploadDocument, getOne: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
@@ -893,7 +896,7 @@ describe.each(LOOKS)('VehicleForm — banner de validação e foco no submit inv
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { create: vi.fn(), getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), create: vi.fn(), getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         // Marcas NÃO vazias: esta suíte precisa validar o modo FIPE de verdade —
@@ -1037,7 +1040,7 @@ describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { create, update, getOne, createFinancing: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), create, update, getOne, createFinancing: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
@@ -1218,7 +1221,7 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: { getOne, update, createFinancing, create: vi.fn(), plateLookupUnavailable: signal(false) },
+          useValue: { listDocuments: () => of([]), getOne, update, createFinancing, create: vi.fn(), plateLookupUnavailable: signal(false) },
         },
         { provide: InsurancesService, useValue: { create: createInsurance } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
@@ -1277,7 +1280,7 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
 
     const campos = Array.from(
       host().querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-        'input, select, textarea',
+        'input:not([type="file"]), select, textarea',
       ),
     );
     // Sanidade: a tela realmente renderizou campos (senão a varredura é vazia
@@ -1392,7 +1395,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
         ...lookProviders(next),
         provideRouter([]),
         ApiErrorService,
-        { provide: VehiclesService, useValue: { create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
+        { provide: VehiclesService, useValue: { listDocuments: () => of([]), create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
         { provide: InsurancesService, useValue: { create: vi.fn() } },
         { provide: FipeService, useValue: { brands: () => of([]), models: () => of([]), years: () => of([]) } },
         {
@@ -1591,7 +1594,7 @@ describe.each(LOOKS)('VehicleForm — busca pela placa (FEAT-0082) ($look)', ({ 
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create: vi.fn(),
             getOne: vi.fn(),
             update: vi.fn(),
@@ -1871,7 +1874,7 @@ describe.each(LOOKS)('VehicleForm — catálogo FIPE (FEAT-0084) ($look)', ({ ne
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create,
             update: vi.fn(),
             getOne: vi.fn().mockReturnValue(
@@ -2076,7 +2079,7 @@ describe.each(LOOKS)('VehicleForm — chaves de lookup desligadas (padrão) ($lo
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create,
             getOne: vi.fn(),
             update: vi.fn(),
@@ -2265,7 +2268,7 @@ describe.each(LOOKS)('VehicleForm — máscara de milhar nos campos de dinheiro 
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create,
             update,
             getOne: vi.fn().mockReturnValue(of(vehicle)),
@@ -2507,7 +2510,7 @@ describe.each(LOOKS)('VehicleForm — chassi e RENAVAM editáveis depois do cada
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create: vi.fn(),
             update,
             getOne: vi.fn().mockReturnValue(of(loaded)),

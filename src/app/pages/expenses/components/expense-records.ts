@@ -12,6 +12,7 @@ import {
   type DataListMenuHeader,
 } from '../../../components/lists/data-list/data-list';
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
+import { recordRights } from '../../../services/record-rights';
 import type { Expense } from '../../../types/expense.types';
 import type { ExpenseRowView } from '../expense-row';
 
@@ -45,6 +46,7 @@ import type { ExpenseRowView } from '../expense-row';
       [fit]="true"
       [rowTarget]="true"
       [animateRows]="true"
+      [hasActions]="can.change"
       [actionsLabel]="actionsLabel"
       [menuHeader]="menuHeader"
       [page]="page()"
@@ -95,13 +97,19 @@ import type { ExpenseRowView } from '../expense-row';
 
       <ng-template dataListActions let-row>
         @let r = asRow(row);
-        <a role="menuitem" dataListMenuItem [routerLink]="['/gastos', r.id, 'editar']">Editar</a>
-        <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">
-          Excluir
-        </button>
+        @if (can.change()) {
+          <a role="menuitem" dataListMenuItem [routerLink]="['/gastos', r.id, 'editar']">Editar</a>
+        }
+        @if (can.remove()) {
+          <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">
+            Excluir
+          </button>
+        }
       </ng-template>
 
-      <a dataListEmptyAction appButton="neutral" routerLink="/gastos/novo">Lançar gasto</a>
+      @if (can.change()) {
+        <a dataListEmptyAction appButton="neutral" routerLink="/gastos/novo">Lançar gasto</a>
+      }
     </app-data-list>
   `,
 })
@@ -121,7 +129,7 @@ export class ExpenseRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
-
+  protected readonly can = recordRights('EXPENSES');
   protected readonly noun = ['gasto', 'gastos'] as const;
   protected readonly columns: readonly DataListColumn<ExpenseRowView>[] = [
     { key: 'description', header: 'Descrição', value: (r) => r.description, primary: true },

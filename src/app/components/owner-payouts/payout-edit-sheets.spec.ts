@@ -14,6 +14,9 @@ import { CarSinceSheet } from './car-since-sheet';
 import { ChangePayoutDatesSheet } from './change-payout-dates-sheet';
 import { EditPayoutSheet } from './edit-payout-sheet';
 import { amountField, locked, pickDay } from './payout-sheets.testing';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const WEEK = { key: '2026-12-07', frequency: 'WEEKLY' as const, start: '2026-12-07', end: '2026-12-13' };
 const TWO = { ...WEEK, end: '2026-12-20' };

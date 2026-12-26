@@ -17,7 +17,7 @@ import { PageLoader } from '../../components/page-loader/page-loader';
 import { DriverOnboarding } from './driver-onboarding';
 import { OwnerTermsStep } from './owner-terms-step';
 import { InviteFlowService } from '../../services/invite-flow.service';
-import { onboardingFailure } from '../../services/invite-flow-errors';
+import { OnboardingFailure, onboardingFailure } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import { TEAM_ROLE } from '../../services/route-access';
 import {
@@ -242,8 +242,13 @@ export class ManagerOnboarding implements OnInit {
   private block(err: unknown): void {
     const failure = onboardingFailure(err);
     this.blockedMessage.set(failure.message);
-    if (failure.kind === 'revoked') this.onboardingToken.clear();
+    this.forget(failure.kind);
     this.mode.set('blocked');
+  }
+
+  /** A dead token opens nothing: it leaves the tab, so a reload does not come back to this screen. */
+  private forget(kind: OnboardingFailure['kind']): void {
+    if (kind === 'revoked' || kind === 'expired') this.onboardingToken.clear();
   }
 
   private fail(err: unknown): void {
@@ -268,8 +273,9 @@ export class ManagerOnboarding implements OnInit {
         return;
       case 'wrong-role':
       case 'revoked':
+      case 'expired':
       case 'done':
-        if (failure.kind === 'revoked') this.onboardingToken.clear();
+        this.forget(failure.kind);
         this.blockedMessage.set(failure.message);
         this.mode.set('blocked');
         return;

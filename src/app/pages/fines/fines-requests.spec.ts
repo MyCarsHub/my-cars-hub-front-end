@@ -13,6 +13,9 @@ import { FineAppealSheet } from './detail/fine-appeal-sheet';
 import { FineDetail } from './fine-detail';
 import { FineForm } from './fine-form';
 import { FineResponsibilitySheet } from './responsibility/fine-responsibility-sheet';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const APPEAL: FineAppeal = {
   id: 'ap', fineId: 'a', instance: 'JARI', agency: null, protocolNumber: null, filedDate: '2026-11-20', deadline: null,

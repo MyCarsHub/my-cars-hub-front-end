@@ -14,6 +14,7 @@ import {
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { ListCount } from '../../../components/lists/list-count';
 import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
+import { recordRights } from '../../../services/record-rights';
 import type { FinancingListItem } from '../../../types/vehicle.types';
 import type { FinancingRowView } from '../financing-row';
 
@@ -50,6 +51,7 @@ import type { FinancingRowView } from '../financing-row';
       [fit]="true"
       [rowTarget]="true"
       [animateRows]="true"
+      [hasActions]="can.change"
       [actionsLabel]="actionsLabel"
       [menuHeader]="menuHeader"
       [page]="page()"
@@ -99,9 +101,11 @@ import type { FinancingRowView } from '../financing-row';
             Quitar
           </button>
         }
-        <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">
-          Excluir
-        </button>
+        @if (can.remove()) {
+          <button type="button" role="menuitem" dataListMenuItem="danger" (click)="removed.emit(r.item)">
+            Excluir
+          </button>
+        }
       </ng-template>
 
       @if (canCreate()) {
@@ -137,6 +141,7 @@ export class FinancingRecords {
   readonly clearFilters = output<void>();
 
   private readonly router = inject(Router);
+  protected readonly can = recordRights('EXPENSES');
 
   protected readonly noun = ['financiamento', 'financiamentos'] as const;
   protected readonly columns: readonly DataListColumn<FinancingRowView>[] = [

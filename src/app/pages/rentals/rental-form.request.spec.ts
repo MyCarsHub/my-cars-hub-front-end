@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { RentalFormPage } from './rental-form-page';
+import { signInOwner } from '../../services/staff-access.testing';
 
 /**
  * O que a edição (e o cadastro sem `CHARGES_FLEX`) manda ao servidor é o mesmo nos dois visuais: o
@@ -106,6 +107,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
       removeEventListener: () => undefined,
     }));
     sessionStorage.clear();
+    signInOwner();
     sent = [];
     rental = RENTAL;
   });

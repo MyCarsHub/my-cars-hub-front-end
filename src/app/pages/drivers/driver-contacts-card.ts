@@ -14,6 +14,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { Button } from '../../components/core/button/button';
 import { ListRow } from '../../components/core/list-group/list-group';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
@@ -67,13 +68,14 @@ import { formatPhone } from './driver-form/driver-contact-group';
     @if (next()) {
       <section class="space-y-1" aria-labelledby="driver-contacts-title">
         <!-- Mais uma linha da lista do cartão, como no desenho; a linha inteira responde ao toque. -->
-        @if (contacts().length < maxContacts) {
+        @if (can.change() && contacts().length < maxContacts) {
           <button type="button" appListRow class="min-h-11! p-0!" data-contacts-row data-contact-add (click)="openAdd()">
             <span id="driver-contacts-title" class="t text-base text-fg-muted">Contatos de terceiros</span>&ngsp;
             <span class="v add text-base!">Adicionar</span>
           </button>
         } @else {
-          <p id="driver-contacts-title" class="flex min-h-11 items-center text-base text-fg-muted" data-contacts-row>Contatos de terceiros</p>
+          <p id="driver-contacts-title" class="flex min-h-11 items-center justify-between gap-3 text-base text-fg-muted" data-contacts-row
+            >Contatos de terceiros @if (!contacts().length) { <span class="text-fg">Nenhum</span> }</p>
         }
         @if (actionError(); as failure) {
           <app-alert-banner variant="error" [message]="failure" />
@@ -126,7 +128,7 @@ import { formatPhone } from './driver-form/driver-contact-group';
           </ul>
         }
 
-        @if (contacts().length < maxContacts) {
+        @if (can.change() && contacts().length < maxContacts) {
           <button
             type="button"
             data-contact-add
@@ -149,7 +151,7 @@ import { formatPhone } from './driver-form/driver-contact-group';
     }
 
     <ng-template #contactMenu let-contact let-index="index">
-      @if (contact.id) {
+      @if (contact.id && can.change()) {
                   <app-actions-menu [label]="'Ações do contato ' + (index + 1)">
                     <button
                       type="button"
@@ -160,6 +162,7 @@ import { formatPhone } from './driver-form/driver-contact-group';
                     >
                       Editar
                     </button>
+                    @if (can.remove()) {
                     <button
                       type="button"
                       role="menuitem"
@@ -170,6 +173,7 @@ import { formatPhone } from './driver-form/driver-contact-group';
                     >
                       Remover
                     </button>
+                    }
                   </app-actions-menu>
                 }
     </ng-template>
@@ -318,6 +322,7 @@ export class DriverContactsCard {
   private readonly fb = inject(FormBuilder);
 
   protected readonly next = inject(UiNext).on;
+  protected readonly can = recordRights('DRIVERS');
 
   readonly driverId = input.required<string>();
   readonly contacts = input<ThirdPartyContact[]>([]);

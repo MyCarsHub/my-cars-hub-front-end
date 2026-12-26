@@ -17,6 +17,9 @@ import type {
   Maintenance,
   UpdateMaintenanceRequest,
 } from '../../types/maintenance.types';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 interface FormApi {
   patchValue: (value: Record<string, unknown>) => void;

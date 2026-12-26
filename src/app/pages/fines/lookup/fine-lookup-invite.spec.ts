@@ -10,6 +10,9 @@ import { SessionService } from '../../../services/session.service';
 import { lookProviders } from '../../../services/ui-next.testing';
 import { FineLookupInvite } from './fine-lookup-invite';
 import { lookupSettings } from './fine-lookup.testing';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const OFF = lookupSettings({ frequency: 'NONE', effectiveFrequency: 'NONE' });
 

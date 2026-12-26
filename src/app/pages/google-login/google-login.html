@@ -38,10 +38,8 @@
       <h1 data-login-mode="entrar">Entre na sua conta</h1>
     }
 
-    @if (googleFailed()) {
-      <p class="login-error" role="alert" data-login-error>
-        Não foi possível entrar com o Google. Tente de novo.
-      </p>
+    @if (failure(); as message) {
+      <p class="login-error" role="alert" data-login-error>{{ message }}</p>
     } @else if (signup()) {
       <p class="login-intro">Use sua conta Google, sem cartão. Depois você cadastra a empresa.</p>
     } @else {

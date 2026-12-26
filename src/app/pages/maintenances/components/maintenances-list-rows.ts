@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { PaidByBadge } from '../../../components/paid-by/paid-by-badge';
 import { BrlPipe } from '../../../pipes/brl.pipe';
+import { rowAmounts } from '../../../services/row-amounts';
 import type {
   MaintenanceListItem,
   MaintenanceStatus,
@@ -38,6 +39,7 @@ export class MaintenancesListRows {
   private readonly router = inject(Router);
   private readonly today = todayInBusinessTz();
   protected readonly can = maintenanceRights();
+  protected readonly showsCost = rowAmounts('EXPENSES');
   protected readonly canTransition = (m: MaintenanceListItem): boolean =>
     this.can.change() && canTransition(m);
 

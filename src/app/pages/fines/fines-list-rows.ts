@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { FineListItem } from '../../types/fine.types';
+import { fineRights, mayCharge, mayDecide, mayPay } from './fine-rights';
 import { FINE_DETAIL_ACTION_QUERY, FineRowView } from './fine-row';
 
 const MENU_ITEM =
@@ -120,26 +121,32 @@ const MENU_DANGER =
     </div>
 
     <ng-template #menu let-r>
+      @if (can.any()) {
       <app-actions-menu label="Ações da multa" [menuWidth]="208">
-        @if (r.fine.responsibilityPending) {
+        @if (mayDecide(can, r.fine)) {
           <button type="button" role="menuitem" data-fine-decide [class]="menuItem" (click)="decide.emit(r.fine)">
             Decidir quem paga
           </button>
         }
         <!-- O detalhe abre já na ação: ?acao=cobrar / ?acao=paga (FINE_DETAIL_ACTION_QUERY). -->
-        @if (r.canCharge) {
+        @if (mayCharge(can, r)) {
           <a role="menuitem" data-fine-charge [routerLink]="['/multas', r.fine.id]" [queryParams]="chargeQuery" [class]="menuItem">
             Cobrar do motorista
           </a>
         }
-        @if (r.fine.status === 'PENDING') {
+        @if (mayPay(can, r.fine)) {
           <a role="menuitem" data-fine-paid [routerLink]="['/multas', r.fine.id]" [queryParams]="paidQuery" [class]="menuItem">
             Marcar como paga
           </a>
         }
-        <a role="menuitem" [routerLink]="['/multas', r.fine.id, 'editar']" [class]="menuItem">Editar</a>
-        <button type="button" role="menuitem" [class]="menuDanger" (click)="remove.emit(r.fine)">Excluir</button>
+        @if (can.change()) {
+          <a role="menuitem" [routerLink]="['/multas', r.fine.id, 'editar']" [class]="menuItem">Editar</a>
+        }
+        @if (can.remove()) {
+          <button type="button" role="menuitem" [class]="menuDanger" (click)="remove.emit(r.fine)">Excluir</button>
+        }
       </app-actions-menu>
+      }
     </ng-template>
   `,
 })
@@ -148,6 +155,11 @@ export class FinesListRows {
   readonly opened = output<FineListItem>();
   readonly decide = output<FineListItem>();
   readonly remove = output<FineListItem>();
+
+  protected readonly can = fineRights();
+  protected readonly mayDecide = mayDecide;
+  protected readonly mayCharge = mayCharge;
+  protected readonly mayPay = mayPay;
 
   /** iPad: 5 colunas; computador (xl): as 7 do canvas. Classes inteiras para o Tailwind achar. */
   protected readonly grid =

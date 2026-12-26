@@ -29,6 +29,7 @@ import { VehicleQueryFilter } from '../../components/lists/vehicle-filter-chip/v
 import { ApiErrorService } from '../../services/api-error.service';
 import { ExpensesService } from '../../services/expenses.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import { UiNext } from '../../services/ui-next.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { Expense, ExpenseCategoryKey } from '../../types/expense.types';
@@ -81,6 +82,7 @@ export class ExpensesList implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
   protected readonly vehicleQuery = inject(VehicleQueryFilter);
+  protected readonly can = recordRights('EXPENSES');
   /** The whole page is `app-month-expenses` then; a request of today still on its way is dropped. */
   protected readonly newLook = inject(UiNext).on;
   private readonly handedOver = toObservable(this.newLook).pipe(filter(Boolean));

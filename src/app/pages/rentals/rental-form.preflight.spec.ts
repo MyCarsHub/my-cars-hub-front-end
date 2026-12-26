@@ -13,6 +13,7 @@ import { DriverService } from '../../services/driver.service';
 import { AsaasIntegrationService } from '../company-settings/integrations/asaas-integration.service';
 import { ContractTemplateService } from '../company-settings/contract-template/contract-template-service';
 import { RentalPreflightItem, RentalPreflightLimits } from '../../types/rental.types';
+import { signInOwner } from '../../services/staff-access.testing';
 
 /**
  * FIX-0754 — o formulário espelha o preflight do backend (FIX-0752): problema no campo
@@ -72,6 +73,7 @@ describe('RentalForm — preflight (FIX-0754)', () => {
   function mount(opts: { rentalId?: string | null; rental?: unknown } = {}): void {
     TestBed.resetTestingModule();
     sessionStorage.clear();
+    signInOwner();
     localStorage.clear();
     preflight = vi.fn().mockReturnValue(answer());
     chargePreview = vi.fn().mockReturnValue(EMPTY);
@@ -147,6 +149,7 @@ describe('RentalForm — preflight (FIX-0754)', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    signInOwner();
     localStorage.clear();
   });
 

@@ -137,7 +137,10 @@ export class AuthService {
      * read-your-writes lag (the finish commit may not be visible to the
      * connection that serves /me). Idempotent, synchronous, no HTTP.
      */
-    applyFinishResponse(response: OnboardingFinishSessionPayload | null | undefined): void {
+    applyFinishResponse(
+        response: OnboardingFinishSessionPayload | null | undefined,
+        kind?: UserCompanies['kind'],
+    ): void {
         if (!response) return;
 
         if (response.token) {
@@ -150,6 +153,7 @@ export class AuthService {
                 companyId: response.companyId,
                 companyName: response.companyName ?? '',
                 role,
+                ...(kind && { kind }),
             };
             this.sessionService.setItem('userCompanies', JSON.stringify([company]));
             this.sessionService.setItem('selectedCompanyId', company.companyId);

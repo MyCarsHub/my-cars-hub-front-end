@@ -1,5 +1,7 @@
 <app-default-page-layout title="Proprietários" description="Donos dos carros que você administra">
-  <app-list-create pageActions link="/proprietarios/novo" label="Novo proprietário" />
+  @if (can.change()) {
+    <app-list-create pageActions link="/proprietarios/novo" label="Novo proprietário" />
+  }
 
   <div class="space-y-stack max-sm:space-y-4">
     <app-list-toolbar
@@ -51,7 +53,9 @@
       [error]="error()"
       [filtered]="filtered()"
       noMatchText="Nenhum proprietário encontrado com esses filtros."
-      emptyText="Cadastre os donos dos carros que você administra. O repasse de cada um aparece aqui."
+      [emptyText]="can.change()
+        ? 'Cadastre os donos dos carros que você administra. O repasse de cada um aparece aqui.'
+        : 'Nenhum proprietário ainda. O repasse de cada um aparece aqui.'"
       ariaLabel="Proprietários"
       cardsBelow="lg"
       [fit]="true"
@@ -98,7 +102,7 @@
           @if (r.readyText) {
             <span class="tabular-nums text-fg-body" data-owner-ready>{{ r.readyText }}</span>
           }
-          @if (r.ready) {
+          @if (r.ready && can.change()) {
             <button
               type="button"
               appButton="neutral"
@@ -123,17 +127,21 @@
           [queryParams]="r.statement"
           >Ver prestação de contas</a
         >
-        <a dataListMenuItem [routerLink]="['/proprietarios', r.owner.id, 'editar']">Editar</a>
-        @if (r.owner.vehicleCount === 0) {
+        @if (can.change()) {
+          <a dataListMenuItem [routerLink]="['/proprietarios', r.owner.id, 'editar']">Editar</a>
+        }
+        @if (r.owner.vehicleCount === 0 && can.remove()) {
           <button type="button" dataListMenuItem="danger" (click)="deleting.set(r.owner)">
             Excluir
           </button>
         }
       </ng-template>
 
-      <a dataListEmptyAction appButton="neutral" routerLink="/proprietarios/novo"
-        >Cadastrar proprietário</a
-      >
+      @if (can.change()) {
+        <a dataListEmptyAction appButton="neutral" routerLink="/proprietarios/novo"
+          >Cadastrar proprietário</a
+        >
+      }
     </app-data-list>
 
     @if (rows().length && !loading() && !error() && !filtered()) {

@@ -91,6 +91,8 @@
         [today]="today"
         [due]="caucaoSingleDue()"
         [preview]="caucaoPreviewModel()"
+        [lock]="terms.locks()?.deposit ?? null"
+        [canDiscount]="canDiscount()"
         (check)="caucaoCheck($event)"
         (togglePaid)="toggleCaucaoPaid()"
         (addPart)="addCaucaoPart()"
@@ -126,6 +128,10 @@
         [weeks]="weekItems()"
         [errors]="shownErrors()"
         [preview]="chargesPreviewModel()"
+        [lock]="terms.locks()?.rate ?? null"
+        [lockFailed]="terms.failed()"
+        (retryLock)="terms.retry()"
+        [canDiscount]="canDiscount()"
         (frequencyChange)="setFrequency($event)"
         (check)="chargesCheck($event)"
         (scopeChange)="setScope($event)"
@@ -147,6 +153,7 @@
         [errors]="shownErrors()"
         [frequency]="frequency()"
         [chargeCents]="chargeCents()"
+        [locks]="terms.locks()"
         (touched)="markTouched($event)"
       />
     </section>
@@ -169,6 +176,9 @@
     <section class="rc-card" aria-labelledby="rc-c7">
       @if (next()) { <app-step-mark [step]="7" [done]="progress().segments[6] === 'done'" /> }
       <h2 class="rc-ch" id="rc-c7" tabindex="-1">{{ cardNames[6] }}</h2>
+      @if (terms.locks()?.billing; as l) {
+        <app-locked-fields data-testid="billing-locked" [rows]="l.rows" [why]="l.why" />
+      } @else {
       <app-rc-billing
         [automatic]="v().automaticCharge"
         [asaasConnected]="asaasConnected()"
@@ -176,6 +186,7 @@
         [isOwner]="isOwner"
         (automaticChange)="setAutomatic($event)"
       />
+      }
     </section>
 
     <section class="rc-card" aria-labelledby="rc-c8">

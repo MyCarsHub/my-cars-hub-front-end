@@ -5,7 +5,15 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { LoginService } from '../../services/loginService';
 import { holdDarkWhileAlive } from '../../services/theme.service';
 import { LOGIN_ERROR_GOOGLE, LOGIN_ERROR_PARAM } from '../oauth-success/oauth-success';
+import { LOGIN_ERROR_INVITE, LOGIN_ERROR_UNREAD } from '../../services/unfinished-invite.service';
 import { LOGIN_MODE_PARAM, SIGNUP_MODE, SIGNUP_QUERY } from './login-mode';
+
+/** What `?erro=` says. An unknown code says nothing: the URL never writes on this page. */
+const FAILURES: ReadonlyMap<string, string> = new Map([
+  [LOGIN_ERROR_GOOGLE, 'Não foi possível entrar com o Google. Tente de novo.'],
+  [LOGIN_ERROR_INVITE, 'Este convite não pode mais ser aberto. Peça um novo a quem convidou você.'],
+  [LOGIN_ERROR_UNREAD, 'Não conseguimos carregar seus dados. Confira sua conexão e entre de novo.'],
+]);
 
 /**
  * The large car. `app-car-image` stops at 960 px and frames the car for cards; here it is the
@@ -48,9 +56,9 @@ export class GoogleLogin {
   /** Sign-up mode: the landing's "Começar 14 dias grátis" buttons send `?modo=cadastro`. */
   protected readonly signup = computed(() => this.query().get(LOGIN_MODE_PARAM) === SIGNUP_MODE);
 
-  /** `/oauth-success` failed and came back here: say so instead of a silent reload. */
-  protected readonly googleFailed = computed(
-    () => this.query().get(LOGIN_ERROR_PARAM) === LOGIN_ERROR_GOOGLE,
+  /** Somewhere failed and came back here: say why instead of a silent reload. */
+  protected readonly failure = computed(
+    () => FAILURES.get(this.query().get(LOGIN_ERROR_PARAM) ?? '') ?? null,
   );
 
   protected readonly signupQuery = SIGNUP_QUERY;

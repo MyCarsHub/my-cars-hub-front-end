@@ -18,6 +18,9 @@ import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { FinancingFilters, FinancingListItem } from '../../types/vehicle.types';
 import { FinancingsList } from './financings-list';
+import { everyTestAsOwner } from '../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 const CAR = '11111111-2222-4333-8444-555555555555';
 const row = (over: Partial<FinancingListItem>): FinancingListItem => ({

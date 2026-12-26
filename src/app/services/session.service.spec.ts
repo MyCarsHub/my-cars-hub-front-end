@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { SessionService, safeReturnUrl } from './session.service';
+import { INVITE_ONBOARDING_TOKEN_KEY } from './invite-onboarding-token.store';
 import { SessionResetRegistry } from './session-reset.registry';
 import { TelemetryService } from './telemetry.service';
 
@@ -458,6 +459,15 @@ describe('SessionService: aba compartilhada — o que outro usuário deixou não
     service.dropOtherUsersLeftovers('u-b');
     expect(sessionStorage.getItem(A_DRAFT)).toBeNull();
     expect(sessionStorage.getItem('returnAfterLogin')).toBeNull();
+  });
+
+  it.each([
+    ['sair', () => service.clear()],
+    ['sessão que caiu', () => service.clearForExpiry('/alugueis/novo')],
+  ])('%s: o cadastro de convite aberto na aba não fica para a próxima pessoa', (_, end) => {
+    sessionStorage.setItem(INVITE_ONBOARDING_TOKEN_KEY, 'convite-de-a');
+    end();
+    expect(sessionStorage.getItem(INVITE_ONBOARDING_TOKEN_KEY)).toBeNull();
   });
 
   it('não volta para tela de passagem ou de fluxo: cai na casa de sempre', () => {

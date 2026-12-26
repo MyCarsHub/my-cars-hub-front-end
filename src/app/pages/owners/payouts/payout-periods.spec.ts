@@ -14,6 +14,9 @@ import { Owner, PayoutFrequency } from '../../../types/owner.types';
 import { PayoutPeriodRef, PeriodOwnerRow, PeriodStatement, PeriodSummary } from '../../../types/owner-period.types';
 import { periodContaining, periodFromKey } from '../../../utils/payout-periods';
 import { PayoutPeriods } from './payout-periods';
+import { everyTestAsOwner } from '../../../services/staff-access.testing';
+
+everyTestAsOwner();
 
 function owner(id: string, name: string, freq: PayoutFrequency | null): Owner {
   return {

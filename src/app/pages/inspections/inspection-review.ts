@@ -27,6 +27,7 @@ import { DefaultPageLayout } from '../../components/layout/default-page-layout/d
 import { ApiErrorService } from '../../services/api-error.service';
 import { InspectionsService } from '../../services/inspections.service';
 import { NotificationService } from '../../services/notification.service';
+import { recordRights } from '../../services/record-rights';
 import { SessionService } from '../../services/session.service';
 import type { Inspection, InspectionPhoto, InspectionStatus } from '../../types/inspection.types';
 import { INSPECTION_STATUS_META } from '../../utils/status-maps';
@@ -160,7 +161,7 @@ export class InspectionReview implements OnInit {
 
   protected readonly role = this.session.getCompanyRoleFromToken();
   protected readonly isDriver = this.role === 'DRIVER';
-  private readonly isOperator = this.role === 'OWNER' || this.role === 'MANAGER';
+  protected readonly can = recordRights('INSPECTIONS');
 
   protected readonly status = computed(() => this.inspection()?.status ?? 'PENDING');
   protected readonly statusMeta = computed(() => INSPECTION_STATUS_META[this.status()]);
@@ -267,7 +268,7 @@ export class InspectionReview implements OnInit {
   // ------------------------------------------------------------- decisao
 
   /** O cartao "Sua decisao": so para quem decide, e so enquanto aguarda decisao. */
-  protected readonly canDecide = computed(() => this.isOperator && this.status() === 'SUBMITTED');
+  protected readonly canDecide = computed(() => this.can.change() && this.status() === 'SUBMITTED');
 
   /**
    * APROVAR exige as 14 fotos VISIVEIS e o hodometro. "Nao se aprova sem ver" vale igual
