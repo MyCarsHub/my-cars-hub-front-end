@@ -12,7 +12,7 @@ import { LandingStart } from './landing-start';
   template: `
     <div class="text">
       <h2>{{ title() }}</h2>
-      <app-landing-start cta="final" />
+      <app-landing-start cta="final" [label]="start()" />
     </div>
     <app-landing-image
       name="carro"
@@ -123,6 +123,7 @@ import { LandingStart } from './landing-start';
 })
 export class LandingClosing {
   readonly title = input.required<string>();
+  readonly start = input.required<string>();
 
   protected readonly carAlt = CAR_ALT;
 }

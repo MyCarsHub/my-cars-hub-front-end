@@ -2,7 +2,7 @@
  * Post-build SEO artefact generator. Wired as `postbuild` in package.json, so
  * `npm run build` (what Vercel runs) always executes it after `ng build`.
  *
- * IT DOES THREE THINGS, ALL OFFLINE:
+ * IT DOES FOUR THINGS, ALL OFFLINE:
  *
  *  1. Rewrites `robots.txt` and `sitemap.xml` IN THE BUILD OUTPUT so every absolute URL
  *     uses the canonical origin. `public/robots.txt` and `public/sitemap.xml` stay the
@@ -23,6 +23,9 @@
  *     or that renders an error, and there is no second chance for the API to disagree
  *     with itself between two calls. A post with no date gets no `lastmod` — never an
  *     invented one.
+ *
+ *  4. Adds `/motorista-dono` to the sitemap and `llms.txt` when its switch is on
+ *     (`pages/landing/driver-landing-open.ts`).
  *
  * FAILURE POLICY: this script must never fail the build. Every step is individually
  * guarded; anything unexpected logs a warning, leaves the static files that
@@ -86,9 +89,50 @@ function main() {
 
     const { urls: blogUrls, listPruned } = collectBlogUrls(outDir, origin);
     writeSitemap(outDir, origin, blogUrls, listPruned);
+    publishDriverLanding(outDir, origin);
   } catch (error) {
     warn(`Unexpected failure, keeping the static sitemap/robots: ${describe(error)}`);
   }
+}
+
+/* ---------------------------------------------------------- driver landing */
+
+/**
+ * `/motorista-dono` enters the sitemap and `llms.txt` only when `DRIVER_LANDING_OPEN` is
+ * `true`. While it is closed nothing public names the path, not even the committed files.
+ */
+function publishDriverLanding(outDir, origin) {
+  const source = readFileSync(join(ROOT, 'src/app/pages/landing/driver-landing-open.ts'), 'utf8');
+  const path = /export const DRIVER_LANDING_PATH\s*=\s*'([^']+)'/.exec(source)?.[1];
+  if (!path || !/export const DRIVER_LANDING_OPEN\s*=\s*true\b/.test(source)) {
+    log('Driver landing is closed: left out of the sitemap and llms.txt.');
+    return;
+  }
+
+  insertBefore(
+    join(outDir, 'sitemap.xml'),
+    '</urlset>',
+    `  <url>\n    <loc>${origin}${path}</loc>\n    <changefreq>weekly</changefreq>\n` +
+      '    <priority>0.9</priority>\n  </url>\n',
+  );
+  insertBefore(
+    join(outDir, 'llms.txt'),
+    '- [Blog](',
+    `- [Para motoristas com carro próprio](${origin}${path}): para quem dirige por aplicativo\n` +
+      '  com o próprio carro. Anota ganhos e custos e mostra quanto sobrou e quanto falta para a\n' +
+      '  meta.\n',
+  );
+}
+
+function insertBefore(file, anchor, text) {
+  const source = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const at = source.lastIndexOf(anchor);
+  if (at === -1) {
+    warn(`${file} has no "${anchor}"; the driver landing was not added to it.`);
+    return;
+  }
+  writeFileSync(file, source.slice(0, at) + text + source.slice(at), 'utf8');
+  log(`Driver landing added to ${file}.`);
 }
 
 /* ------------------------------------------------------------------ origin */

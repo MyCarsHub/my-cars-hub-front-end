@@ -32,6 +32,8 @@ import { blogPrerenderParams } from './prerender-blog';
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Prerender },
   { path: 'administradora', renderMode: RenderMode.Prerender },
+  // Pública, mas com `noindex` enquanto `DRIVER_LANDING_OPEN` for `false`.
+  { path: 'motorista-dono', renderMode: RenderMode.Prerender },
   { path: 'blog', renderMode: RenderMode.Prerender },
   {
     path: 'blog/:slug',

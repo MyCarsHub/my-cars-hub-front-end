@@ -2,16 +2,20 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SIGNUP_QUERY } from '../../google-login/login-mode';
-import { START_LABEL } from '../content/shared';
 
-/** O botão branco que leva ao cadastro. `cta` é o nome do lugar na medição de cliques. */
+/** O botão que leva ao cadastro. `cta` é o nome do lugar na medição de cliques. */
 @Component({
   selector: 'app-landing-start',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    <a routerLink="/login" [queryParams]="signup" [attr.data-cta]="cta()">
-      {{ label }}
+    <a
+      routerLink="/login"
+      [queryParams]="signup"
+      [attr.data-cta]="cta()"
+      [class.black]="tone() === 'black'"
+    >
+      {{ label() }}
       <span aria-hidden="true">
         <svg
           width="20"
@@ -59,6 +63,13 @@ import { START_LABEL } from '../content/shared';
       background: black;
       color: white;
     }
+    .black {
+      background: black;
+      color: white;
+    }
+    .black span {
+      background: var(--lp-green);
+    }
     @media (prefers-reduced-motion: reduce) {
       a {
         transition: none;
@@ -71,7 +82,9 @@ import { START_LABEL } from '../content/shared';
 })
 export class LandingStart {
   readonly cta = input.required<string>();
+  readonly label = input.required<string>();
+  /** `black` é para fundo claro. */
+  readonly tone = input<'white' | 'black'>('white');
 
   protected readonly signup = SIGNUP_QUERY;
-  protected readonly label = START_LABEL;
 }

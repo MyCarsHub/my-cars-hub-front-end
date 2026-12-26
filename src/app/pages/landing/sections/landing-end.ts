@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { COMPANY_IDENTITY } from '../../../components/public-footer/company-identity';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { DRIVER_LANDING_OPEN, DRIVER_LANDING_PATH } from '../driver-landing-open';
 
 /** Rodapé de uma linha. O e-mail é o mesmo do rodapé do blog (`public-footer.html`). */
 @Component({
@@ -18,6 +19,9 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
         height="15"
         loading="lazy"
       />
+      @if (driverPageOpen) {
+        <a [routerLink]="driverPage">Motorista com carro próprio</a>
+      }
       <a routerLink="/termos-de-uso">Termos de Uso</a>
       <a routerLink="/politica-de-privacidade">Privacidade</a>
       <a routerLink="/blog">Blog</a>
@@ -70,4 +74,6 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
 export class LandingEnd {
   protected readonly year = todayInBusinessTz().slice(0, 4);
   protected readonly identity = inject(COMPANY_IDENTITY);
+  protected readonly driverPageOpen = DRIVER_LANDING_OPEN;
+  protected readonly driverPage = DRIVER_LANDING_PATH;
 }

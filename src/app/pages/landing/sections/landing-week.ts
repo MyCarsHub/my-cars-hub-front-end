@@ -34,7 +34,7 @@ const DAY_LOOKS = [
   styleUrls: ['./heading.css', './landing-week.css'],
 })
 export class LandingWeek {
-  readonly week = input.required<LandingContent['week']>();
+  readonly week = input.required<NonNullable<LandingContent['week']>>();
 
   protected readonly cards = computed(() =>
     this.week().map((card, i) => ({ ...card, ...DAY_LOOKS[i], day: WEEK_DAYS[i] })),
