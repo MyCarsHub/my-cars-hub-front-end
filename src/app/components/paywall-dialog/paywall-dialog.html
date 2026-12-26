@@ -8,11 +8,8 @@
         @for (plan of trialPlans(); track plan.name) {
           <li class="flex items-center gap-3 rounded-field bg-chip-neutral px-4 py-3.5">
             <span class="min-w-0 flex-1">
-              <span class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-fg">
+              <span class="block text-base font-semibold text-fg">
                 {{ plan.name }}
-                @if (plan.tier === chosenTier()) {
-                  <span class="rounded-full bg-brand-blue px-2.5 text-xs leading-6 text-on-brand-blue" data-paywall-choice>Sua escolha</span>
-                }
               </span>
               <span class="block text-sm text-fg-muted">{{ plan.cap }}</span>
             </span>
@@ -118,14 +115,6 @@
                 <span class="flex-1 min-w-0 flex flex-col">
                   <span class="text-base font-semibold text-fg">
                     {{ plan.name }}
-                    @if (plan.tier === chosenTier()) {
-                      <span
-                        class="ml-2 inline-flex items-center rounded-lg px-2 py-0.5 align-[2px] text-[13px] leading-5 font-semibold
-                               bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-[#FF8558]"
-                        data-paywall-choice
-                        >Sua escolha</span
-                      >
-                    }
                   </span>
                   <span class="text-sm text-fg-muted">{{ plan.cap }}</span>
                 </span>

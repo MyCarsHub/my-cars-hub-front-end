@@ -12,6 +12,7 @@ export const PUBLIC_PATH_PREFIXES: readonly string[] = [
   '/oauth-success',
   '/invite',
   '/convite',
+  '/administradora',
   '/blog',
   '/politica-de-privacidade',
   '/termos-de-uso',

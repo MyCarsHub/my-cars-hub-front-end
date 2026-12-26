@@ -618,8 +618,8 @@
             que vem depois do <code>#</code>, onde podem estar códigos de acesso e buscas. Ficam
             só os marcadores de campanha (<code>utm_source</code> e similares), sem os que
             contêm <code>&#64;</code>. O caminho da página é enviado e pode conter o identificador
-            interno de um cadastro. Na página inicial e no login, podemos acrescentar qual versão
-            da página inicial você viu e em que parte dela clicou.
+            interno de um cadastro. Na visita ao login, podemos acrescentar de qual página pública
+            do site você veio e em que parte dela clicou.
           </p>
           <p>
             Fora o Google Analytics e o Vercel Web Analytics, não usamos outras ferramentas de
@@ -668,11 +668,11 @@
               têm só as suas respostas, sem o texto.
             </li>
             <li>
-              <strong>Andamento de telas</strong>: plano escolhido e pagamento em andamento
-              (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
+              <strong>Andamento de telas</strong>: pagamento em andamento
+              (<code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
               locadora adicionada, com o e-mail do dono (<code>addCompanyReturn</code>), placas da
-              consulta de multas em andamento (<code>fineLookupBatch</code>), clique na página
-              inicial (<code>mch:lp-cta</code>), campanha do link de chegada, só com cookies aceitos
+              consulta de multas em andamento (<code>fineLookupBatch</code>), clique em uma
+              página pública do site (<code>mch:lp-cta</code>), campanha do link de chegada, só com cookies aceitos
               (<code>ga4Campaign</code>), avisos já vistos e cartões abertos
               (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
             </li>
@@ -692,9 +692,8 @@
               aviso do primeiro veículo dispensado (<code>firstVehicleSkipped</code>).
             </li>
             <li>
-              <strong>Medição</strong>: versão da página inicial sorteada (<code>mch:lp</code>) e, só com
-              cookies aceitos, a marca de que o Google já foi avisado de um cadastro
-              (<code>ga4Conversion</code>).
+              <strong>Medição</strong>: só com cookies aceitos, a marca de que o Google já foi
+              avisado de um cadastro (<code>ga4Conversion</code>).
             </li>
           </ul>
           <p>
@@ -1388,8 +1387,8 @@
             whatever comes after the <code>#</code>, where access codes and searches may be. Only
             campaign tags stay (<code>utm_source</code> and similar), without those that contain
             <code>&#64;</code>. The page path is sent and may contain the internal identifier of a
-            record. On the home page and at login, we may add which version of the home page you
-            saw and which part of it you clicked.
+            record. On the login visit, we may add which public page of the site you came from and
+            which part of it you clicked.
           </p>
           <p>
             Other than Google Analytics and Vercel Web Analytics, we use no other usage analysis
@@ -1437,11 +1436,11 @@
               hold only your answers, without the text.
             </li>
             <li>
-              <strong>Screens in progress</strong>: chosen plan and payment in progress
-              (<code>planIntent</code>, <code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
+              <strong>Screens in progress</strong>: payment in progress
+              (<code>billingCheckoutPending</code>, <code>billingCheckoutPlanCode</code>),
               rental company added, with its owner's email (<code>addCompanyReturn</code>), plates
-              of the fine lookup in progress (<code>fineLookupBatch</code>), click on the home page
-              (<code>mch:lp-cta</code>), campaign of the arrival link, only with cookies accepted
+              of the fine lookup in progress (<code>fineLookupBatch</code>), click on a public page of
+              the site (<code>mch:lp-cta</code>), campaign of the arrival link, only with cookies accepted
               (<code>ga4Campaign</code>), notices already seen and open cards
               (<code>tipsLater</code>, <code>mch:paywall-shown</code>, <code>mch:past-due-later</code>, <code>rental-detail</code>).
             </li>
@@ -1461,9 +1460,8 @@
               dismissed first-vehicle notice (<code>firstVehicleSkipped</code>).
             </li>
             <li>
-              <strong>Measurement</strong>: the home page version drawn for you (<code>mch:lp</code>) and, only
-              with cookies accepted, the mark that Google was already told of a registration
-              (<code>ga4Conversion</code>).
+              <strong>Measurement</strong>: only with cookies accepted, the mark that Google was
+              already told of a registration (<code>ga4Conversion</code>).
             </li>
           </ul>
           <p>
@@ -1563,5 +1561,5 @@
     }
   </main>
 
-  <app-landing-footer />
+  <app-public-footer />
 </div>

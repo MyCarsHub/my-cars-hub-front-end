@@ -111,10 +111,9 @@ interface ToneStyles {
  * botões e campos · 16 cards e diálogos · 18 plano · pill para chips e CTA de
  * marketing). Não é um 16 arredondado para cima.
  *
- * O padding APERTA em `lg` porque é exatamente onde a landing passa a mostrar os
+ * O padding APERTA em `lg` porque é exatamente onde a grade passa a mostrar os
  * quatro cards numa linha só: a 1024px cada coluna vale 222px, e os 22px de
- * folga de cada lado custavam 8px de largura útil ao preço. Ver o cálculo em
- * `landing-pricing.component.html`.
+ * folga de cada lado custavam 8px de largura útil ao preço.
  */
 const ARTICLE_BASE =
   'relative rounded-[18px] p-[22px] lg:p-[18px] h-full flex flex-col gap-4 transition-all duration-300';
@@ -161,7 +160,7 @@ const ARTICLE_BASE =
  * Estas três receitas foram calibradas quando a landing era branca, e ali sombra
  * forte era desperdício: um card branco sobre chão branco não descola por mais
  * escura que a sombra seja, então o que sobrava de amplitude só sujava a tela.
- * Com o chão em Hub Gray (ver `landing-pricing.component.html`) existe superfície
+ * Com o chão em Hub Gray (o canvas do shell) existe superfície
  * de onde descolar, e as camadas 2 e 3 passam a render — daí 0,18 → 0,30 na
  * flutuação neutra, e o meio abrindo de 14px para 20px de raio.
  *
@@ -325,12 +324,8 @@ const CTA_BASE =
  *   `brand` #F63B04 ............. 3,79:1 sobre branco · 3,32:1 sobre #F0F0F0
  *   `success-700` #0B8A61 ....... 4,35:1 sobre branco · 3,82:1 sobre #F0F0F0
  *
- * AS DUAS TELAS AGORA PISAM NO MESMO CHÃO. Esta coluna do #F0F0F0 existia
- * porque o billing desenha estes cards sobre o canvas do shell; a landing era a
- * exceção, pintava a seção de branco, e era por isso que os dois cards brancos
- * não descolavam de nada. A landing passou a usar o mesmo Hub Gray (o desvio
- * está registrado em `landing-pricing.component.html`), então a medição do pior
- * caso vale para as duas e deixou de haver superfície não coberta aqui.
+ * A coluna do #F0F0F0 existe porque o billing desenha estes cards sobre o canvas
+ * do shell: é a medição do pior caso.
  *
  * NENHUM texto sobre superfície preenchida usa opacidade: a hierarquia vem do
  * peso da fonte. `white/80` custava menos de 2:1 sobre o laranja e era a origem

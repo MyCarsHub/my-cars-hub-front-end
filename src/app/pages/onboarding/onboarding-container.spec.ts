@@ -17,7 +17,6 @@ import { FleetActivationService } from '../../services/fleet-activation.service'
 import { BillingAccessService } from '../../services/billing-access.service';
 import { SERVER_ERROR_KEY } from '../../services/validation-messages';
 import type { OnboardingData, OnboardingState } from './onboarding.types';
-import { PlanIntentService } from '../../services/plan-intent.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
 import type { AccessStatus } from '../../types/billing-access.types';
 
@@ -47,7 +46,6 @@ interface Options {
   /** `googleName` of `GET /onboarding`. */
   googleName?: string | null;
   sessionName?: string | null;
-  intent?: string | null;
   accessStatus?: AccessStatus | null;
   /** Liberação `INDEPENDENT_DRIVER` (a escolha do primeiro acesso). */
   independentDriver?: boolean;
@@ -66,7 +64,6 @@ function render(options: Options = {}) {
   const finishDriver = vi.fn().mockReturnValue(of(FINISH_DRIVER_OK));
   const applyFinishResponse = vi.fn();
   const checkCnpjAvailability = vi.fn().mockReturnValue(of({ available: true }));
-  const consume = vi.fn().mockReturnValue(options.intent ?? null);
   const skip = vi.fn();
   const logout = vi.fn();
   const getMe = vi.fn();
@@ -126,7 +123,6 @@ function render(options: Options = {}) {
         },
       },
       { provide: FleetActivationService, useValue: { skip, markHasVehicles: vi.fn() } },
-      { provide: PlanIntentService, useValue: { consume } },
       { provide: BillingAccessService, useValue: { status, invalidate, load } },
       {
         provide: FeatureFlagsService,
@@ -155,7 +151,6 @@ function render(options: Options = {}) {
     finishDriver,
     applyFinishResponse,
     checkCnpjAvailability,
-    consume,
     skip,
     logout,
     getMe,
@@ -467,30 +462,6 @@ describe('OnboardingContainer — depois de criar a conta', () => {
 
     expect(r.host.querySelector('app-step-welcome')).not.toBeNull();
     expect(r.navigate).not.toHaveBeenCalled();
-  });
-});
-
-/**
- * FIX-0291 — o plano escolhido na landing chega ate aqui. O que se mostra e INTENCAO, nao
- * assinatura — nada disto vai no corpo de nenhuma requisicao.
- */
-describe('OnboardingContainer — plano escolhido na landing (FIX-0291)', () => {
-  function intentText(r: Rendered): string | null {
-    const el = r.host.querySelector('[data-plan-intent]');
-    return el ? squash(el.textContent) : null;
-  }
-
-  it('mostra de volta o plano que a pessoa escolheu', () => {
-    expect(intentText(render({ intent: 'PRO' }))).toContain('Você escolheu o plano Pro');
-  });
-
-  it('sem escolha, nao inventa bloco nenhum', () => {
-    expect(intentText(render({ intent: null }))).toBeNull();
-  });
-
-  /** `consume()` LE E APAGA: uma segunda chamada devolveria `null` no meio do fluxo. */
-  it('consome a intencao UMA vez por montagem', () => {
-    expect(render({ intent: 'STARTER' }).consume).toHaveBeenCalledTimes(1);
   });
 });
 

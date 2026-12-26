@@ -23,16 +23,6 @@
         </button>
       </div>
 
-      <!-- A escolha feita na landing, devolvida para a pessoa. Só aparece quando
-           houve escolha PAGA: o trial apaga a intenção em vez de gravá-la, porque
-           escolher o gratuito é dizer "não vou pagar agora" (FIX-0291). -->
-      @if (chosenPlanLabel(); as planoEscolhido) {
-      <p class="text-sm text-gray-600 dark:text-fg-muted mb-4" data-plan-intent>
-        Você escolheu o plano <strong class="text-gray-900 dark:text-fg">{{ planoEscolhido }}</strong>. Vamos
-        criar sua conta primeiro — você ativa o plano depois, quando quiser.
-      </p>
-      }
-
       @if (loaded()) {
       <!-- A escolha (motorista independente) vem antes de qualquer passo: sem barra. -->
       @if (phase() !== 'choose') {

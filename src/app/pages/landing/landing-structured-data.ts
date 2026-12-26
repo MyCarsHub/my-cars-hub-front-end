@@ -1,28 +1,25 @@
 import { SITE_ORIGIN } from '../../services/seo.service';
-import { LANDING_FAQS } from './landing-faqs';
+import type { LandingQuestion } from './landing-content';
 import { PLAN_PRICES } from './landing-plans';
 
 /**
- * schema.org blocks for the landing page.
+ * schema.org blocks for the public pages (`/` and `/administradora`).
  *
- * RULE: every field here must be verifiable against something the app really shows.
+ * RULE: every field here must be verifiable against something the page really shows.
  * Fields with no trustworthy source are OMITTED, never guessed — notably
- * `aggregateRating`/`review` (the landing carries NO customer testimonial at all: the six
- * that used to sit there were not real, and the section was replaced by build-in-public
- * proof), `sku`/`gtin` (plans have no such identifiers) and `contactPoint` (the support
- * number only appears on authenticated screens, never on the landing itself).
+ * `aggregateRating`/`review` (no page carries a customer testimonial), `sku`/`gtin` (plans
+ * have no such identifiers), the yearly prices (the pages only show the monthly ones) and
+ * `contactPoint`.
  */
 
 export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const SOFTWARE_ID = `${SITE_ORIGIN}/#software`;
 const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
-const FAQ_ID = `${SITE_ORIGIN}/#faq`;
 const PRICING_URL = `${SITE_ORIGIN}/#planos`;
 
 const SOFTWARE_DESCRIPTION =
   'Sistema para locadora de veículos que aluga carros para motoristas de aplicativo: ' +
-  'gestão de aluguel com cadastro de veículos e motoristas, contratos, cobranças ' +
-  'automáticas, multas, manutenções, vistorias e relatórios — de 1 carro a uma frota inteira.';
+  'cobranças, contratos, multas e vistorias com fotos.';
 
 export function organizationJsonLd(): unknown {
   return {
@@ -96,30 +93,28 @@ export function softwareApplicationJsonLd(): unknown {
 }
 
 /**
- * `FAQPage` para a seção de dúvidas da landing.
+ * `FAQPage` para a seção de dúvidas de uma página pública.
  *
- * Cada `Question` sai de `LANDING_FAQS`, que é a MESMA lista que o
- * `LandingFaqComponent` renderiza — a política do Google exige que todo par
- * pergunta/resposta marcado esteja visível na página. Duplicar o texto aqui seria
- * exatamente o jeito de a marcação passar a descrever algo que a página não mostra.
+ * Recebe a MESMA lista que a página renderiza (`LandingContent.questions`) — a política do
+ * Google exige que todo par pergunta/resposta marcado esteja visível na página.
  */
-export function faqPageJsonLd(): unknown {
+export function faqPageJsonLd(questions: readonly LandingQuestion[], path: string): unknown {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    '@id': FAQ_ID,
+    '@id': `${SITE_ORIGIN}${path}#faq`,
     inLanguage: 'pt-BR',
     isPartOf: { '@id': SOFTWARE_ID },
-    mainEntity: LANDING_FAQS.map((faq) => ({
+    mainEntity: questions.map((question) => ({
       '@type': 'Question',
-      name: faq.q,
-      acceptedAnswer: { '@type': 'Answer', text: faq.a },
+      name: question.title,
+      acceptedAnswer: { '@type': 'Answer', text: question.answer },
     })),
   };
 }
 
-/** All offers share currency, seller and availability; only price/duration differ. */
-function offer(price: number, unit?: 'MONTH' | 'YEAR'): unknown {
+/** All offers share currency, seller and availability; the trial has no billing period. */
+function offer(price: number, monthly = false): unknown {
   return {
     '@type': 'Offer',
     price: price.toFixed(2),
@@ -127,7 +122,7 @@ function offer(price: number, unit?: 'MONTH' | 'YEAR'): unknown {
     availability: 'https://schema.org/InStock',
     url: PRICING_URL,
     seller: { '@id': ORGANIZATION_ID },
-    ...(unit
+    ...(monthly
       ? {
           priceSpecification: {
             '@type': 'UnitPriceSpecification',
@@ -135,7 +130,7 @@ function offer(price: number, unit?: 'MONTH' | 'YEAR'): unknown {
             priceCurrency: 'BRL',
             billingDuration: 1,
             billingIncrement: 1,
-            unitCode: unit === 'MONTH' ? 'MON' : 'ANN',
+            unitCode: 'MON',
           },
         }
       : {}),
@@ -154,11 +149,8 @@ function offer(price: number, unit?: 'MONTH' | 'YEAR'): unknown {
 function planOffers(): unknown[] {
   return [
     offer(PLAN_PRICES.trialMonthly),
-    offer(PLAN_PRICES.starterMonthly, 'MONTH'),
-    offer(PLAN_PRICES.starterYearlyTotal, 'YEAR'),
-    offer(PLAN_PRICES.proMonthly, 'MONTH'),
-    offer(PLAN_PRICES.proYearlyTotal, 'YEAR'),
-    offer(PLAN_PRICES.scaleMonthly, 'MONTH'),
-    offer(PLAN_PRICES.scaleYearlyTotal, 'YEAR'),
+    offer(PLAN_PRICES.starterMonthly, true),
+    offer(PLAN_PRICES.proMonthly, true),
+    offer(PLAN_PRICES.scaleMonthly, true),
   ];
 }

@@ -11,8 +11,8 @@ type Cycle = 'monthly' | 'yearly';
 // Logo esta suíte prova só que o componente ECOA o acento que recebe — ela
 // ficaria verde com `var(--typo)`, que não resolve para nada e deixaria o pill
 // ativo branco sobre o trilho neutro (1,09:1). Quem guarda o NOME do token é o
-// consumidor: ver `billing.spec.ts` e `landing-pricing.component.spec.ts`,
-// que comparam o `activeBackground` emitido com a string exata do token.
+// consumidor: ver `billing.spec.ts`, que compara o `activeBackground` emitido com
+// a string exata do token.
 const MONTHLY_BG = 'linear-gradient(135deg, #C22F00 0%, #982500 55%, #6E1B00 100%)';
 const YEARLY_BG = 'linear-gradient(135deg, #0A7854 0%, #064E37 100%)';
 

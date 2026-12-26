@@ -14,6 +14,10 @@
       "destination": "https://my-cars-hub-back-end.onrender.com/v1/:path*"
     },
     {
+      "source": "/administradora",
+      "destination": "/administradora/index.html"
+    },
+    {
       "source": "/politica-de-privacidade",
       "destination": "/politica-de-privacidade/index.html"
     },

@@ -1,0 +1,112 @@
+@switch (scene()) {
+  @case ('charge') {
+    <div class="scene charges" aria-hidden="true">
+      @for (charge of charges; track charge.name) {
+        <div class="charge" [style.--i]="$index">
+          <i>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </i>
+          <div>
+            <b>{{ charge.name }}</b>
+            <span>Pix recebido</span>
+          </div>
+          <strong>{{ charge.amount }}</strong>
+        </div>
+      }
+    </div>
+  }
+  @case ('contract') {
+    <div class="scene" aria-hidden="true">
+      <div class="paper">
+        <b>Contrato de aluguel</b>
+        <i style="width: 92%"></i>
+        <i style="width: 78%"></i>
+        <i style="width: 86%"></i>
+        <i style="width: 54%"></i>
+        <svg
+          viewBox="0 0 200 70"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            pathLength="1"
+            d="M10 48c10-26 22-40 28-34 7 8-18 40-12 44 8 4 20-30 28-28 6 2-6 22 0 24 7 2 12-20 20-20 6 0-4 18 2 20 8 2 14-34 24-40 6-3 4 12-4 24-6 10-8 18-2 18 10 0 16-22 24-20 6 2-4 16 4 18 10 2 30-10 64-14"
+          />
+        </svg>
+        <span>Assinado no celular</span>
+      </div>
+    </div>
+  }
+  @case ('fine') {
+    <div class="scene fine" aria-hidden="true">
+      <div class="ticket">
+        <span>Excesso de velocidade</span>
+        <b>R$ 130,16</b>
+        <span>TST1A23, 12/12 às 18:40</span>
+      </div>
+      <div class="who">
+        <i>CA</i>
+        <div>
+          <span>Quem dirigia</span>
+          <b>Carlos Andrade</b>
+        </div>
+      </div>
+    </div>
+  }
+  @case ('deadlines') {
+    <div class="scene deadlines" aria-hidden="true">
+      @for (deadline of deadlines; track deadline.name) {
+        <div>
+          <b>{{ deadline.name }}</b>
+          <span>{{ deadline.when }}</span>
+        </div>
+      }
+    </div>
+  }
+  @case ('payout') {
+    <div class="scene payout" aria-hidden="true">
+      <div class="statement">
+        <span>Repasse de Helena</span>
+        <strong>R$ 1.954,67</strong>
+        @for (line of payout; track line.name) {
+          <div>
+            <span>{{ line.name }}</span>
+            <b>{{ line.amount }}</b>
+          </div>
+        }
+      </div>
+    </div>
+  }
+  @case ('inspection') {
+    <div class="scene inspection" aria-hidden="true">
+      <div class="viewfinder">
+        <app-landing-image name="carro-frente" alt="" sizes="272px" />
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <span>23/12, 09:10<br />Rua Exemplo, 100</span>
+      <b>1 de 18</b>
+    </div>
+  }
+  @case ('rest') {
+    <app-landing-image
+      class="away"
+      name="carro-traseira"
+      [alt]="restAlt"
+      sizes="(min-width: 1100px) 560px, (min-width: 700px) 50vw, 312px"
+    />
+  }
+}
