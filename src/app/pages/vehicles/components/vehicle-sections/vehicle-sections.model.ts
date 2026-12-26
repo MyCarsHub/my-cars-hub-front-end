@@ -422,8 +422,10 @@ export function vehicleFicha(
   const purchase = [date(v.purchaseDate), v.purchasePrice != null ? brl(v.purchasePrice) : null]
     .filter(Boolean)
     .join(' · ');
+  // The server leaves the amount out for who does not see the expenses: a dash would say "empty".
+  const hidden = v.purchasePrice === undefined && !purchase;
   const plate = [formatPlate(v.plate), v.plateUf].filter(Boolean).join(' · ');
-  return [
+  const rows = [
     kv('Ano', `${v.yearManufacture} / ${v.yearModel}`),
     kv('Cor', v.color),
     kv('Tipo', TYPE_LABEL[v.type] ?? null),
@@ -436,4 +438,5 @@ export function vehicleFicha(
     kv('Cadastrado em', date(v.createdDate)),
     kv('Última alteração', date(v.modifyDate)),
   ];
+  return hidden && !missing ? rows.filter((row) => row.name !== 'Compra') : rows;
 }
