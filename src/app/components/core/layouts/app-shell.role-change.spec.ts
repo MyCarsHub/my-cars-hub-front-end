@@ -59,6 +59,7 @@ describe.each([
 
   afterEach(() => {
     fixture?.destroy();
+    vi.unstubAllGlobals();
     sessionStorage.clear();
   });
 

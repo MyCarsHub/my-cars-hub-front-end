@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterAll, vi } from 'vitest';
 
 /**
  * Cada arquivo de spec comeca com o `sessionStorage` VAZIO.
@@ -73,6 +73,10 @@ if (typeof localStorage !== 'undefined') {
  * irrelevant; a spec that needs fake timers still turns them on itself.
  */
 vi.useRealTimers();
+
+// A lazy import still open when a spec file ends is rejected, and the module keeps the rejection:
+// the next file on the same worker that imports it breaks. So every file waits for its imports.
+afterAll(() => vi.dynamicImportSettled());
 
 /**
  * Global Vitest setup (registered in `angular.json` → `test.options.setupFiles`).
