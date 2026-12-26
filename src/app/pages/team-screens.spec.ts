@@ -15,6 +15,11 @@ import { SCREENS, Screen, openScreen } from './team-screens.testing';
 /** Sees every area and changes none, without any of the separate keys. */
 const VIEWER = Object.fromEntries(PERMISSION_AREAS.map((area) => [area, 'VIEW']));
 
+/** Changes every area and has none of the separate keys. */
+const CHANGER = Object.fromEntries(
+  PERMISSION_AREAS.map((area) => [area, area === 'REPORTS' ? 'VIEW' : 'MANAGE']),
+);
+
 /** The least an access has: the areas that can be hidden are hidden. */
 const NO_MONEY = {
   FINES: 'VIEW',
@@ -80,6 +85,13 @@ describe.each(LOOKS)('a person of the team, $look', ({ next }) => {
     const empty = await openScreen(screen, VIEWER, { newLook: next, empty: true });
     expect(empty.refused).toEqual([]);
     expect(writes(empty)).toEqual([]);
+  });
+
+  it.each(all)('%s: who changes without the separate keys neither deletes nor sells', async (screen) => {
+    const page = await openScreen(screen, CHANGER, { newLook: next });
+    expect(page.refused).toEqual([]);
+    const separate = /^(Excluir|Apagar|Vender|Cancelar (aluguel|cobrança)|Renegociar|Buscar multas)/;
+    expect([...page.actions, ...page.menus.flat()].filter((it) => separate.test(it))).toEqual([]);
   });
 
   it.each(OPEN_WITHOUT_MONEY)('%s: a hidden area leaves nothing behind', async (screen) => {

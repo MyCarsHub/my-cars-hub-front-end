@@ -780,7 +780,7 @@ describe('RentalForm rascunho (ida-e-volta pras integrações)', () => {
             // Derivado do mesmo `selectedRole` que o caso semeia, para as duas
             // fontes concordarem: quem quiser testar DIVERGÊNCIA usa
             // `*-role-source.spec.ts`, que existe só para isso.
-    getCompanyRoleFromToken: () => store.get('selectedRole') ?? null,
+    getCompanyRoleFromToken: () => store.get('selectedRole') ?? 'OWNER',
   });
 
   /**

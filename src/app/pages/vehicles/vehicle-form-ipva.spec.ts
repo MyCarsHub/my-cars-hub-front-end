@@ -113,7 +113,7 @@ describe.each(LOOKS)('VehicleForm — IPVA em parcelas ($look)', ({ next }) => {
         ApiErrorService,
         {
           provide: VehiclesService,
-          useValue: {
+          useValue: { listDocuments: () => of([]),
             create,
             update,
             getOne: vi.fn().mockReturnValue(of(vehicle())),
