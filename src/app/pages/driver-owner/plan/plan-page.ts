@@ -19,6 +19,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverFinesService } from '../../../services/driver-fines.service';
 import { ddmmyyyy } from '../../driver-finance/driver-finance.calc';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
+import { DRIVER_PLAN } from '../../landing/landing-plans';
 import { PlanAddressSheet } from './plan-address-sheet';
 import { PlanCharges } from './plan-charges';
 import { PlanDesk } from './plan-desk';
@@ -31,7 +32,7 @@ const FREE = [
   'Ganhos, custos e metas',
   'Seu carro e as contas dele',
   'Multas lançadas à mão',
-  'Últimos 3 meses de histórico',
+  `Histórico deste mês e dos ${DRIVER_PLAN.freeHistoryMonths} anteriores`,
 ];
 
 const PAYING = [

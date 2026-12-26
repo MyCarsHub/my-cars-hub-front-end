@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { tap } from 'rxjs';
 
@@ -70,6 +71,7 @@ export class CompanyHistory implements OnInit {
   protected readonly route = HISTORY_ROUTE;
   protected readonly noun = ['ação', 'ações'] as const;
   protected readonly filters = new HistoryFilters();
+  private readonly toolbar = viewChild(HistoryToolbar);
 
   protected readonly data = signal<CompanyHistoryPage | null>(null);
   protected readonly loading = signal(false);
@@ -189,6 +191,7 @@ export class CompanyHistory implements OnInit {
   }
 
   protected clearFilters(): void {
+    this.toolbar()?.clearSearch();
     this.filters.clear();
     this.reload();
   }

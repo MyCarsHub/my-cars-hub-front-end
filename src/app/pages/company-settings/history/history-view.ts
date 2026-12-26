@@ -247,7 +247,7 @@ export function historyKpis(summary: HistorySummary | null): ListKpis {
       key: 'money',
       label: 'Dinheiro',
       icon: 'money',
-      ...count(summary?.money, 'Baixas e descontos', 'Baixas e descontos'),
+      ...count(summary?.money, 'Tudo que mexe em valor', 'Tudo que mexe em valor'),
     },
     {
       key: 'records',

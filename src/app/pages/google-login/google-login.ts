@@ -11,6 +11,7 @@ import { formatPtBrMoney } from '../../utils/ptbr-number';
 import { DRIVER_PLAN, PLAN_PRICES } from '../landing/landing-plans';
 import {
   DRIVER_PROFILE,
+  DRIVER_SIGNUP_OPEN,
   LOGIN_MODE_PARAM,
   SIGNUP_MODE,
   SIGNUP_PROFILE_KEY,
@@ -74,17 +75,23 @@ export class GoogleLogin {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  private readonly driver = computed(
-    () => this.query().get(SIGNUP_PROFILE_PARAM) === DRIVER_PROFILE,
-  );
+  private readonly driverOpen = inject(DRIVER_SIGNUP_OPEN);
 
   /**
    * Sign-up mode: the buttons of the public pages send `?modo=cadastro`; the driver's page also
-   * says who is coming. `null` = log-in.
+   * says who is coming. Whoever gives up at Google comes back only with `?erro=google`: the choice
+   * the driver made is the one kept in this tab. `null` = log-in.
    */
   protected readonly signup = computed(() => {
-    if (this.query().get(LOGIN_MODE_PARAM) !== SIGNUP_MODE) return null;
-    return this.driver() ? DRIVER_SIGNUP : RENTAL_SIGNUP;
+    const query = this.query();
+    if (query.get(LOGIN_MODE_PARAM) === SIGNUP_MODE) {
+      const driver = this.driverOpen && query.get(SIGNUP_PROFILE_PARAM) === DRIVER_PROFILE;
+      return driver ? DRIVER_SIGNUP : RENTAL_SIGNUP;
+    }
+    const back = this.driverOpen && query.get(LOGIN_ERROR_PARAM) === LOGIN_ERROR_GOOGLE;
+    return back && this.session.getItem(SIGNUP_PROFILE_KEY) === DRIVER_PROFILE
+      ? DRIVER_SIGNUP
+      : null;
   });
 
   /** Somewhere failed and came back here: say why instead of a silent reload. */

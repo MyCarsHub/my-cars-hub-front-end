@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INVITE_ONBOARDING_TOKEN_KEY } from '../../../services/invite-onboarding-token.store';
 import { RETURN_AFTER_LOGIN_KEY } from '../../../services/session.service';
 import { THEME_STORAGE_KEY } from '../../../services/theme.service';
+import { SIGNUP_PROFILE_KEY } from '../../google-login/login-mode';
 import { PENDING_INVITE_TOKEN_KEY } from '../../invites/invite-session';
 import { LP_CTA_KEY } from '../../../utils/landing-click';
 import { ONBOARDING_DRAFT_PREFIX } from '../../onboarding/components/step-account-draft';
@@ -641,7 +642,7 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     for (const key of [
       'token', 'userCompanies', 'selectedCompanyId', 'selectedRole', 'features', 'authMethod',
       'onboardingCompleted', 'tourSeen', RETURN_AFTER_LOGIN_KEY, PENDING_INVITE_TOKEN_KEY,
-      INVITE_ONBOARDING_TOKEN_KEY, ONBOARDING_DRAFT_PREFIX, CREATE_DRAFT_PREFIX, 'rentalDraft',
+      INVITE_ONBOARDING_TOKEN_KEY, SIGNUP_PROFILE_KEY, ONBOARDING_DRAFT_PREFIX, CREATE_DRAFT_PREFIX, 'rentalDraft',
       'contractAiDraftId', 'contractAiDecisions', 'contractAiBlocks',
       CHECKOUT_PENDING_KEY, CHECKOUT_PLAN_CODE_KEY, ADD_COMPANY_RETURN_KEY, 'fineLookupBatch',
       'ga4Campaign', LP_CTA_KEY, 'tipsLater', 'mch:paywall-shown', 'mch:past-due-later',

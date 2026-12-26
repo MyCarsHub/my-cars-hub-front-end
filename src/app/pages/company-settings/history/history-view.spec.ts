@@ -90,9 +90,10 @@ describe('history, one act in words', () => {
       historyKpis(summary).map((card) => card.detail);
     expect(historyKpis(null)[0].value).toBeNull();
     expect(detail(page().summary)[0]).toBe('De 3 pessoas');
+    expect(detail(page().summary)[1]).toBe('Tudo que mexe em valor');
     expect(detail(EMPTY.summary)).toEqual([
       'Nenhuma ainda',
-      'Baixas e descontos',
+      'Tudo que mexe em valor',
       'Nada mudou',
       'Nada excluído',
     ]);

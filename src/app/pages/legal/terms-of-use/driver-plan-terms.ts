@@ -21,5 +21,6 @@ export class DriverPlanTerms {
 
   protected readonly price = formatBrl(DRIVER_PLAN.monthlyCents);
   protected readonly trialDays = DRIVER_PLAN.trialDays;
+  protected readonly freeMonths = DRIVER_PLAN.freeHistoryMonths;
   protected readonly lookupPrice = formatBrl(FINE_LOOKUP_PRICE_CENTS);
 }

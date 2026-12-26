@@ -79,6 +79,7 @@ describe('plan of the driver', () => {
     const benefits = q('[data-plan-benefits]')!.textContent!;
     expect(benefits).toContain('1 busca de multas grátis por mês');
     expect(benefits).toContain('Histórico completo');
+    expect(text()).toContain('Histórico deste mês e dos 3 anteriores');
     expect(benefits).not.toMatch(/PDF|[Aa]viso/);
     expect(q('[data-lookup-price]')!.textContent).toMatch(/R\$\s5,36 cada/);
     expect(q('[data-plan-cancel]')).toBeNull();

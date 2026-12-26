@@ -129,7 +129,6 @@ export class HistoryToolbar {
   readonly value = input.required<DateRange>();
   readonly people = input.required<readonly PersonOption[]>();
   readonly person = input('');
-  readonly query = input('');
 
   readonly rangeChange = output<DateRange>();
   readonly personChange = output<string>();
@@ -153,7 +152,8 @@ export class HistoryToolbar {
   protected readonly preset = computed(() => presetOf(this.value()));
   protected readonly good = computed(() => isGoodRange(this.range(), todayInBusinessTz()));
 
-  protected readonly draft = linkedSignal(() => this.query());
+  /** What is in the box, exactly as typed. The search the page makes of it never comes back here. */
+  protected readonly draft = signal('');
   private readonly field = viewChild(ListSearchField);
   /** On the phone the open search needs the whole row. */
   protected readonly room = computed(() => (this.field()?.open() ? 'grow-0 invisible' : 'grow'));
@@ -162,6 +162,12 @@ export class HistoryToolbar {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancel());
+  }
+
+  /** "Limpar filtros" of the page: empties the box and drops a search still waiting to go. */
+  clearSearch(): void {
+    this.cancel();
+    this.draft.set('');
   }
 
   protected openPeriod(): void {

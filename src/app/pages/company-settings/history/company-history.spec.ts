@@ -135,6 +135,60 @@ describe('company history, the page', () => {
     expect(router.url).not.toContain('Anderson');
   });
 
+  describe('the search box is of who is typing', () => {
+    async function typing() {
+      const opened = await open('/lista?tipo=dinheiro');
+      const box = opened.el.querySelector<HTMLInputElement>('#history-search')!;
+      const type = async (text: string) => {
+        box.value = text;
+        box.dispatchEvent(new Event('input'));
+        await opened.settle();
+      };
+      const clear = async () => {
+        const buttons = [...opened.el.querySelectorAll('button')];
+        buttons.find((button) => flat(button) === 'Limpar filtros')!.click();
+        await opened.settle();
+      };
+      return { ...opened, box, type, clear };
+    }
+
+    it('keeps the space at the end after a pause, so the next word is not glued', async () => {
+      const { box, type, last, settle } = await typing();
+      await type('joao ');
+      await vi.waitFor(() => expect(last().q).toBe('joao'));
+      await settle();
+      expect(box.value).toBe('joao ');
+      await type(`${box.value}silva`);
+      await vi.waitFor(() => expect(last().q).toBe('joao silva'));
+    });
+
+    it('back to one letter, the search ends and the letter stays', async () => {
+      const { box, type, last, settle } = await typing();
+      await type('jo');
+      await vi.waitFor(() => expect(last().q).toBe('jo'));
+      await type('j');
+      await vi.waitFor(() => expect(last().q).toBeUndefined());
+      await settle();
+      expect(box.value).toBe('j');
+    });
+
+    it('"Limpar filtros" empties the box, even with one letter, and drops a search on its way', async () => {
+      const { box, type, clear, last, list } = await typing();
+      await type('j');
+      await clear();
+      expect(box.value).toBe('');
+      await type('jo');
+      await vi.waitFor(() => expect(last().q).toBe('jo'));
+      await type('joao');
+      await clear();
+      const calls = list.mock.calls.length;
+      await new Promise((done) => setTimeout(done, 400));
+      expect(box.value).toBe('');
+      expect(list.mock.calls).toHaveLength(calls);
+      expect(last().q).toBeUndefined();
+    });
+  });
+
   it('the period only counts on the button of the sheet', async () => {
     const { el, list, last, settle } = await open();
     el.querySelector<HTMLButtonElement>('[data-history-period]')!.click();

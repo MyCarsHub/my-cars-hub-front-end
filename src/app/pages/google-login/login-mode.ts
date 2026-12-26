@@ -1,3 +1,7 @@
+import { InjectionToken } from '@angular/core';
+
+import { DRIVER_LANDING_OPEN } from '../landing/driver-landing-open';
+
 /**
  * The login screen has two modes on the same route: sign-up ("Comece seus 14 dias grátis")
  * and log-in ("Entre na sua conta"). Both go through the same Google button; only the copy
@@ -30,6 +34,14 @@ export const DRIVER_SIGNUP_QUERY: Readonly<Record<string, string>> = {
   ...SIGNUP_QUERY,
   ...DRIVER_PROFILE_QUERY,
 };
+
+/**
+ * With the sale of the driver's plan closed, his profile in the address is ignored, so nobody is
+ * promised his trial. A token only so that the specs can see both sides of the switch.
+ */
+export const DRIVER_SIGNUP_OPEN = new InjectionToken<boolean>('DRIVER_SIGNUP_OPEN', {
+  factory: () => DRIVER_LANDING_OPEN,
+});
 
 /** Holds the profile in this tab while the person is at Google; the login that ends wipes it. */
 export const SIGNUP_PROFILE_KEY = 'mch:signup-profile';

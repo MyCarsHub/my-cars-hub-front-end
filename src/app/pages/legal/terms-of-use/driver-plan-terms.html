@@ -2,7 +2,7 @@
   <h3 id="plano-do-motorista">Plano do motorista com carro próprio</h3>
   <p>
     O motorista que dirige com o próprio carro, sem locadora, usa de graça os ganhos, os custos e
-    as metas, e pode assinar um plano. Para esse plano valem as regras abaixo.
+    as metas, com o histórico dos últimos meses, e pode assinar um plano. Valem as regras abaixo.
   </p>
   <ul>
     <li>
@@ -15,16 +15,23 @@
       teste é cobrado na hora, e o teste termina.
     </li>
     <li>
+      <strong>Histórico.</strong> Sem o plano, você vê o histórico deste mês e dos
+      {{ freeMonths }} anteriores. O que é mais antigo continua guardado, mas não aparece. O plano
+      abre o histórico completo, sem limite de meses, e o teste grátis também.
+    </li>
+    <li>
       <strong>Busca de multas.</strong> Quem assina tem 1 consulta grátis por mês. Cada consulta a
       mais no mesmo mês custa {{ lookupPrice }} e vem na próxima fatura do plano. O preço aparece
       antes, e a consulta só roda depois que você confirma. Consulta sem resposta não é cobrada
-      nem gasta a grátis. O carro precisa ter placa e RENAVAM cadastrados, e há um limite de
+      nem gasta a grátis. Já a resposta de que o carro não foi encontrado conta como consulta: gasta
+      a grátis ou é cobrada. O carro precisa ter placa e RENAVAM cadastrados, e há um limite de
       consultas por mês. Consulta que já rodou continua cobrada mesmo se o plano acabar; nesse
       caso, a cobrança pode vir numa fatura separada.
     </li>
     <li>
       <strong>Cancelamento.</strong> Você cancela quando quiser, sem multa. O plano vale até o fim
-      do mês já pago e não renova. Depois, você volta para a parte grátis e nada é apagado.
+      do mês já pago e não renova. Depois, você volta para a parte grátis. Nada é apagado: o
+      histórico mais antigo só deixa de aparecer, até você assinar de novo.
     </li>
     <li>
       <strong>Pagamento recusado.</strong> Enquanto a fatura do plano não é paga, o plano fica
@@ -49,7 +56,8 @@
   <h3 id="plano-do-motorista">Plan for drivers with their own car</h3>
   <p>
     A driver who works with their own car, with no rental company, uses earnings, costs and goals
-    for free, and can subscribe to a plan. The rules below apply to that plan.
+    for free, with the history of the last months, and can subscribe to a plan. The rules below
+    apply.
   </p>
   <ul>
     <li>
@@ -62,17 +70,24 @@
       subscribes during the trial is charged right away, and the trial ends.
     </li>
     <li>
+      <strong>History.</strong> Without the plan, you see the history of this month and the
+      {{ freeMonths }} before it. Anything older is kept, but not shown. The plan opens the full
+      history, with no limit of months, and so does the free trial.
+    </li>
+    <li>
       <strong>Traffic-fine lookup.</strong> Subscribers get 1 free lookup a month. Each further
       lookup in the same month costs {{ lookupPrice }} and comes on the next plan invoice. The
       price is shown first, and the lookup only runs after you confirm it. A lookup with no answer
-      is not billed and does not use the free one. The car needs a plate and a RENAVAM on file, and
+      is not billed and does not use the free one. An answer that the car was not found does count
+      as a lookup: it uses the free one or is billed. The car needs a plate and a RENAVAM on file, and
       there is a monthly limit of lookups. A lookup that already ran is still billed if the plan
       ends; in that case it may come on a separate invoice.
     </li>
     <li>
       <strong>Cancelling.</strong> You can cancel at any time, without penalty. The plan stays
       valid until the end of the month already paid and does not renew. After that you go back to
-      the free part and nothing is deleted.
+      the free part. Nothing is deleted: the older history only stops being shown, until you
+      subscribe again.
     </li>
     <li>
       <strong>Declined payment.</strong> While the plan invoice is unpaid, the plan is on hold. If
