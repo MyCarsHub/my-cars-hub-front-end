@@ -1,6 +1,6 @@
 <app-default-page-layout
   title="Meu perfil"
-  description="Suas informações de conta, locadora e aluguel."
+  [description]="ownSpace ? 'Sua conta, seu contato e o seu carro.' : 'Suas informações de conta, locadora e aluguel.'"
 >
   @if (loadError(); as message) {
     <div data-load-error>
@@ -68,7 +68,7 @@
                 <dd [class]="readonlyClass">{{ cnh }}</dd>
               </div>
             }
-            @if (profile()?.companyName; as company) {
+            @if (!ownSpace && profile()?.companyName; as company) {
               <div class="flex min-w-0 flex-col gap-1.5">
                 <dt class="text-sm font-medium text-fg-muted">Locadora</dt>
                 <dd [class]="readonlyClass" data-company>{{ company }}</dd>
@@ -88,7 +88,7 @@
           </dl>
           <!-- Fora do <dl>: ele só aceita dt/dd/div (regra definition-list do AXE). -->
           <p class="mt-4 text-xs leading-normal text-fg-muted" data-readonly-note>
-            Nome, e-mail, CPF e CNH são cadastrados pela locadora. Para corrigir, fale com ela.
+            {{ ownSpace ? 'Para corrigir nome, e-mail, CPF ou CNH, fale com o suporte.' : 'Nome, e-mail, CPF e CNH são cadastrados pela locadora. Para corrigir, fale com ela.' }}
           </p>
           </div>
         </app-page-card>

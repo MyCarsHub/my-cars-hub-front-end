@@ -19,6 +19,7 @@ import { AuthService } from '../../services/auth.service';
 import { CepService } from '../../services/cep.service';
 import { DriverProfileService } from '../../services/driver-profile.service';
 import { NotificationService } from '../../services/notification.service';
+import { OWN_SPACE_LABEL, inOwnSpace } from '../../services/own-space';
 import { SessionService } from '../../services/session.service';
 import { formatDate } from '../../types/dashboard.types';
 import { DriverProfileData, DriverProfileUpdate } from '../../types/driver-ledger.types';
@@ -83,7 +84,9 @@ export class DriverProfile implements OnInit {
   /** Where "Ver aluguel" and "Falar com o suporte" go — the menu's own map, so the demo follows. */
   protected readonly rentalBase = this.navRoutes.aluguel ?? '/alugueis';
   protected readonly supportRoute = this.navRoutes.suporte ?? '/suporte';
-  protected readonly roleLabel = companyRoleLabel('DRIVER');
+  /** His own space: nobody registered him, so nothing here speaks of a rental company. */
+  protected readonly ownSpace = inOwnSpace(this.session);
+  protected readonly roleLabel = this.ownSpace ? OWN_SPACE_LABEL : companyRoleLabel('DRIVER');
 
   protected readonly profile = signal<DriverProfileData | null>(null);
   protected readonly loading = signal(true);

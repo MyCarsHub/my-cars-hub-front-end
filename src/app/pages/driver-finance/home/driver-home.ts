@@ -90,6 +90,7 @@ type MoreSheet = 'days' | 'apps' | 'calendar';
 })
 export class DriverHome {
   readonly view = input.required<DriverHomeView>();
+  readonly description = input('Seu dia, sua semana e seu aluguel.');
 
   readonly launch = output<void>();
   readonly dayPick = output<string>();

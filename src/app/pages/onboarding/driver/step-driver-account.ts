@@ -1,17 +1,22 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   input,
   OnInit,
   output,
+  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DriverOnboardingPayload } from '../onboarding.types';
 import { LicenseCategory } from '../../../types/driver.types';
+import { DateField } from '../../../components/core/date-field/date-field';
+import { FieldBox } from '../../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { serverErrorOf } from '../../../services/api-error';
 import { stripDigits } from '../../../utils/format';
 import {
   applyMaskedDocumentInput,
@@ -24,44 +29,42 @@ import { applyMaskedPhoneInput } from '../../../utils/phone-mask';
 
 const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 const LICENSE_PATTERN = /^[A-Z0-9]{11}$/;
+const CONTROL =
+  'w-full min-h-12 rounded-field border bg-[var(--field-fill,var(--color-surface))] px-4 text-base text-fg ' +
+  'placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400';
 const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 
 /**
- * Motorista independente, passo 1 de 2, "Seus dados" (canvas "Motorista independente" v2 de
- * 11/12): nome, CPF, telefone e a CNH numa tela só. O CEP do canvas ficou de fora: a UF do carro
- * (fase 2) é que diz em qual Detran consultar multa.
+ * Motorista com carro próprio, passo 1 de 2, "Seus dados" (prancha `MdoDados`): nome, CPF, telefone
+ * e a CNH. O título e os botões são de `app-driver-signup`; aqui ficam só os campos.
  *
- * Mesmos campos, máscaras e validadores do `step-account` (nome, CPF, telefone) e do cadastro de
- * motorista (`driver-form`: CNH com 11 caracteres, categoria, vencimento). Emite o corpo de
- * `POST /onboarding/driver/finish` já limpo: só dígitos no CPF e no telefone.
+ * Emite o corpo de `POST /onboarding/driver/finish` já limpo: só dígitos no CPF e no telefone.
  */
 @Component({
   selector: 'app-step-driver-account',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, FormField, FieldControl],
+  imports: [DateField, FieldBox, FieldControl, FormField, ReactiveFormsModule],
   template: `
-    <h2 class="text-xl font-bold text-gray-900 dark:text-fg mb-1 focus:outline-none" tabindex="-1">
-      Seus dados
-    </h2>
-    <p class="text-sm text-gray-600 dark:text-fg-muted mb-6">
-      Com a CNH a gente avisa antes de ela vencer. O telefone é para o suporte falar com você.
-    </p>
-
-    <form [formGroup]="form" class="space-y-4" (ngSubmit)="$event.preventDefault()">
+    <form
+      [formGroup]="form"
+      class="grid gap-x-4 gap-y-5 md:grid-cols-2"
+      (ngSubmit)="$event.preventDefault()"
+    >
       <app-form-field
+        class="md:col-span-2"
         label="Nome completo"
         controlId="obd-name"
         [required]="true"
         [control]="form.controls.name"
         [messages]="nameMessages"
+        [hint]="fromGoogle() ? 'Veio da sua conta Google.' : ''"
       >
         <input
           appFieldControl
           formControlName="name"
           type="text"
           autocomplete="name"
-          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
-                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          [class]="control"
           placeholder="Seu nome completo"
         />
       </app-form-field>
@@ -79,8 +82,7 @@ const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', '
           type="text"
           autocomplete="off"
           inputmode="numeric"
-          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
-                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          [class]="control"
           placeholder="000.000.000-00"
           maxlength="14"
           (input)="onCpfInput($event)"
@@ -100,8 +102,7 @@ const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', '
           type="tel"
           autocomplete="tel"
           inputmode="tel"
-          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base transition-shadow
-                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          [class]="control"
           placeholder="(00) 00000-0000"
           maxlength="30"
           (input)="onPhoneInput($event)"
@@ -109,6 +110,7 @@ const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', '
       </app-form-field>
 
       <app-form-field
+        class="md:col-span-2"
         label="Número da CNH"
         controlId="obd-cnh"
         [required]="true"
@@ -122,15 +124,14 @@ const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', '
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base tracking-wider transition-shadow
-                 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          placeholder="Ex: A1B2C3D4E5F"
+          [class]="control"
+          placeholder="11 caracteres"
           maxlength="11"
           (input)="onLicenseInput($event)"
         />
       </app-form-field>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-2 items-start gap-4 md:col-span-2">
         <app-form-field
           label="Categoria"
           controlId="obd-cnh-category"
@@ -138,34 +139,23 @@ const CATEGORIES: readonly LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', '
           [control]="form.controls.licenseCategory"
           [messages]="licenseCategoryMessages"
         >
-          <select
-            appFieldControl
-            formControlName="licenseCategory"
-            class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base bg-surface transition-shadow
-                   focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          >
-            <option value="">—</option>
-            @for (cat of categories; track cat) {
-              <option [value]="cat">{{ cat }}</option>
-            }
-          </select>
+          <app-field-box select>
+            <select appFieldControl formControlName="licenseCategory" [class]="control">
+              <option value="">Escolha</option>
+              @for (cat of categories; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </app-field-box>
         </app-form-field>
 
-        <app-form-field
+        <app-date-field
           label="Vencimento"
           controlId="obd-cnh-expiry"
-          [required]="true"
-          [control]="form.controls.licenseExpiry"
-          [messages]="licenseExpiryMessages"
-        >
-          <input
-            appFieldControl
-            formControlName="licenseExpiry"
-            type="date"
-            class="w-full min-h-11 px-4 py-2.5 border rounded-lg text-base bg-surface transition-shadow
-                   focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          />
-        </app-form-field>
+          [value]="expiry()"
+          [message]="expiryError()"
+          (valueChange)="setExpiry($event)"
+        />
       </div>
     </form>
   `,
@@ -200,9 +190,10 @@ export class StepDriverAccount implements OnInit {
   protected readonly licenseCategoryMessages: Readonly<Record<string, string>> = {
     required: 'Selecione a categoria.',
   };
-  protected readonly licenseExpiryMessages: Readonly<Record<string, string>> = {
-    required: 'Informe o vencimento.',
-  };
+  protected readonly control = CONTROL;
+  /** The name is still the one that came from Google. */
+  protected readonly fromGoogle = signal(false);
+  protected readonly expiry = signal('');
 
   readonly form = this.fb.nonNullable.group({
     name: ['', Validators.required],
@@ -211,6 +202,14 @@ export class StepDriverAccount implements OnInit {
     licenseNumber: ['', [Validators.required, Validators.pattern(LICENSE_PATTERN)]],
     licenseCategory: ['' as LicenseCategory | '', Validators.required],
     licenseExpiry: ['', Validators.required],
+  });
+
+  private readonly event = toSignal(this.form.events);
+  protected readonly expiryError = computed(() => {
+    this.event();
+    const { licenseExpiry } = this.form.controls;
+    if (!licenseExpiry.touched) return null;
+    return licenseExpiry.value ? serverErrorOf(licenseExpiry) : 'Informe o vencimento.';
   });
 
   ngOnInit(): void {
@@ -228,8 +227,14 @@ export class StepDriverAccount implements OnInit {
     this.form.markAllAsTouched();
   }
 
+  protected setExpiry(value: string): void {
+    this.expiry.set(value);
+    this.form.controls.licenseExpiry.setValue(value);
+  }
+
   private emit(): void {
     const val = this.form.getRawValue();
+    this.fromGoogle.set(!!val.name && val.name === this.googleName().trim());
     this.formChange.emit({
       name: val.name.trim(),
       cpf: normalizeCpf(val.cpf),

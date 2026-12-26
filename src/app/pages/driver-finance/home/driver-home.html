@@ -1,4 +1,4 @@
-<app-default-page-layout [title]="greeting()" [greeting]="view().context.firstName" description="Seu dia, sua semana e seu aluguel.">
+<app-default-page-layout [title]="greeting()" [greeting]="view().context.firstName" [description]="description()">
   @if (view().state === 'error') {
     <app-load-failed message="Não foi possível carregar seus números." [canGoBack]="false" (retry)="retryAll.emit()" />
   } @else if (view().state === 'loading') {

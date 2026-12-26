@@ -62,6 +62,8 @@ export class DockStore {
   /** O voltar e o menu de 3 pontos da página, que no detalhe moram na barra. */
   readonly back = latest(this.backs);
   readonly menu = latest(this.menus);
+  /** A page of the menu whose round button in the bar opens its own 3 dots (`offerPageMenu`). */
+  readonly menuInPlace = computed(() => this.head() === 'place' && this.offer()?.icon?.() === 'more');
 
   /** Devolve quem retira a oferta. */
   take(offer: DockOffer, slot: 'action' | 'back' | 'menu' = 'action'): () => void {
@@ -85,6 +87,23 @@ export function offerDockAction(
   const store = inject(DockStore);
   effect((onCleanup) => {
     if (ready()) onCleanup(store.take({ label: typeof label === 'string' ? () => label : label, run, icon: icon && (() => icon), neutral }));
+  });
+}
+
+/**
+ * A page of the menu without anything to create: on the phone, the round button beside the bar opens
+ * the page's `app-actions-menu page`, in grey. Call it in the constructor.
+ */
+export function offerPageMenu(ready: () => boolean): void {
+  const store = inject(DockStore);
+  const offer: DockOffer = {
+    label: () => store.menu()?.label() ?? 'Mais ações',
+    icon: () => 'more',
+    neutral: () => true,
+    run: (from) => store.menu()?.run(from),
+  };
+  effect((onCleanup) => {
+    if (ready() && store.head() === 'place') onCleanup(store.take(offer));
   });
 }
 

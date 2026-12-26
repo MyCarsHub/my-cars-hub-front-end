@@ -8,6 +8,7 @@ import { TenantCachesService } from '../../../services/tenant-caches.service';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { CompanySelectionService } from '../../../services/company-selection.service';
 import { NotificationService } from '../../../services/notification.service';
+import { OWN_SPACE_LABEL, personalSpaces } from '../../../services/own-space';
 import { MembershipsService } from '../../../services/memberships.service';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { sortByRolePriority } from '../../../services/company-role-priority';
@@ -111,13 +112,15 @@ export class LayoutStore {
     // `tenants` is read first on purpose: `refreshTenants()` runs on entering/leaving an
     // impersonation, and re-evaluating here is what drops the admin's own memberships then.
     const tenants = this.tenants();
+    const own = personalSpaces(this.sessionService);
+    const labelOf = (id: string, label: string) => (own.includes(id) ? OWN_SPACE_LABEL : label);
     if (this.membershipsService.status() === 'ready' && !this.isImpersonating()) {
       return this.membershipsService.memberships().map((m) => ({
         id: m.companyId,
         name: m.companyName,
         initial: m.companyName ? m.companyName.charAt(0).toUpperCase() : 'C',
         role: m.role,
-        roleLabel: m.roleLabel || companyRoleLabel(m.role),
+        roleLabel: labelOf(m.companyId, m.roleLabel || companyRoleLabel(m.role)),
         status: m.status,
       }));
     }
@@ -126,7 +129,7 @@ export class LayoutStore {
       name: t.name,
       initial: t.initial,
       role: t.role,
-      roleLabel: companyRoleLabel(t.role),
+      roleLabel: labelOf(t.id, companyRoleLabel(t.role)),
       status: 'ACTIVE' as const,
     }));
   });
