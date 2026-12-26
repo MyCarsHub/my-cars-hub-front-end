@@ -12,7 +12,7 @@ import type { DriverPlan } from '../../../types/driver-plan.types';
 import type { DriverLookup } from '../../../types/driver-fine.types';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { typeIn } from '../car/own-car.testing';
-import { CONFIRM_EVERY_MS } from './plan-desk';
+import { CONFIRM_EVERY_MS, CONFIRM_TRIES } from './plan-desk';
 import { PlanPage } from './plan-page';
 import { ACTIVE_PLAN, FAILED_PLAN, driverPlan, lookup, lookupStatus } from './plan.testing';
 
@@ -165,6 +165,95 @@ describe('plan of the driver', () => {
     expect(text()).toContain('Pagamento confirmado');
     vi.advanceTimersByTime(CONFIRM_EVERY_MS * 3);
     http.expectNone({ method: 'GET', url: PLAN });
+  });
+
+  it('the return address is read once and leaves the URL: it proves nothing', () => {
+    open(driverPlan({ checkoutPending: true }), { pagamento: 'enviado' });
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+  });
+
+  it.each([
+    ['the payment was refused', FAILED_PLAN, 'Pagar agora'],
+    ['the plan is over and nothing is open', driverPlan({ status: 'ENDED', trial: undefined }), 'Assinar'],
+    ['nothing is open', driverPlan({ trial: undefined }), 'Assinar'],
+  ])('back from the payment, but %s: stops waiting and gives the button back', (_, plan, label) => {
+    open(plan, { pagamento: 'enviado' });
+    expect(q('[data-plan-confirming]')).toBeNull();
+    expect(q('[data-plan-main]')!.textContent).toContain(label);
+    expect(text()).not.toContain('Pagamento confirmado');
+    vi.advanceTimersByTime(CONFIRM_EVERY_MS * 3);
+    http.expectNone({ method: 'GET', url: PLAN });
+  });
+
+  it('who subscribes again after the end keeps waiting while that payment is open', () => {
+    open(driverPlan({ status: 'ENDED', trial: undefined, checkoutPending: true }), {
+      pagamento: 'enviado',
+    });
+    expect(q('[data-plan-confirming]')).not.toBeNull();
+    expect(q('[data-plan-main]')).toBeNull();
+  });
+
+  it('the bank did not confirm in time: says so, with "Conferir" and the way on', () => {
+    const open_ = driverPlan({ checkoutPending: true, trial: undefined });
+    open(open_, { pagamento: 'enviado' });
+    for (let i = 0; i < CONFIRM_TRIES; i++) {
+      vi.advanceTimersByTime(CONFIRM_EVERY_MS);
+      http.expectOne({ method: 'GET', url: PLAN }).flush(open_);
+    }
+    fixture.detectChanges();
+    expect(q('[data-plan-confirming]')).toBeNull();
+    expect(q('[data-plan-late]')!.textContent).toContain('ainda não foi confirmado');
+    expect(q('[data-plan-main]')!.textContent).toContain('Continuar pagamento');
+    press('[data-plan-check]');
+    http.expectOne({ method: 'GET', url: PLAN }).flush(open_);
+    fixture.detectChanges();
+    expect(q('[data-plan-late]')).not.toBeNull();
+    press('[data-plan-check]');
+    http.expectOne({ method: 'GET', url: PLAN }).flush(ACTIVE_PLAN);
+    fixture.detectChanges();
+    expect(q('[data-plan-late]')).toBeNull();
+    expect(text()).toContain('Pagamento confirmado');
+  });
+
+  it('a lost answer and then a failed read: says both, and shows no old plan to press', () => {
+    open(driverPlan({ trial: undefined }));
+    press('[data-plan-main]');
+    http
+      .expectOne({ method: 'POST', url: `${PLAN}/checkout` })
+      .error(new ProgressEvent('error'), { status: 0 });
+    fixture.detectChanges();
+    expect(q<HTMLButtonElement>('[data-plan-main]')!.disabled, 'while it reads').toBe(true);
+    http
+      .expectOne({ method: 'GET', url: PLAN })
+      .error(new ProgressEvent('error'), { status: 0 });
+    fixture.detectChanges();
+    expect(text()).toContain('não sabemos se o pagamento foi aberto');
+    expect(text()).toContain('Não foi possível conferir o seu plano agora.');
+    expect(text()).not.toContain('abaixo');
+    expect(q('[data-plan-card]')).toBeNull();
+    expect(q('[data-plan-main]')).toBeNull();
+    [...document.body.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Tentar'))!
+      .click();
+    http.expectOne({ method: 'GET', url: PLAN }).flush(driverPlan({ checkoutPending: true }));
+    fixture.detectChanges();
+    expect(q('[data-plan-main]')!.textContent).toContain('Continuar pagamento');
+  });
+
+  it('back from the card page without an answer: reads again before pointing at the card', () => {
+    open(ACTIVE_PLAN, { cartao: 'atualizado' });
+    http
+      .expectOne({ method: 'POST', url: `${PLAN}/card-updated` })
+      .error(new ProgressEvent('error'), { status: 0 });
+    fixture.detectChanges();
+    expect(text()).toContain('Ainda não confirmamos o cartão novo.');
+    expect(text()).not.toContain('Confira abaixo');
+    http.expectOne({ method: 'GET', url: PLAN }).flush(ACTIVE_PLAN);
+    fixture.detectChanges();
+    expect(text()).toContain('Confira abaixo qual cartão está no plano.');
   });
 
   it('active: changes the card on the page of Stripe', () => {

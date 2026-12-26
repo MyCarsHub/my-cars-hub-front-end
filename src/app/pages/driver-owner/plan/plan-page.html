@@ -8,7 +8,11 @@
       <div class="h-52 animate-pulse rounded-card bg-surface"></div>
     </div>
   } @else if (desk.state() === 'error') {
-    <app-load-failed [message]="desk.failure()" [canGoBack]="false" (retry)="desk.load()" />
+    @if (desk.notice(); as notice) {
+      <app-alert-banner class="mb-4" [variant]="notice.variant" [message]="notice.text" data-plan-notice />
+    }
+    <!-- Tall enough for the bar to stay at the foot of the screen. -->
+    <app-load-failed class="block min-h-[70dvh] lg:min-h-0" [message]="desk.failure()" [canGoBack]="false" (retry)="desk.load()" />
   } @else if (desk.plan(); as plan) {
     <div class="@container">
       @if (desk.notice(); as notice) {
@@ -23,6 +27,15 @@
           message="Pagamento enviado. Estamos esperando a confirmação do banco. Não precisa pagar de novo: o plano aparece ativo aqui."
           data-plan-confirming
         />
+      } @else if (desk.payment() === 'late') {
+        <div class="mb-4 grid justify-items-start gap-3" data-plan-late>
+          <app-alert-banner
+            class="w-full"
+            variant="warning"
+            message="O pagamento ainda não foi confirmado. Se você já pagou, não pague de novo: confira daqui a pouco."
+          />
+          <button type="button" appButton="neutral" data-plan-check [phase]="desk.rereading() ? 'busy' : 'idle'" (click)="desk.readAgain()">Conferir</button>
+        </div>
       }
       <div class="grid items-start gap-stack @4xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <div class="min-w-0 space-y-stack">

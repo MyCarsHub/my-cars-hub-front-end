@@ -26,10 +26,27 @@ describe('what the plan page says in each state', () => {
     );
   });
 
-  it('a trial that asks for a card goes to the payment page and says when it charges', () => {
+  it('a trial that asks for a card does not exist: the payment page charges at once', () => {
     const view = planView(driverPlan({ trial: trial({ cardRequired: true }) }), TODAY);
     expect(view.main?.act).toBe('subscribe');
-    expect(view.text).toBe('7 dias grátis. A primeira cobrança é em 28/12.');
+    expect(`${view.text} ${view.bar}`).not.toMatch(/grátis|primeira cobrança/);
+    expect(view.trial).toBe(false);
+  });
+
+  it('trial running: subscribing charges now and ends the trial, and he reads it before', () => {
+    const running = {
+      status: 'TRIAL' as const,
+      trial: trial({ state: 'RUNNING', endsAt: '2026-12-28T15:00:00' }),
+    };
+    expect(planView(driverPlan(running), TODAY).text).toContain(
+      'Se assinar agora, a cobrança é feita na hora e o teste acaba.',
+    );
+    const closed = planView(
+      driverPlan({ ...running, saleState: 'CAP_REACHED', onSale: false }),
+      TODAY,
+    );
+    expect(closed.main).toBeNull();
+    expect(closed.text).not.toContain('Se assinar');
   });
 
   it('trial running: until when, and that nothing is charged at the end', () => {
@@ -99,6 +116,7 @@ describe('what the plan page says in each state', () => {
   it('a payment left open goes on from where it was', () => {
     const view = planView(driverPlan({ checkoutPending: true }), TODAY);
     expect(view.main?.label).toBe('Continuar pagamento');
+    expect(view.text).toContain('Se já pagou, não pague de novo');
   });
 
   it('reads the moments of the server as UTC', () => {

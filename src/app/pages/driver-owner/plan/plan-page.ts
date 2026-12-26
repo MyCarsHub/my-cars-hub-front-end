@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
@@ -113,7 +113,9 @@ export class PlanPage {
   protected readonly barLabel = computed(() => {
     const main = this.view().main;
     if (!main || this.desk.confirming()) return null;
-    return main.act === 'trial' ? 'Testar grátis' : main.label;
+    if (main.act === 'trial') return 'Testar grátis';
+    // The long label would cut the price beside it.
+    return this.desk.plan()?.checkoutPending ? 'Continuar' : main.label;
   });
   protected readonly card = computed(() => {
     const plan = this.desk.plan();
@@ -139,15 +141,9 @@ export class PlanPage {
     this.desk.load();
     const query = this.route.snapshot.queryParamMap;
     if (query.get('pagamento') === 'enviado') this.desk.waitForPayment();
-    if (query.get('cartao') === 'atualizado') {
-      this.desk.cardChanged();
-      this.cleanAddress();
-    }
-    // The address keeps "enviado" until the bank confirms, so a reload goes on waiting.
-    effect(() => {
-      const plan = this.desk.plan();
-      if (plan?.status === 'ACTIVE' && query.has('pagamento')) untracked(() => this.cleanAddress());
-    });
+    if (query.get('cartao') === 'atualizado') this.desk.cardChanged();
+    // Read once: a saved or typed address never says again that he paid.
+    if (query.has('pagamento') || query.has('cartao')) this.cleanAddress();
   }
 
   protected act(act: PlanAct): void {

@@ -1,6 +1,6 @@
 import type { DriverPlan, DriverPlanSaleState, DriverPlanTrial } from '../../../types/driver-plan.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
-import { addDays, brl, daysBetween, ddmm, ddmmyyyy, plural } from '../../driver-finance/driver-finance.calc';
+import { brl, daysBetween, ddmmyyyy, plural } from '../../driver-finance/driver-finance.calc';
 
 export type PlanAct = 'trial' | 'subscribe' | 'reactivate' | 'pay' | 'card';
 
@@ -99,7 +99,8 @@ export function planView(plan: DriverPlan, today: string): PlanView {
       chip: 'Teste grátis',
       text:
         (last ? `Seu teste vai até ${ddmmyyyy(last)}. ` : 'Seu teste está valendo. ') +
-        'Depois você volta para o grátis, sem cobrança.',
+        'Depois você volta para o grátis, sem cobrança.' +
+        (sale === 'OPEN' ? ' Se assinar agora, a cobrança é feita na hora e o teste acaba.' : ''),
       main: sale === 'OPEN' ? subscribe : null,
       bar:
         left === null
@@ -116,22 +117,14 @@ export function planView(plan: DriverPlan, today: string): PlanView {
   if (plan.checkoutPending) {
     return {
       ...base,
-      text: 'Você abriu a página de pagamento e ainda não terminou.',
+      text: 'O pagamento que você abriu ainda não foi confirmado. Se já pagou, não pague de novo.',
       main: { act: 'subscribe', label: 'Continuar pagamento' },
       bar: 'Pagamento não terminado',
     };
   }
 
-  if (trial.state === 'AVAILABLE') {
-    if (trial.cardRequired) {
-      return {
-        ...base,
-        text: `${trial.days} dias grátis. A primeira cobrança é em ${ddmm(addDays(today, trial.days))}.`,
-        main: subscribe,
-        bar: `Depois de ${trial.days} dias grátis`,
-        trial: true,
-      };
-    }
+  // There is no trial with a card: the payment page charges at once, so no free days are promised.
+  if (trial.state === 'AVAILABLE' && !trial.cardRequired) {
     return {
       ...base,
       text: `${trial.days} dias grátis, sem cartão. Depois você decide se assina.`,

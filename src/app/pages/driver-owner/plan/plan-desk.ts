@@ -11,7 +11,7 @@ import type { DriverPlan, DriverPlanAddress } from '../../../types/driver-plan.t
 
 /** How long the page waits for the bank by itself, after he comes back from the payment. */
 export const CONFIRM_EVERY_MS = 4_000;
-const CONFIRM_TRIES = 15;
+export const CONFIRM_TRIES = 15;
 
 export type PlanStep = 'trial' | 'subscribe' | 'cancel' | 'reactivate' | 'card' | 'pay';
 
@@ -66,10 +66,16 @@ export class PlanDesk {
   readonly failure = signal('');
   readonly step = signal<PlanStep | null>(null);
   readonly notice = signal<PlanNotice | null>(null);
-  /** He came back from the payment and the bank has not confirmed yet: nothing to press again. */
-  readonly confirming = signal(false);
+  /**
+   * He came back from the payment. `waiting`: the page asks for the bank's answer, and there is nothing
+   * to press again. `late`: it did not come in time, and he checks when he wants.
+   */
+  readonly payment = signal<'none' | 'waiting' | 'late'>('none');
+  readonly confirming = computed(() => this.payment() === 'waiting');
   readonly askAddress = signal(false);
-  readonly busy = computed(() => this.step() !== null);
+  /** Reading the plan again: until it answers, what is on the screen may be old. */
+  readonly rereading = signal(false);
+  readonly busy = computed(() => this.step() !== null || this.rereading());
 
   load(): void {
     this.state.set('loading');
@@ -85,13 +91,30 @@ export class PlanDesk {
       });
   }
 
-  /** Back in the page with it already drawn (the browser's back): the state may be another. */
-  readAgain(): void {
+  /**
+   * The state may be another (the browser's back, a lost answer). If it cannot be read, the old plan
+   * leaves the screen with its buttons, and he can only try to read it again.
+   */
+  readAgain(done?: () => void): void {
     this.step.set(null);
+    this.rereading.set(true);
     this.api
       .get()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (plan) => this.show(plan), error: (err: unknown) => this.apiErrors.claim(err) });
+      .subscribe({
+        next: (plan) => {
+          this.rereading.set(false);
+          this.show(plan);
+          done?.();
+        },
+        error: (err: unknown) => {
+          this.apiErrors.claim(err);
+          this.rereading.set(false);
+          this.plan.set(null);
+          this.failure.set('Não foi possível conferir o seu plano agora.');
+          this.state.set('error');
+        },
+      });
   }
 
   startTrial(): void {
@@ -134,20 +157,36 @@ export class PlanDesk {
     this.leave(url, 'pay');
   }
 
-  /** `?pagamento=enviado`: only the bank's confirmation turns the plan on, so the page asks for a while. */
+  /**
+   * `?pagamento=enviado` proves nothing: only the server says what became of the payment, so the page
+   * asks for a while.
+   */
   waitForPayment(): void {
-    this.confirming.set(true);
+    this.payment.set('waiting');
     let tries = 0;
     this.waiting?.unsubscribe();
     this.waiting = timer(CONFIRM_EVERY_MS, CONFIRM_EVERY_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         tries += 1;
+        const last = tries >= CONFIRM_TRIES;
+        if (last) this.waiting?.unsubscribe();
+        const late = () => {
+          if (last && this.confirming()) this.payment.set('late');
+        };
         this.api
           .get()
           .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({ next: (plan) => this.show(plan), error: (err: unknown) => this.apiErrors.claim(err) });
-        if (tries >= CONFIRM_TRIES) this.waiting?.unsubscribe();
+          .subscribe({
+            next: (plan) => {
+              this.show(plan);
+              late();
+            },
+            error: (err: unknown) => {
+              this.apiErrors.claim(err);
+              late();
+            },
+          });
       });
   }
 
@@ -167,10 +206,10 @@ export class PlanDesk {
         },
         error: (err: unknown) => {
           this.apiErrors.claim(err);
-          this.notice.set({
-            variant: 'warning',
-            text: 'Ainda não confirmamos o cartão novo. Confira abaixo qual cartão está no plano.',
-          });
+          this.unsure(
+            'Ainda não confirmamos o cartão novo.',
+            'Confira abaixo qual cartão está no plano.',
+          );
         },
       });
   }
@@ -178,11 +217,24 @@ export class PlanDesk {
   private show(plan: DriverPlan): void {
     this.plan.set(plan);
     this.state.set('ready');
-    if (this.confirming() && plan.status === 'ACTIVE') {
-      this.confirming.set(false);
-      this.waiting?.unsubscribe();
+    if (this.payment() === 'none') return;
+    // `NONE`, `TRIAL` and `ENDED` are also what he had before paying: with the payment page still
+    // open at the server, they do not say what became of it.
+    const active = plan.status === 'ACTIVE';
+    if (!active && plan.status !== 'PAYMENT_FAILED' && plan.checkoutPending) return;
+    this.payment.set('none');
+    this.waiting?.unsubscribe();
+    if (active) {
       this.notice.set({ variant: 'success', text: 'Pagamento confirmado. Seu plano está ativo.' });
+    } else if (plan.status !== 'PAYMENT_FAILED') {
+      this.notice.set({ variant: 'info', text: 'Não há pagamento esperando confirmação.' });
     }
+  }
+
+  /** What is not known, and only after a good read where to look. */
+  private unsure(text: string, look: string): void {
+    this.notice.set({ variant: 'warning', text });
+    this.readAgain(() => this.notice.set({ variant: 'warning', text: `${text} ${look}` }));
   }
 
   /** The step stays busy until the other page opens. */
@@ -216,11 +268,7 @@ export class PlanDesk {
     if (lostAnswer(err)) {
       this.apiErrors.claim(err);
       this.askAddress.set(false);
-      this.notice.set({
-        variant: 'warning',
-        text: `${UNKNOWN[step]} Confira o seu plano abaixo antes de tentar de novo.`,
-      });
-      this.readAgain();
+      this.unsure(UNKNOWN[step], 'Confira o seu plano abaixo antes de tentar de novo.');
       return;
     }
     const { code } = parseApiError(err);
