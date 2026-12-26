@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -20,6 +20,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AlertBanner } from '../../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../../components/alert-banner/banner-in-view';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
@@ -31,6 +32,7 @@ import { PersonNamePipe } from '../../../../pipes/person-name.pipe';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { CompanyMembersService } from '../../../../services/company-members.service';
 import { NotificationService } from '../../../../services/notification.service';
+import { isAnswerLost } from '../../../../services/record-write';
 import { UiNext } from '../../../../services/ui-next.service';
 import type { ListedInviteRole } from '../../../../types/invite.types';
 import type {
@@ -45,7 +47,7 @@ import { AccessCatalog } from './access-catalog';
 import { AccessChanges } from './access-changes';
 import { AccessCount } from './access-count';
 import { AccessDraft } from './access-draft';
-import { PAPER, PAPER_SOFT } from './access-look';
+import { CAPTION, COLUMN_END, PAPER, PAPER_SOFT, WAITING } from './access-look';
 import { AccessNameCard } from './access-name-card';
 import { AccessProblem } from './access-problem';
 import { accessRights } from './access-rights';
@@ -70,12 +72,14 @@ export type PersonStep = 'view' | 'access' | 'review' | 'swap';
     AccessProblem,
     ActionsMenu,
     AlertBanner,
+    BannerInView,
     BottomSheet,
     Button,
     DataListMenuItem,
     DatePipe,
     Icon,
     Initials,
+    NgTemplateOutlet,
     PersonNamePipe,
     RoleChoice,
   ],
@@ -108,7 +112,15 @@ export class PersonAccess implements OnInit {
 
   protected readonly paper = PAPER;
   protected readonly soft = PAPER_SOFT;
+  protected readonly never = 'Assinatura, membros e integrações não podem ser liberados aqui.';
+  protected readonly caption = CAPTION;
+  protected readonly columnEnd = COLUMN_END;
+  protected readonly waiting = WAITING;
   protected readonly wide = computed(() => !this.isMobile() && this.next());
+  /** The summary beside the areas, with the button at the end of it. */
+  protected readonly summary = computed(
+    () => this.wide() && this.step() === 'access' && this.draft() !== null,
+  );
   protected readonly rights = computed(() => accessRights(this.row(), this.callerRole()));
   protected readonly hasMenu = computed(
     () => this.rights().edit || this.rights().swap || this.row().canRemove,
@@ -244,21 +256,43 @@ export class PersonAccess implements OnInit {
       .changeAccess(this.row().id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: (listed) => {
           this.saving.set(false);
-          this.notifications.success(
-            swapped ? `${name} agora é ${swapped}` : `Permissões de ${name} salvas`,
-          );
+          const done = swapped ? `${name} agora é ${swapped}` : `Permissões de ${name} salvas`;
+          if (!listed) {
+            // The page would show the old set as if it were the new one.
+            this.notifications.warning(`${done}, mas a lista não atualizou. Recarregue a página.`);
+            this.closed.emit();
+            return;
+          }
+          this.notifications.success(done);
           this.begin.set(null);
           this.go('view');
         },
-        error: (error: HttpErrorResponse) => {
-          this.saving.set(false);
-          this.saveError.set(
-            this.apiErrors.messageFor(error, 'Não foi possível salvar as permissões agora.'),
-          );
-        },
+        error: (error: HttpErrorResponse) => this.refused(error),
       });
+  }
+
+  /** Without an answer the change may be done: reads the list again, and says what is not known. */
+  private refused(error: HttpErrorResponse): void {
+    const reason = this.apiErrors.messageFor(error, 'Não foi possível salvar as permissões agora.');
+    if (!isAnswerLost(error)) return this.fail(reason);
+    this.members
+      .readAgain()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((listed) =>
+        this.fail(
+          'Não recebemos a resposta do servidor. A mudança pode ter sido salva. ' +
+            (listed
+              ? 'Volte e confira o acesso antes de repetir.'
+              : 'Recarregue a página e confira antes de repetir.'),
+        ),
+      );
+  }
+
+  private fail(message: string): void {
+    this.saving.set(false);
+    this.saveError.set(message);
   }
 
   /** The new step starts at the top and is announced by its title. */

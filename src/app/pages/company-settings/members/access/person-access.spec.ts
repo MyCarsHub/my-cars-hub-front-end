@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../../../components/core/bottom-sheet/sheet.testing';
@@ -53,11 +53,14 @@ describe('accessRights', () => {
 
 describe('PersonAccess', () => {
   const changeAccess = vi.fn();
+  const readAgain = vi.fn();
   const success = vi.fn();
+  const warning = vi.fn();
   beforeEach(() => {
     stubMedia('(prefers-reduced-motion: reduce)');
-    success.mockReset();
-    changeAccess.mockReset().mockReturnValue(of(undefined));
+    [success, warning].forEach((fn) => fn.mockReset());
+    changeAccess.mockReset().mockReturnValue(of(true));
+    readAgain.mockReset().mockReturnValue(of(true));
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -66,9 +69,9 @@ describe('PersonAccess', () => {
       { provide: LayoutStore, useValue: { isMobile: signal(mobile) } },
       {
         provide: CompanyMembersService,
-        useValue: { accessOptions: () => of(ACCESS_OPTIONS), changeAccess },
+        useValue: { accessOptions: () => of(ACCESS_OPTIONS), changeAccess, readAgain },
       },
-      { provide: NotificationService, useValue: { success, error: vi.fn() } },
+      { provide: NotificationService, useValue: { success, warning, error: vi.fn() } },
     ]);
     const root = f.nativeElement as HTMLElement;
     const click = (css: string): void => {
@@ -168,8 +171,77 @@ describe('PersonAccess', () => {
     click('[data-person-next]');
     expect(step()).toBe('review');
     expect(root.querySelectorAll('[data-access-change]')).toHaveLength(1);
-    expect(root.querySelector('app-alert-banner')).not.toBeNull();
+    expect(root.querySelector('app-alert-banner')?.textContent).toContain(
+      'Só o dono troca o perfil.',
+    );
+    expect(readAgain).not.toHaveBeenCalled();
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, true, 'Volte e confira o acesso'],
+    [0, false, 'Recarregue a página'],
+    [503, true, 'Volte e confira o acesso'],
+  ])(
+    'a lost answer (%s, list read: %s): the result is not known, and the list is read again',
+    (status, listed, what) => {
+      readAgain.mockReturnValue(of(listed));
+      changeAccess.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const { root, choose, click, step, button } = render({ start: 'access' });
+      choose('DRIVERS', 'Pode mexer');
+      click('[data-person-next]');
+      click('[data-person-next]');
+      const words = root.querySelector('app-alert-banner')?.textContent ?? '';
+      expect(words).toContain('A mudança pode ter sido salva.');
+      expect(words).toContain(what);
+      expect(words).not.toContain('Não foi possível');
+      expect(readAgain).toHaveBeenCalledTimes(1);
+      expect(step()).toBe('review');
+      expect(button()?.disabled).toBe(false);
+      expect(success).not.toHaveBeenCalled();
+    },
+  );
+
+  it('saved, and the list did not come: no success over the old set, and the page closes', () => {
+    changeAccess.mockReturnValue(of(false));
+    const { f, click } = render({ start: 'swap' });
+    const closed = vi.fn();
+    f.componentInstance.closed.subscribe(closed);
+    click('[data-role-choice="MANAGER"] input');
+    click('[data-person-next]');
+    expect(success).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith(
+      'Pessoa agora é Gerenciador, mas a lista não atualizou. Recarregue a página.',
+    );
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('two taps before the screen changes save once', () => {
+    changeAccess.mockReturnValue(NEVER);
+    const { click, button } = render({ start: 'swap' });
+    click('[data-role-choice="MANAGER"] input');
+    button()?.click();
+    button()?.click();
+    expect(changeAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('while it waits the button is grey and says what is missing', () => {
+    const { click, button } = render({ start: 'swap' });
+    expect(button()?.textContent).toContain('Escolha o novo perfil');
+    expect(button()?.className).toContain('bg-surface-strong');
+    expect(button()?.className).not.toContain('bg-primary-500');
+    click('[data-role-choice="MANAGER"] input');
+    expect(button()?.className).toContain('bg-primary-500');
+    expect(button()?.className).not.toContain('opacity-100!');
+  });
+
+  it('on a computer the button closes the summary of the access', () => {
+    const { root, click } = render({ start: 'access', mobile: false });
+    expect(root.querySelector('[data-person-caption]')?.textContent).toContain('Resumo do acesso');
+    expect(root.querySelectorAll('[data-person-next]')).toHaveLength(1);
+    expect(root.querySelector('[data-person-summary] [data-person-next]')).not.toBeNull();
+    click('[data-person-back]');
+    expect(root.querySelector('[data-person-caption]')).toBeNull();
   });
 
   it('Equipe to Gerenciador: tells what is gained and sends only the role', () => {
@@ -177,6 +249,9 @@ describe('PersonAccess', () => {
     expect(button()?.disabled).toBe(true);
     click('[data-role-choice="MANAGER"] input');
     expect(root.querySelector('[data-person-gains]')?.textContent).toContain('Convidar e remover');
+    expect(root.querySelector('[data-person-kept]')?.textContent).toContain(
+      'O que Pessoa já fez continua na atividade',
+    );
     click('[data-person-next]');
     expect(changeAccess).toHaveBeenCalledWith('u2', { role: 'MANAGER' });
     expect(success).toHaveBeenCalledWith('Pessoa agora é Gerenciador');

@@ -150,6 +150,17 @@ describe('Membros: the accesses of the team', () => {
     expect(root.querySelector('[data-remove-member]')).not.toBeNull();
   });
 
+  it('key off, on a computer: the menu of a row is the one of today', async () => {
+    const { f, root } = await render({ on: false, mobile: false });
+    await click(f, rowOf(root, 'Fina')?.querySelector('app-actions-menu button'));
+    expect(document.querySelector('[data-remove-member]')).not.toBeNull();
+    expect(document.querySelector('[data-see-access]')).toBeNull();
+    expect(document.querySelector('[data-edit-access]')).toBeNull();
+    expect(document.querySelector('[data-swap-access]')).toBeNull();
+    const menu = document.querySelector('[data-remove-member]')?.parentElement;
+    expect(menu?.textContent).toContain(ROLE_CHANGE_NOTE);
+  });
+
   it('key on: the invite asks who and what the person may do', async () => {
     const { f, root } = await render();
     expect(root.textContent).not.toContain(ROLE_CHANGE_NOTE);

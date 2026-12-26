@@ -33,7 +33,7 @@
         }
         @if (rights().swap) {
           <button type="button" dataListMenuItem data-person-swap (click)="openSwap()">
-            <app-icon name="swap" [size]="24" /> Trocar perfil
+            <app-icon name="undo" [size]="24" /> Trocar perfil
           </button>
         }
         @if (row().canRemove) {
@@ -49,6 +49,9 @@
       </app-actions-menu>
     }
   </div>
+  @if (summary()) {
+    <p sheetTools [class]="caption" data-person-caption>Resumo do acesso</p>
+  }
 
   <div
     #body
@@ -59,7 +62,7 @@
     [attr.data-person-step]="step()"
   >
     @if (saveError(); as message) {
-      <app-alert-banner variant="error" [message]="message" />
+      <app-alert-banner appInView variant="error" [message]="message" />
     }
     @switch (step()) {
       @case ('view') {
@@ -93,23 +96,27 @@
       @case ('access') {
         @if (draft(); as editing) {
           @if (wide()) {
-            <div class="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6">
+            <div class="grid grid-cols-[minmax(0,1fr)_18rem] gap-6">
               <app-access-areas [draft]="editing" editable [wide]="true" />
-              <div class="grid gap-3">
+              <div class="flex flex-col gap-3" data-person-summary>
                 <app-access-name-card [draft]="editing" />
                 @if (changes().length > 0) {
                   <p class="px-2 text-sm text-fg-muted">O que muda</p>
                   <app-access-changes [changes]="changes()" />
                 }
+                <div [class]="columnEnd">
+                  <p class="mb-3 flex gap-2 px-2 text-sm text-fg-muted">
+                    <app-icon name="shield" [size]="20" class="shrink-0" />{{ never }}
+                  </p>
+                  <ng-container [ngTemplateOutlet]="go" />
+                </div>
               </div>
             </div>
           } @else {
             <app-access-name-card [draft]="editing" />
             <app-access-areas [draft]="editing" editable />
+            <p class="px-4 text-sm text-fg-muted">{{ never }}</p>
           }
-          <p class="px-4 text-sm text-fg-muted">
-            Assinatura, membros e integrações não podem ser liberados aqui.
-          </p>
         } @else {
           <app-access-problem />
         }
@@ -146,7 +153,10 @@
               <p class="mt-1 text-base">Nada</p>
             </div>
           </div>
-          <p class="px-4 text-sm text-fg-muted">Vale na hora.</p>
+          <p class="px-4 text-sm text-fg-muted text-pretty" data-person-kept>
+            Vale na hora. O que {{ firstName() }} já fez continua na atividade com o perfil da
+            época.
+          </p>
         } @else if (target() === 'STAFF' && !isStaff() && !catalog.options()) {
           <app-access-problem />
         }
@@ -154,19 +164,22 @@
     }
   </div>
 
-  <div sheetFooter class="pt-3 empty:hidden">
-    @if (step() !== 'view') {
-      <button
-        appButton
-        full
-        type="button"
-        data-person-next
-        [phase]="saving() ? 'busy' : 'idle'"
-        [disabled]="action().off"
-        (click)="advance()"
-      >
-        {{ action().label }}
-      </button>
-    }
-  </div>
+  @if (step() !== 'view' && !summary()) {
+    <div sheetFooter class="pt-3"><ng-container [ngTemplateOutlet]="go" /></div>
+  }
 </app-bottom-sheet>
+
+<ng-template #go>
+  <button
+    [appButton]="action().off ? 'neutral' : 'primary'"
+    full
+    type="button"
+    data-person-next
+    [class]="action().off ? waiting : ''"
+    [phase]="saving() ? 'busy' : 'idle'"
+    [disabled]="action().off"
+    (click)="advance()"
+  >
+    {{ action().label }}
+  </button>
+</ng-template>

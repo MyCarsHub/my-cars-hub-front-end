@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
+import { Icon } from '../../../components/core/icon/icon';
 import {
   CHIP_TONE,
   InviteRow,
@@ -22,7 +23,7 @@ const CHIP =
 @Component({
   selector: 'app-people-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, DatePipe, ActionsMenu, MembersIcon, RouterLink],
+  imports: [PersonNamePipe, DatePipe, ActionsMenu, Icon, MembersIcon, RouterLink],
   host: { class: 'block' },
   template: `
     <table class="w-full text-sm">
@@ -121,13 +122,13 @@ const CHIP =
                       @if (rights.edit) {
                         <button type="button" role="menuitem" data-edit-access [disabled]="busyId() !== null" [class]="item"
                           (click)="access.emit({ row: member, start: 'access' })">
-                          <app-members-icon name="key" [size]="16" />Mudar permissões
+                          <app-icon name="edit" [size]="16" />Mudar permissões
                         </button>
                       }
                       @if (rights.swap) {
                         <button type="button" role="menuitem" data-swap-access [disabled]="busyId() !== null" [class]="item"
                           (click)="access.emit({ row: member, start: 'swap' })">
-                          <app-members-icon name="briefcase" [size]="16" />Trocar perfil
+                          <app-icon name="undo" [size]="16" />Trocar perfil
                         </button>
                       }
                     }

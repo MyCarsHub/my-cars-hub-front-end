@@ -92,5 +92,11 @@ export function limitOf(key: string, set: Readonly<Record<string, string>>): str
 export const PAPER = 'rounded-3xl bg-canvas text-fg dark:bg-white dark:text-black';
 export const PAPER_SOFT = 'text-fg-muted dark:text-neutral-600';
 export const BLOCK = 'rounded-3xl bg-canvas dark:bg-fg/[0.07]';
+/** A button that waits and says what is missing: grey, and still easy to read. */
+export const WAITING = 'opacity-100! text-fg-muted!';
+/** The heading of the right column on a computer, at the height of the X. */
+export const CAPTION = '-mt-1.5 flex h-11 w-59.5 shrink-0 items-center text-sm text-fg-muted';
+/** On a computer the button closes its column, and stays in sight while a long list scrolls. */
+export const COLUMN_END = 'sticky bottom-5 mt-auto bg-surface pt-3';
 export const FOCUS =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-inset';

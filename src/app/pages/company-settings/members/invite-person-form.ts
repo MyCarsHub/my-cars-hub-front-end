@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,42 +6,27 @@ import {
   inject,
   input,
   output,
-  signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { BannerInView } from '../../../components/alert-banner/banner-in-view';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
-import { clearServerErrors, parseApiError } from '../../../services/api-error';
-import { ApiErrorService } from '../../../services/api-error.service';
-import { inviteErrorCopy } from '../../../services/invite-errors';
-import { InvitesService } from '../../../services/invites.service';
-import type { CreateInviteResponse } from '../../../types/invite.types';
 import type { GivenAccess } from '../../../types/staff-access-options.types';
-import {
-  applyMaskedDocumentInput,
-  cpfShapeValidator,
-  maskCpf,
-  normalizeCpf,
-} from '../../../utils/document-mask';
-import { applyMaskedPhoneInput, phoneDigits } from '../../../utils/phone-mask';
-import { cpfValidator } from '../../../utils/validators/cpf.validator';
-
-/** Same pattern as the onboarding: DDD + number, masked or not. */
-const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
-const CREATE_FALLBACK = 'Não foi possível enviar o convite.';
-const ALREADY_MEMBER = 'INVITE_ALREADY_MEMBER';
+import { applyMaskedDocumentInput, maskCpf } from '../../../utils/document-mask';
+import { applyMaskedPhoneInput } from '../../../utils/phone-mask';
+import { InvitePersonDraft } from './invite-person-draft';
 
 /**
- * Who is being invited to run the company: name, e-mail, CPF and phone, and the `POST /invites`.
- * One form for the manager and for a person of the team, who also takes the access put together
- * before (`access`). What the server refuses in a field is shown in that field.
+ * Who is being invited to run the company: name, e-mail, CPF and phone. One form for the manager and
+ * for a person of the team, who also takes the access put together before (`access`). What the server
+ * refuses in a field is shown in that field. What is typed and the send live in the
+ * `InvitePersonDraft` of the sheet, which stays when this form goes.
  */
 @Component({
   selector: 'app-invite-person-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, AlertBanner, FormField, FieldControl],
+  imports: [ReactiveFormsModule, AlertBanner, BannerInView, FormField, FieldControl],
   host: { class: 'block' },
   template: `
     <form
@@ -52,8 +36,8 @@ const ALREADY_MEMBER = 'INVITE_ALREADY_MEMBER';
       novalidate
       class="space-y-4"
     >
-      @if (createError(); as message) {
-        <app-alert-banner variant="error" [message]="message" />
+      @if (draft.error(); as message) {
+        <app-alert-banner appInView variant="error" [message]="message" />
       }
       <app-form-field
         label="Nome completo"
@@ -137,27 +121,16 @@ const ALREADY_MEMBER = 'INVITE_ALREADY_MEMBER';
   `,
 })
 export class InvitePersonForm {
-  private readonly fb = inject(FormBuilder);
-  private readonly invites = inject(InvitesService);
-  private readonly apiErrors = inject(ApiErrorService);
+  protected readonly draft = inject(InvitePersonDraft);
+  protected readonly form = this.draft.form;
 
   /** The access of a person of the team. `null` = a manager, who has no permissions to choose. */
   readonly access = input<GivenAccess | null>(null);
-  /**
-   * Inside the new invite: CPF and phone side by side, and a refusal in the server's own words, which
-   * say which cause it was. Without it the form is the one of today.
-   */
+  /** Inside the new invite: CPF and phone side by side. Without it the form is the one of today. */
   readonly team = input(false, { transform: booleanAttribute });
 
   /** Enter or the submit button. Who uses the form decides whether it sends or shows a preview. */
   readonly submitted = output<void>();
-  readonly created = output<CreateInviteResponse>();
-  readonly failed = output<void>();
-
-  readonly sending = signal(false);
-  /** The e-mail the server says is already of someone with access to this company. */
-  readonly alreadyMember = signal<string | null>(null);
-  protected readonly createError = signal<string | null>(null);
 
   /** §4.2 control at 16px (`text-base`): below 16px iOS zooms the page on focus. */
   protected readonly inputClass =
@@ -165,17 +138,6 @@ export class InvitePersonForm {
     'text-base text-fg-body ' +
     'placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
     'focus:border-primary-400 disabled:opacity-60 disabled:cursor-not-allowed';
-
-  protected readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(180)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    // The control holds MASKED TEXT, so both validators read text.
-    cpf: ['', [Validators.required, cpfShapeValidator(), cpfValidator()]],
-    phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
-  });
-  private readonly typed = toSignal(this.form.valueChanges, { initialValue: this.form.value });
-  readonly name = computed(() => (this.typed().name ?? '').trim());
-  readonly email = computed(() => (this.typed().email ?? '').trim());
 
   protected readonly messages = computed(() => {
     const who = this.access() ? 'da pessoa' : 'do gerenciador';
@@ -209,58 +171,5 @@ export class InvitePersonForm {
 
   protected onPhoneInput(event: Event): void {
     applyMaskedPhoneInput(event, this.form.controls.phone);
-  }
-
-  /** Marks what is missing. `true` when it can be sent. */
-  check(): boolean {
-    clearServerErrors(this.form);
-    this.createError.set(null);
-    this.alreadyMember.set(null);
-    // Mobile keyboards append a space after an address; trim BEFORE validating.
-    const email = this.form.controls.email;
-    const trimmed = email.value.trim();
-    if (trimmed !== email.value) email.setValue(trimmed);
-    if (this.form.invalid) this.form.markAllAsTouched();
-    return this.form.valid;
-  }
-
-  send(): void {
-    if (this.sending() || !this.check()) return;
-    const raw = this.form.getRawValue();
-    const access = this.access();
-    this.sending.set(true);
-    this.invites
-      .create({
-        email: raw.email,
-        role: access ? 'STAFF' : 'MANAGER',
-        name: raw.name.trim(),
-        cpf: normalizeCpf(raw.cpf),
-        phone: phoneDigits(raw.phone),
-        ...access,
-      })
-      .subscribe({
-        next: (invite) => {
-          this.sending.set(false);
-          this.form.reset();
-          this.created.emit(invite);
-        },
-        error: (err: HttpErrorResponse) => {
-          this.sending.set(false);
-          this.createError.set(this.refusal(err, raw.email));
-          this.failed.emit();
-        },
-      });
-  }
-
-  /** Invite statuses with their own copy go to the banner; 400 field errors go inline. */
-  private refusal(err: HttpErrorResponse, email: string): string | null {
-    const { code } = parseApiError(err);
-    if (code === ALREADY_MEMBER) this.alreadyMember.set(email);
-    const specific = this.team() ? null : inviteErrorCopy(err, 'manage');
-    if (specific) {
-      this.apiErrors.claim(err);
-      return specific;
-    }
-    return this.apiErrors.handleForm(err, this.form, CREATE_FALLBACK).formMessage;
   }
 }

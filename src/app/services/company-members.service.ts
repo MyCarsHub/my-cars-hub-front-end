@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CompanyMemberResponse } from '../types/company-member.types';
 import type { AccessOptions, ChangeMemberAccessRequest } from '../types/staff-access-options.types';
+import { ownedErrors } from './http-errors.context';
 import { SessionService } from './session.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
@@ -57,9 +58,9 @@ export class CompanyMembersService {
    * list: without a company id there is no URL to call, and answering "no members" would
    * read as an empty company instead of a broken session.
    */
-  list(): Observable<CompanyMemberResponse[]> {
+  list(context?: HttpContext): Observable<CompanyMemberResponse[]> {
     this._loading.set(true);
-    return this.http.get<CompanyMemberResponse[]>(this.rosterUrl()).pipe(
+    return this.http.get<CompanyMemberResponse[]>(this.rosterUrl(), { context }).pipe(
       tap({
         next: (members) => {
           this._members.set(members ?? []);
@@ -92,12 +93,20 @@ export class CompanyMembersService {
 
   /**
    * `PUT .../{userId}/access` (204): new permissions for a person of the team, or another role. The
-   * answer has no body, so the roster is read again; if that read fails the change is still done.
+   * answer has no body, so the roster is read again. `false`: the change is done, and the roster on
+   * the screen is still the old one. The screen shows every failure itself.
    */
-  changeAccess(userId: string, body: ChangeMemberAccessRequest): Observable<void> {
-    return this.http.put<void>(`${this.rosterUrl()}/${userId}/access`, body).pipe(
-      switchMap(() => this.list().pipe(catchError(() => of(null)))),
-      map(() => undefined),
+  changeAccess(userId: string, body: ChangeMemberAccessRequest): Observable<boolean> {
+    return this.http
+      .put<void>(`${this.rosterUrl()}/${userId}/access`, body, { context: ownedErrors() })
+      .pipe(switchMap(() => this.readAgain()));
+  }
+
+  /** The roster once more, without a warning of its own. `false` when it did not come. */
+  readAgain(): Observable<boolean> {
+    return this.list(ownedErrors()).pipe(
+      map(() => true),
+      catchError(() => of(false)),
     );
   }
 

@@ -180,7 +180,8 @@ export class OwnerInviteForm implements OnInit {
   protected readonly status = signal<OwnerAccessStatus | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly sending = signal(false);
+  /** Read by the sheet: Back waits for the answer. */
+  readonly sending = signal(false);
   protected readonly sendError = signal<string | null>(null);
   protected readonly emailError = signal<string | null>(null);
 

@@ -49,7 +49,7 @@ describe('InvitesService', () => {
   it('publica a listagem no cache e conta apenas os pendentes', () => {
     service.list().subscribe();
 
-    expect(httpGet).toHaveBeenCalledWith(BASE);
+    expect(httpGet).toHaveBeenCalledWith(BASE, { context: undefined });
     expect(service.invites()).toEqual([pending, accepted]);
     expect(service.pendingCount()).toBe(1);
     expect(service.loaded()).toBe(true);
@@ -62,10 +62,11 @@ describe('InvitesService', () => {
 
     service.create({ email: 'outro@empresa.com.br', role: 'MANAGER' }).subscribe();
 
-    expect(httpPost).toHaveBeenCalledWith(BASE, {
-      email: 'outro@empresa.com.br',
-      role: 'MANAGER',
-    });
+    expect(httpPost).toHaveBeenCalledWith(
+      BASE,
+      { email: 'outro@empresa.com.br', role: 'MANAGER' },
+      { context: undefined },
+    );
     expect(service.invites()[0].id).toBe('inv-3');
     expect(service.pendingCount()).toBe(2);
   });
@@ -145,7 +146,7 @@ describe('InvitesService', () => {
       service.list().subscribe();
 
       expect(httpGet).toHaveBeenCalledTimes(1);
-      expect(httpGet).toHaveBeenCalledWith(BASE);
+      expect(httpGet).toHaveBeenCalledWith(BASE, { context: undefined });
       expect(JSON.stringify(service.invites())).not.toContain('acceptUrl');
     });
   });

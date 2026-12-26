@@ -3,8 +3,8 @@ import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { NEVER, Observable, Subject, config, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 
 import { CompanyMembers, MEMBERS_AUTO_REFRESH_MS } from './members';
 import { DRIVER_CREATE_ROUTE } from './invite-sheet';
@@ -18,7 +18,7 @@ import { OwnerAccessService } from '../../../services/owner-access.service';
 import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
-import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
+import type { CreateInviteRequest, InvitableDriver, InviteResponse } from '../../../types/invite.types';
 import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../../utils/phone-cases.testing';
 
 /**
@@ -109,7 +109,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
 
   let list: ReturnType<typeof vi.fn>;
   let inviteList: ReturnType<typeof vi.fn>;
-  let create: ReturnType<typeof vi.fn>;
+  let create: Mock<(payload: CreateInviteRequest) => Observable<unknown>>;
   let resendInvite: ReturnType<typeof vi.fn>;
   let invitableDrivers: ReturnType<typeof vi.fn>;
   let cancelInvite: ReturnType<typeof vi.fn>;
@@ -206,7 +206,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
       iLoaded.set(true);
       return of(next);
     });
-    create = vi.fn((payload: { email: string; role: 'MANAGER' | 'DRIVER' }) =>
+    create = vi.fn((payload: CreateInviteRequest) =>
       of({ ...pendingInvite, id: 'inv-new', email: payload.email, role: payload.role }),
     );
     resendInvite = vi.fn(() => of(undefined));
@@ -267,7 +267,8 @@ describe('CompanyMembers — pessoas da empresa', () => {
             loading: iLoading.asReadonly(),
             loaded: iLoaded.asReadonly(),
             list: inviteList,
-            create,
+            // Only the payload: the request context is a matter of who shows the error.
+            create: (payload: CreateInviteRequest) => create(payload),
             resend: resendInvite,
             cancel: cancelInvite,
             invitableDrivers,
@@ -2143,6 +2144,146 @@ describe('CompanyMembers — pessoas da empresa', () => {
     sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]')?.click();
     f.detectChanges();
     expect(sheet(f)?.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
+  });
+
+  describe('o formulario do gerenciador atravessa os passos', () => {
+    const LINK = 'https://exemplo.test/convite/abc';
+    const back = (f: ComponentFixture<CompanyMembers>): HTMLButtonElement | null | undefined =>
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]');
+    const typed = (f: ComponentFixture<CompanyMembers>): string[] =>
+      ['name', 'email', 'cpf', 'phone'].map(
+        (id) => host(f).querySelector<HTMLInputElement>('#invite-' + id)?.value ?? '',
+      );
+    const WRITTEN = [
+      'Patrícia Exemplo',
+      'patricia@exemplo.test',
+      '529.982.247-25',
+      '(11) 98765-4321',
+    ];
+
+    function fillManager(f: ComponentFixture<CompanyMembers>): void {
+      goToManagerForm(f);
+      fill(f, 'invite-name', 'Patrícia Exemplo');
+      fill(f, 'invite-email', 'patricia@exemplo.test');
+      fill(f, 'invite-cpf', '52998224725');
+      fill(f, 'invite-phone', '11987654321');
+    }
+
+    /** Envia e segura a resposta. */
+    function sendAndHold(f: ComponentFixture<CompanyMembers>): { answer(): void } {
+      const pending = new Subject<InviteResponse & { acceptUrl: string }>();
+      create.mockReturnValue(pending.asObservable());
+      fillManager(f);
+      submitManagerForm(f);
+      return {
+        answer: () => {
+          pending.next({
+            ...pendingInvite,
+            id: 'inv-new',
+            email: 'patricia@exemplo.test',
+            role: 'MANAGER',
+            acceptUrl: LINK,
+          });
+          f.detectChanges();
+        },
+      };
+    }
+
+    it('Voltar e avancar de novo mantem o que foi digitado', () => {
+      const f = render('OWNER');
+      fillManager(f);
+      back(f)?.click();
+      f.detectChanges();
+      sheet(f)?.querySelector<HTMLButtonElement>('[data-role-option="MANAGER"]')?.click();
+      f.detectChanges();
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('fechar e abrir de novo mantem o que foi digitado', () => {
+      const f = render('OWNER');
+      fillManager(f);
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+      expect(sheet(f)).toBeNull();
+      goToManagerForm(f);
+      expect(typed(f)).toEqual(WRITTEN);
+    });
+
+    it('Voltar espera enquanto envia, e o convite enviado mostra o link e atualiza a lista', () => {
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      expect(back(f)?.disabled).toBe(true);
+      back(f)?.click();
+      f.detectChanges();
+      expect(sheet(f)?.querySelector('#invite-manager-form')).not.toBeNull();
+
+      answer();
+      expect(host(f).querySelector('[data-invite-sent]')).not.toBeNull();
+      expect(host(f).querySelector<HTMLInputElement>('[data-share-link]')?.value).toBe(LINK);
+      expect(success).toHaveBeenCalledWith('Convite enviado para «patricia@exemplo.test».');
+      expect(inviteList).toHaveBeenCalledTimes(2);
+    });
+
+    it('fechar enquanto envia: o convite enviado ainda avisa e atualiza a lista', () => {
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      sheet(f)?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')?.click();
+      f.detectChanges();
+      answer();
+      expect(success).toHaveBeenCalledWith('Convite enviado para «patricia@exemplo.test».');
+      expect(inviteList).toHaveBeenCalledTimes(2);
+    });
+
+    it('sair da pagina enquanto envia: a resposta nao quebra nada', async () => {
+      const broke = vi.fn();
+      config.onUnhandledError = broke;
+      const f = render('OWNER');
+      const { answer } = sendAndHold(f);
+      f.destroy();
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      config.onUnhandledError = null;
+      expect(broke).not.toHaveBeenCalled();
+    });
+
+    it('o convite do proprietario tambem segura o Voltar enquanto envia', () => {
+      const f = render('OWNER', { query: { convidar: 'proprietario', proprietario: OW1 } });
+      const pending = new Subject<InviteResponse>();
+      ownerInvite.mockReturnValue(pending.asObservable());
+      expect(back(f)?.disabled).toBe(false);
+      sheet(f)
+        ?.querySelector('[data-owner-invite-email-form]')
+        ?.dispatchEvent(new Event('submit'));
+      f.detectChanges();
+      expect(ownerInvite).toHaveBeenCalledTimes(1);
+      expect(back(f)?.disabled).toBe(true);
+    });
+
+    it('dois envios seguidos, antes de a tela mudar, criam um convite so', () => {
+      const f = render('OWNER');
+      create.mockReturnValue(NEVER);
+      fillManager(f);
+      const form = host(f).querySelector<HTMLFormElement>('#invite-manager-form');
+      form?.dispatchEvent(new Event('submit'));
+      form?.dispatchEvent(new Event('submit'));
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([0, 502])(
+      'resposta perdida (%s): nao afirma que o convite nao saiu, e a lista e lida de novo',
+      (status) => {
+        const f = render('OWNER');
+        create.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: null })));
+        fillManager(f);
+        submitManagerForm(f);
+        const alert = sheet(f)?.querySelector('[role="alert"]')?.textContent ?? '';
+        expect(alert).toContain('O convite pode ter sido enviado.');
+        expect(alert).not.toContain('Não foi possível');
+        expect(typed(f)).toEqual(WRITTEN);
+        expect(inviteList).toHaveBeenCalledTimes(2);
+        expect(success).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('Proprietário no diálogo "Quem você quer convidar?"', () => {

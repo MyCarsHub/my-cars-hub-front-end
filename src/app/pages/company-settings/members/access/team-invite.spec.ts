@@ -1,12 +1,13 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NEVER, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { stubMedia } from '../../../../components/core/bottom-sheet/sheet.testing';
 import { LayoutStore } from '../../../../components/core/layouts/layout.store';
 import { CompanyMembersService } from '../../../../services/company-members.service';
+import { OWNED_HTTP_ERRORS } from '../../../../services/http-errors.context';
 import { InviteShareService } from '../../../../services/invite-share.service';
 import { InvitesService } from '../../../../services/invites.service';
 import { NotificationService } from '../../../../services/notification.service';
@@ -33,10 +34,12 @@ const member = (role: string) =>
 
 describe('TeamInvite', () => {
   const create = vi.fn();
+  const list = vi.fn();
   const accessOptions = vi.fn();
   const openWhatsApp = vi.fn();
   beforeEach(() => {
     stubMedia('(prefers-reduced-motion: reduce)');
+    list.mockReset().mockReturnValue(of([]));
     openWhatsApp.mockReset().mockReturnValue(true);
     accessOptions.mockReset().mockReturnValue(of(ACCESS_OPTIONS));
     create
@@ -51,7 +54,7 @@ describe('TeamInvite', () => {
     const f = renderNext(TeamInvite, { companyName: 'Empresa Exemplo', ...inputs }, [
       { provide: LayoutStore, useValue: { isMobile: signal(mobile) } },
       { provide: CompanyMembersService, useValue: { accessOptions } },
-      { provide: InvitesService, useValue: { create } },
+      { provide: InvitesService, useValue: { create, list } },
       { provide: InviteShareService, useValue: { openWhatsApp } },
       { provide: NotificationService, useValue: { error: vi.fn(), success: vi.fn() } },
     ]);
@@ -119,7 +122,10 @@ describe('TeamInvite', () => {
     expect(step()).toBe('arrival');
     expect(create).not.toHaveBeenCalled();
     next();
-    expect(create).toHaveBeenCalledWith({
+    const [body, context] = create.mock.calls[0] as [unknown, HttpContext];
+    // The sheet says every refusal itself: no toast on top of it.
+    expect(context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    expect(body).toEqual({
       email: 'pessoa@exemplo.test',
       role: 'STAFF',
       name: 'Pessoa Exemplo',
@@ -242,6 +248,128 @@ describe('TeamInvite', () => {
     });
   });
 
+  it('from Equipe back to Gerenciador: the set that was put together is not sent', () => {
+    const { click, next, person } = render();
+    next();
+    next();
+    person();
+    click('[data-team-back]');
+    click('[data-team-back]');
+    click('[data-role-choice="MANAGER"] input');
+    next();
+    next();
+    next();
+    expect(create).toHaveBeenCalledTimes(1);
+    const body = create.mock.calls[0][0] as Record<string, unknown>;
+    expect(body['role']).toBe('MANAGER');
+    expect(body).not.toHaveProperty('permissions');
+    expect(body).not.toHaveProperty('accessName');
+  });
+
+  it.each([true, false])('two taps before the screen changes send once (phone: %s)', (mobile) => {
+    create.mockReturnValue(NEVER);
+    const { q, next, person } = render({ mobile });
+    next();
+    next();
+    person();
+    if (mobile) next();
+    q('[data-team-next]').click();
+    q('[data-team-next]').click();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back waits for the answer of the send', () => {
+    create.mockReturnValue(NEVER);
+    const { q, next, person } = render();
+    next();
+    next();
+    person();
+    next();
+    next();
+    expect(q<HTMLButtonElement>('[data-team-back]').disabled).toBe(true);
+  });
+
+  it.each([0, 504])(
+    'a lost answer (%s): does not say it was not sent, and the list is read again',
+    (status) => {
+      create.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const { q, next, person, step, handed } = render();
+      next();
+      next();
+      person();
+      next();
+      next();
+      expect(step()).toBe('person');
+      const words = q('app-alert-banner').textContent ?? '';
+      expect(words).toContain('O convite pode ter sido enviado.');
+      expect(words).not.toContain('Não foi possível');
+      expect(q<HTMLInputElement>('#invite-email').value).toBe('pessoa@exemplo.test');
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(handed).toEqual([]);
+    },
+  );
+
+  it('an invite that is already waiting: says it with the words of the server', () => {
+    create.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'INVITE_DUPLICATE',
+              message: 'Já existe um convite pendente para este e-mail.',
+            },
+          }),
+      ),
+    );
+    const { root, q, next, person, step } = render({ members: [member('STAFF')] });
+    next();
+    next();
+    person();
+    next();
+    next();
+    expect(step()).toBe('person');
+    expect(q('app-alert-banner').textContent).toContain('Já existe um convite pendente');
+    expect(root.querySelector('[data-existing-member]')).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('a button that waits is grey and says why', () => {
+    accessOptions.mockReturnValue(NEVER);
+    const { click, button } = render();
+    expect(button().textContent).toContain('Esperando as permissões');
+    expect(button().disabled).toBe(true);
+    expect(button().className).toContain('bg-surface-strong');
+    expect(button().className).not.toContain('bg-primary-500');
+    click('[data-role-choice="MANAGER"] input');
+    expect(button().disabled).toBe(false);
+    expect(button().className).toContain('bg-primary-500');
+  });
+
+  it.each([
+    ['who moves', 'smooth', ''],
+    ['who asked for less motion', 'auto', '(prefers-reduced-motion: reduce)'],
+  ])('what opens is brought into view: %s, %s', (_who, behavior, media) => {
+    vi.unstubAllGlobals();
+    if (media) stubMedia(media);
+    else stubMedia('no-query');
+    const { click, next } = render();
+    next();
+    const seen: unknown[] = [];
+    Element.prototype.scrollIntoView = function (this: HTMLElement, how) {
+      seen.push([this.dataset['accessGroup'] ?? this.dataset['accessArea'], how]);
+    };
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
+    click('[data-access-group="Dia a dia"] > button');
+    click('[data-access-area="VEHICLES"] > button');
+    click('[data-access-area="VEHICLES"] > button');
+    const how = { block: 'nearest', behavior };
+    expect(seen).toEqual([
+      ['Dia a dia', how],
+      ['VEHICLES', how],
+    ]);
+  });
+
   it('driver and vehicle owner go on in the sheet of always', () => {
     const { click, next, handed } = render();
     click('[data-role-choice="DRIVER"] input');
@@ -306,9 +434,17 @@ describe('TeamInvite', () => {
 
   it('on a computer the preview is beside the steps and the form sends by itself', () => {
     const { root, next, person } = render({ mobile: false });
+    const caption = () => root.querySelector('[data-team-caption]')?.textContent?.trim();
+    const goes = () =>
+      [...root.querySelectorAll('[data-team-next]')].map((b) =>
+        b.closest('[data-team-main]') ? 'left' : b.closest('[data-team-summary]') ? 'right' : '?',
+      );
     expect(root.querySelector('[data-invite-preview]')).not.toBeNull();
+    expect([caption(), goes()]).toEqual(['Assim o convite chega', ['left']]);
     next();
+    expect([caption(), goes()]).toEqual(['Resumo do acesso', ['right']]);
     next();
+    expect([caption(), goes()]).toEqual(['Assim o convite chega', ['left']]);
     person();
     next();
     expect(create).toHaveBeenCalledTimes(1);

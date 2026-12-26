@@ -32,6 +32,7 @@ import {
 } from '../../../types/invite.types';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { InvitableDrivers } from './invitable-drivers';
+import { InvitePersonDraft } from './invite-person-draft';
 import { InvitePersonForm } from './invite-person-form';
 import { InviteRoleOption } from './invite-role-option';
 import { InviteSentScene } from './invite-sent-scene';
@@ -109,12 +110,14 @@ interface SentInvite {
     OwnerInvitePicker,
     OwnerInviteForm,
   ],
+  providers: [InvitePersonDraft],
   template: `
     <app-members-sheet
       [open]="open() && !scene()"
       [title]="sheetTitle()"
       [subtitle]="sheetSubtitle()"
       [showBack]="step() === 'manager' || step() === 'owner' || step() === 'ownerEmail' || drivers()"
+      [backDisabled]="sending()"
       (back)="goBack()"
       (closed)="closed.emit()"
     >
@@ -166,12 +169,7 @@ interface SentInvite {
           </div>
         }
       } @else {
-        <app-invite-person-form
-          #person
-          class="px-4 pb-4"
-          (submitted)="person.send()"
-          (created)="onCreated($event)"
-        />
+        <app-invite-person-form class="px-4 pb-4" (submitted)="sendManager()" />
       }
 
       <div sheetFooter>
@@ -180,13 +178,13 @@ interface SentInvite {
             <button
               type="submit"
               form="invite-manager-form"
-              [disabled]="personForm()?.sending()"
-              [attr.aria-busy]="personForm()?.sending() ? 'true' : null"
+              [disabled]="person.sending()"
+              [attr.aria-busy]="person.sending() ? 'true' : null"
               class="min-h-12 w-full px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2
                      bg-primary-500 text-white hover:bg-primary-600 shadow-sm disabled:opacity-60
                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
             >
-              <app-members-icon name="mail" [size]="18" />{{ personForm()?.sending() ? 'Enviando…' : 'Enviar convite' }}
+              <app-members-icon name="mail" [size]="18" />{{ person.sending() ? 'Enviando…' : 'Enviar convite' }}
             </button>
             <p class="text-xs text-fg-subtle leading-relaxed">Enviaremos um link por e-mail.</p>
           </div>
@@ -254,13 +252,19 @@ export class InviteSheet {
   /** The owner picked (or preselected by the link) for the owner e-mail step. */
   protected readonly ownerId = signal<string | null>(null);
   protected readonly driverChosen = signal(false);
-  protected readonly personForm = viewChild(InvitePersonForm);
+  /** The manager being written. It is of the sheet: Back and closing lose nothing of what was typed. */
+  protected readonly person = inject(InvitePersonDraft);
+  private readonly ownerForm = viewChild(OwnerInviteForm);
   protected readonly createError = signal<string | null>(null);
   protected readonly sentInvite = signal<SentInvite | null>(null);
   protected readonly invitable = signal<InvitableDriver[]>([]);
   protected readonly invitableLoading = signal(false);
   protected readonly invitableError = signal<string | null>(null);
   protected readonly sendingDriverId = signal<string | null>(null);
+  /** An invite of any kind is on its way: Back waits, so that its answer finds this step. */
+  protected readonly sending = computed(
+    () => this.person.sending() || this.sendingDriverId() !== null || !!this.ownerForm()?.sending(),
+  );
   protected readonly ttlLabel = INVITE_TTL_LABEL;
   private readonly next = inject(UiNext).on;
   /** New look: "Convite enviado" takes the whole screen (board `LuxoConvite`). */
@@ -448,6 +452,10 @@ export class InviteSheet {
     this.driverChosen.set(false);
     this.step.set('role');
     if (!this.canInviteManager()) this.chooseDriver();
+  }
+
+  protected sendManager(): void {
+    this.person.send(null, false, { created: (invite) => this.onCreated(invite) });
   }
 
   protected chooseManager(): void {

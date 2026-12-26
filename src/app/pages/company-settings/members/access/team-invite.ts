@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,13 +23,14 @@ import { UiNext } from '../../../../services/ui-next.service';
 import type { CreateInviteResponse, ListedInviteRole } from '../../../../types/invite.types';
 import type { GivenAccess } from '../../../../types/staff-access-options.types';
 import { formatPersonName } from '../../../../utils/display-format';
+import { InvitePersonDraft } from '../invite-person-draft';
 import { InvitePersonForm } from '../invite-person-form';
 import type { InviteStart } from '../invite-sheet';
 import type { MemberRow } from '../members.model';
 import { AccessAreas } from './access-areas';
 import { AccessCatalog } from './access-catalog';
 import { AccessDraft } from './access-draft';
-import { startLook } from './access-look';
+import { CAPTION, COLUMN_END, WAITING, startLook } from './access-look';
 import { AccessNameCard } from './access-name-card';
 import { AccessProblem } from './access-problem';
 import { accessRights } from './access-rights';
@@ -63,9 +65,10 @@ const ENTERS: Readonly<Record<Exclude<ListedInviteRole, 'STAFF'>, string>> = {
     Icon,
     InvitePersonForm,
     InvitePreview,
+    NgTemplateOutlet,
     RoleChoice,
   ],
-  providers: [AccessCatalog],
+  providers: [AccessCatalog, InvitePersonDraft],
   template: `
     <app-bottom-sheet
       [title]="title()"
@@ -89,18 +92,23 @@ const ENTERS: Readonly<Record<Exclude<ListedInviteRole, 'STAFF'>, string>> = {
           </button>
         }
       </div>
+      @if (wide()) {
+        <p sheetTools [class]="caption" data-team-caption>
+          {{ step() === 'access' ? 'Resumo do acesso' : arrivalTitle }}
+        </p>
+      }
       <div
         #body
         tabindex="-1"
         role="group"
-        class="scroll-mt-4 focus:outline-none"
-        [class]="wide() ? 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6' : 'grid gap-3'"
+        class="grid scroll-mt-4 focus:outline-none"
+        [class]="wide() ? 'grid-cols-[minmax(0,1fr)_18rem] gap-6' : 'gap-3'"
         [attr.aria-label]="title()"
         [attr.data-team-step]="step()"
       >
-        @switch (step()) {
-          @case ('who') {
-            <div class="grid gap-3">
+        <div class="flex min-w-0 flex-col gap-3 empty:hidden" data-team-main>
+          @switch (step()) {
+            @case ('who') {
               <app-role-choice
                 legend="Perfil da pessoa"
                 [(role)]="role"
@@ -111,71 +119,77 @@ const ENTERS: Readonly<Record<Exclude<ListedInviteRole, 'STAFF'>, string>> = {
               @if (role() === 'STAFF' && !catalog.options()) {
                 <app-access-problem />
               }
-            </div>
-          }
-          @case ('access') {
-            @if (draft(); as current) {
-              @if (wide()) {
-                <app-access-areas [draft]="current" editable [wide]="true" />
-                <div class="grid gap-3">
+            }
+            @case ('access') {
+              @if (draft(); as current) {
+                @if (!wide()) {
                   <app-access-name-card [draft]="current" />
-                  <p class="flex gap-2 px-2 text-sm text-fg-muted">
-                    <app-icon name="shield" [size]="20" class="shrink-0" />{{ never }}
-                  </p>
-                </div>
-              } @else {
-                <app-access-name-card [draft]="current" />
-                <app-access-areas [draft]="current" editable />
-                <p class="px-4 text-sm text-fg-muted">{{ never }}</p>
+                }
+                <app-access-areas [draft]="current" editable [wide]="wide()" />
+                @if (!wide()) {
+                  <p class="px-4 text-sm text-fg-muted">{{ never }}</p>
+                }
+              }
+            }
+            @case ('person') {
+              <app-invite-person-form team [access]="access()" (submitted)="advance()" />
+              @if (known(); as member) {
+                <button
+                  appButton="neutral"
+                  full
+                  type="button"
+                  data-existing-member
+                  (click)="existing.emit(member)"
+                >
+                  Trocar acesso
+                </button>
               }
             }
           }
-        }
-        <!-- Kept while the sheet lives: going back and forth loses nothing of what was typed. -->
-        <div [hidden]="step() !== 'person'">
-          <app-invite-person-form
-            team
-            [access]="access()"
-            (submitted)="advance()"
-            (created)="onCreated($event)"
-            (failed)="step.set('person')"
-          />
-          @if (known(); as member) {
-            <button
-              appButton="neutral"
-              full
-              type="button"
-              class="mt-3"
-              data-existing-member
-              (click)="existing.emit(member)"
-            >
-              Trocar acesso
-            </button>
+          @if (wide() && step() !== 'access') {
+            <div [class]="columnEnd"><ng-container [ngTemplateOutlet]="go" /></div>
           }
         </div>
-        @if (step() === 'arrival' || (wide() && step() !== 'access')) {
+        @if (wide() && step() === 'access') {
+          <div class="flex flex-col gap-3" data-team-summary>
+            @if (draft(); as current) {
+              <app-access-name-card [draft]="current" />
+            }
+            <div [class]="columnEnd">
+              <p class="mb-3 flex gap-2 px-2 text-sm text-fg-muted">
+                <app-icon name="shield" [size]="20" class="shrink-0" />{{ never }}
+              </p>
+              <ng-container [ngTemplateOutlet]="go" />
+            </div>
+          </div>
+        } @else if (wide() || step() === 'arrival') {
           <app-invite-preview
             [company]="companyName()"
             [line]="arrives()"
-            [email]="person().email()"
+            [email]="person.email()"
             [(whatsApp)]="whatsApp"
           />
         }
       </div>
-      <div sheetFooter class="pt-3">
-        <button
-          appButton
-          full
-          type="button"
-          data-team-next
-          [phase]="sending() ? 'busy' : 'idle'"
-          [disabled]="!!blocked()"
-          (click)="advance()"
-        >
-          {{ blocked() || (sends() ? 'Enviar convite' : 'Continuar') }}
-        </button>
-      </div>
+      @if (!wide()) {
+        <div sheetFooter class="pt-3"><ng-container [ngTemplateOutlet]="go" /></div>
+      }
     </app-bottom-sheet>
+
+    <ng-template #go>
+      <button
+        [appButton]="blocked() ? 'neutral' : 'primary'"
+        full
+        type="button"
+        data-team-next
+        [class]="blocked() ? waiting : ''"
+        [phase]="sending() ? 'busy' : 'idle'"
+        [disabled]="!!blocked()"
+        (click)="advance()"
+      >
+        {{ blocked() || (sends() ? 'Enviar convite' : 'Continuar') }}
+      </button>
+    </ng-template>
   `,
 })
 export class TeamInvite implements OnInit {
@@ -196,6 +210,10 @@ export class TeamInvite implements OnInit {
   readonly existing = output<MemberRow>();
 
   protected readonly never = 'Assinatura, membros e integrações não podem ser liberados aqui.';
+  protected readonly arrivalTitle = 'Assim o convite chega';
+  protected readonly caption = CAPTION;
+  protected readonly columnEnd = COLUMN_END;
+  protected readonly waiting = WAITING;
   protected readonly step = signal<Step>('who');
   protected readonly role = signal<ListedInviteRole | null>('STAFF');
   protected readonly picked = signal<string | null>(null);
@@ -215,10 +233,10 @@ export class TeamInvite implements OnInit {
   });
   protected readonly access = signal<GivenAccess | null>(null);
 
-  protected readonly person = viewChild.required(InvitePersonForm);
+  protected readonly person = inject(InvitePersonDraft);
+  protected readonly sending = this.person.sending;
   private readonly nameCard = viewChild(AccessNameCard);
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
-  protected readonly sending = computed(() => this.person().sending());
 
   protected readonly title = computed(() => {
     switch (this.step()) {
@@ -227,7 +245,7 @@ export class TeamInvite implements OnInit {
       case 'access':
         return 'O que essa pessoa pode fazer?';
       case 'arrival':
-        return 'Assim o convite chega';
+        return this.arrivalTitle;
       default:
         return this.role() === 'MANAGER'
           ? 'Quem vai gerenciar?'
@@ -252,7 +270,7 @@ export class TeamInvite implements OnInit {
   });
   protected readonly arrives = computed(() => {
     const role = this.role();
-    const first = formatPersonName(this.person().name()).split(' ')[0];
+    const first = formatPersonName(this.person.name()).split(' ')[0];
     const enters = first ? `${first}, você entra como ` : 'Você entra como ';
     if (role !== 'STAFF') return enters + ENTERS[role ?? 'MANAGER'];
     const name = this.draft()?.name().trim() || 'parte da equipe';
@@ -261,7 +279,7 @@ export class TeamInvite implements OnInit {
 
   /** The person behind the e-mail that the server refused, when their access can be changed. */
   protected readonly known = computed(() => {
-    const email = this.person().alreadyMember()?.toLowerCase();
+    const email = this.person.alreadyMember()?.toLowerCase();
     if (!email) return null;
     const member = this.members().find((m) => m.email.toLowerCase() === email);
     if (!member) return null;
@@ -280,7 +298,7 @@ export class TeamInvite implements OnInit {
   }
 
   protected advance(): void {
-    if (this.sending() || this.blocked()) return;
+    if (this.blocked()) return;
     switch (this.step()) {
       case 'who':
         return this.leaveWho();
@@ -291,12 +309,20 @@ export class TeamInvite implements OnInit {
         return this.go('person');
       }
       case 'person':
-        if (this.wide()) return this.person().send();
-        if (this.person().check()) this.go('arrival');
+        if (this.wide()) return this.send();
+        if (this.person.check()) this.go('arrival');
         return;
       case 'arrival':
-        return this.person().send();
+        return this.send();
     }
+  }
+
+  /** A second tap finds the first send on its way (`InvitePersonDraft`). */
+  private send(): void {
+    this.person.send(this.access(), true, {
+      created: (invite) => this.onCreated(invite),
+      failed: () => this.step.set('person'),
+    });
   }
 
   private leaveWho(): void {
@@ -313,7 +339,7 @@ export class TeamInvite implements OnInit {
     }
   }
 
-  protected onCreated(invite: CreateInviteResponse): void {
+  private onCreated(invite: CreateInviteResponse): void {
     const access = this.access();
     const link = invite.acceptUrl?.trim();
     // Refused by the browser is not a problem: the next screen has the same button.

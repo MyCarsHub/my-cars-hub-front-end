@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -58,9 +58,9 @@ export class InvitesService {
   );
 
   /** `GET /v1/invites` — any member of the company. Never includes tokens. */
-  list(): Observable<InviteResponse[]> {
+  list(context?: HttpContext): Observable<InviteResponse[]> {
     this._loading.set(true);
-    return this.http.get<InviteResponse[]>(BASE).pipe(
+    return this.http.get<InviteResponse[]>(BASE, { context }).pipe(
       tap({
         next: (invites) => {
           this._invites.set(invites ?? []);
@@ -78,10 +78,12 @@ export class InvitesService {
    * The response carries `acceptUrl`, which exists only here. The caller gets it; the list
    * cache does NOT — it holds the row without the link, so the one-time link cannot be read
    * back from a signal that outlives the screen.
+   *
+   * `context`: `ownedErrors()` for the screen that shows every refusal itself.
    */
-  create(payload: CreateInviteRequest): Observable<CreateInviteResponse> {
+  create(payload: CreateInviteRequest, context?: HttpContext): Observable<CreateInviteResponse> {
     return this.http
-      .post<CreateInviteResponse>(BASE, payload)
+      .post<CreateInviteResponse>(BASE, payload, { context })
       .pipe(tap((invite) => this._invites.update((list) => [withoutAcceptUrl(invite), ...list])));
   }
 

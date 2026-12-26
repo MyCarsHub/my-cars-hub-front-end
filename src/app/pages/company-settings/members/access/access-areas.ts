@@ -1,8 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
+  afterNextRender,
   booleanAttribute,
   computed,
+  inject,
   input,
   signal,
 } from '@angular/core';
@@ -11,6 +14,7 @@ import { SwitchRow } from '../../../../components/access-row/switch-row';
 import { Icon } from '../../../../components/core/icon/icon';
 import { SegmentedToggle } from '../../../../components/segmented-toggle/segmented-toggle';
 import type { AccessLevel, AccessOption } from '../../../../types/staff-access-options.types';
+import { prefersReducedMotion } from '../../../../utils/spring';
 import { AccessDisc } from './access-disc';
 import type { AccessDraft } from './access-draft';
 import { BLOCK, FOCUS, areaIcon, limitOf } from './access-look';
@@ -43,6 +47,8 @@ import {
   template: `
     @for (group of draft().groups; track group.title) {
       <section
+        #section
+        class="scroll-my-4"
         [class]="wide() && !$first ? block + ' col-start-2 row-span-3 row-start-1' : block"
         [attr.aria-label]="group.title"
         [attr.data-access-group]="group.title"
@@ -55,35 +61,38 @@ import {
         } @else {
           <button
             type="button"
-            class="flex w-full items-start gap-3 rounded-3xl p-4 text-left"
+            class="block w-full rounded-3xl p-4 text-left"
             [class]="focus"
             [attr.aria-expanded]="isOpen(group)"
-            (click)="toggleGroup(group)"
+            (click)="toggleGroup(group, section)"
           >
-            <span class="min-w-0 flex-1">
-              <span class="block text-base text-fg">{{ group.title }}</span>
-              <span class="block text-sm text-fg-muted">{{ lineOf(group) }}</span>
-              @if (!isOpen(group)) {
-                <span class="mt-2.5 flex flex-wrap gap-1.5">
-                  @for (area of group.areas; track area.key) {
-                    <app-access-disc [icon]="icon(area.key)" [level]="level(area)" />
-                  }
-                </span>
-              }
+            <span class="flex items-start gap-3">
+              <span class="min-w-0 flex-1">
+                <span class="block text-base text-fg">{{ group.title }}</span>
+                <span class="block text-sm text-fg-muted">{{ lineOf(group) }}</span>
+              </span>
+              <app-icon
+                name="chevron-down"
+                [size]="20"
+                [class]="chevron"
+                [class.rotate-180]="isOpen(group)"
+              />
             </span>
-            <app-icon
-              name="chevron-down"
-              [size]="20"
-              [class]="chevron"
-              [class.rotate-180]="isOpen(group)"
-            />
+            @if (!isOpen(group)) {
+              <span class="mt-2.5 grid max-w-73.75 grid-cols-7 gap-1.5">
+                @for (area of group.areas; track area.key) {
+                  <app-access-disc fluid [icon]="icon(area.key)" [level]="level(area)" />
+                }
+              </span>
+            }
           </button>
         }
         @if (isOpen(group)) {
-          <ul class="px-2 pb-2">
+          <ul class="px-2 pb-2" [class.enter-up]="!wide()">
             @for (area of group.areas; track area.key) {
               <li
-                class="rounded-2xl"
+                #row
+                class="scroll-my-4 rounded-2xl"
                 [class]="openArea() === area.key ? 'bg-fg/[0.06]' : ''"
                 [attr.data-access-area]="area.key"
               >
@@ -93,7 +102,7 @@ import {
                     class="flex min-h-14 w-full items-center gap-3 rounded-2xl p-2 text-left"
                     [class]="focus"
                     [attr.aria-expanded]="openArea() === area.key"
-                    (click)="toggleArea(area)"
+                    (click)="toggleArea(area, row)"
                   >
                     <app-access-disc [icon]="icon(area.key)" [level]="level(area)" />
                     <span class="min-w-0 flex-1">
@@ -117,7 +126,7 @@ import {
                   </div>
                 }
                 @if (openArea() === area.key) {
-                  <div class="space-y-1 px-2 pb-2">
+                  <div class="enter-up space-y-1 px-2 pb-2">
                     <app-segmented-toggle
                       field
                       class="block"
@@ -182,6 +191,7 @@ export class AccessAreas {
   protected readonly icon = areaIcon;
   protected readonly openArea = signal<string | null>(null);
   private readonly openGroups = signal<ReadonlySet<string>>(new Set());
+  private readonly injector = inject(Injector);
 
   protected readonly loose = computed(() => looseActs(this.draft().permissions));
   protected readonly allowedLoose = computed(() =>
@@ -224,16 +234,28 @@ export class AccessAreas {
     return this.wide() || this.openGroups().has(group.title);
   }
 
-  protected toggleGroup(group: AccessGroup): void {
+  protected toggleGroup(group: AccessGroup, section: HTMLElement): void {
     this.openArea.set(null);
     this.openGroups.update((open) => {
       const next = new Set(open);
       if (!next.delete(group.title)) next.add(group.title);
       return next;
     });
+    if (this.isOpen(group)) this.show(section);
   }
 
-  protected toggleArea(area: AccessOption): void {
+  protected toggleArea(area: AccessOption, row: HTMLElement): void {
     this.openArea.update((open) => (open === area.key ? null : area.key));
+    if (this.openArea() === area.key) this.show(row);
+  }
+
+  /** What opened grows downwards, and may be under the end of the sheet. */
+  private show(opened: HTMLElement): void {
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    afterNextRender(
+      // jsdom has no `scrollIntoView`.
+      () => opened.scrollIntoView?.({ block: 'nearest', behavior }),
+      { injector: this.injector },
+    );
   }
 }
