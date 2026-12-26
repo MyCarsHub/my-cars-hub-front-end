@@ -8,7 +8,11 @@ import { SessionService } from '../../services/session.service';
 import { INVITE_RESUME_STATE_KEY, PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { homeRouteForRole } from '../../utils/home-route';
+import { CompanySelectionService } from '../../services/company-selection.service';
+import { pickLoginCompany } from '../../services/company-role-priority';
 import { AUTH_METHOD_KEY } from '../../services/conversion-events.service';
+import type { Membership } from '../../types/membership.type';
+import type { MeResponse } from '../../types/me-response.type';
 
 /** The exchange is one small POST; past this the screen leaves for /login instead of spinning. */
 const EXCHANGE_TIMEOUT_MS = 20_000;
@@ -46,6 +50,7 @@ export class OauthSuccess implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly sessionService = inject(SessionService);
+  private readonly companySelection = inject(CompanySelectionService);
   private readonly http = inject(HttpClient);
 
   ngOnInit(): void {
@@ -128,6 +133,13 @@ export class OauthSuccess implements OnInit {
           this.router.navigate(['/dashboard']);
           return;
         }
+        // Invite accepted and registration left halfway, with no other company to open: the
+        // person goes back to THAT registration, never to "create your company" (FIX-1096).
+        const unfinished = this.inviteToFinish(user);
+        if (unfinished) {
+          this.finishInvite(unfinished);
+          return;
+        }
         // Derive onboarding state DIRECTLY from the emitted /auth/me response,
         // not from sessionStorage. Guarantees no race between writeSession()
         // side-effects and this read.
@@ -149,6 +161,33 @@ export class OauthSuccess implements OnInit {
       },
       error: (error: unknown) => {
         // Vazio = a sessão mudou com o `/auth/me` no ar: a de agora não é desta tela limpar.
+        if (!(error instanceof EmptyError)) this.sessionService.clear();
+        this.failToLogin();
+      },
+    });
+  }
+
+  /**
+   * The invite whose registration opens. With two, the same rule as the login: the highest role,
+   * then the oldest; the other one waits in the list of companies ("Concluir cadastro").
+   */
+  private inviteToFinish(user: MeResponse): Membership | undefined {
+    if ((user.companies?.length ?? 0) > 0) return undefined;
+    const unfinished = (user.memberships ?? []).filter((m) => m.status === 'ONBOARDING');
+    return pickLoginCompany(unfinished, user.defaultCompanyId);
+  }
+
+  private finishInvite(invite: Membership): void {
+    this.companySelection.selectDetailed(invite.companyId).subscribe({
+      next: (outcome) => {
+        if (outcome.kind === 'INVITE_ONBOARDING') {
+          this.router.navigate(['/convite/cadastro'], { replaceUrl: true });
+          return;
+        }
+        // Finished somewhere else in the meantime: the token is already the one of the company.
+        this.router.navigate([homeRouteForRole(this.sessionService.getCompanyRoleFromToken())]);
+      },
+      error: (error: unknown) => {
         if (!(error instanceof EmptyError)) this.sessionService.clear();
         this.failToLogin();
       },
