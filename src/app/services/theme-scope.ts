@@ -17,7 +17,6 @@ export const PUBLIC_PATH_PREFIXES: readonly string[] = [
   '/politica-de-privacidade',
   '/termos-de-uso',
   '/manutencao',
-  '/status',
 ];
 
 /** `true` para a landing (`/`) e para qualquer rota pública conhecida. */
@@ -27,14 +26,15 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 /**
- * Telas escuras SEMPRE, seja qual for a escolha salva: o login, a área do proprietário e o código
- * do convite dele. `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
+ * Telas escuras SEMPRE, seja qual for a escolha salva: o login, a página de status, a área do
+ * proprietário e o código do convite dele. `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
  * piscar branco ao recarregar); depois, quem segura o escuro é a própria tela
  * (`holdDarkWhileAlive`). O `/convite` do proprietário só se sabe após o `validate`, então
  * não está aqui.
  */
 export const ALWAYS_DARK_PATH_PREFIXES: readonly string[] = [
   '/login',
+  '/status',
   '/proprietario',
   '/convite/codigo',
 ];

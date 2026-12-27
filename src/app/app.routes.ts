@@ -1485,7 +1485,7 @@ export const routes: Routes = [
     },
     {
         // Página pública de status (www.mycarshub.app.br/status). Sem `data.seo` de propósito:
-        // falha fechada para noindex, como as demais rotas dinâmicas. Pública e sempre clara
+        // falha fechada para noindex, como as demais rotas dinâmicas. Pública e sempre escura
         // (ver `theme-scope.ts`); client-rendered pelo catch-all de `app.routes.server.ts`.
         path: 'status',
         loadComponent: () => import('./pages/status/status-page').then((m) => m.StatusPage),
