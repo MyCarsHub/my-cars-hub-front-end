@@ -41,6 +41,7 @@ describe('PublicFooter', () => {
   it('leva a cada página pública e às seções que existem na página inicial', () => {
     const host = render();
     expect(linkOf(host, 'Contato')).toBe('mailto:mycarshubcompany@gmail.com');
+    expect(linkOf(host, 'Para administradoras')).toBe('/administradora');
     expect(linkOf(host, 'Planos')).toBe('/#planos');
     expect(linkOf(host, 'Dúvidas')).toBe('/#duvidas');
     expect(linkOf(host, 'Blog')).toBe('/blog');

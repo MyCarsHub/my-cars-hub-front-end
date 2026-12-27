@@ -119,13 +119,13 @@ describe('página pública /motorista-dono', () => {
     ]);
   });
 
-  it('os dados para o Google têm só o preço desta página', () => {
+  it('os dados para o Google só têm oferta com o plano à venda, e nunca a da locadora', () => {
     const app = jsonLd().find((block) => block['@type'] === 'SoftwareApplication');
-    const offers = app?.['offers'] as { price: string; url: string }[];
-    expect(offers.map((offer) => offer.price)).toEqual([
-      (DRIVER_PLAN.monthlyCents / 100).toFixed(2),
-    ]);
-    expect(offers[0].url).toMatch(/\/motorista-dono#planos$/);
+    expect(app?.['url']).toMatch(/\/motorista-dono$/);
+    const offers = app?.['offers'] as { price: string }[] | undefined;
+    expect(offers?.map((offer) => offer.price)).toEqual(
+      DRIVER_LANDING_OPEN ? [(DRIVER_PLAN.monthlyCents / 100).toFixed(2)] : undefined,
+    );
     const faq = jsonLd().find((block) => block['@type'] === 'FAQPage');
     expect(faq?.['mainEntity']).toHaveLength(content.questions.length);
 

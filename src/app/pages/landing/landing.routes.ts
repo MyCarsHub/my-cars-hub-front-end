@@ -2,21 +2,20 @@ import type { Route, Routes } from '@angular/router';
 
 import { DRIVER_LANDING_OPEN, DRIVER_LANDING_PATH } from './driver-landing-open';
 
-/** Fechada, a página não declara `seo`: abre pelo endereço, com `noindex` e sem canônico. */
+/** Fechada, a página tem título, descrição e canônico próprios, mas fica com `noindex`. */
 export function driverLandingRoute(open: boolean): Route {
   return {
     path: DRIVER_LANDING_PATH.slice(1),
     loadComponent: () => import('./landing-driver').then((m) => m.LandingDriver),
     data: {
-      pageTitle: 'Ganhos e custos do motorista de aplicativo',
-      ...(open && {
-        seo: {
-          description:
-            'Para quem dirige por app com o próprio carro: anote ganhos e custos, veja quanto ' +
-            'sobrou e quanto falta para a meta do dia, da semana e do mês.',
-          canonicalPath: DRIVER_LANDING_PATH,
-        },
-      }),
+      pageTitle: 'Controle de ganhos para motorista de app',
+      seo: {
+        description:
+          'Anote ganhos e gastos do dia e veja quanto sobrou. Metas do dia, da semana e do mês, ' +
+          'e uma busca de multa por mês. No celular, pelo navegador.',
+        canonicalPath: DRIVER_LANDING_PATH,
+        noindex: !open,
+      },
     },
   };
 }
@@ -28,8 +27,8 @@ export function driverLandingRoute(open: boolean): Route {
  * `noindex, nofollow` and no canonical from `PageTitleStrategy` — fail-closed, so
  * the authenticated tree can never leak into Google by someone forgetting a flag.
  * Prerendered at build time; see `app.routes.server.ts` (and its rewrite in `vercel.json`).
- * A new public route must also be listed in `public/sitemap.xml` and
- * `public/llms.txt` (public URLs only, pt-BR, never a private path).
+ * A new public route must also be listed in `public/sitemap.xml`, `public/llms.txt` and
+ * `public/llms-full.txt` (public URLs only, pt-BR, never a private path).
  */
 export const landingRoutes: Routes = [
   {
@@ -57,9 +56,8 @@ export const landingRoutes: Routes = [
       pageTitle: 'Sistema para administradora de veículos',
       seo: {
         description:
-          'Para quem administra carros de outros donos: aluguel, taxa e despesas somados e o ' +
-          'repasse de cada dono pronto, com extrato por e-mail. Teste grátis.',
-        canonicalPath: '/administradora',
+          'Administra carros de outras pessoas? Aluguel, taxa e despesas somados, repasse de cada ' +
+          'dono calculado e acesso para ele consultar. Teste grátis.',
       },
     },
   },

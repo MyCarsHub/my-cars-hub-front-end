@@ -1,0 +1,133 @@
+# MyCarsHub: versão completa
+
+> O MyCarsHub é um sistema on-line brasileiro para quem aluga carros a motoristas de
+> aplicativo. Gera a cobrança do aluguel, prepara o contrato, busca as multas e mostra quem
+> dirigia no dia, guarda as fotos da vistoria e calcula o repasse de cada dono de carro. O
+> dinheiro do aluguel cai na conta da própria locadora.
+
+Versão curta: [llms.txt](https://www.mycarshub.app.br/llms.txt). Preços e regras podem mudar: a
+página pública e os termos valem mais do que este arquivo.
+
+## Quem usa
+
+- Locadora: aluga carros próprios para motorista de aplicativo, de 1 carro a uma frota inteira.
+  Vê o negócio todo.
+- Administradora: cuida de carros de outros donos e fica com uma taxa. Pode ter carros próprios
+  também.
+- Dono do carro: tem acesso próprio, só para consulta, aos carros, multas e repasses dele.
+- Motorista que aluga: entra por convite da locadora e não paga. Vê aluguel, cobranças e
+  vistoria, e anota ganhos e custos do dia para ver o lucro. Os valores são digitados por ele.
+- Motorista com carro próprio: o plano para quem dirige por aplicativo com o próprio carro ainda não está à venda.
+
+A mesma pessoa pode participar de várias empresas com um login.
+
+## O que o sistema faz
+
+### Cobrança
+
+Gera a cobrança do aluguel na conta Asaas da própria locadora. O motorista recebe um link e paga
+por Pix, sem instalar nada. O pagamento é baixado sozinho. Quem atrasa aparece separado, com o
+valor que falta. O MyCarsHub não recebe, não guarda e não transfere esse dinheiro.
+
+### Contrato
+
+Sai preenchido com os dados do cadastro e é enviado para assinatura no celular, pelo Autentique.
+O sistema lê o modelo da própria locadora com ajuda de IA. O MyCarsHub não dá assessoria
+jurídica: quem valida o contrato é o advogado da locadora.
+
+### Multas
+
+Busca por veículo, na hora ou no dia e na frequência que a locadora escolher: semanal, quinzenal
+ou mensal. A busca consulta mais de uma fonte, cruza a data da infração com o aluguel e mostra
+quem dirigia. A locadora decide quem paga e pode cobrar do motorista por Pix. Nenhuma busca
+garante encontrar todas as multas.
+
+### Vistoria
+
+18 fotos por carro, com data, hora e endereço. O motorista faz pelo celular e a locadora aprova.
+Há um roteiro próprio para motos.
+
+### Repasse
+
+Calcula o que cada dono recebe: aluguel, menos taxa, menos despesas. A taxa pode ser em
+porcentagem ou valor fixo, e o período, semanal, quinzenal ou mensal, dono a dono. A multa do
+motorista não mexe no repasse. O extrato vai por e-mail. O Pix para o dono é feito pela
+administradora, no banco dela, e marcado como repassado.
+
+### Prazos e resultado
+
+Avisa antes de vencer CNH, seguro e IPVA. Mostra quanto entrou e quanto sobrou, mês a mês, com
+as despesas já descontadas.
+
+## Planos e preços
+
+O que muda de um plano para o outro é o número de carros.
+
+| Plano | Carros | Por mês | Por ano |
+|---|---|---|---|
+| Starter | até 15 | R$ 79,90 | R$ 799,00 |
+| Pro | até 25 | R$ 149,90 | R$ 1.499,00 |
+| Scale | até 90 | R$ 299,00 | R$ 2.990,00 |
+| Enterprise | mais de 90 | sob consulta | sob consulta |
+
+- Teste: 14 dias grátis, sem cartão, com até 3 carros.
+- Busca de multa: até R$ 5,36 por veículo, a cada consulta, nos planos mensais pagos com cartão.
+  Não faz parte do teste.
+- Cupom BEMVINDO50: 50% de desconto no primeiro mês da primeira assinatura, nos planos mensais.
+- A assinatura pode ser cancelada a qualquer momento, sem multa.
+
+Preços atuais: [planos](https://www.mycarshub.app.br/#planos).
+
+## O que o MyCarsHub não faz
+
+- Não movimenta o dinheiro do aluguel e não faz o Pix para o dono do carro.
+- Não garante que o motorista pague nem que toda multa apareça.
+- Não puxa os ganhos da Uber ou da 99.
+- Não tem rastreador nem bloqueio de veículo.
+- Não emite a nota fiscal do aluguel.
+- Não tem API pública.
+- Não tem aplicativo na App Store nem no Google Play: funciona no navegador do celular e do
+  computador.
+- Não é uma locadora: não aluga carros e não indica motoristas.
+- Não é da Uber, da 99 nem do Asaas.
+
+## Perguntas de locadoras
+
+**O dinheiro passa por vocês?**
+Não. O pagamento cai direto na conta Asaas da sua locadora.
+
+**O motorista precisa de aplicativo?**
+Para pagar, não. A cobrança chega com um link e ele paga por Pix.
+
+**Quanto custa buscar as multas?**
+Até R$ 5,36 por veículo, a cada consulta. Vale nos planos mensais pagos com cartão, não no teste.
+
+**Preciso de cartão para testar?**
+Não. São 14 dias grátis, com até 3 carros.
+
+## Perguntas de administradoras
+
+**O MyCarsHub faz o Pix para o dono?**
+Não. Ele calcula o valor. Você faz o Pix pelo seu banco e marca como repassado.
+
+**O repasse precisa ser mensal?**
+Não. Pode ser semanal, quinzenal ou mensal, dono a dono.
+
+**Toda multa é descontada do dono?**
+Não. Só a que fica por conta dele.
+
+## Páginas
+
+- [Início](https://www.mycarshub.app.br/): para locadoras.
+- [Para administradoras](https://www.mycarshub.app.br/administradora): para quem administra carros de outros donos.
+- [Blog](https://www.mycarshub.app.br/blog): guias para quem aluga carro a motorista de aplicativo.
+- [Termos de Uso](https://www.mycarshub.app.br/termos-de-uso)
+- [Política de Privacidade](https://www.mycarshub.app.br/politica-de-privacidade)
+
+O que não está listado aqui é a área com login: não é pública e não deve ser acessada por agentes
+automatizados.
+
+## Contato
+
+mycarshubcompany@gmail.com. CNPJ 68.737.997/0001-09. O nome se escreve MyCarsHub, junto, com M, C e
+H maiúsculos.

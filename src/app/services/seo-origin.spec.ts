@@ -54,7 +54,13 @@ function originsIn(content: string): string[] {
 }
 
 describe('canonical origin drift across the static files', () => {
-  const files = ['public/robots.txt', 'public/sitemap.xml', 'src/index.html'];
+  const files = [
+    'public/robots.txt',
+    'public/sitemap.xml',
+    'public/llms.txt',
+    'public/llms-full.txt',
+    'src/index.html',
+  ];
 
   for (const file of files) {
     it(`${file} uses SITE_ORIGIN and nothing else`, () => {

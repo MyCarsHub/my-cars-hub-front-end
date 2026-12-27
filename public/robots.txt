@@ -48,7 +48,7 @@
 # AI CRAWLERS ARE ALLOWED ON PURPOSE (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot,
 # Google-Extended, Bingbot...). Being cited by ChatGPT, Gemini, Perplexity and Copilot is
 # part of how a buyer searching "sistema para locadora" finds us. The summary written for
-# them lives in /llms.txt.
+# them lives in /llms.txt and, in full, in /llms-full.txt.
 #
 # Do NOT add a per-bot `User-agent:` group to "allow" one of them: a crawler obeys ONLY
 # the most specific group that names it, so a named group silently DROPS every rule below

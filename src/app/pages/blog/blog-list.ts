@@ -13,6 +13,7 @@ import { PublicNav } from '../../components/public-nav/public-nav';
 import { BLOG_CATEGORIES, BlogPostCategory, BlogPostListItem, blogCategoryLabel } from '../../types/blog.types';
 import { BlogService } from './blog.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { SeoService } from '../../services/seo.service';
 
 /**
  * Página pública /blog. Grid de cards estilo abacatepay: capa (ou placeholder
@@ -30,6 +31,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 export class BlogList implements OnInit {
   private readonly service = inject(BlogService);
   private readonly apiErrors = inject(ApiErrorService);
+  private readonly seo = inject(SeoService);
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -42,6 +44,11 @@ export class BlogList implements OnInit {
   protected readonly categories = BLOG_CATEGORIES;
   protected readonly totalPages = computed(() =>
     this.total() === 0 ? 0 : Math.ceil(this.total() / this.size),
+  );
+
+  /** Filtrar só faz sentido com posts. Na primeira carga, sem saber ainda, não aparece. */
+  protected readonly showFilters = computed(
+    () => this.total() > 0 || this.selectedCategory() !== 'ALL',
   );
 
   ngOnInit(): void {
@@ -84,6 +91,9 @@ export class BlogList implements OnInit {
         this.items.set(res.content);
         this.total.set(res.total);
         this.loading.set(false);
+        // Sem nenhum post, a página fica fora do Google. Com o primeiro, volta sozinha.
+        // Uma categoria vazia não diz nada sobre o blog inteiro.
+        if (cat === undefined) this.seo.setIndexable(res.total > 0);
       },
       error: (err: HttpErrorResponse) => {
         // O fallback da tela vai JUNTO de propósito: sem ele, `messageFor` cai em
