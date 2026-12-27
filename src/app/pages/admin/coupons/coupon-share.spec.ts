@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,7 @@ import {
   CODE_WEIGHT,
   CardContent,
   CouponCardRenderer,
+  LOGO_URL,
   cardContent,
   cardFileName,
   drawCouponCard,
@@ -36,7 +38,7 @@ const BEMVINDO20: AdminCoupon = {
 
 /** As cores do logo real (`public/svg/logo-my-cars-hub-complete-dark.svg`). */
 const LOGO_SVG =
-  '<svg width="1033" height="137"><path d="M1" fill="#F4F4F5"/><path d="M2" fill="#e3230c"/></svg>';
+  '<svg width="1033" height="137"><path d="M1" fill="#F4F4F5"/><path d="M2" fill="#f63b04"/></svg>';
 
 
 /**
@@ -98,11 +100,16 @@ describe('imagem do cupom', () => {
 
   it('logo: no laranja toda branca; no branco, o símbolo no laranja da marca', () => {
     const orange = recolourLogo(LOGO_SVG, 'ORANGE');
-    expect(orange).not.toMatch(/#F4F4F5|#E3230C/i);
+    expect(orange).not.toMatch(/#F4F4F5|#F63B04/i);
     expect(orange.match(/#FFFFFF/g)).toHaveLength(2);
     const white = recolourLogo(LOGO_SVG, 'WHITE');
     expect(white).toContain('fill="#F63B04"');
     expect(white).toContain('fill="#262626"');
+  });
+
+  it('o arquivo real do logo tem as duas cores que o cartão troca', () => {
+    const real = recolourLogo(readFileSync(`public/${LOGO_URL}`, 'utf8'), 'ORANGE');
+    expect(real.match(/fill="#[^"]+"/g)).toEqual(['fill="#FFFFFF"', 'fill="#FFFFFF"']);
   });
 
   it('falha ao buscar o logo não fica guardada: o próximo cartão tenta de novo', async () => {
