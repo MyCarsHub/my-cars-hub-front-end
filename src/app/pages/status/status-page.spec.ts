@@ -7,7 +7,17 @@ import { isAlwaysDarkPath, isPublicPath } from '../../services/theme-scope';
 import { ThemeService } from '../../services/theme.service';
 import { StatusPage, STATUS_REFRESH_MS } from './status-page';
 import { StatusService } from './status.service';
-import { dayLabel, incidentView, joinNames, overallUptime, summaryOf, uptimeOf, whenLabel } from './status.copy';
+import {
+  dayLabel,
+  daysWithoutFailure,
+  incidentView,
+  joinNames,
+  overallUptime,
+  summaryOf,
+  troubleFor,
+  uptimeOf,
+  whenLabel,
+} from './status.copy';
 
 const KEYS: StatusComponentKey[] = ['AUTH', 'RENTALS', 'PAYMENTS', 'EMAIL', 'SIGNATURE', 'DRIVER_APP'];
 
@@ -56,6 +66,7 @@ describe('status copy', () => {
     const two = summaryOf(status({ overall: 'DEGRADED' }, { PAYMENTS: 'SLOW', EMAIL: 'SLOW' }), now);
     expect(two.title).toBe('2 partes com lentidão');
     expect(two.body).toContain('Cobranças e Pix (Asaas) e Avisos por e-mail');
+    expect(two.body).toMatch(/^Está funcionando, mas/);
 
     expect(summaryOf(status({ overall: 'DEGRADED' }, every('SLOW')), now).title).toBe('MyCarsHub com lentidão');
   });
@@ -104,6 +115,7 @@ describe('status copy', () => {
     expect(resolved.kindLabel).toBe('Fora do ar');
     expect(resolved.start).toBe('Começou hoje às 11:00');
     expect(resolved.length).toBe('12 min');
+    expect([resolved.day, resolved.month]).toEqual(['25', 'out']);
 
     const open = incidentView(
       { components: ['PAYMENTS'], kind: 'SLOW', startedAt: '2026-10-25T14:00:00Z', resolvedAt: null },
@@ -131,17 +143,76 @@ describe('status copy', () => {
     expect(uptimeOf({ ...c, days: [] }, 30)).toBeNull();
   });
 
-  it('averages the parts that have data, and never rounds up to 100%', () => {
+  it('averages the parts that have data, and never writes 99,99 as 100%', () => {
     const part = (uptime: number | null): StatusComponent => ({
       key: 'AUTH',
       status: 'OPERATIONAL',
       since: null,
       days: [{ date: '2026-10-25', status: 'OPERATIONAL', uptime }],
     });
-    expect(overallUptime([part(100), part(98), part(null)], 90)).toBe('99,0%');
-    expect(overallUptime([part(99.99)], 90)).toBe('99,9%');
-    expect(overallUptime([part(100)], 90)).toBe('100%');
+    expect(overallUptime([part(100), part(98), part(null)], 90)).toBe(99);
+    expect(overallUptime([part(99.99)], 90)).toBeCloseTo(99.99);
+    expect(uptimeOf(part(99.99), 90)).toBe('99,9%');
+    expect(uptimeOf(part(100), 90)).toBe('100%');
     expect(overallUptime([part(null)], 90)).toBeNull();
+  });
+
+  it('counts the days since the last failure, and never claims more than was measured', () => {
+    const down = (startedAt: string, resolvedAt: string | null) =>
+      ({ components: ['EMAIL'], kind: 'DOWN', startedAt, resolvedAt }) as PublicStatus['incidents'][number];
+    const ended = status({ incidents: [down('2026-10-22T10:00:00Z', '2026-10-22T11:00:00Z')] });
+    expect(daysWithoutFailure(ended)).toEqual({ days: 3, detail: 'A última foi em 22/10' });
+    // 02:30Z do dia 23 ainda é dia 22 em Brasília.
+    const late = status({ incidents: [down('2026-10-22T23:00:00Z', '2026-10-23T02:30:00Z')] });
+    expect(daysWithoutFailure(late).days).toBe(3);
+    const today = status({ incidents: [down('2026-10-25T10:00:00Z', '2026-10-25T11:00:00Z')] });
+    expect(daysWithoutFailure(today)).toEqual({ days: 0, detail: 'A última foi hoje' });
+
+    const slowOnly = status({ incidents: [{ ...down('2026-10-22T10:00:00Z', '2026-10-22T11:00:00Z'), kind: 'SLOW' }] });
+    expect(daysWithoutFailure(measuredFor(slowOnly, 62)).days).toBe(62);
+    expect(daysWithoutFailure(measuredFor(status(), 0)).days).toBeNull();
+    expect(daysWithoutFailure(status({}, { AUTH: 'DOWN' })).days).toBe(0);
+  });
+
+  it('a day nobody measured is not a day without failure', () => {
+    const s = status({
+      incidents: [
+        { components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-15T10:00:00Z', resolvedAt: '2026-10-15T11:00:00Z' },
+      ],
+    });
+    // Dez dias de calendário depois do dia 15, mas o monitor não viu de 18 a 21.
+    for (const c of s.components)
+      c.days = c.days.map((d) =>
+        d.date >= '2026-10-18' && d.date <= '2026-10-21' ? { ...d, status: 'UNKNOWN', uptime: null } : d,
+      );
+    expect(daysWithoutFailure(s)).toEqual({ days: 6, detail: 'A última foi em 15/10' });
+
+    // Ontem caiu e hoje ainda não foi medido: zero dias, e a última não foi hoje.
+    const fresh = status({
+      incidents: [
+        { components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-24T10:00:00Z', resolvedAt: '2026-10-24T11:00:00Z' },
+      ],
+    });
+    for (const c of fresh.components) c.days = c.days.slice(0, -1);
+    expect(daysWithoutFailure(fresh)).toEqual({ days: 0, detail: 'A última foi em 24/10' });
+  });
+
+  it('an incident still open counts as a failure today, even if its part no longer says so', () => {
+    const open = status({
+      incidents: [{ components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-22T10:00:00Z', resolvedAt: null }],
+    });
+    expect(daysWithoutFailure(open)).toEqual({ days: 0, detail: 'A última foi hoje' });
+  });
+
+  it('says how long the trouble lasts, from the first part that failed', () => {
+    const s = status({ overall: 'OUTAGE' }, { AUTH: 'DOWN', EMAIL: 'DOWN' });
+    expect(troubleFor(s, 'DOWN')).toBeNull();
+    s.components[0].since = '2026-10-25T14:13:00Z';
+    expect(troubleFor(s, 'DOWN')).toBe('47 min');
+    s.components[3].since = '2026-10-25T11:30:00Z';
+    expect(troubleFor(s, 'DOWN')).toBe('3 h');
+    s.components[3].since = '2026-10-23T11:30:00Z';
+    expect(troubleFor(s, 'DOWN')).toBe('2 dias');
   });
 
   it('says how much of a bad day was up', () => {
@@ -204,49 +275,72 @@ describe('StatusPage', () => {
     expect(el.querySelector('[data-no-incidents]')).not.toBeNull();
   });
 
-  it('paints the hero green with the uptime, the working parts and the time of the check', () => {
+  it('opens like the dashboard: state, average, days without failure and one block per part', () => {
     const { el } = render();
-    const hero = el.querySelector('[data-summary]')!;
 
-    expect(hero.getAttribute('data-tone')).toBe('green');
-    expect(hero.querySelector('[data-overall-uptime]')?.textContent?.trim()).toBe('100%');
-    expect(text(hero, '[data-working]')).toBe('6 de 6 partes funcionando');
-    expect(hero.querySelector('[data-updated]')?.textContent?.trim()).toBe('Conferido às 12:00');
+    expect(el.querySelector('[data-summary]')?.classList).toContain('bg-primary-500');
+    expect(text(el, '[data-updated]')).toBe('Conferido às 12:00');
+    expect(text(el, '[data-overall-uptime] [data-kpi-value]')).toContain('100%');
+    expect(el.querySelector('[data-overall-uptime] [data-kpi-ring]')).not.toBeNull();
+    // O número arredondado do anel não aparece: só o do cartão, com a casa decimal.
+    expect(el.querySelector('[data-overall-uptime]')?.classList).toContain('[&_[data-kpi-ring]_span]:hidden');
+    expect(text(el, '[data-days-without-failure] [data-kpi-value] .sr-only')).toBe('90 dias');
+    expect(text(el, '[data-working] p')).toBe('6 de 6');
+    expect(el.querySelectorAll('[data-block][data-level="OPERATIONAL"]')).toHaveLength(6);
+    expect(el.querySelector('[data-badge]')).toBeNull();
   });
 
-  it('paints the hero orange when a part is down, and only its chip changes', () => {
-    get.mockReturnValue(of(status({ overall: 'OUTAGE', since: '2026-10-23T17:02:00Z' }, { PAYMENTS: 'DOWN' })));
+  it('an outage is said by words, a badge, an empty block and the first card, never by colour alone', () => {
+    get.mockReturnValue(of(status({ overall: 'OUTAGE', since: '2026-10-25T14:13:00Z' }, { PAYMENTS: 'DOWN' })));
 
     const { el } = render();
 
-    expect(el.querySelector('[data-summary]')?.getAttribute('data-tone')).toBe('orange');
-    expect(text(el, '[data-working]')).toBe('5 de 6 partes funcionando');
+    expect(text(el, '[data-summary-title]')).toContain('Cobranças e Pix fora do ar');
+    expect(text(el, '[data-badge]')).toBe('Fora do ar');
+    expect(text(el, '[data-trouble]')).toContain('Fora do ar');
+    expect(text(el, '[data-trouble] .sr-only')).toBe('47 min');
     expect(el.querySelector('[data-overall-uptime]')).toBeNull();
-    expect(el.querySelector('[data-summary-body]')?.textContent).toContain('Cobranças e Pix (Asaas)');
+    expect(text(el, '[data-days-without-failure] .sr-only')).toBe('0 dias');
+    expect(text(el, '[data-working] p')).toBe('5 de 6');
+    expect(el.querySelector('[data-block]')?.getAttribute('data-level')).toBe('DOWN');
+    expect(el.querySelector('[data-component]')?.getAttribute('data-key')).toBe('PAYMENTS');
     const chips = Array.from(el.querySelectorAll('[data-component] app-status-chip'), (c) => c.textContent?.trim());
-    expect(chips.filter((c) => c === 'Fora do ar')).toHaveLength(1);
-    expect(chips.filter((c) => c === 'Funcionando')).toHaveLength(5);
+    expect(chips).toEqual(['Fora do ar', ...Array(5).fill('Funcionando')]);
   });
 
-  it('a slow part also swaps the average for the count', () => {
+  it('a slow part also swaps the average for how long it lasts', () => {
     get.mockReturnValue(of(status({ overall: 'DEGRADED' }, { EMAIL: 'SLOW' })));
     const { el } = render();
-    expect(text(el, '[data-working]')).toBe('5 de 6 partes funcionando');
+    expect(text(el, '[data-badge]')).toBe('Lento');
+    expect(text(el, '[data-trouble]')).toMatch(/Lento.*Agora.*1 parte com lentidão/);
+    expect(text(el, '[data-working] p')).toBe('5 de 6');
     expect(el.querySelector('[data-overall-uptime]')).toBeNull();
   });
 
-  it('says only the days really measured, and that the number is an average', () => {
+  it('says only the days really measured', () => {
     get.mockReturnValue(of(measuredFor(status(), 62)));
     const { el } = render();
-    expect(text(el, '[data-uptime-label]')).toBe('no ar em 62 dias, na média das partes');
+    expect(text(el, '[data-overall-uptime] [data-kpi-detail]')).toBe('em 62 dias medidos');
+    expect(text(el, '[data-days-without-failure] .sr-only')).toBe('62 dias');
     expect(text(el, '[data-no-incidents]')).toBe('Nenhum problema nos últimos 62 dias.');
     expect(el.querySelector('main')?.textContent).not.toMatch(/últimos 90 dias|em 90 dias/);
+  });
+
+  it('still checking after a restart: the history it already has stays on screen', () => {
+    get.mockReturnValue(of(measuredFor(status({ overall: 'UNKNOWN' }, every('UNKNOWN')), 62)));
+    const { el } = render();
+    expect(text(el, '[data-summary-title]')).toBe('Verificando…');
+    expect(text(el, '[data-overall-uptime] [data-kpi-value]')).toContain('100%');
+    expect(text(el, '[data-overall-uptime] [data-kpi-detail]')).toBe('em 62 dias medidos');
   });
 
   it('without history: says so, keeps the count and never says there was no problem', () => {
     get.mockReturnValue(of(measuredFor(status(), 0)));
     const { el } = render();
-    expect(text(el, '[data-working]')).toBe('6 de 6 partes funcionando');
+    expect(text(el, '[data-working] p')).toBe('6 de 6');
+    expect(text(el, '[data-overall-uptime]')).toContain('Histórico indisponível');
+    expect(text(el, '[data-days-without-failure] [data-kpi-value]')).toBe('—');
+    expect(text(el, '[data-days-without-failure] [data-kpi-detail]')).toBe('Histórico indisponível');
     expect(text(el, '[data-no-history]')).toBe('Histórico indisponível agora.');
     expect(el.textContent).not.toContain('Nenhum problema');
   });
@@ -265,7 +359,7 @@ describe('StatusPage', () => {
     expect(live.getAttribute('aria-atomic')).toBe('true');
     expect(live.querySelector('[data-summary-title]')).not.toBeNull();
     expect(live.querySelector('[data-summary-body]')?.textContent).toContain('Cobranças e Pix (Asaas)');
-    expect(live.querySelector('[data-updated]')?.getAttribute('aria-live')).toBe('off');
+    expect(live.querySelector('[data-updated]')).toBeNull();
   });
 
   it('gives up after 10 s, on the first load and on a later refresh', () => {
@@ -421,7 +515,7 @@ describe('StatusPage', () => {
     const { el } = render();
 
     expect(el.querySelector('[data-incident]')?.textContent).toMatch(
-      /Assinatura de contratos \(Autentique\).*Começou 24\/10 às 11:00.*Fora do ar.*30 min/s,
+      /24.*out.*Assinatura de contratos \(Autentique\).*Começou 24\/10 às 11:00.*Fora do ar.*30 min/s,
     );
     expect(el.querySelector('[data-no-incidents]')).toBeNull();
   });

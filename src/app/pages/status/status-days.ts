@@ -7,25 +7,25 @@ import { dayLabel } from './status.copy';
 export const DAY_BAR: Record<StatusLevel, string> = {
   OPERATIONAL: 'h-full bg-success-500',
   SLOW: 'h-3/5 bg-amber-300',
-  DOWN: 'h-1/3 bg-primary-500',
+  DOWN: 'h-1/3 bg-rose-500',
   UNKNOWN: 'h-1.5 bg-fg/25',
 };
 
 /**
  * O histórico de uma parte, uma barrinha por dia. Barrinhas de 2px não são alvo de toque: a faixa
  * inteira é UM controle, como o do gráfico da Bolsa no iPhone. Passar o dedo, o mouse ou as setas
- * anda pelos dias, e o dia escolhido aparece escrito embaixo.
+ * anda pelos dias, e o dia escolhido aparece escrito logo acima, sem empurrar o cartão.
  */
 @Component({
   selector: 'app-status-days',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  host: { class: 'relative block' },
   template: `
     <div
       role="slider"
       tabindex="0"
       data-days
-      class="flex h-14 cursor-pointer touch-pan-y items-end rounded-lg select-none focus-visible:outline-2
+      class="flex h-11 pt-3 cursor-pointer touch-pan-y items-end rounded-lg select-none focus-visible:outline-2
              focus-visible:outline-offset-4 focus-visible:outline-brand-blue"
       [class]="days().length > 45 ? 'gap-[1.5px]' : 'gap-1'"
       [attr.aria-label]="'Histórico por dia de ' + name()"
@@ -49,17 +49,17 @@ export const DAY_BAR: Record<StatusLevel, string> = {
         ></span>
       }
     </div>
-    <p
-      class="mt-3 flex min-h-5 justify-between gap-3 text-sm text-fg-muted tabular-nums"
-      aria-hidden="true"
-    >
-      @if (picked() !== null) {
-        <span data-picked-day class="text-fg">{{ currentText() }}</span>
-      } @else {
-        <span>Há {{ days().length }} dias</span>
-        <span>Hoje</span>
-      }
-    </p>
+    @if (picked() !== null) {
+      <span
+        data-picked-day
+        aria-hidden="true"
+        class="pointer-events-none absolute bottom-full z-10 w-max max-w-full rounded-xl bg-white px-3 py-1 text-sm text-black
+               tabular-nums"
+        [style.left.%]="spot()"
+        [style.transform]="'translateX(-' + spot() + '%)'"
+        >{{ currentText() }}</span
+      >
+    }
   `,
 })
 export class StatusDays {
@@ -79,6 +79,10 @@ export class StatusDays {
 
   /** O dia lido: o escolhido, ou hoje. */
   protected readonly current = computed(() => this.picked() ?? this.days().length - 1);
+  /** Onde a etiqueta para, de 0 a 100: a mesma conta a segura dentro do cartão nas duas pontas. */
+  protected readonly spot = computed(
+    () => (this.current() / Math.max(1, this.days().length - 1)) * 100,
+  );
   protected readonly currentText = computed(() => {
     const day = this.days()[this.current()];
     return day ? dayLabel(day) : 'Sem registro';

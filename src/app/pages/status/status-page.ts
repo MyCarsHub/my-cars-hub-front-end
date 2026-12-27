@@ -22,10 +22,11 @@ import {
   type SegmentedToggleOption,
 } from '../../components/segmented-toggle/segmented-toggle';
 import { holdDarkWhileAlive } from '../../services/theme.service';
+import { UiNext } from '../../services/ui-next.service';
 import type { PublicStatus, StatusComponentKey, StatusLevel } from '../../types/status.types';
 import { nowHhMmInBusinessTz } from '../../utils/business-clock';
 import { DAY_BAR, StatusDays } from './status-days';
-import { StatusHero } from './status-hero';
+import { BLOCK, StatusHero } from './status-hero';
 import {
   CHECKING,
   COMPONENT_LABEL,
@@ -57,9 +58,22 @@ const PART_ICON: Record<StatusComponentKey, IconName> = {
 const LEVEL_TONE: Record<StatusLevel, StatusChipTone> = {
   OPERATIONAL: 'green',
   SLOW: 'amber',
-  DOWN: 'orange',
+  DOWN: 'red',
   UNKNOWN: 'neutral',
 };
+
+/** As cores da marca no disco do ícone, para as seis partes não parecerem uma só repetida. */
+const DISC: Record<StatusComponentKey, string> = {
+  AUTH: 'bg-primary-500 text-white',
+  RENTALS: 'bg-brand-blue text-on-brand-blue',
+  PAYMENTS: 'bg-emerald-700 text-white',
+  EMAIL: 'bg-brand-blue text-on-brand-blue',
+  SIGNATURE: 'bg-primary-500 text-white',
+  DRIVER_APP: 'bg-white text-black',
+};
+
+/** Quem está com problema vem primeiro. */
+const URGENCY: Record<StatusLevel, number> = { DOWN: 0, SLOW: 1, UNKNOWN: 2, OPERATIONAL: 2 };
 
 const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[] = [
   { level: 'OPERATIONAL', label: 'Funcionou' },
@@ -73,13 +87,14 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
  * `theme-scope.ts`), mobile-first, sem jargão. Se a API não responde, NÃO afirma que está
  * tudo bem: mostra «Não conseguimos verificar agora».
  *
- * `ui-next` aqui vale só para esta tela: o serviço `UiNext` é das cascas com login, e os tokens
- * do visual novo (cantos, respiro, letra) moram nessa classe.
+ * `ui-next` aqui vale só para esta tela: o serviço `UiNext` é das cascas com login. A classe traz os
+ * tokens (cantos, respiro, letra) e o `UiNext` local, ligado, os cartões e seletores do visual novo.
  */
 @Component({
   selector: 'app-status-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'ui-next dark block min-h-dvh bg-canvas font-body text-fg antialiased' },
+  providers: [{ provide: UiNext, useValue: { on: signal(true).asReadonly() } }],
   imports: [
     Icon,
     NgOptimizedImage,
@@ -109,67 +124,70 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
 
     <main class="flex flex-col gap-12 px-5 pt-4 pb-12 md:px-8 lg:gap-16 xl:px-12">
       <div class="flex flex-col gap-5">
-        <h1 class="text-lg text-fg-muted">Status do MyCarsHub</h1>
-        <!-- Mudou o estado: o leitor de tela diz a mensagem inteira. A hora fica de fora, senão falaria a cada minuto. -->
-        <div aria-live="polite" aria-atomic="true" class="flex flex-col gap-5">
-          <app-status-hero
-            [summary]="summary()"
-            [status]="status()"
-            [range]="range()"
-            [checkedAt]="updatedAt()"
-            [failed]="failed()"
-            [loading]="loading()"
-            (retry)="load()"
-          />
-          @if (!failed()) {
-            <p data-summary-body class="text-lg text-fg-muted">{{ summary().body }}</p>
-          }
-        </div>
+        <h1 class="text-2xl tracking-tight lg:text-3xl">Status do MyCarsHub</h1>
+        <app-status-hero
+          [summary]="summary()"
+          [status]="status()"
+          [blocks]="parts()"
+          [range]="range()"
+          [checkedAt]="updatedAt()"
+          [failed]="failed()"
+          [loading]="loading()"
+          (retry)="load()"
+        />
+        @if (summary().tone !== 'ok') {
+          <!-- O leitor de tela já ouviu esta frase no aviso de cima. -->
+          <p aria-hidden="true" class="text-lg text-fg-muted">{{ summary().body }}</p>
+        }
       </div>
 
-      @if (status(); as s) {
+      @if (status()) {
         <section aria-labelledby="partes" class="flex flex-col gap-5">
           <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
             <h2 id="partes" class="text-2xl tracking-tight lg:text-3xl">Como está cada parte</h2>
             <app-segmented-toggle
               ariaLabel="Período do histórico"
-              containerClass="bg-fg/[0.07]"
-              activeClass="text-black"
               [options]="ranges"
               [value]="range()"
               (selectionChange)="range.set($event)"
             />
           </div>
 
-          <ul class="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-6">
+          <ul class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
             @for (c of parts(); track c.key; let i = $index) {
               <li
                 data-component
                 [attr.data-key]="c.key"
-                class="enter-up flex min-w-0 flex-col rounded-card bg-surface p-5 lg:p-6"
-                [style.--stagger-i]="i + 1"
+                class="enter-up flex min-w-0 flex-col rounded-card bg-surface p-card"
+                [style.--stagger-i]="i + 3"
               >
-                <div class="flex items-center justify-between gap-3">
+                <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
                   <span
                     aria-hidden="true"
-                    class="grid size-12 place-items-center rounded-full bg-fg text-canvas"
+                    class="grid size-12 place-items-center rounded-full"
+                    [class]="c.disc"
                   >
                     <app-icon [name]="c.icon" [size]="24" />
                   </span>
-                  <app-status-chip [tone]="c.tone">{{ c.state }}</app-status-chip>
+                  <div class="min-w-0">
+                    <h3 data-name class="text-base/5">{{ c.name }}</h3>
+                    <app-status-chip class="mt-1.5" size="sm" [tone]="c.tone">{{
+                      c.state
+                    }}</app-status-chip>
+                  </div>
+                  <p class="text-right">
+                    @if (c.uptime; as value) {
+                      <span data-uptime class="text-3xl tracking-tight tabular-nums"
+                        >{{ value.slice(0, -1)
+                        }}<span class="text-base tracking-normal">%</span></span
+                      >
+                      <span class="block text-sm text-fg-muted">no ar</span>
+                    } @else {
+                      <span class="text-sm text-fg-muted">Sem histórico</span>
+                    }
+                  </p>
                 </div>
-                <h3 data-name class="mt-4 text-lg leading-6 text-fg-muted">{{ c.name }}</h3>
-                <p class="mt-auto pt-1 pb-6">
-                  @if (c.uptime; as value) {
-                    <span data-uptime class="text-5xl tracking-tighter tabular-nums"
-                      >{{ value.slice(0, -1) }}<span class="text-unit">%</span></span
-                    >
-                    <span class="ml-1.5 text-base text-fg-muted">no ar</span>
-                  } @else {
-                    <span class="text-2xl text-fg-muted">Histórico indisponível agora</span>
-                  }
-                </p>
-                <app-status-days [days]="c.days" [name]="c.name" />
+                <app-status-days class="mt-auto pt-2" [days]="c.days" [name]="c.name" />
               </li>
             }
           </ul>
@@ -183,6 +201,9 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
                 {{ item.label }}
               </li>
             }
+            <li class="w-full self-end sm:ml-auto sm:w-auto">
+              De {{ range() }} dias atrás até hoje
+            </li>
           </ul>
         </section>
 
@@ -202,28 +223,38 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
               </p>
             }
           } @else {
-            <ul class="flex flex-col gap-8 rounded-card bg-surface p-5 lg:p-8">
+            <ul class="flex flex-col gap-7 rounded-card bg-surface p-card lg:p-8">
               @for (i of incidents(); track i.startedAt + i.parts) {
                 <li
                   data-incident
-                  class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_8rem_8rem] md:items-center"
+                  class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_8rem] md:items-center"
                 >
-                  <div class="col-span-2 min-w-0 md:col-span-1">
+                  <p
+                    data-day-tile
+                    aria-hidden="true"
+                    class="flex size-16 flex-col items-center justify-center rounded-xl bg-brand-blue text-on-brand-blue"
+                  >
+                    <span class="text-2xl leading-none tracking-tight tabular-nums">{{
+                      i.day
+                    }}</span>
+                    <span class="mt-1 text-sm leading-none">{{ i.month }}</span>
+                  </p>
+                  <div class="min-w-0">
                     <h3 class="text-lg leading-6">{{ i.parts }}</h3>
                     <p class="mt-1 text-base text-fg-muted">{{ i.start }}. {{ i.note }}</p>
                   </div>
-                  <app-status-chip
-                    class="justify-self-start"
-                    [tone]="i.kind === 'DOWN' ? 'orange' : 'amber'"
-                    >{{ i.kindLabel }}</app-status-chip
-                  >
-                  <p class="text-right text-xl whitespace-nowrap tabular-nums">
-                    @if (i.length) {
-                      <span class="sr-only">Durou </span>{{ i.length }}
-                    } @else {
-                      Agora
-                    }
-                  </p>
+                  <div class="col-start-2 flex items-center justify-between gap-4 md:contents">
+                    <app-status-chip [tone]="i.kind === 'DOWN' ? 'red' : 'amber'">{{
+                      i.kindLabel
+                    }}</app-status-chip>
+                    <p class="text-right text-2xl tracking-tight whitespace-nowrap tabular-nums">
+                      @if (i.length) {
+                        <span class="sr-only">Durou </span>{{ i.length }}
+                      } @else {
+                        Agora
+                      }
+                    </p>
+                  </div>
                 </li>
               }
             </ul>
@@ -236,13 +267,12 @@ const LEGEND: readonly { readonly level: StatusLevel; readonly label: string }[]
           class="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3 xl:gap-6"
         >
           @for (key of skeleton; track key) {
-            <div class="h-72 rounded-card bg-surface p-5 lg:p-6">
+            <div class="h-36 rounded-card bg-surface p-card">
               <div
                 class="flex h-full animate-pulse flex-col justify-between motion-reduce:animate-none"
               >
                 <span class="size-12 rounded-full bg-fg/[0.07]"></span>
-                <span class="h-12 w-2/5 rounded-inner bg-fg/[0.07]"></span>
-                <span class="h-14 rounded-inner bg-fg/[0.07]"></span>
+                <span class="h-8 rounded-inner bg-fg/[0.07]"></span>
               </div>
             </div>
           }
@@ -286,8 +316,8 @@ export class StatusPage implements OnInit {
   protected readonly legend = LEGEND;
   protected readonly skeleton = Object.keys(PART_ICON);
   protected readonly ranges: readonly SegmentedToggleOption<Range>[] = [
-    { value: 30, label: '30 dias', activeBackground: 'var(--color-white)' },
-    { value: 90, label: '90 dias', activeBackground: 'var(--color-white)' },
+    { value: 30, label: '30 dias' },
+    { value: 90, label: '90 dias' },
   ];
 
   protected readonly whatsappUrl = environment.supportWhatsapp
@@ -298,15 +328,20 @@ export class StatusPage implements OnInit {
     this.loading() ? CHECKING : summaryOf(this.status()),
   );
   protected readonly parts = computed(() =>
-    (this.status()?.components ?? []).map((c) => ({
-      key: c.key,
-      name: COMPONENT_LABEL[c.key],
-      icon: PART_ICON[c.key],
-      tone: LEVEL_TONE[c.status],
-      state: levelLabel(c.status),
-      uptime: uptimeOf(c, this.range()),
-      days: c.days.slice(-this.range()),
-    })),
+    [...(this.status()?.components ?? [])]
+      .sort((a, b) => URGENCY[a.status] - URGENCY[b.status])
+      .map((c) => ({
+        key: c.key,
+        name: COMPONENT_LABEL[c.key],
+        icon: PART_ICON[c.key],
+        // Com problema, o disco repete o bloco vazio de cima: verde ao lado de «Fora do ar» confunde.
+        disc: c.status === 'DOWN' || c.status === 'SLOW' ? BLOCK[c.status] : DISC[c.key],
+        level: c.status,
+        tone: LEVEL_TONE[c.status],
+        state: levelLabel(c.status),
+        uptime: uptimeOf(c, this.range()),
+        days: c.days.slice(-this.range()),
+      })),
   );
   protected readonly incidents = computed(() =>
     (this.status()?.incidents ?? []).slice(0, 15).map((i) => incidentView(i)),

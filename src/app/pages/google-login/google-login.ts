@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { IMAGE_LOADER, type ImageLoaderConfig, NgOptimizedImage } from '@angular/common';
+import { IMAGE_LOADER, NgOptimizedImage } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { HERO_CAR, heroCarFile } from '../../components/vehicles/car-image/hero-car';
 import { LoginService } from '../../services/loginService';
 import { holdDarkWhileAlive } from '../../services/theme.service';
 import { LOGIN_ERROR_GOOGLE, LOGIN_ERROR_PARAM } from '../oauth-success/oauth-success';
@@ -36,21 +37,11 @@ const FAILURES: ReadonlyMap<string, string> = new Map([
   [LOGIN_ERROR_UNREAD, 'Não conseguimos carregar seus dados. Confira sua conexão e entre de novo.'],
 ]);
 
-/**
- * The large car. `app-car-image` stops at 960 px and frames the car for cards; here it is the
- * scene, up to 1900 px. Same rule as there: new artwork goes in a new folder, never over the old.
- */
-const CAR = '/cars/hero/v1/sedan-white-three-quarter-light';
-
-function imageFile({ src, width }: ImageLoaderConfig): string {
-  return src === CAR ? `${CAR}-${width ?? 960}.webp` : src;
-}
-
 @Component({
   selector: 'app-google-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgOptimizedImage, RouterModule],
-  providers: [{ provide: IMAGE_LOADER, useValue: imageFile }],
+  providers: [{ provide: IMAGE_LOADER, useValue: heroCarFile }],
   templateUrl: './google-login.html',
   styleUrl: './google-login.css',
   host: { '(window:pageshow)': 'pageShown($event)' },
@@ -60,7 +51,7 @@ export class GoogleLogin {
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
 
-  protected readonly car = CAR;
+  protected readonly car = HERO_CAR;
 
   /** The car drives in once its file is here: before that there is nothing to move. */
   protected readonly carReady = signal(false);
