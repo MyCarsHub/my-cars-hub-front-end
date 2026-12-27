@@ -114,9 +114,11 @@ export const BLOCK: Record<StatusLevel, string> = {
           [detail]="t.detail"
         ></div>
       } @else {
+        <!-- O anel arredonda para inteiro: «99%» ao lado de «99,9%» pareceria outra conta. Aqui ele só desenha. -->
         <div
           app-kpi-card
           data-overall-uptime
+          class="[&_[data-kpi-ring]_span]:hidden"
           variant="emerald"
           icon="gauge"
           label="Média no ar"
@@ -232,10 +234,9 @@ export class StatusHero {
     };
   });
 
+  /** Vale também enquanto o estado de agora ainda está sendo conferido: o histórico já existe. */
   protected readonly uptime = computed(() =>
-    this.summary().tone === 'ok'
-      ? overallUptime(this.status()?.components ?? [], this.range())
-      : null,
+    this.trouble() ? null : overallUptime(this.status()?.components ?? [], this.range()),
   );
   protected readonly uptimeParts = computed(() => {
     const done = this.uptime();

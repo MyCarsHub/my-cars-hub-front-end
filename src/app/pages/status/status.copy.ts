@@ -206,11 +206,9 @@ export function measuredLabel(days: number): string {
   return days === 1 ? 'em 1 dia medido' : `em ${days} dias medidos`;
 }
 
-const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
-
 /**
- * Há quantos dias nada cai, contando do dia em que a última queda acabou. Sem queda nenhuma, conta
- * só os dias medidos. `null` = sem histórico, e aí não dá para afirmar nada.
+ * Quantos dias medidos passaram sem queda, contando do dia seguinte ao fim da última. Dia que o
+ * monitor não viu não conta. `null` = sem histórico, e aí não dá para afirmar nada.
  */
 export function daysWithoutFailure(status: PublicStatus): { days: number | null; detail: string } {
   if (status.components.some((c) => c.status === 'DOWN'))
@@ -224,9 +222,10 @@ export function daysWithoutFailure(status: PublicStatus): { days: number | null;
   const last = failures.at(-1);
   if (last) {
     const today = todayInBusinessTz(new Date(status.generatedAt));
-    const days = Math.max(0, dayNumber(today) - dayNumber(last));
+    const after = status.components.map((c) => ({ ...c, days: c.days.filter((d) => d.date > last) }));
+    const days = measuredDays(after, Infinity);
     const [, month, day] = last.split('-');
-    return { days, detail: days === 0 ? 'A última foi hoje' : `A última foi em ${day}/${month}` };
+    return { days, detail: last === today ? 'A última foi hoje' : `A última foi em ${day}/${month}` };
   }
   const measured = measuredDays(status.components, status.components[0]?.days.length ?? 0);
   return measured === 0

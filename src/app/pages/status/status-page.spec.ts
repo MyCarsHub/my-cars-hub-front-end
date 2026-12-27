@@ -174,6 +174,36 @@ describe('status copy', () => {
     expect(daysWithoutFailure(status({}, { AUTH: 'DOWN' })).days).toBe(0);
   });
 
+  it('a day nobody measured is not a day without failure', () => {
+    const s = status({
+      incidents: [
+        { components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-15T10:00:00Z', resolvedAt: '2026-10-15T11:00:00Z' },
+      ],
+    });
+    // Dez dias de calendário depois do dia 15, mas o monitor não viu de 18 a 21.
+    for (const c of s.components)
+      c.days = c.days.map((d) =>
+        d.date >= '2026-10-18' && d.date <= '2026-10-21' ? { ...d, status: 'UNKNOWN', uptime: null } : d,
+      );
+    expect(daysWithoutFailure(s)).toEqual({ days: 6, detail: 'A última foi em 15/10' });
+
+    // Ontem caiu e hoje ainda não foi medido: zero dias, e a última não foi hoje.
+    const fresh = status({
+      incidents: [
+        { components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-24T10:00:00Z', resolvedAt: '2026-10-24T11:00:00Z' },
+      ],
+    });
+    for (const c of fresh.components) c.days = c.days.slice(0, -1);
+    expect(daysWithoutFailure(fresh)).toEqual({ days: 0, detail: 'A última foi em 24/10' });
+  });
+
+  it('an incident still open counts as a failure today, even if its part no longer says so', () => {
+    const open = status({
+      incidents: [{ components: ['EMAIL'], kind: 'DOWN', startedAt: '2026-10-22T10:00:00Z', resolvedAt: null }],
+    });
+    expect(daysWithoutFailure(open)).toEqual({ days: 0, detail: 'A última foi hoje' });
+  });
+
   it('says how long the trouble lasts, from the first part that failed', () => {
     const s = status({ overall: 'OUTAGE' }, { AUTH: 'DOWN', EMAIL: 'DOWN' });
     expect(troubleFor(s, 'DOWN')).toBeNull();
@@ -252,6 +282,8 @@ describe('StatusPage', () => {
     expect(text(el, '[data-updated]')).toBe('Conferido às 12:00');
     expect(text(el, '[data-overall-uptime] [data-kpi-value]')).toContain('100%');
     expect(el.querySelector('[data-overall-uptime] [data-kpi-ring]')).not.toBeNull();
+    // O número arredondado do anel não aparece: só o do cartão, com a casa decimal.
+    expect(el.querySelector('[data-overall-uptime]')?.classList).toContain('[&_[data-kpi-ring]_span]:hidden');
     expect(text(el, '[data-days-without-failure] [data-kpi-value] .sr-only')).toBe('90 dias');
     expect(text(el, '[data-working] p')).toBe('6 de 6');
     expect(el.querySelectorAll('[data-block][data-level="OPERATIONAL"]')).toHaveLength(6);
@@ -294,11 +326,21 @@ describe('StatusPage', () => {
     expect(el.querySelector('main')?.textContent).not.toMatch(/últimos 90 dias|em 90 dias/);
   });
 
+  it('still checking after a restart: the history it already has stays on screen', () => {
+    get.mockReturnValue(of(measuredFor(status({ overall: 'UNKNOWN' }, every('UNKNOWN')), 62)));
+    const { el } = render();
+    expect(text(el, '[data-summary-title]')).toBe('Verificando…');
+    expect(text(el, '[data-overall-uptime] [data-kpi-value]')).toContain('100%');
+    expect(text(el, '[data-overall-uptime] [data-kpi-detail]')).toBe('em 62 dias medidos');
+  });
+
   it('without history: says so, keeps the count and never says there was no problem', () => {
     get.mockReturnValue(of(measuredFor(status(), 0)));
     const { el } = render();
     expect(text(el, '[data-working] p')).toBe('6 de 6');
     expect(text(el, '[data-overall-uptime]')).toContain('Histórico indisponível');
+    expect(text(el, '[data-days-without-failure] [data-kpi-value]')).toBe('—');
+    expect(text(el, '[data-days-without-failure] [data-kpi-detail]')).toBe('Histórico indisponível');
     expect(text(el, '[data-no-history]')).toBe('Histórico indisponível agora.');
     expect(el.textContent).not.toContain('Nenhum problema');
   });
