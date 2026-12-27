@@ -8,9 +8,15 @@ import { AuthService } from '../../services/auth.service';
 import { CepService } from '../../services/cep.service';
 import { signInDriver } from '../../services/own-space.testing';
 import { SessionService } from '../../services/session.service';
+import { DriverPlanService } from '../../services/driver-plan.service';
 import { DriverProfileService } from '../../services/driver-profile.service';
+import { OwnCarService } from '../../services/own-car.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverProfileData } from '../../types/driver-ledger.types';
+import type { DriverPlan } from '../../types/driver-plan.types';
+import type { OwnCar } from '../../types/own-car.types';
+import { OWN_CAR } from '../driver-owner/car/own-car.testing';
+import { ACTIVE_PLAN, driverPlan } from '../driver-owner/plan/plan.testing';
 import { DriverProfile } from './driver-profile';
 import { PHONES, UNFIT_PHONES, acceptsPaste, typePhone } from '../../utils/phone-cases.testing';
 
@@ -47,6 +53,8 @@ describe('DriverProfile', () => {
   let logout: ReturnType<typeof vi.fn>;
   let lookup: ReturnType<typeof vi.fn>;
   let router: Router;
+  let car: ReturnType<typeof vi.fn<() => Observable<OwnCar | null>>>;
+  let plan: ReturnType<typeof vi.fn<() => Observable<DriverPlan>>>;
   let notifications: NotificationService;
 
   const root = () => fixture.nativeElement as HTMLElement;
@@ -61,12 +69,24 @@ describe('DriverProfile', () => {
     fixture.detectChanges();
   }
 
+  /** Phone and address are edited in the sheet, opened by either row. */
+  function edit(row = '[data-edit-phone]'): void {
+    q<HTMLButtonElement>(row)!.click();
+    fixture.detectChanges();
+  }
+
   function save(): void {
     q<HTMLFormElement>('[data-edit-form]')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   }
 
-  function build(loader: () => Observable<DriverProfileData> = () => of(profile())): void {
+  function build(
+    loader: () => Observable<DriverProfileData> = () => of(profile()),
+    own: { car?: OwnCar | null; plan?: DriverPlan; fails?: boolean } = {},
+  ): void {
+    const failure = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    car = vi.fn(() => (own.fails ? failure() : of(own.car === undefined ? OWN_CAR : own.car)));
+    plan = vi.fn(() => (own.fails ? failure() : of(own.plan ?? driverPlan())));
     get = vi.fn(loader);
     update = vi.fn((payload) => of(profile({ phone: payload.phone })));
     logout = vi.fn();
@@ -77,6 +97,8 @@ describe('DriverProfile', () => {
         ApiErrorService,
         { provide: DriverProfileService, useValue: { get, update } },
         { provide: AuthService, useValue: { logout } },
+        { provide: OwnCarService, useValue: { get: car } },
+        { provide: DriverPlanService, useValue: { get: plan } },
         { provide: CepService, useValue: { lookup } },
       ],
     });
@@ -119,21 +141,38 @@ describe('DriverProfile', () => {
       TestBed.resetTestingModule();
       build(() => of(profile({ companyName: 'Carlos Souza' })));
       expect(text()).not.toMatch(/locadora/i);
-      expect(text()).toContain('Motorista, carro próprio');
+      expect(q('[data-profile-hero]')!.textContent).toContain('Motorista, carro próprio');
+      edit();
+      expect(text()).not.toMatch(/locadora/i);
     });
 
-    // AXE `definition-list`: um <dl> só pode ter dt, dd e div como filhos diretos.
-    it('os <dl> só têm dt, dd e div como filhos diretos', () => {
-      const lists = Array.from(root().querySelectorAll('dl'));
-      expect(lists.length).toBeGreaterThan(0);
-      for (const dl of lists) {
-        for (const child of Array.from(dl.children)) {
-          expect(['DT', 'DD', 'DIV'], `<${child.tagName.toLowerCase()}> dentro de <dl>`).toContain(
-            child.tagName,
-          );
-        }
-      }
-      expect(q('[data-readonly-note]')?.textContent).toContain('cadastrados pela locadora');
+    it('com locadora, o carro próprio e o plano nem são lidos', () => {
+      expect(car).not.toHaveBeenCalled();
+      expect(plan).not.toHaveBeenCalled();
+      expect(q('[data-own-car], [data-own-plan]')).toBeNull();
+    });
+
+    it('o cartão laranja da pessoa é o mesmo do perfil da locadora', () => {
+      const hero = q('[data-profile-hero]')!;
+      expect(hero.tagName).toBe('APP-PAINTED-CARD');
+      expect(hero.textContent).toContain('CS');
+      expect(hero.querySelector('h2')!.textContent).toContain('Carlos Souza');
+      expect(hero.textContent).toContain('Motorista · Locadora Alfa');
+    });
+
+    it('telefone e endereço aparecem como linhas, e nenhum campo antes de editar', () => {
+      expect(q('[data-edit-phone]')!.textContent).toContain('(11) 98765-4321');
+      expect(q('[data-edit-address]')!.textContent).toContain('Rua das Flores, 120');
+      expect(root().querySelector('form input')).toBeNull();
+    });
+
+    it.each([
+      ['2029-05-01', 'Em dia'],
+      ['2020-05-01', 'Vencida'],
+    ])('CNH até %s: %s', (licenseExpiry, label) => {
+      TestBed.resetTestingModule();
+      build(() => of(profile({ licenseExpiry })));
+      expect(q('[data-license]')!.textContent).toContain(label);
     });
 
     it('não tem plano, assinatura, cobrança nem tour', () => {
@@ -170,12 +209,43 @@ describe('DriverProfile', () => {
       );
 
       const card = q('[data-active-rental]')!;
-      expect(card.textContent).toContain('ABC1D23');
+      expect(card.textContent).toContain('ABC-1D23');
       expect(card.textContent).toContain('Fiat Argo');
-      expect(card.textContent).toContain('Desde');
-      expect(card.textContent).toContain('01/09/2026');
-      expect(card.textContent).toContain('Ver aluguel');
+      expect(card.textContent).toContain('desde 01/09/2026');
       expect(card.querySelector('a')!.getAttribute('href')).toBe('/alugueis/r-5');
+      expect(q('[data-days-with-car]')!.textContent).toMatch(/\d+\s*dias? com o carro/);
+    });
+  });
+
+  describe('carro próprio', () => {
+    const own = (over: Parameters<typeof build>[1] = {}) => {
+      signInDriver(TestBed.inject(SessionService), { kind: 'PERSONAL' });
+      TestBed.resetTestingModule();
+      build(undefined, over);
+    };
+    afterEach(() => TestBed.inject(SessionService).clear());
+
+    it('mostra o carro e o plano, e cada um abre a sua página', () => {
+      own({ plan: ACTIVE_PLAN });
+      const row = q<HTMLAnchorElement>('[data-own-car]')!;
+      expect(row.getAttribute('href')).toBe('/meu-carro');
+      expect(row.textContent).toContain('Volkswagen Polo');
+      expect(row.textContent).toContain('TST-5M55');
+      const plans = q<HTMLAnchorElement>('[data-own-plan]')!;
+      expect(plans.getAttribute('href')).toBe('/meu-plano');
+      expect(plans.textContent).toContain('Ativo');
+    });
+
+    it('sem carro cadastrado, a linha leva ao cadastro', () => {
+      own({ car: null });
+      expect(q('[data-own-car]')!.getAttribute('href')).toBe('/meu-carro/novo');
+    });
+
+    it('leitura que falhou não vira "sem carro" nem "sem plano": as linhas continuam abrindo', () => {
+      own({ fails: true });
+      expect(q('[data-own-car]')!.getAttribute('href')).toBe('/meu-carro');
+      expect(q('[data-own-car]')!.textContent).not.toContain('Cadastr');
+      expect(q('[data-own-plan]')!.getAttribute('href')).toBe('/meu-plano');
     });
   });
 
@@ -210,13 +280,17 @@ describe('DriverProfile', () => {
     ['55999999999', '(55) 99999-9999', '55999999999'],
   ])('telefone gravado %s abre como %s e, intocado, salva o mesmo número', (phone, shown, digits) => {
     build(() => of(profile({ phone })));
+    edit();
     expect(field('driver-phone').value).toBe(shown);
     save();
     expect(update.mock.calls[0]?.[0].phone).toBe(digits);
   });
 
   describe('edição de telefone e endereço', () => {
-    beforeEach(() => build());
+    beforeEach(() => {
+      build();
+      edit();
+    });
 
     it('abre preenchido: telefone com máscara, CEP com hífen', () => {
       expect(field('driver-phone').value).toBe('(11) 98765-4321');
@@ -226,14 +300,11 @@ describe('DriverProfile', () => {
     });
 
     it('os campos têm tamanho de leitura de celular (16px) e alvo de 48px', () => {
-      for (const id of ['driver-phone', 'driver-cep', 'driver-street', 'driver-city']) {
+      for (const id of ['driver-phone', 'driver-cep', 'driver-street', 'driver-city'])
         expect(field(id).className, id).toContain('text-base');
-        expect(field(id).className, id).toContain('min-h-12');
-      }
+      expect(field('driver-phone').className).toContain('min-h-12');
       expect(field('driver-phone').getAttribute('inputmode')).toBe('tel');
-      expect(q<HTMLButtonElement>('[data-edit-form] button[type="submit"]')!.className).toContain(
-        'min-h-12',
-      );
+      expect(q<HTMLButtonElement>('button[type="submit"]')!.className).toContain('min-h-action');
     });
 
     it.each(PHONES)('telefone trocado por %s mostra %s e salva %s', (typed, shown, digits) => {
@@ -279,6 +350,15 @@ describe('DriverProfile', () => {
       expect(notifications.notifications().map((n) => n.message)).toContain(
         'Seus dados foram atualizados.',
       );
+      expect(q('[data-edit-form]')).toBeNull();
+      expect(q('[data-edit-phone]')!.textContent).toContain('(11) 91234-5678');
+    });
+
+    it('a linha do endereço abre a mesma folha', () => {
+      TestBed.resetTestingModule();
+      build();
+      edit('[data-edit-address]');
+      expect(field('driver-street').value).toBe('Rua das Flores');
     });
 
     it('só telefone e endereço viajam: nunca nome, e-mail, CPF ou CNH', () => {
@@ -340,7 +420,11 @@ describe('DriverProfile', () => {
   });
 
   describe('cadastro sem endereço (onboarding pendente)', () => {
-    beforeEach(() => build(() => of(profile({ address: null, registrationStatus: 'PENDING_ONBOARDING' }))));
+    beforeEach(() => {
+      build(() => of(profile({ address: null, registrationStatus: 'PENDING_ONBOARDING' })));
+      expect(q('[data-edit-address]')!.textContent).toContain('Adicionar');
+      edit();
+    });
 
     it('trocar só o telefone não obriga a inventar endereço, e o endereço não viaja', () => {
       type('driver-phone', '11912345678');
@@ -371,13 +455,11 @@ describe('DriverProfile', () => {
       expect(navigate).toHaveBeenCalledWith('/login', { replaceUrl: true });
     });
 
-    // Protótipo do dono: Sair mora no cartão "Sua conta", ao lado de Ajuda — não mais no
-    // pé da página. Continua com alvo de 44px e com a cor de ação destrutiva.
-    it('Sair fica no cartão Sua conta, com alvo de 44px e cor destrutiva', () => {
+    it('Sair fica no pé, igual ao do perfil da locadora', () => {
       const button = q<HTMLButtonElement>('[data-logout]')!;
-      expect(button.closest('section')?.textContent).toContain('Sua conta');
-      expect(button.className).toContain('min-h-11');
-      expect(button.className).toContain('text-rose-700');
+      expect(button.textContent).toContain('Sair da conta');
+      expect(button.className).toContain('min-h-action');
+      expect(button.className).toContain('text-rose-600');
     });
 
     it('leva ao suporte', () => {

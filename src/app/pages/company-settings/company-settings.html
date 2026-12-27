@@ -263,7 +263,7 @@
         }
 
         @if (next() && !editing()) {
-        <app-company-hub-next [isOwner]="isOwner" [name]="companyInfo()?.name ?? null"
+        <app-company-hub-next [isOwner]="isOwner" [name]="heroName()"
             [document]="documentSummary()" [missingDocument]="missingDocument()" [pending]="infoPending()"
             [loadError]="error()" [canEdit]="canEdit()" [chip]="statusChip()" [owner]="owner()"
             [asaasConnected]="asaasConnected()" [documentChange]="savedDocumentTypeChange()"

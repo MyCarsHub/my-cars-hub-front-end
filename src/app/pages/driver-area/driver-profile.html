@@ -1,396 +1,119 @@
 <app-default-page-layout
-  title="Meu perfil"
-  [description]="ownSpace ? 'Sua conta, seu contato e o seu carro.' : 'Suas informações de conta, locadora e aluguel.'"
+  title="Perfil"
+  [description]="ownSpace ? 'Seu contato, o seu carro e o seu plano.' : 'Seu contato, seus dados e o seu aluguel.'"
 >
   @if (loadError(); as message) {
-    <div data-load-error>
-      <app-alert-banner variant="error">
-        {{ message }}
-        <button
-          type="button"
-          (click)="load()"
-          class="ml-1 min-h-11 inline-flex items-center underline font-medium
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-sm"
-        >
-          Tentar novamente
-        </button>
-      </app-alert-banner>
-    </div>
-  } @else if (loading() && profile() === null) {
-    <!-- Skeleton com o desenho da página: dois blocos, lado a lado só no desktop largo. -->
-    <div
-      class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]"
-      aria-busy="true"
-      data-skeleton
-    >
-      <span class="sr-only">Carregando o seu perfil…</span>
-      <div class="h-[22.5rem] rounded-2xl bg-surface-strong dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
-      <div class="h-[16.25rem] rounded-2xl bg-surface-strong dark:bg-placeholder-fill animate-pulse" aria-hidden="true"></div>
-    </div>
-  } @else {
-    <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
-      <div class="flex min-w-0 flex-col gap-4">
-        <!-- Quem é: somente leitura. Nome, e-mail, CPF e CNH são da locadora que cadastrou. -->
-        <app-page-card title="Informações pessoais">
-          <span
-            cardIcon
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 dark:bg-primary-500/10
-                   text-primary-500 dark:text-primary-400"
-            aria-hidden="true"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </span>
-          <div class="px-4 pb-6 sm:px-6">
-          <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-              <dt class="text-sm font-medium text-fg-muted">Nome</dt>
-              <dd [class]="readonlyClass" data-name>{{ name() | personName }}</dd>
+    <app-load-failed [message]="message" [canGoBack]="false" (retry)="load()" data-load-error />
+  } @else if (profile(); as me) {
+    <div class="flex flex-col gap-stack">
+      <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-x-stack items-start">
+        <div class="min-w-0">
+          <app-profile-hero [name]="name()" [initials]="initials()" [line]="line()">
+            @if (daysWithCar(); as days) {
+              <p class="m-0 flex items-baseline gap-2" data-days-with-car>
+                <span class="text-head font-light tabular-nums">{{ days }}</span>
+                <span class="text-base">{{ days === 1 ? 'dia' : 'dias' }} com o carro</span>
+              </p>
+            }
+          </app-profile-hero>
+
+          @if (ownSpace) {
+            <app-driver-own-rows />
+          } @else if (me.activeRental; as rental) {
+            <!-- Sem aluguel o grupo não aparece: nada de cartão vazio (decisão do dono). -->
+            <app-list-group heading="Aluguel ativo" class="enter-up" data-active-rental>
+              <a appListRow [routerLink]="[rentalBase, rental.rentalId]">
+                <span class="t">
+                  <b>{{ rental.plate ? (rental.plate | plate) : 'Veículo' }}</b>
+                  <small>{{ rentalLine() }}</small>
+                </span>
+                <app-list-chevron />
+              </a>
+            </app-list-group>
+          }
+        </div>
+
+        <div class="min-w-0">
+          <app-list-group heading="Contato e endereço" class="enter-up">
+            <button appListRow type="button" aria-haspopup="dialog" (click)="editing.set(true)" data-edit-phone>
+              <span class="t"><b>Telefone</b>@if (phone(); as value) {<small class="tabular-nums">{{ value }}</small>}</span>
+              <span class="v">{{ phone() ? 'Editar' : 'Adicionar' }}</span>
+              <app-list-chevron />
+            </button>
+            <button appListRow type="button" aria-haspopup="dialog" (click)="editing.set(true)" data-edit-address>
+              <span class="t"><b>Endereço</b>@if (address(); as value) {<small>{{ value }}</small>}</span>
+              <span class="v">{{ address() ? 'Editar' : 'Adicionar' }}</span>
+              <app-list-chevron />
+            </button>
+          </app-list-group>
+
+          <app-list-group heading="Seus dados" class="enter-up">
+            <div appListRow>
+              <span class="t"><b>Nome</b><small data-name>{{ name() | personName }}</small></span>
             </div>
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <dt class="text-sm font-medium text-fg-muted">E-mail</dt>
-              <dd [class]="readonlyClass">{{ email() }}</dd>
+            <div appListRow>
+              <span class="t"><b>E-mail</b><small class="break-all">{{ email() }}</small></span>
             </div>
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <dt class="text-sm font-medium text-fg-muted">
-                {{ profile()?.documentType ?? 'CPF' }}
-              </dt>
-              <dd [class]="readonlyClass + ' tabular-nums'" data-document>
-                {{ profile()?.documentMasked || '—' }}
-              </dd>
+            <div appListRow>
+              <span class="t"><b>{{ me.documentType }}</b><small class="tabular-nums" data-document>{{ me.documentMasked || '—' }}</small></span>
             </div>
             @if (license(); as cnh) {
-              <div class="flex min-w-0 flex-col gap-1.5">
-                <dt class="text-sm font-medium text-fg-muted">CNH</dt>
-                <dd [class]="readonlyClass">{{ cnh }}</dd>
+              <div appListRow data-license>
+                <span class="t"><b>CNH</b><small>{{ cnh.text }}</small></span>
+                @if (cnh.chip; as chip) {
+                  <app-status-chip [tone]="chip.tone">{{ chip.label }}</app-status-chip>
+                }
               </div>
             }
-            @if (!ownSpace && profile()?.companyName; as company) {
-              <div class="flex min-w-0 flex-col gap-1.5">
-                <dt class="text-sm font-medium text-fg-muted">Locadora</dt>
-                <dd [class]="readonlyClass" data-company>{{ company }}</dd>
+            @if (!ownSpace && me.companyName; as company) {
+              <div appListRow>
+                <span class="t"><b>Locadora</b><small data-company>{{ company }}</small></span>
               </div>
             }
-            <div class="flex flex-col gap-1.5">
-              <dt class="text-sm font-medium text-fg-muted">Seu papel</dt>
-              <dd>
-                <span
-                  class="inline-flex rounded-full bg-primary-50 dark:bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium
-                         text-primary-500 dark:text-primary-400"
-                >
-                  {{ roleLabel }}
-                </span>
-              </dd>
-            </div>
-          </dl>
-          <!-- Fora do <dl>: ele só aceita dt/dd/div (regra definition-list do AXE). -->
-          <p class="mt-4 text-xs leading-normal text-fg-muted" data-readonly-note>
+          </app-list-group>
+          <p class="m-0 px-1.5 pt-2 text-sm text-fg-muted" data-readonly-note>
             {{ ownSpace ? 'Para corrigir nome, e-mail, CPF ou CNH, fale com o suporte.' : 'Nome, e-mail, CPF e CNH são cadastrados pela locadora. Para corrigir, fale com ela.' }}
           </p>
+        </div>
+
+        <div class="min-w-0">
+          <div class="enter-up pt-[22px]">
+            <app-theme-picker />
           </div>
-        </app-page-card>
-
-        <!-- O que ele edita: telefone e endereço (PUT /v1/driver/profile). -->
-        <app-page-card title="Contato e endereço">
-          <span
-            cardIcon
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/10
-                   text-blue-600 dark:text-blue-300"
-            aria-hidden="true"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <path d="M9 22V12h6v10" />
-            </svg>
-          </span>
-          <form
-            [formGroup]="form"
-            (ngSubmit)="save()"
-            novalidate
-            class="flex flex-col gap-4 px-4 pb-6 sm:px-6"
-            data-edit-form
-          >
-            @if (formError(); as message) {
-              <app-alert-banner variant="error" [message]="message" />
-            }
-
-            <app-form-field
-              label="Telefone"
-              controlId="driver-phone"
-              [required]="true"
-              [control]="form.controls.phone"
-              [messages]="phoneMessages"
-            >
-              <input
-                appFieldControl
-                formControlName="phone"
-                type="tel"
-                inputmode="tel"
-                autocomplete="tel"
-                maxlength="30"
-                placeholder="(00) 00000-0000"
-                (input)="onPhoneInput($event)"
-                [class]="inputClass + ' tabular-nums'"
-              />
-            </app-form-field>
-
-            <div
-              formGroupName="address"
-              class="flex flex-col gap-4"
-              (input)="onAddressInput()"
-              (change)="onAddressInput()"
-            >
-              <app-form-field
-                label="CEP"
-                controlId="driver-cep"
-                [required]="addressStarted()"
-                [hint]="cepLoading() ? 'Buscando endereço…' : 'Digite o CEP e preenchemos o resto.'"
-                [control]="form.controls.address.controls.cep"
-                [messages]="cepMessages"
-              >
-                <input
-                  appFieldControl
-                  formControlName="cep"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="postal-code"
-                  maxlength="9"
-                  placeholder="00000-000"
-                  (input)="onCepInput($event)"
-                  [class]="inputClass + ' tabular-nums'"
-                />
-              </app-form-field>
-
-              <app-form-field
-                label="Rua"
-                controlId="driver-street"
-                [required]="addressStarted()"
-                [control]="form.controls.address.controls.street"
-                [messages]="streetMessages"
-              >
-                <input
-                  appFieldControl
-                  formControlName="street"
-                  type="text"
-                  autocomplete="address-line1"
-                  maxlength="180"
-                  [class]="inputClass"
-                />
-              </app-form-field>
-
-              <div class="grid grid-cols-2 gap-3">
-                <app-form-field
-                  label="Número"
-                  controlId="driver-number"
-                  [control]="form.controls.address.controls.number"
-                >
-                  <input
-                    appFieldControl
-                    formControlName="number"
-                    type="text"
-                    autocomplete="off"
-                    maxlength="20"
-                    [class]="inputClass"
-                  />
-                </app-form-field>
-                <app-form-field
-                  label="Complemento"
-                  controlId="driver-complement"
-                  [control]="form.controls.address.controls.complement"
-                >
-                  <input
-                    appFieldControl
-                    formControlName="complement"
-                    type="text"
-                    autocomplete="off"
-                    maxlength="120"
-                    [class]="inputClass"
-                  />
-                </app-form-field>
-              </div>
-
-              <app-form-field
-                label="Bairro"
-                controlId="driver-district"
-                [required]="addressStarted()"
-                [control]="form.controls.address.controls.district"
-                [messages]="districtMessages"
-              >
-                <input
-                  appFieldControl
-                  formControlName="district"
-                  type="text"
-                  maxlength="120"
-                  [class]="inputClass"
-                />
-              </app-form-field>
-
-              <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-                <app-form-field
-                  label="Cidade"
-                  controlId="driver-city"
-                  [required]="addressStarted()"
-                  [control]="form.controls.address.controls.city"
-                  [messages]="cityMessages"
-                >
-                  <input
-                    appFieldControl
-                    formControlName="city"
-                    type="text"
-                    autocomplete="address-level2"
-                    maxlength="120"
-                    [class]="inputClass"
-                  />
-                </app-form-field>
-                <app-form-field
-                  label="UF"
-                  controlId="driver-uf"
-                  [required]="addressStarted()"
-                  [control]="form.controls.address.controls.uf"
-                  [messages]="ufMessages"
-                >
-                  <select appFieldControl formControlName="uf" [class]="inputClass">
-                    <option value="">—</option>
-                    @for (uf of ufs; track uf) {
-                      <option [value]="uf">{{ uf }}</option>
-                    }
-                  </select>
-                </app-form-field>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              [disabled]="saving()"
-              [attr.aria-busy]="saving() ? 'true' : null"
-              class="min-h-12 w-full rounded-xl bg-primary-500 text-base font-semibold text-white
-                     shadow-sm hover:bg-primary-600 active:scale-[0.98] disabled:opacity-60
-                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
-                     focus-visible:ring-offset-2"
-            >
-              {{ saving() ? 'Salvando…' : 'Salvar alterações' }}
-            </button>
-          </form>
-        </app-page-card>
+          <app-list-group heading="Ajuda" class="enter-up">
+            <a appListRow [routerLink]="supportRoute" data-support-link>
+              <span class="t"><b>Falar com o suporte</b></span>
+              <app-list-chevron />
+            </a>
+            <a appListRow routerLink="/termos-de-uso">
+              <span class="t"><b>Termos de uso</b></span>
+              <app-list-chevron />
+            </a>
+            <a appListRow routerLink="/politica-de-privacidade">
+              <span class="t"><b>Privacidade</b></span>
+              <app-list-chevron />
+            </a>
+          </app-list-group>
+        </div>
       </div>
 
-      <div class="flex min-w-0 flex-col gap-4">
-        <!-- Aparência: Claro, Escuro ou Automático (vale neste aparelho). -->
-        <app-theme-picker />
+      <button appProfileExit (click)="logout()"></button>
+    </div>
 
-        <!-- A conta: quem está logado, ajuda e saída. -->
-        <section
-          aria-labelledby="driver-account-title"
-          class="rounded-2xl border border-edge bg-surface px-4 py-5 shadow-sm sm:px-6"
-        >
-          <h2 id="driver-account-title" class="mb-4 font-semibold text-fg-body">Sua conta</h2>
-          <div class="mb-3 flex items-center gap-3">
-            <span
-              class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-500
-                     text-lg font-bold text-white"
-              aria-hidden="true"
-            >
-              {{ initials() }}
-            </span>
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold text-fg break-words">{{ name() | personName }}</span>
-                <span
-                  class="rounded-md bg-primary-50 dark:bg-primary-500/10 px-2 py-0.5 text-xs font-bold uppercase
-                         tracking-wider text-primary-500 dark:text-primary-400"
-                >
-                  {{ roleLabel }}
-                </span>
-              </div>
-              <span class="text-sm text-fg-muted break-words">{{ email() }}</span>
-            </div>
-          </div>
-          <div
-            class="flex min-h-11 items-center justify-between gap-3 border-t border-edge-soft py-3"
-          >
-            <span class="text-sm text-fg-muted">Ajuda</span>
-            <a
-              [routerLink]="supportRoute"
-              data-support-link
-              class="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium
-                     text-primary-500 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/10 focus:outline-none
-                     focus-visible:ring-2 focus-visible:ring-primary-400"
-            >
-              Falar com o suporte
-            </a>
-          </div>
-          <div
-            class="flex min-h-11 items-center justify-between gap-3 border-t border-edge-soft py-3"
-          >
-            <span class="text-sm text-fg-muted">Encerrar sessão</span>
-            <button
-              type="button"
-              data-logout
-              (click)="logout()"
-              class="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium
-                     text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 focus:outline-none focus-visible:ring-2
-                     focus-visible:ring-rose-500"
-            >
-              Sair
-            </button>
-          </div>
-        </section>
-
-        <!-- O aluguel ativo. Sem aluguel, o cartão NÃO aparece (decisão do dono: nada de card vazio). -->
-        @if (profile()?.activeRental; as rental) {
-          <section
-            aria-labelledby="driver-rental-title"
-            class="relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-neutral-800 dark:border-neutral-600
-                   bg-neutral-900 dark:bg-neutral-700 px-4 py-5 shadow-xl sm:px-6"
-            data-active-rental
-          >
-            <span
-              class="pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full
-                     bg-primary-500/20 blur-[80px]"
-              aria-hidden="true"
-            ></span>
-            <div class="relative flex min-w-0 flex-col gap-1">
-              <h2
-                id="driver-rental-title"
-                class="text-xs font-semibold uppercase tracking-widest text-fg-faint"
-              >
-                Aluguel ativo
-              </h2>
-              <span class="font-mono text-2xl font-bold tracking-wide text-white break-all">
-                {{ rental.plate ? (rental.plate | plate: false) : 'Veículo' }}
-              </span>
-            </div>
-            <dl class="relative flex flex-col gap-2.5 text-sm">
-              @if (rentalVehicle(); as vehicle) {
-                <div class="flex justify-between gap-3">
-                  <dt class="text-fg-faint">Veículo</dt>
-                  <dd class="font-medium text-white text-right">{{ vehicle }}</dd>
-                </div>
-              }
-              @if (rentalSince(); as since) {
-                <div class="flex justify-between gap-3">
-                  <dt class="text-fg-faint">Desde</dt>
-                  <dd class="font-medium text-white tabular-nums">{{ since }}</dd>
-                </div>
-              }
-            </dl>
-            <a
-              [routerLink]="[rentalBase, rental.rentalId]"
-              class="relative inline-flex min-h-12 w-full items-center justify-center rounded-xl
-                     bg-surface text-[0.9375rem] font-bold text-fg-strong hover:bg-surface-sunken
-                     active:scale-[0.98] focus:outline-none focus-visible:ring-2
-                     focus-visible:ring-surface focus-visible:ring-offset-2
-                     focus-visible:ring-offset-neutral-900"
-            >
-              Ver aluguel
-            </a>
-          </section>
-        }
-      </div>
+    @if (editing()) {
+      <app-driver-contact-sheet
+        [profile]="me"
+        [subtitle]="ownSpace ? null : 'A locadora usa para falar com você e no contrato.'"
+        (saved)="contactSaved($event)"
+        (closed)="editing.set(false)"
+      />
+    }
+  } @else {
+    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-stack" aria-busy="true" data-skeleton>
+      <span class="sr-only">Carregando o seu perfil…</span>
+      @for (block of [1, 2, 3]; track block) {
+        <div class="h-48 rounded-card bg-surface animate-pulse motion-reduce:animate-none" aria-hidden="true"></div>
+      }
     </div>
   }
 </app-default-page-layout>

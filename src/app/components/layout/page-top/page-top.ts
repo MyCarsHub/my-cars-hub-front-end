@@ -1,7 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { SessionService } from '../../../services/session.service';
 import { DockStore } from '../../core/dock/dock.store';
@@ -11,8 +11,8 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
 
 /**
  * A primeira linha de TODA página no celular, no visual novo: o título grande e, à direita, o sino e
- * a inicial da conta, que abre o menu (trocar de empresa, perfil, sair). Na tela inicial, a inicial
- * vem à esquerda de "Olá," e o nome. No detalhe fica só o título: voltar, agir e os 3 pontos moram
+ * a inicial da conta, um link para o perfil. Trocar de empresa, o tema e o Sair ficam no pé do Menu
+ * (`MenuSheet`), e o perfil também tem o tema e o Sair. Na tela inicial, a inicial vem à esquerda de "Olá," e o nome. No detalhe fica só o título: voltar, agir e os 3 pontos moram
  * na barra de baixo. Nas telas sem a barra (criar, editar, contratos, preço das multas), o voltar vem
  * antes do título.
  *
@@ -22,24 +22,21 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
 @Component({
   selector: 'app-page-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, NgTemplateOutlet, NotificationBell],
+  imports: [Icon, NgTemplateOutlet, NotificationBell, RouterLink],
   // 8px até os botões, o mesmo que há entre eles: é o que deixa "Notas do aluguel" numa linha.
   host: { class: 'flex items-start justify-between gap-2' },
   template: `
     <ng-template #account>
-      <button
-        type="button"
+      <a
+        routerLink="/perfil"
         class="press grid size-12 flex-none place-items-center rounded-full bg-surface-strong text-bar
                font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2
                focus-visible:outline-primary-400"
-        aria-haspopup="dialog"
-        aria-label="Sua conta"
-        [attr.aria-expanded]="layout.isMobileOpen()"
-        (click)="openAccount()"
+        aria-label="Seu perfil"
         data-page-account
       >
         {{ initial() }}
-      </button>
+      </a>
     </ng-template>
 
     @if (greeting(); as name) {
@@ -97,7 +94,7 @@ export class PageTop {
   readonly titleId = input<string | null>(null);
 
   protected readonly store = inject(DockStore);
-  protected readonly layout = inject(LayoutStore);
+  private readonly layout = inject(LayoutStore);
   private readonly session = inject(SessionService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
@@ -108,12 +105,6 @@ export class PageTop {
     if (company.id && this.session.getCompanyRoleFromToken() !== 'DRIVER') return company.initial;
     return (this.session.getItem('name')?.trim().charAt(0) || 'C').toUpperCase();
   });
-
-  /** O mesmo Menu da barra, já aberto em quem está usando: trocar de empresa, ou a conta. */
-  protected openAccount(): void {
-    this.layout.openMobile();
-    if (!this.layout.isTenantOpen()) this.layout.toggleTenant();
-  }
 
   /** O voltar da própria página, a tela de onde a pessoa veio ou, num link direto, a página acima. */
   protected goBack(): void {
