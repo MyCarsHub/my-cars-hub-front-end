@@ -8,7 +8,6 @@ import { ArticleBody } from './article-body';
 
 const HTML =
   '<h2>Aba 1</h2><h3>Colunas</h3><p>Leia <a href="/administradora">aqui</a> e use <code>G2</code>.</p>' +
-  '<p>Veja a <a href="https://www.planalto.gov.br/lei.htm">lei</a> e o <a href="/guia.pdf">guia</a>.</p>' +
   '<ul><li><strong>A:</strong> Placa</li></ul><ol><li>Todo dia</li></ol>' +
   '<p><code>=SE(A2=&quot;&quot;;&quot;Pago&quot;)</code></p><blockquote><p>Nota</p></blockquote>';
 
@@ -50,27 +49,17 @@ describe('ArticleBody', () => {
     expect(q('p code').textContent).toBe('G2');
   });
 
-  it('an address of the site opens in the app; the others stay with the browser', () => {
+  it('a click on a link of the site is left to the browser', () => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    // jsdom does not navigate: what the component left alone is stopped here.
-    let left = 0;
+    let prevented: boolean | null = null;
+    // Last to hear the click: notes what the component did, then stops jsdom from navigating.
     const browser = (event: Event) => {
-      if (!event.defaultPrevented) left++;
+      prevented = event.defaultPrevented;
       event.preventDefault();
     };
-    document.addEventListener('click', browser);
-    const click = (href: string, init: MouseEventInit = {}) =>
-      q(`a[href="${href}"]`).dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
-      );
-    click('/administradora');
-    expect(go).toHaveBeenCalledExactlyOnceWith('/administradora');
-    expect(left).toBe(0);
-    click('/administradora', { metaKey: true });
-    click('https://www.planalto.gov.br/lei.htm');
-    click('/guia.pdf');
-    document.removeEventListener('click', browser);
-    expect(go).toHaveBeenCalledTimes(1);
-    expect(left).toBe(3);
+    document.addEventListener('click', browser, { once: true });
+    q('a[href="/administradora"]').click();
+    expect(prevented).toBe(false);
+    expect(go).not.toHaveBeenCalled();
   });
 });
