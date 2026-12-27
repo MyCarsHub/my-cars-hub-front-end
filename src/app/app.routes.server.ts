@@ -21,7 +21,9 @@ import { blogPrerenderParams } from './prerender-blog';
  *
  *  - Content is frozen per deploy. A post published after a build stays out of the
  *    prerendered set and out of the sitemap until the next deploy. There is no
- *    invalidation mechanism and none is wanted.
+ *    invalidation mechanism and none is wanted. The FIRST post needs that deploy to be
+ *    indexed at all: until then `/blog` and every slug carry `noindex`. From then on a
+ *    newer slug is served `blog/fallback.html`, which Google can index by running it.
  *  - A slug that was not prerendered (published since the build, or unreachable at build
  *    time) still works: `PrerenderFallback.Client` serves the CSR shell and the page
  *    fetches itself exactly as it does today.

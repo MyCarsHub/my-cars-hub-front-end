@@ -2,7 +2,7 @@
  * Post-build SEO artefact generator. Wired as `postbuild` in package.json, so
  * `npm run build` (what Vercel runs) always executes it after `ng build`.
  *
- * IT DOES FOUR THINGS, ALL OFFLINE:
+ * IT DOES FIVE THINGS, ALL OFFLINE:
  *
  *  1. Rewrites `robots.txt` and `sitemap.xml` IN THE BUILD OUTPUT so every absolute URL
  *     uses the canonical origin. `public/robots.txt` and `public/sitemap.xml` stay the
@@ -24,8 +24,14 @@
  *     with itself between two calls. A post with no date gets no `lastmod` — never an
  *     invented one.
  *
- *  4. Adds `/motorista-dono` to the sitemap and `llms.txt` when its switch is on
+ *  4. Adds `/motorista-dono` to the sitemap and the `llms*.txt` files when its switch is on
  *     (`pages/landing/driver-landing-open.ts`).
+ *
+ *  5. Settles what `/blog` is. EMPTY: the page stays, with the `noindex` it wrote itself, out
+ *     of the sitemap and of `llms*.txt`. NOT PROVABLY EMPTY (posts, or an API that did not
+ *     answer): writes `blog/fallback.html`, the client shell without its `noindex`, for the
+ *     posts this build did not render (`vercel.json` sends them there). Without it a backend
+ *     that is down during one build would mark every published post `noindex`.
  *
  * FAILURE POLICY: this script must never fail the build. Every step is individually
  * guarded; anything unexpected logs a warning, leaves the static files that
@@ -37,7 +43,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/** The argument is for `generate-sitemap.test.mjs`, which runs this on a small copy. */
+const ROOT = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+
+const LLMS_FILES = ['llms.txt', 'llms-full.txt'];
 
 /** Marker `SeoService.setJsonLd` writes for the post schema (`blog-detail.ts`). */
 const POST_JSONLD_MARKER = 'data-seo-jsonld="blog-posting"';
@@ -56,14 +65,16 @@ const ERROR_MARKER = /class="[^"]*\b(?:blog-list|blog-detail)__error\b/;
  * Proof that `/blog` actually rendered POSTS, not just a page.
  *
  * `blog-list.html` has four branches and only one of them is worth indexing. The error
- * branch is caught by `ERROR_MARKER`, but the other two failures render happily: the
- * skeleton (`blog-card--skeleton`, when the fetch never resolved before serialization)
- * and the empty state ("Ainda sem posts por aqui."). Both produce a valid HTML page with
- * zero links and zero content — a thin page, submitted to Google in the sitemap. The
+ * branch is caught by `ERROR_MARKER`, but the other two render happily: the skeleton
+ * (`blog-card--skeleton`, when the fetch never resolved before serialization) and the
+ * empty state (`EMPTY_MARKER`). Neither may be submitted to Google in the sitemap. The
  * negative lookahead is what separates a real card from a skeleton, since both carry the
  * `blog-card` class; `blog-card__cover` does not match, because `_` is a word character.
  */
 const POST_CARD_MARKER = /class="[^"]*\bblog-card\b(?![^"]*\bblog-card--skeleton\b)/;
+
+/** The API answered and there are no posts. `BlogList` already wrote `noindex` in this page. */
+const EMPTY_MARKER = /class="[^"]*\bblog-list__empty\b/;
 
 const log = (message) => console.log(`[sitemap] ${message}`);
 const warn = (message) => console.warn(`[sitemap] ${message}`);
@@ -87,8 +98,12 @@ function main() {
 
     writeRobots(outDir, origin);
 
-    const { urls: blogUrls, listPruned } = collectBlogUrls(outDir, origin);
-    writeSitemap(outDir, origin, blogUrls, listPruned);
+    const { urls: blogUrls, unlisted, empty } = collectBlogUrls(outDir, origin);
+    writeSitemap(outDir, origin, blogUrls, unlisted);
+    if (unlisted) {
+      for (const name of LLMS_FILES) replaceLine(join(outDir, name), '- [Blog](', null);
+    }
+    if (!empty) writeBlogFallback(outDir);
     publishDriverLanding(outDir, origin);
   } catch (error) {
     warn(`Unexpected failure, keeping the static sitemap/robots: ${describe(error)}`);
@@ -98,14 +113,14 @@ function main() {
 /* ---------------------------------------------------------- driver landing */
 
 /**
- * `/motorista-dono` enters the sitemap and `llms.txt` only when `DRIVER_LANDING_OPEN` is
+ * `/motorista-dono` enters the sitemap and the `llms*.txt` files only when `DRIVER_LANDING_OPEN` is
  * `true`. While it is closed nothing public names the path, not even the committed files.
  */
 function publishDriverLanding(outDir, origin) {
   const source = readFileSync(join(ROOT, 'src/app/pages/landing/driver-landing-open.ts'), 'utf8');
   const path = /export const DRIVER_LANDING_PATH\s*=\s*'([^']+)'/.exec(source)?.[1];
   if (!path || !/export const DRIVER_LANDING_OPEN\s*=\s*true\b/.test(source)) {
-    log('Driver landing is closed: left out of the sitemap and llms.txt.');
+    log('Driver landing is closed: left out of the sitemap and llms files.');
     return;
   }
 
@@ -115,13 +130,15 @@ function publishDriverLanding(outDir, origin) {
     `  <url>\n    <loc>${origin}${path}</loc>\n    <changefreq>weekly</changefreq>\n` +
       '    <priority>0.9</priority>\n  </url>\n',
   );
-  insertBefore(
-    join(outDir, 'llms.txt'),
-    '- [Blog](',
-    `- [Para motoristas com carro próprio](${origin}${path}): para quem dirige por aplicativo\n` +
-      '  com o próprio carro. Anota ganhos e custos e mostra quanto sobrou e quanto falta para a\n' +
-      '  meta.\n',
-  );
+  // The committed files say the plan is not on sale yet; the open page replaces that line.
+  for (const name of LLMS_FILES) {
+    replaceLine(
+      join(outDir, name),
+      '- Motorista com carro próprio:',
+      `- [Motorista com carro próprio](${origin}${path}): anota ganhos e custos do dia e vê quanto ` +
+        'sobrou e quanto falta para a meta.',
+    );
+  }
 }
 
 function insertBefore(file, anchor, text) {
@@ -133,6 +150,18 @@ function insertBefore(file, anchor, text) {
   }
   writeFileSync(file, source.slice(0, at) + text + source.slice(at), 'utf8');
   log(`Driver landing added to ${file}.`);
+}
+
+/** Swaps the one line that starts with `prefix`; `null` removes it. */
+function replaceLine(file, prefix, line) {
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
+  const at = lines.findIndex((candidate) => candidate.startsWith(prefix));
+  if (at === -1) {
+    warn(`${file} has no line starting with "${prefix}"; left as it is.`);
+    return;
+  }
+  lines.splice(at, 1, ...(line === null ? [] : [line]));
+  writeFileSync(file, lines.join('\n'), 'utf8');
 }
 
 /* ------------------------------------------------------------------ origin */
@@ -214,21 +243,26 @@ function collectBlogUrls(outDir, origin) {
   const blogDir = join(outDir, 'blog');
   if (!existsSync(blogDir)) {
     log('No prerendered blog output; the sitemap keeps only the static entries.');
-    return { urls: [], listPruned: false };
+    return { urls: [], unlisted: false, empty: false };
   }
 
-  // `/blog` must have prerendered an error-free page that really lists posts. A skeleton
-  // or an empty state is not a lesser success, it is a thin page: pruning it drops the
-  // file so the path falls back to client rendering, and drops the sitemap entry so we
-  // are not submitting a contentless URL to Google in the meantime.
-  let listPruned = false;
+  // Only a page that really lists posts goes to the sitemap. The empty state is a real page
+  // (it says so and links onward), so its file stays. An error or a skeleton is not: the
+  // file goes and the path falls back to client rendering.
+  let unlisted = false;
+  let empty = false;
   const listPage = join(blogDir, 'index.html');
   if (existsSync(listPage)) {
     const listHtml = readFileSync(listPage, 'utf8');
     if (looksBroken(listHtml) || !POST_CARD_MARKER.test(listHtml)) {
-      rmSync(listPage);
-      listPruned = true;
-      warn('Removed /blog: it prerendered no posts. The path falls back to client rendering.');
+      unlisted = true;
+      empty = !looksBroken(listHtml) && EMPTY_MARKER.test(listHtml);
+      if (empty) {
+        log('/blog has no posts: kept as noindex, out of the sitemap and llms files.');
+      } else {
+        rmSync(listPage);
+        warn('Removed /blog: it rendered no posts. The path falls back to client rendering.');
+      }
     }
   }
 
@@ -246,7 +280,20 @@ function collectBlogUrls(outDir, origin) {
     }
     urls.push({ loc: `${origin}/blog/${entry.name}`, lastmod: readPostDate(html) });
   }
-  return { urls, listPruned };
+  return { urls, unlisted, empty };
+}
+
+/** The client shell without its `noindex`; see point 5 at the top. */
+function writeBlogFallback(outDir) {
+  const shell = join(outDir, 'index.csr.html');
+  if (!existsSync(shell)) {
+    warn('index.csr.html is missing; /blog posts outside this build stay noindex.');
+    return;
+  }
+  const html = readFileSync(shell, 'utf8').replace(/\s*<meta name="robots"[^>]*>/, '');
+  mkdirSync(join(outDir, 'blog'), { recursive: true });
+  writeFileSync(join(outDir, 'blog', 'fallback.html'), html, 'utf8');
+  log('blog/fallback.html written for posts outside this build.');
 }
 
 function looksBroken(html) {
@@ -283,7 +330,7 @@ function readPostDate(html) {
  * Rebuilds `sitemap.xml` = the committed static entries (origin-substituted, everything
  * else preserved byte for byte) + one entry per surviving prerendered post.
  */
-function writeSitemap(outDir, origin, blogUrls, listPruned = false) {
+function writeSitemap(outDir, origin, blogUrls, unlisted = false) {
   const sourcePath = join(ROOT, 'public/sitemap.xml');
   if (!existsSync(sourcePath)) {
     warn('public/sitemap.xml is missing; skipped.');
@@ -298,7 +345,7 @@ function writeSitemap(outDir, origin, blogUrls, listPruned = false) {
   }
 
   let rebased = source.split(current).join(origin);
-  if (listPruned) {
+  if (unlisted) {
     rebased = dropUrlEntry(rebased, `${origin}/blog`);
     log('Dropped the /blog entry: the list page prerendered no posts.');
   }

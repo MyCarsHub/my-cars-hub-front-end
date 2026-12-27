@@ -29,7 +29,8 @@
     @if (chip(); as status) {
       <p class="m-0 flex items-center gap-2 text-sm" data-company-status>
         Status da conta
-        <app-status-chip [tone]="status.tone" [colorClass]="status.colorClass ?? null">{{ status.label }}</app-status-chip>
+        <!-- Preto sólido: no escuro, o verde e o vermelho do chip são translúcidos e somem no laranja. -->
+        <app-status-chip colorClass="bg-black text-white">{{ status.label }}</app-status-chip>
       </p>
     }
     @if (stats().length) {

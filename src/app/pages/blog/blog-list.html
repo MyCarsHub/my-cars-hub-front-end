@@ -5,27 +5,29 @@
     <div class="blog-list__glow" aria-hidden="true"></div>
 
     <header class="blog-list__hero">
-      <h1>Insights pra quem <span class="hl">toca uma locadora</span>.</h1>
-      <p>Dicas operacionais, análise de mercado, cases reais e produto. Direto do time do MyCarsHub.</p>
+      <h1>Guias para quem <span class="hl">aluga carro a motorista de app</span>.</h1>
+      <p>Contrato, cobrança, multa, vistoria e contas. Explicado de forma simples.</p>
     </header>
 
     <!-- Filtros por categoria -->
-    <nav class="blog-list__filters" aria-label="Filtrar por categoria">
-      <button
-        type="button"
-        class="blog-list__filter"
-        [class.is-active]="selectedCategory() === 'ALL'"
-        (click)="selectCategory('ALL')"
-      >Todos</button>
-      @for (c of categories; track c.value) {
+    @if (showFilters()) {
+      <nav class="blog-list__filters" aria-label="Filtrar por categoria">
         <button
           type="button"
           class="blog-list__filter"
-          [class.is-active]="selectedCategory() === c.value"
-          (click)="selectCategory(c.value)"
-        >{{ c.label }}</button>
-      }
-    </nav>
+          [class.is-active]="selectedCategory() === 'ALL'"
+          (click)="selectCategory('ALL')"
+        >Todos</button>
+        @for (c of categories; track c.value) {
+          <button
+            type="button"
+            class="blog-list__filter"
+            [class.is-active]="selectedCategory() === c.value"
+            (click)="selectCategory(c.value)"
+          >{{ c.label }}</button>
+        }
+      </nav>
+    }
 
     <!-- Grid -->
     <section class="blog-list__grid" aria-live="polite">
@@ -46,9 +48,24 @@
         </div>
       } @else if (items().length === 0) {
         <div class="blog-list__empty">
-          <img src="svg/logo-my-cars-hub.svg" alt="" aria-hidden="true" />
-          <h2>Ainda sem posts por aqui.</h2>
-          <p>O time está escrevendo — volte em breve.</p>
+          @if (showFilters()) {
+            <h2>Ainda não há guias nesta categoria.</h2>
+          } @else {
+            <h2>Ainda não publicamos nenhum guia.</h2>
+            <p>Enquanto isso, veja como o MyCarsHub funciona.</p>
+            <div class="mt-3 flex flex-wrap justify-center gap-3">
+              <a
+                routerLink="/"
+                class="inline-flex min-h-12 items-center rounded-full bg-primary-500 px-6 text-base font-semibold text-white transition-colors duration-200 hover:bg-primary-600"
+                >Para locadoras</a
+              >
+              <a
+                routerLink="/administradora"
+                class="inline-flex min-h-12 items-center rounded-full border border-edge px-6 text-base font-semibold text-fg transition-colors duration-200 hover:bg-surface-muted"
+                >Para administradoras</a
+              >
+            </div>
+          }
         </div>
       } @else {
         @for (post of items(); track post.id) {
@@ -64,7 +81,7 @@
               <span class="blog-card__cat">{{ categoryLabel(post.category) }}</span>
             </div>
             <div class="blog-card__body">
-              <h3>{{ post.title }}</h3>
+              <h2>{{ post.title }}</h2>
               @if (post.excerpt) {
                 <p>{{ post.excerpt }}</p>
               }

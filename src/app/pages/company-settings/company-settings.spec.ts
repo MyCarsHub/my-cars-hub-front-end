@@ -854,6 +854,20 @@ describe('CompanySettings — edição dos dados da empresa', () => {
         expect(submitOf(fixture)).toBeNull();
       });
 
+      it('GET que falha: o cartão laranja continua no topo, com o nome da empresa da sessão', () => {
+        getInfoCompany = vi
+          .fn()
+          .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        configure();
+        TestBed.configureTestingModule({ providers: [...lookProviders(true)] });
+        const fixture = TestBed.createComponent(CompanySettings);
+        fixture.detectChanges();
+        expect(host(fixture).querySelector('[data-company-hero]')?.textContent).toContain(
+          'Locadora Alfa',
+        );
+        expect(host(fixture).querySelector('[data-retry]')).not.toBeNull();
+      });
+
       it('o estado de erro oferece "Tentar de novo", e o retry refaz o GET', () => {
         getInfoCompany = vi
           .fn()

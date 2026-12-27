@@ -1,14 +1,6 @@
 <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-x-stack items-start">
   <div class="min-w-0 flex flex-col gap-stack">
-    <app-painted-card tone="orange" data-profile-hero>
-      <span class="size-16 rounded-full bg-black/20 grid place-items-center text-2xl font-semibold" aria-hidden="true">
-        {{ initials() }}
-      </span>
-      <div class="min-w-0">
-        <h2 class="m-0 text-2xl font-semibold break-words">{{ name() | personName }}</h2>
-        <p class="m-0 mt-1 text-sm break-words">{{ role() }} · {{ companyName() }}</p>
-      </div>
-    </app-painted-card>
+    <app-profile-hero [name]="name()" [initials]="initials()" [line]="role() + ' · ' + companyName()" />
 
     @if (plan(); as current) {
       <app-list-group [heading]="current.eyebrow" class="enter-up">
@@ -86,8 +78,4 @@
   </div>
 </div>
 
-<button type="button" data-logout (click)="logout.emit()"
-  class="press w-full min-h-action rounded-button bg-surface text-sm font-semibold text-rose-600 dark:text-rose-300
-         focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
-  Sair da conta
-</button>
+<button appProfileExit (click)="logout.emit()"></button>

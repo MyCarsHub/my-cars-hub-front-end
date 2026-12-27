@@ -189,6 +189,12 @@ export class CompanySettings implements OnInit {
   protected readonly error = signal<string | null>(null);
   /** Visual novo: as linhas guardam o lugar enquanto os dados não chegam, para não empurrar os cartões. */
   protected readonly infoPending = computed(() => this.next() && !this.companyInfo() && !this.error());
+  /** The painted card stays on top when the read fails: the session already has the name. */
+  protected readonly heroName = computed(
+    () =>
+      this.companyInfo()?.name ??
+      (this.error() ? this.sessionService.getItem('selectedCompanyName') : null),
+  );
   /** Failure of the save that has no single field to attach to. */
   protected readonly saveError = signal<string | null>(null);
   protected readonly saving = signal(false);

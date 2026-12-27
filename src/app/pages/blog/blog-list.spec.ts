@@ -8,6 +8,7 @@ import { BlogList } from './blog-list';
 import { BlogService } from './blog.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
+import { BLOG_CATEGORIES, type BlogPostListItem } from '../../types/blog.types';
 
 /**
  * FIX-0325 — a listagem do blog era uma das duas ultimas telas com extrator
@@ -140,5 +141,66 @@ describe('BlogList — caminho de erro compartilhado (FIX-0325)', () => {
     vi.runAllTimers();
 
     expect(notifyError).toHaveBeenCalledWith('Sem dono.');
+  });
+});
+
+describe('BlogList: com e sem posts', () => {
+  const POST: BlogPostListItem = {
+    id: '1',
+    title: 'Contrato de aluguel de carro',
+    slug: 'contrato',
+    excerpt: null,
+    coverUrl: null,
+    category: BLOG_CATEGORIES[0].value,
+    status: 'PUBLISHED',
+    readingMinutes: 4,
+    publishedAt: '2027-01-05T10:00:00',
+  } as BlogPostListItem;
+  let listPublished: ReturnType<typeof vi.fn>;
+  let host: HTMLElement;
+  let fixture: ComponentFixture<BlogList>;
+
+  const robots = () =>
+    document.head.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null;
+  const respond = (content: BlogPostListItem[]) =>
+    listPublished.mockReturnValue(of({ content, page: 0, size: 12, total: content.length }));
+
+  function render(content: BlogPostListItem[]): void {
+    listPublished = vi.fn();
+    respond(content);
+    TestBed.configureTestingModule({
+      imports: [BlogList],
+      providers: [provideRouter([]), { provide: BlogService, useValue: { listPublished } }],
+    });
+    fixture = TestBed.createComponent(BlogList);
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => document.head.querySelector('meta[name="robots"]')?.remove());
+
+  it('vazio: fora do Google, sem filtro de nada e com caminho para as duas páginas', () => {
+    render([]);
+    expect(robots()).toBe('noindex, nofollow');
+    expect(host.querySelector('.blog-list__filters')).toBeNull();
+    const links = Array.from(host.querySelectorAll('.blog-list__empty a'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/administradora']);
+  });
+
+  it('com posts: volta ao Google sozinho, com filtro e título de cartão em h2', () => {
+    render([POST]);
+    expect(robots()).toBe('index, follow');
+    expect(host.querySelector('.blog-list__filters')).not.toBeNull();
+    expect(host.querySelector('.blog-card h2')?.textContent).toBe(POST.title);
+  });
+
+  it('uma categoria vazia não tira o blog do Google nem esconde o filtro', () => {
+    render([POST]);
+    respond([]);
+    host.querySelectorAll<HTMLButtonElement>('.blog-list__filter')[1].click();
+    fixture.detectChanges();
+    expect(robots()).toBe('index, follow');
+    expect(host.querySelector('.blog-list__filters')).not.toBeNull();
+    expect(host.textContent).toContain('Ainda não há guias nesta categoria.');
   });
 });

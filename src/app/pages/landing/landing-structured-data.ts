@@ -1,4 +1,5 @@
 import { SITE_ORIGIN } from '../../services/seo.service';
+import { PLAN_CAPACITY, type PlanCapacity } from '../../utils/plan-limits';
 import { DRIVER_LANDING_PATH } from './driver-landing-open';
 import type { LandingQuestion } from './landing-content';
 import { DRIVER_PLAN, PLAN_PRICES } from './landing-plans';
@@ -96,8 +97,9 @@ export function softwareApplicationJsonLd(): unknown {
 /**
  * O mesmo sistema visto pela página do motorista com carro próprio: outro público e um preço só, o
  * que aquela página mostra. Tem `@id` próprio para não misturar com as ofertas da locadora.
+ * Fechada, sai sem oferta: `InStock` diria ao Google que o plano está à venda.
  */
-export function driverApplicationJsonLd(): unknown {
+export function driverApplicationJsonLd(open: boolean): unknown {
   const page = `${SITE_ORIGIN}${DRIVER_LANDING_PATH}`;
   return {
     '@context': 'https://schema.org',
@@ -111,7 +113,9 @@ export function driverApplicationJsonLd(): unknown {
     description:
       'Para o motorista de aplicativo com carro próprio anotar ganhos e custos e ver quanto sobrou.',
     publisher: { '@id': ORGANIZATION_ID },
-    offers: [offer(DRIVER_PLAN.monthlyCents / 100, true, `${page}#planos`)],
+    ...(open && {
+      offers: [offer('Motorista', DRIVER_PLAN.monthlyCents / 100, true, `${page}#planos`)],
+    }),
   };
 }
 
@@ -137,9 +141,10 @@ export function faqPageJsonLd(questions: readonly LandingQuestion[], path: strin
 }
 
 /** All offers share currency, seller and availability; the trial has no billing period. */
-function offer(price: number, monthly = false, url = PRICING_URL): unknown {
+function offer(name: string, price: number, monthly = false, url = PRICING_URL): unknown {
   return {
     '@type': 'Offer',
+    name,
     price: price.toFixed(2),
     priceCurrency: 'BRL',
     availability: 'https://schema.org/InStock',
@@ -171,9 +176,17 @@ function offer(price: number, monthly = false, url = PRICING_URL): unknown {
  */
 function planOffers(): unknown[] {
   return [
-    offer(PLAN_PRICES.trialMonthly),
-    offer(PLAN_PRICES.starterMonthly, true),
-    offer(PLAN_PRICES.proMonthly, true),
-    offer(PLAN_PRICES.scaleMonthly, true),
+    offer(
+      `Teste de ${PLAN_PRICES.trialDays} dias, ${upTo(PLAN_CAPACITY.TRIAL)}`,
+      PLAN_PRICES.trialMonthly,
+    ),
+    offer(`Starter, ${upTo(PLAN_CAPACITY.STARTER)}`, PLAN_PRICES.starterMonthly, true),
+    offer(`Pro, ${upTo(PLAN_CAPACITY.PRO)}`, PLAN_PRICES.proMonthly, true),
+    offer(`Scale, ${upTo(PLAN_CAPACITY.SCALE)}`, PLAN_PRICES.scaleMonthly, true),
   ];
+}
+
+/** Without the plan name and its size, a reader of the block sees four loose prices. */
+function upTo({ vehicles }: PlanCapacity): string {
+  return `até ${vehicles} carros`;
 }

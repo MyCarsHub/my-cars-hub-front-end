@@ -47,6 +47,19 @@ describe('SeoService', () => {
       expect(meta('meta[name="robots"]')).toBe('index, follow');
     });
 
+    it('keeps the page own text and canonical when the route asks for noindex', () => {
+      seo.applyRouteSeo({
+        title: 'T',
+        urlPath: '/motorista-dono',
+        seo: { description: 'própria', noindex: true },
+      });
+
+      expect(meta('meta[name="robots"]')).toBe('noindex, nofollow');
+      expect(meta('meta[property="og:description"]')).toBe('própria');
+      expect(meta('meta[property="og:url"]')).toBe(`${SITE_ORIGIN}/motorista-dono`);
+      expect(canonical()).toBe(`${SITE_ORIGIN}/motorista-dono`);
+    });
+
     it('honours an explicit canonicalPath so ?lang=en collapses onto the PT URL', () => {
       seo.applyRouteSeo({
         title: 'T',

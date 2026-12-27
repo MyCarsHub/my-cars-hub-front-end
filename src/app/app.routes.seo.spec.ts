@@ -11,21 +11,24 @@ import { RouteSeo } from './services/seo.service';
 /**
  * Guards the indexability boundary.
  *
- * `data.seo` is what makes `PageTitleStrategy` emit `index, follow` + a canonical. The
+ * `data.seo` without `noindex` is what makes `PageTitleStrategy` emit `index, follow` + a canonical. The
  * authenticated tree lives under a route that carries `AppShell` + `authGuard`; if `seo`
  * ever leaks into it, private pages become indexable. These tests fail loudly if that
  * boundary moves, which a code review of a 900-line route file would not catch.
  */
 
-/** Every top-level route path that declares `data.seo`, in declaration order. */
+/** Every top-level route path that is indexable, in declaration order. */
 function publicPaths(): string[] {
-  return routes.filter((route) => hasSeo(route)).map((route) => `/${route.path ?? ''}`);
+  return routes.filter((route) => isIndexable(route)).map((route) => `/${route.path ?? ''}`);
 }
 
-function hasSeo(route: Route): boolean {
+function isIndexable(route: Route): boolean {
   const seo: unknown = route.data?.['seo'];
   return (
-    typeof seo === 'object' && seo !== null && typeof (seo as RouteSeo).description === 'string'
+    typeof seo === 'object' &&
+    seo !== null &&
+    typeof (seo as RouteSeo).description === 'string' &&
+    !(seo as RouteSeo).noindex
   );
 }
 
@@ -34,7 +37,7 @@ function allSeoRoutes(list: readonly Route[], prefix = ''): string[] {
   const found: string[] = [];
   for (const route of list) {
     const path = [prefix, route.path ?? ''].filter(Boolean).join('/');
-    if (hasSeo(route)) {
+    if (isIndexable(route)) {
       found.push(`/${path}`);
     }
     if (route.children) {
@@ -65,8 +68,8 @@ describe('public/private SEO boundary in app.routes', () => {
     };
     const fallback = rewrites.findIndex((rule) => rule.destination === '/index.csr.html');
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
-    const llms = readFileSync('public/llms.txt', 'utf8');
-    const pages = routes.filter((route) => hasSeo(route) && !route.path?.includes(':'));
+    const llms = ['llms.txt', 'llms-full.txt'].map((f) => readFileSync(`public/${f}`, 'utf8'));
+    const pages = routes.filter((route) => isIndexable(route) && !route.path?.includes(':'));
     expect(pages.length).toBeGreaterThan(4);
 
     for (const page of pages) {
@@ -77,7 +80,7 @@ describe('public/private SEO boundary in app.routes', () => {
       // A do motorista entra nos dois arquivos no build (`scripts/generate-sitemap.mjs`).
       if (path !== DRIVER_LANDING_PATH) {
         expect(sitemap).toContain(`<loc>https://www.mycarshub.app.br${path}</loc>`);
-        expect(llms).toContain(`(https://www.mycarshub.app.br${path})`);
+        for (const file of llms) expect(file).toContain(`(https://www.mycarshub.app.br${path})`);
       }
       if (path === '/') continue;
       const rule = rewrites.findIndex((r) => r.source === path);
@@ -100,7 +103,7 @@ describe('public/private SEO boundary in app.routes', () => {
     for (const path of ['login', 'oauth-success', 'invite/accept', 'convite', 'convite/cadastro']) {
       const route = routes.find((r) => r.path === path);
       expect(route, `route ${path} disappeared`).toBeDefined();
-      expect(hasSeo(route as Route)).toBe(false);
+      expect(isIndexable(route as Route)).toBe(false);
     }
   });
 
@@ -161,7 +164,7 @@ describe('public/private SEO boundary in app.routes', () => {
   it('leaves the catch-all without seo, so an invalid URL fails closed to noindex', () => {
     const catchAll = routes.find((route) => route.path === '**');
 
-    expect(hasSeo(catchAll as Route)).toBe(false);
+    expect(isIndexable(catchAll as Route)).toBe(false);
   });
 
   /** The not-found page must be reachable logged out, so it cannot live inside the shell. */
@@ -181,15 +184,37 @@ describe('public/private SEO boundary in app.routes', () => {
     }
   });
 
+  /** The shell answers every URL without a file of its own, and a crawler may never run it. */
+  it('sends the client shell as noindex, and a post outside the build to the blog fallback', () => {
+    const shell = readFileSync('src/index.html', 'utf8');
+    expect(shell).toContain('<meta name="robots" content="noindex, nofollow" />');
+
+    const { rewrites } = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+      rewrites: { source: string; destination: string }[];
+    };
+    expect(rewrites.slice(-4).map((rule) => rule.destination)).toEqual([
+      '/blog/index.html',
+      '/blog/:slug/index.html',
+      '/blog/fallback.html',
+      '/index.csr.html',
+    ]);
+  });
+
   describe('a chave da página do motorista (`DRIVER_LANDING_OPEN`)', () => {
-    it('fechada: sem `seo` na rota, e nenhum arquivo público cita o endereço', () => {
-      expect(hasSeo(driverLandingRoute(false))).toBe(false);
-      for (const file of ['sitemap.xml', 'llms.txt', 'robots.txt']) {
+    it('fechada: fora da busca, com texto próprio, e nenhum arquivo público cita o endereço', () => {
+      const route = driverLandingRoute(false);
+      expect(isIndexable(route)).toBe(false);
+      const seo = route.data?.['seo'] as RouteSeo;
+      expect(seo.canonicalPath).toBe(DRIVER_LANDING_PATH);
+      expect(seo.description).toMatch(/ganhos e gastos/);
+      expect(seo.description).not.toMatch(/locadora/);
+      for (const file of ['sitemap.xml', 'llms.txt', 'llms-full.txt', 'robots.txt']) {
         expect(readFileSync(`public/${file}`, 'utf8'), file).not.toContain(DRIVER_LANDING_PATH);
       }
     });
 
     it('aberta: indexável, com canônico próprio e descrição que cabe no Google', () => {
+      expect(isIndexable(driverLandingRoute(true))).toBe(true);
       const seo = driverLandingRoute(true).data?.['seo'] as RouteSeo;
       expect(seo.canonicalPath).toBe(DRIVER_LANDING_PATH);
       expect(seo.description.length).toBeLessThanOrEqual(160);
@@ -199,7 +224,7 @@ describe('public/private SEO boundary in app.routes', () => {
       const route = routes.find((r) => `/${r.path}` === DRIVER_LANDING_PATH);
       expect(typeof route?.loadComponent).toBe('function');
       expect(route?.canActivate).toBeUndefined();
-      expect(hasSeo(route as Route)).toBe(DRIVER_LANDING_OPEN);
+      expect(isIndexable(route as Route)).toBe(DRIVER_LANDING_OPEN);
 
       const { rewrites } = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
         rewrites: { source: string; destination: string }[];

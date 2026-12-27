@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { RENTAL_COMPANY_LANDING } from './content/rental-company';
-import { PLAN_PRICES } from './landing-plans';
+import { DRIVER_PLAN, PLAN_PRICES } from './landing-plans';
 import {
+  driverApplicationJsonLd,
   faqPageJsonLd,
   organizationJsonLd,
   organizationRef,
@@ -13,6 +14,7 @@ import {
 type Node = Record<string, unknown>;
 
 interface Offer {
+  readonly name: string;
   readonly '@type': string;
   readonly price: string;
   readonly priceCurrency: string;
@@ -91,10 +93,22 @@ describe('landing structured data', () => {
         PLAN_PRICES.scaleMonthly,
       ].map((price) => price.toFixed(2)),
     );
+    expect(offers().map((offer) => offer.name)).toEqual([
+      'Teste de 14 dias, até 3 carros',
+      'Starter, até 15 carros',
+      'Pro, até 25 carros',
+      'Scale, até 90 carros',
+    ]);
     for (const offer of offers()) {
       expect(offer['@type']).toBe('Offer');
       expect(offer.priceCurrency).toBe('BRL');
     }
+  });
+
+  it('only offers the driver plan once it is on sale', () => {
+    expect((driverApplicationJsonLd(false) as Node)['offers']).toBeUndefined();
+    const [offer] = (driverApplicationJsonLd(true) as { offers: Offer[] }).offers;
+    expect(offer.price).toBe((DRIVER_PLAN.monthlyCents / 100).toFixed(2));
   });
 
   /**

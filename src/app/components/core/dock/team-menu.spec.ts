@@ -102,6 +102,21 @@ describe('phone menu of the team', () => {
     expect(action()).toBeNull();
   });
 
+  it.each([
+    ['nothing', {}, '/inicio'],
+    ['only Anotações', { NOTES: 'MANAGE' }, '/anotacoes'],
+    ['only Proprietários', { PAYOUTS: 'VIEW' }, '/proprietarios'],
+  ])('%s: no place on the bar, which stays with the Menu alone', async (_, given, url) => {
+    await render({ ...STAFF_SETS['Sem nada'], ...given }, url);
+    expect(places()).toEqual([]);
+    const menu = el().querySelector<HTMLButtonElement>('app-dock [data-dock-menu]')!;
+    menu.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el().querySelector('app-menu-sheet [data-menu-logout]')).not.toBeNull();
+    });
+  });
+
   it('Financeiro: money first, and the rest under "Só consulta"', async () => {
     await open(STAFF_SETS.Financeiro, '/dashboard');
     expect(names('[data-menu-card]')).toEqual(['Ajustes', 'Gastos', 'Repasses', 'Relatórios']);
