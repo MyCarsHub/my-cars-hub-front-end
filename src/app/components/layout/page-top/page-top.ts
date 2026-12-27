@@ -1,20 +1,20 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { SessionService } from '../../../services/session.service';
 import { DockStore } from '../../core/dock/dock.store';
 import { Icon } from '../../core/icon/icon';
-import { LayoutStore } from '../../core/layouts/layout.store';
 import { NotificationBell } from '../../notification-bell/notification-bell';
 
 /**
  * A primeira linha de TODA página no celular, no visual novo: o título grande e, à direita, o sino e
- * a inicial da conta, que abre o menu (trocar de empresa, perfil, sair). Na tela inicial, a inicial
- * vem à esquerda de "Olá," e o nome. No detalhe fica só o título: voltar, agir e os 3 pontos moram
- * na barra de baixo. Nas telas sem a barra (criar, editar, contratos, preço das multas), o voltar vem
- * antes do título.
+ * a inicial da conta, um link para o perfil. Trocar de empresa, o tema e o Sair ficam no pé do Menu
+ * (`MenuSheet`), e o perfil também tem o tema e o Sair. Na tela inicial, a inicial vem à esquerda de
+ * "Olá," e o nome. No detalhe fica só o título: voltar, agir e os 3 pontos moram na barra de baixo.
+ * Nas telas sem a barra (criar, editar, contratos, preço das multas), o voltar vem antes do título e
+ * não há a conta: um toque nela jogaria fora o que a pessoa digitou.
  *
  * Quem decide o que aparece é o `DockStore.head`; com `null` a página desenha o cabeçalho de hoje e
  * não monta este componente (ver `default-page-layout`). A etiqueta de situação entra por projeção.
@@ -22,29 +22,28 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
 @Component({
   selector: 'app-page-top',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, NgTemplateOutlet, NotificationBell],
+  imports: [Icon, NgTemplateOutlet, NotificationBell, RouterLink],
   // 8px até os botões, o mesmo que há entre eles: é o que deixa "Notas do aluguel" numa linha.
   host: { class: 'flex items-start justify-between gap-2' },
   template: `
     <ng-template #account>
-      <button
-        type="button"
+      <a
+        routerLink="/perfil"
         class="press grid size-12 flex-none place-items-center rounded-full bg-surface-strong text-bar
                font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2
                focus-visible:outline-primary-400"
-        aria-haspopup="dialog"
-        aria-label="Sua conta"
-        [attr.aria-expanded]="layout.isMobileOpen()"
-        (click)="openAccount()"
+        aria-label="Seu perfil"
         data-page-account
       >
         {{ initial() }}
-      </button>
+      </a>
     </ng-template>
 
     @if (greeting(); as name) {
       <div class="flex min-w-0 items-center gap-3">
-        <ng-container [ngTemplateOutlet]="account" />
+        @if (store.head() !== 'form') {
+          <ng-container [ngTemplateOutlet]="account" />
+        }
         <h1 [id]="titleId()" class="m-0 min-w-0 font-bold tracking-tight text-fg">
           <span class="block text-base font-normal leading-5 tracking-normal text-fg-body"
             >Olá,</span
@@ -78,11 +77,9 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
         <ng-content />
       </div>
     }
-    @if (store.head() !== 'detail') {
+    @if (store.head() === 'place') {
       <div class="flex flex-none gap-2" data-page-corner>
-        @if (store.head() === 'place') {
-          <app-notification-bell variant="round" />
-        }
+        <app-notification-bell variant="round" />
         @if (!greeting()) {
           <ng-container [ngTemplateOutlet]="account" />
         }
@@ -97,23 +94,16 @@ export class PageTop {
   readonly titleId = input<string | null>(null);
 
   protected readonly store = inject(DockStore);
-  protected readonly layout = inject(LayoutStore);
   private readonly session = inject(SessionService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
 
-  /** A letra da empresa; a da pessoa, para o motorista e onde não há empresa. */
+  /** A letra da pessoa, em todo papel: é o perfil dela que abre. A da empresa fica onde ela é nomeada. */
   protected readonly initial = computed(() => {
-    const company = this.layout.selectedTenant();
-    if (company.id && this.session.getCompanyRoleFromToken() !== 'DRIVER') return company.initial;
-    return (this.session.getItem('name')?.trim().charAt(0) || 'C').toUpperCase();
+    const identity = this.session.getIdentityFromToken();
+    const name = this.session.getItem('name') || identity?.name || identity?.email || 'Conta';
+    return name.trim().charAt(0).toUpperCase();
   });
-
-  /** O mesmo Menu da barra, já aberto em quem está usando: trocar de empresa, ou a conta. */
-  protected openAccount(): void {
-    this.layout.openMobile();
-    if (!this.layout.isTenantOpen()) this.layout.toggleTenant();
-  }
 
   /** O voltar da própria página, a tela de onde a pessoa veio ou, num link direto, a página acima. */
   protected goBack(): void {

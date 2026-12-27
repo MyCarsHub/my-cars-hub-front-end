@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 
 import { ListChevron, ListGroup, ListRow } from '../../components/core/list-group/list-group';
-import { PaintedCard } from '../../components/core/painted-card/painted-card';
 import { ThemePicker } from '../../components/theme-picker/theme-picker';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
+import { ProfileExit, ProfileHero } from './profile-parts';
 
 export interface ProfilePlan {
   readonly eyebrow: string;
@@ -30,8 +30,9 @@ export interface ProfileCompany {
     ListChevron,
     ListGroup,
     ListRow,
-    PaintedCard,
     PersonNamePipe,
+    ProfileExit,
+    ProfileHero,
     RouterLink,
     ThemePicker,
   ],

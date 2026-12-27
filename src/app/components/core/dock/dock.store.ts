@@ -31,8 +31,8 @@ export interface DockOffer {
 
 /**
  * O que a página mostra no topo do celular, no visual novo: `place`, o título com o sino e a conta;
- * `detail`, só o título (voltar, agir e os 3 pontos ficam na barra); `form`, o voltar, o título e a
- * conta, porque a barra não está na tela. `null`: computador ou visual de hoje.
+ * `detail`, só o título (voltar, agir e os 3 pontos ficam na barra); `form`, o voltar e o
+ * título, porque a barra não está na tela. `null`: computador ou visual de hoje.
  */
 export type PhoneHead = 'place' | 'detail' | 'form' | null;
 

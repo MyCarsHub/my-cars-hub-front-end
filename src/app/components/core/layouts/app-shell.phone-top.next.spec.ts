@@ -165,11 +165,26 @@ describe('AppShell: topo do celular no visual novo', () => {
     expect(row.querySelector('h1')?.textContent?.trim()).toBe('Veículos');
     expect(row.querySelectorAll('app-notification-bell').length).toBe(1);
     expect(row.querySelector('[data-bell-count]')?.textContent).toBe('3');
-    expect(row.querySelector('[data-page-account]')?.textContent?.trim()).toBe(role === 'DRIVER' ? 'M' : 'L');
+    expect(row.querySelector('[data-page-account]')?.textContent?.trim()).toBe('M');
     // Nas páginas do menu não há linha de apoio.
     expect(host.querySelector('main')!.textContent).not.toContain('Gerencie a frota.');
     // O tema não fica mais no topo.
     expect(host.querySelector('main [data-theme-toggle]')).toBeNull();
+  });
+
+  it.each([
+    ['OWNER', '/veiculos', false],
+    ['MANAGER', '/veiculos', false],
+    ['DRIVER', '/meu-painel', false],
+    ['OWNER', '/admin', true],
+  ])('%s em %s: a inicial é um link direto para o perfil, sem abrir o menu', async (role, url, admin) => {
+    const host = await render(role, url, { admin });
+    const account = host.querySelector<HTMLAnchorElement>('[data-page-account]')!;
+    expect(account.tagName).toBe('A');
+    expect(account.getAttribute('aria-label')).toBe('Seu perfil');
+    account.click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/perfil'));
+    expect(TestBed.inject(LayoutStore).isMobileOpen()).toBe(false);
   });
 
   it('com a chave desligada, a barra de hoje fica como está', async () => {
@@ -198,14 +213,12 @@ describe('AppShell: topo do celular no visual novo', () => {
   });
 
   it.each(['/alugueis/novo', '/veiculos/v-1/editar', '/configuracoes/contratos', '/vistorias/i-1/captura'])(
-    '%s não tem a barra de baixo: voltar antes do título, e a conta abre o menu',
+    '%s não tem a barra de baixo: voltar antes do título, e nenhuma conta para tocar sem querer',
     async (url) => {
       const host = await render('OWNER', url);
       expect(host.querySelector('app-dock, app-dock-detail')).toBeNull();
       expect(host.querySelector('app-page-top [data-page-back]')?.getAttribute('aria-label')).toBe('Voltar');
-      const menu = await openMenu(host, '[data-page-account]');
-      expect(menu.querySelector('[data-menu-logout]')).not.toBeNull();
-      expect(menu.querySelector('[data-menu-account]')).not.toBeNull();
+      expect(host.querySelector('[data-page-account]')).toBeNull();
     },
   );
 
@@ -253,7 +266,6 @@ describe('AppShell: topo do celular no visual novo', () => {
     it.each([
       ['OWNER', '[data-dock-menu]'],
       ['MANAGER', '[data-dock-menu]'],
-      ['OWNER', '[data-page-account]'],
     ])('%s por %s', async (role, button) => {
       const host = await render(role, '/veiculos');
       const seen = await openFrom(host, button);
@@ -263,7 +275,7 @@ describe('AppShell: topo do celular no visual novo', () => {
       expect(host.querySelector('[data-menu-logout]')).not.toBeNull();
     });
 
-    it.each([['[data-dock-menu]'], ['[data-page-account]']])('DRIVER por %s', async (button) => {
+    it.each([['[data-dock-menu]']])('DRIVER por %s', async (button) => {
       const host = await render('DRIVER', '/meu-painel');
       const seen = await openFrom(host, button);
       const items = buildDriverNavItems(TestBed.inject(DRIVER_NAV_ROUTES));
@@ -275,7 +287,9 @@ describe('AppShell: topo do celular no visual novo', () => {
 
     it('quem é dono de uma e motorista de outra troca de empresa pelo menu', async () => {
       const host = await render('OWNER', '/veiculos', { companies: COMPANIES });
-      const menu = await openMenu(host, '[data-page-account]');
+      const menu = await openMenu(host, '[data-dock-menu]');
+      menu.querySelector<HTMLButtonElement>('[data-menu-who]')!.click();
+      await settle();
       expect(menu.querySelector('[data-menu-account]')!.textContent).toContain('Segunda Frota');
     });
 
