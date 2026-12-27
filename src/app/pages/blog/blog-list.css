@@ -185,7 +185,7 @@
   padding: 20px 22px 22px;
   flex: 1;
 }
-.blog-card__body h3 {
+.blog-card__body h2 {
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
@@ -251,17 +251,13 @@
   align-items: center;
   gap: 12px;
 }
-.blog-list__empty img {
-  width: 64px;
-  opacity: 0.5;
-}
 .blog-list__empty h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--ink);
   margin: 0;
 }
-.blog-list__empty p { font-size: 14px; margin: 0; }
+.blog-list__empty p { font-size: 16px; margin: 0; }
 
 /* ---------- Paginação ---------- */
 .blog-list__pagination {

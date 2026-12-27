@@ -57,6 +57,8 @@ export interface RouteSeo {
    * path. Legal pages set it explicitly so `?lang=en` collapses onto the PT canonical.
    */
   readonly canonicalPath?: string;
+  /** Own title, description and canonical, but out of the search results. */
+  readonly noindex?: boolean;
 }
 
 interface SeoInput {
@@ -93,10 +95,7 @@ export class SeoService {
     const isPublic = seo !== undefined;
 
     this.meta.updateTag({ name: 'description', content: description });
-    this.meta.updateTag({
-      name: 'robots',
-      content: isPublic ? 'index, follow' : 'noindex, nofollow',
-    });
+    this.setIndexable(isPublic && !seo.noindex);
 
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
@@ -111,6 +110,17 @@ export class SeoService {
       this.removeCanonical();
       this.meta.updateTag({ property: 'og:url', content: SITE_ORIGIN });
     }
+  }
+
+  /**
+   * Writes the robots tag alone. Called directly by a public page that only learns at
+   * runtime whether it has anything to show (`/blog` with no posts).
+   */
+  setIndexable(indexable: boolean): void {
+    this.meta.updateTag({
+      name: 'robots',
+      content: indexable ? 'index, follow' : 'noindex, nofollow',
+    });
   }
 
   /**
@@ -176,7 +186,7 @@ export class SeoService {
    * same head. The next navigation resets everything through `applyRouteSeo` as usual.
    */
   markNotFound(): void {
-    this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow' });
+    this.setIndexable(false);
     this.removeCanonical();
     this.meta.updateTag({ property: 'og:url', content: SITE_ORIGIN });
   }

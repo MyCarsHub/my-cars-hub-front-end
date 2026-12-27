@@ -38,6 +38,10 @@
       "destination": "/blog/:slug/index.html"
     },
     {
+      "source": "/blog/:path*",
+      "destination": "/blog/fallback.html"
+    },
+    {
       "source": "/((?!api).*)",
       "destination": "/index.csr.html"
     }

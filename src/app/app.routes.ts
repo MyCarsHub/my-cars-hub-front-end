@@ -98,11 +98,11 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./pages/blog/blog-list').then((m) => m.BlogList),
         data: {
-            pageTitle: 'Blog',
+            pageTitle: 'Guias para quem aluga carro a motorista de app',
             seo: {
                 description:
-                    'Conteúdo prático sobre gestão de locadoras de veículos: contratos, ' +
-                    'cobrança, manutenção de frota e controle de motoristas.',
+                    'Contrato, cobrança, multa, vistoria e contas de quem aluga carro para ' +
+                    'motorista de aplicativo. Explicado de forma simples.',
             },
         },
     },

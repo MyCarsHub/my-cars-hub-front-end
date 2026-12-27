@@ -12,7 +12,7 @@ import {
 import { SeoService } from '../../services/seo.service';
 import { ctaLabel, recordCta } from '../../utils/landing-click';
 import { RENTAL_START } from './content/shared';
-import { DRIVER_LANDING_PATH } from './driver-landing-open';
+import { DRIVER_LANDING_OPEN, DRIVER_LANDING_PATH } from './driver-landing-open';
 import type { LandingContent } from './landing-content';
 import {
   driverApplicationJsonLd,
@@ -86,7 +86,9 @@ export class LandingPage implements OnInit, OnDestroy {
     if (path === '/') this.seo.setJsonLd('website', webSiteJsonLd());
     this.seo.setJsonLd(
       'software-application',
-      path === DRIVER_LANDING_PATH ? driverApplicationJsonLd() : softwareApplicationJsonLd(),
+      path === DRIVER_LANDING_PATH
+        ? driverApplicationJsonLd(DRIVER_LANDING_OPEN)
+        : softwareApplicationJsonLd(),
     );
     this.seo.setJsonLd('faq', faqPageJsonLd(questions, path));
   }

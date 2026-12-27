@@ -56,6 +56,10 @@
   <script src="/gtag-init.js"></script>
 
   <!-- SEO + Social Sharing -->
+  <!-- Falha fechada: este arquivo vira o `index.csr.html`, servido em toda URL que não foi
+       prerenderizada (área logada e endereço que não existe). Cada página pública troca esta tag
+       no prerender (`SeoService.setIndexable`). -->
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="MyCarsHub, sistema para locadora de carros de aplicativo: gestão de aluguel de veículos com contratos, cobranças, multas, manutenção e vistoria." />
 
   <!-- Open Graph (WhatsApp, Facebook, LinkedIn) -->
