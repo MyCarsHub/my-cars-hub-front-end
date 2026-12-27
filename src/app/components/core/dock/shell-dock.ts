@@ -162,14 +162,16 @@ export class ShellDock {
 
   protected readonly places = computed(() => dockPlaces(this.barItems(), this.url()));
 
-  /** Sem lugar nenhum (sessão sem papel de empresa) não há barra: a conta, no topo, abre o menu. */
+  /**
+   * Sem lugar nenhum (acesso da equipe sem área, sessão sem papel de empresa) a barra fica, só com o
+   * Menu: a conta, no topo, leva ao perfil, e não haveria outro caminho para o resto.
+   */
   protected readonly shown = computed(
     () =>
       this.ui.on() &&
       this.layout.isMobile() &&
       !hasOwnFooter(this.url()) &&
-      this.session.isOnboardingCompleted() &&
-      this.places().length > 0,
+      this.session.isOnboardingCompleted(),
   );
 
   private readonly parent = computed(() => parentPage(this.items(), this.url()));

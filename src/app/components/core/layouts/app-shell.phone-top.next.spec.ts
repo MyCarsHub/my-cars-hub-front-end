@@ -165,7 +165,7 @@ describe('AppShell: topo do celular no visual novo', () => {
     expect(row.querySelector('h1')?.textContent?.trim()).toBe('Veículos');
     expect(row.querySelectorAll('app-notification-bell').length).toBe(1);
     expect(row.querySelector('[data-bell-count]')?.textContent).toBe('3');
-    expect(row.querySelector('[data-page-account]')?.textContent?.trim()).toBe(role === 'DRIVER' ? 'M' : 'L');
+    expect(row.querySelector('[data-page-account]')?.textContent?.trim()).toBe('M');
     // Nas páginas do menu não há linha de apoio.
     expect(host.querySelector('main')!.textContent).not.toContain('Gerencie a frota.');
     // O tema não fica mais no topo.
@@ -213,12 +213,12 @@ describe('AppShell: topo do celular no visual novo', () => {
   });
 
   it.each(['/alugueis/novo', '/veiculos/v-1/editar', '/configuracoes/contratos', '/vistorias/i-1/captura'])(
-    '%s não tem a barra de baixo: voltar antes do título, e a conta leva ao perfil',
+    '%s não tem a barra de baixo: voltar antes do título, e nenhuma conta para tocar sem querer',
     async (url) => {
       const host = await render('OWNER', url);
       expect(host.querySelector('app-dock, app-dock-detail')).toBeNull();
       expect(host.querySelector('app-page-top [data-page-back]')?.getAttribute('aria-label')).toBe('Voltar');
-      expect(host.querySelector('[data-page-account]')?.getAttribute('href')).toBe('/perfil');
+      expect(host.querySelector('[data-page-account]')).toBeNull();
     },
   );
 

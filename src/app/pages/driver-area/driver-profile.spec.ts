@@ -419,6 +419,78 @@ describe('DriverProfile', () => {
     });
   });
 
+  describe('salvar sem resposta', () => {
+    const lose = (status: number) =>
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+
+    it.each([0, 500, 504])('erro %i: não diz que não salvou, e lê o perfil de novo', (status) => {
+      let reads = 0;
+      build(() => of(profile(++reads === 1 ? {} : { phone: '11912345678' })));
+      edit();
+      lose(status);
+      type('driver-phone', '11912345678');
+      save();
+
+      const alert = q('[data-edit-form] app-alert-banner')!.textContent!;
+      expect(alert).toContain('não sabemos se a mudança foi salva');
+      expect(alert).toContain('Confira');
+      expect(text()).not.toContain('Não foi possível salvar');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(q('[data-edit-phone]')!.textContent).toContain('(11) 91234-5678');
+      // O que ele digitou continua na folha.
+      expect(field('driver-phone').value).toBe('(11) 91234-5678');
+    });
+
+    it('se a nova leitura também falha, a folha fica aberta e a página não mostra o dado antigo', () => {
+      let reads = 0;
+      build(() =>
+        ++reads === 1 ? of(profile()) : throwError(() => new HttpErrorResponse({ status: 0 })),
+      );
+      edit();
+      lose(0);
+      type('driver-phone', '11912345678');
+      save();
+
+      expect(field('driver-phone').value).toBe('(11) 91234-5678');
+      expect(q('[data-load-error]')).not.toBeNull();
+      expect(q('[data-edit-phone]')).toBeNull();
+    });
+
+    it('uma recusa do servidor não lê o perfil de novo', () => {
+      build();
+      edit();
+      lose(400);
+      save();
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(text()).not.toContain('não sabemos');
+    });
+
+    it.each(['resposta', 'erro'])('sair da tela com o salvar em curso: a %s que chega depois não quebra', (end) => {
+      build();
+      edit();
+      const answer = new Subject<DriverProfileData>();
+      update.mockReturnValue(answer);
+      const success = vi.spyOn(notifications, 'success');
+      save();
+      fixture.destroy();
+      expect(() =>
+        end === 'erro' ? answer.error(new HttpErrorResponse({ status: 0 })) : answer.next(profile()),
+      ).not.toThrow();
+      expect(success).not.toHaveBeenCalled();
+      expect(answer.observed).toBe(false);
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('o endereço aceita o mesmo tamanho que o servidor', () => {
+    build();
+    edit();
+    const limit = (id: string) => field(id).maxLength;
+    expect(['street', 'number', 'complement', 'district', 'city'].map((f) => limit(`driver-${f}`))).toEqual([
+      180, 20, 120, 120, 120,
+    ]);
+  });
+
   describe('cadastro sem endereço (onboarding pendente)', () => {
     beforeEach(() => {
       build(() => of(profile({ address: null, registrationStatus: 'PENDING_ONBOARDING' })));

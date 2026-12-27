@@ -99,15 +99,6 @@
 
       <button appProfileExit (click)="logout()"></button>
     </div>
-
-    @if (editing()) {
-      <app-driver-contact-sheet
-        [profile]="me"
-        [subtitle]="ownSpace ? null : 'A locadora usa para falar com você e no contrato.'"
-        (saved)="contactSaved($event)"
-        (closed)="editing.set(false)"
-      />
-    }
   } @else {
     <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-stack" aria-busy="true" data-skeleton>
       <span class="sr-only">Carregando o seu perfil…</span>
@@ -115,5 +106,16 @@
         <div class="h-48 rounded-card bg-surface animate-pulse motion-reduce:animate-none" aria-hidden="true"></div>
       }
     </div>
+  }
+
+  <!-- Fora dos ramos de cima: uma nova leitura que falha não leva embora o que ele digitou. -->
+  @if (editing() && profile(); as me) {
+    <app-driver-contact-sheet
+      [profile]="me"
+      [subtitle]="ownSpace ? null : 'A locadora usa para falar com você e no contrato.'"
+      (saved)="contactSaved($event)"
+      (unsure)="load()"
+      (closed)="editing.set(false)"
+    />
   }
 </app-default-page-layout>

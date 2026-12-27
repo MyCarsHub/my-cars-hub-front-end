@@ -158,6 +158,7 @@ export class DriverProfile implements OnInit {
 
   protected contactSaved(profile: DriverProfileData): void {
     this.profile.set(profile);
+    this.loadError.set(null);
     this.editing.set(false);
     this.notifications.success('Seus dados foram atualizados.');
   }

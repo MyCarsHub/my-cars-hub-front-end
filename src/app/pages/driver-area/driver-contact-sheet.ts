@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   inject,
   input,
@@ -8,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { AddressFields } from '../../components/address-fields/address-fields';
@@ -18,6 +20,7 @@ import { FieldControl, FormField } from '../../components/form-field/form-field'
 import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { DriverProfileService } from '../../services/driver-profile.service';
+import { lostAnswer } from '../../services/lost-answer';
 import { DriverProfileData, DriverProfileUpdate } from '../../types/driver-ledger.types';
 import { maskCep } from '../../utils/cep-mask';
 import {
@@ -26,6 +29,9 @@ import {
   phoneDigits,
   phoneFormatValidator,
 } from '../../utils/phone-mask';
+
+const LOST =
+  'Ficamos sem resposta e não sabemos se a mudança foi salva. Confira os dados no seu perfil. Se não mudaram, salve outra vez: nada se repete.';
 
 /**
  * Phone and address, the two things a driver edits about himself (`PUT /v1/driver/profile`).
@@ -78,6 +84,7 @@ import {
           [group]="form.controls.address"
           [required]="addressStarted()"
           [messages]="addressMessages"
+          [limits]="limits"
           (input)="refreshAddressRequirement()"
           (change)="refreshAddressRequirement()"
         />
@@ -97,8 +104,11 @@ export class DriverContactSheet implements OnInit {
   readonly profile = input.required<DriverProfileData>();
   readonly subtitle = input<string | null>(null);
   readonly saved = output<DriverProfileData>();
+  /** The answer of a save was lost: it may be stored or not, so the page reads the profile again. */
+  readonly unsure = output<void>();
   readonly closed = output<void>();
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly profiles = inject(DriverProfileService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly fb = inject(FormBuilder);
@@ -119,6 +129,9 @@ export class DriverContactSheet implements OnInit {
     uf: { required: 'Escolha o estado.' },
   };
 
+  /** What the server's `AddressDto` takes. */
+  protected readonly limits = { street: 180, complement: 120, district: 120 };
+
   /**
    * Same fields and limits as the company-side `AddressDto`. They are required only when the
    * driver has — or starts typing — an address: a registration still pending has none, and
@@ -128,10 +141,10 @@ export class DriverContactSheet implements OnInit {
     phone: ['', [Validators.required, phoneFormatValidator]],
     address: this.fb.nonNullable.group({
       cep: ['', [Validators.pattern(/^\d{5}-?\d{3}$/)]],
-      street: ['', [Validators.maxLength(180)]],
+      street: ['', [Validators.maxLength(this.limits.street)]],
       number: ['', [Validators.maxLength(20)]],
-      complement: ['', [Validators.maxLength(120)]],
-      district: ['', [Validators.maxLength(120)]],
+      complement: ['', [Validators.maxLength(this.limits.complement)]],
+      district: ['', [Validators.maxLength(this.limits.district)]],
       city: ['', [Validators.maxLength(120)]],
       uf: [''],
     }),
@@ -188,13 +201,19 @@ export class DriverContactSheet implements OnInit {
     this.saving.set(true);
     this.failed.set(null);
     clearServerErrors(this.form);
-    this.profiles.update(payload).subscribe({
+    this.profiles.update(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile) => {
         this.saving.set(false);
         this.saved.emit(profile);
       },
       error: (err: unknown) => {
         this.saving.set(false);
+        if (lostAnswer(err)) {
+          this.apiErrors.claim(err);
+          this.failed.set(LOST);
+          this.unsure.emit();
+          return;
+        }
         const { formMessage } = this.apiErrors.handleForm(
           err,
           this.form,

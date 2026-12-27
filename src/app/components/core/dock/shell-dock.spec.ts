@@ -75,6 +75,8 @@ interface Setup {
   role: string | null;
   url: string;
   admin?: boolean;
+  /** "Ver como empresa": o token traz a marca da sessão de suporte e nenhum papel. */
+  support?: boolean;
   /** Capacidades do papel de administração. */
   can?: readonly string[];
   on?: boolean;
@@ -96,7 +98,11 @@ describe('ShellDock', () => {
   });
 
   async function render(setup: Setup): Promise<HTMLElement> {
-    const claims = setup.role ? { role: setup.role, companyId: 'c1' } : {};
+    const claims = setup.support
+      ? { impersonation: true, companyId: 'c1', system_role: 'USER' }
+      : setup.role
+        ? { role: setup.role, companyId: 'c1' }
+        : {};
     sessionStorage.setItem('token', token(setup.admin ? { ...claims, system_role: 'PLATFORM_ADMIN' } : claims));
     sessionStorage.setItem('onboardingCompleted', String(setup.onboarding ?? true));
     TestBed.configureTestingModule({
@@ -167,9 +173,31 @@ describe('ShellDock', () => {
     ]);
   });
 
-  it('administração sem resposta do servidor: nenhum lugar, então nenhuma barra', async () => {
-    const el = await render({ role: 'OWNER', admin: true, url: '/admin' });
-    expect(el.querySelector('app-dock')).toBeNull();
+  /** A conta, no topo, leva ao perfil: sem a barra não haveria caminho para o Menu nem para o Sair. */
+  const onlyMenu = (el: HTMLElement) => {
+    expect(places(el)).toEqual([]);
+    expect(el.querySelectorAll('app-dock nav > *').length).toBe(1);
+    // Contêiner de largura que só abraça o conteúdo mede zero: sozinho, o botão não pode estar num.
+    expect(el.querySelector('app-dock nav')!.classList.contains('@container')).toBe(false);
+    expect(TestBed.inject(DockStore).head()).toBe('place');
+    expect(root.style.getPropertyValue('--dock-h')).not.toBe('');
+    el.querySelector<HTMLButtonElement>('[data-dock-menu]')!.click();
+    expect(TestBed.inject(LayoutStore).isMobileOpen()).toBe(true);
+  };
+
+  it('administração sem resposta do servidor: nenhum lugar, e a barra fica só com o Menu', async () => {
+    onlyMenu(await render({ role: 'OWNER', admin: true, url: '/admin' }));
+  });
+
+  it('sessão sem papel de empresa: a barra fica só com o Menu', async () => {
+    onlyMenu(await render({ role: null, url: '/perfil' }));
+  });
+
+  it('sessão de suporte: o token não traz papel, e a barra é a da locadora, com o Menu', async () => {
+    const el = await render({ role: null, support: true, url: '/dashboard' });
+    expect(places(el)).toEqual(COMPANY);
+    el.querySelector<HTMLButtonElement>('[data-dock-menu]')!.click();
+    expect(TestBed.inject(LayoutStore).isMobileOpen()).toBe(true);
   });
 
   it('sessão sem papel de empresa: nada da locadora', async () => {

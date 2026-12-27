@@ -62,7 +62,8 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
  * A barra flutuante de baixo, no alcance do polegar: os lugares principais, Menu e a ação laranja.
  * Só ícones; o lugar atual abre numa pílula com o ícone e o nome. Não sabe de papel, de rota nem de casca:
  * quem a usa entrega os lugares prontos (`dockPlaces`) e a posiciona (`absolute` ou `fixed`, com
- * z-index, que é o que segura o véu atrás dela). A altura que ela ocupa é `DOCK_SPACE`.
+ * z-index, que é o que segura o véu atrás dela). A altura que ela ocupa é `DOCK_SPACE`. Sem lugar
+ * nenhum, ela encolhe até o botão do Menu.
  */
 @Component({
   selector: 'app-dock',
@@ -80,7 +81,8 @@ const PLACE_OFF = `${PLACE} min-w-0 flex-1 text-fg-soft hover:text-fg`;
     >
       <nav
         [attr.aria-label]="ariaLabel()"
-        class="bar @container pointer-events-auto flex h-15.5 min-w-0 flex-1 rounded-full p-1.25 shadow-xl"
+        class="bar pointer-events-auto flex h-15.5 rounded-full p-1.25 shadow-xl"
+        [class]="places().length ? '@container min-w-0 flex-1' : 'flex-none'"
       >
         @for (place of places(); track place.route) {
           <a
