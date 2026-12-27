@@ -1084,7 +1084,8 @@ body.app-shell-active {
   letter-spacing: -0.005em;
 }
 
-.landing-root :is(h1, h2, h3, h4) {
+/* O rodapé fica de fora: ele é escuro e os títulos das colunas dele têm cor própria. */
+.landing-root :is(h1, h2, h3, h4):not(:where(app-public-footer *)) {
   font-family: var(--font-display);
   letter-spacing: -0.025em;
   line-height: 1.1;

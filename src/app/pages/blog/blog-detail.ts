@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { ArticleBody } from '../../components/article-body/article-body';
 import { BackLink } from '../../components/core/back-link/back-link';
 import { PublicFooter } from '../../components/public-footer/public-footer';
 import { PublicNav } from '../../components/public-nav/public-nav';
@@ -32,14 +33,15 @@ function isMissing(status: number): boolean {
 }
 
 /**
- * Página pública /blog/:slug. Renderiza o body_html (escapado pelo backend
- * via commonmark com escapeHtml). Typography editorial dentro de .prose.
+ * Página pública /blog/:slug. O texto do post é do `app-article-body`, que
+ * passa o `bodyHtml` pelo sanitizador do Angular (auditoria 29/11, B4; preso no spec
+ * `BlogDetail — body sanitization`).
  */
 @Component({
   selector: 'app-blog-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
-  imports: [BackLink, PublicNav, PublicFooter],
+  imports: [ArticleBody, BackLink, PublicNav, PublicFooter],
   templateUrl: './blog-detail.html',
   styleUrl: './blog-detail.css',
 })
@@ -52,13 +54,6 @@ export class BlogDetail implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly post = signal<BlogPostDetail | null>(null);
-  /**
-   * Raw `bodyHtml` from the API, bound to `[innerHTML]` WITHOUT a bypass on purpose: Angular's
-   * sanitizer then neutralizes `javascript:` links and anything else commonmark lets through
-   * (security audit 2026-11-29, B4). What commonmark legitimately emits survives it; the spec
-   * `BlogDetail — body sanitization` pins both sides.
-   */
-  protected readonly safeBody = signal('');
 
   ngOnInit(): void {
     const slug = this.route.snapshot.paramMap.get('slug');
@@ -94,7 +89,6 @@ export class BlogDetail implements OnInit, OnDestroy {
     this.service.findBySlug(slug).subscribe({
       next: (p) => {
         this.post.set(p);
-        this.safeBody.set(p.bodyHtml);
         // `data.pageTitle` da rota é o literal "Blog" para TODO post, e o prerender
         // congela isso no HTML estático — sem isto, todo post sai como
         // `<title>Blog — MyCarsHub</title>` e fica indistinguível na busca. O sufixo da

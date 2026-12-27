@@ -204,7 +204,7 @@ describe('AdminBlogForm — preview sanitization', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.prose a');
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.article-body a');
     expect(link).not.toBeNull();
     expect((link?.getAttribute('href') ?? '').toLowerCase().startsWith('javascript:')).toBe(false);
   });
