@@ -6,6 +6,7 @@ import {
   StatusIncident,
   StatusLevel,
 } from '../../types/status.types';
+import { todayInBusinessTz } from '../../utils/business-clock';
 
 /** Nomes que um leigo entende — nada de «banco», «API» ou «job». */
 export const COMPONENT_LABEL: Record<StatusComponentKey, string> = {
@@ -98,7 +99,9 @@ export function summaryOf(status: PublicStatus | null, now: Date = new Date()): 
       return {
         tone: 'slow',
         title: `${blame(status, 'SLOW').who} com lentidão`,
-        body: `Mais devagar que o normal: ${joinNames(namesWhere(status, 'SLOW'))}. Já estamos de olho.`,
+        body:
+          `Está funcionando, mas mais devagar que o normal: ${joinNames(namesWhere(status, 'SLOW'))}. ` +
+          'Já estamos de olho.',
       };
     case 'OUTAGE': {
       const { who, since } = blame(status, 'DOWN');
@@ -153,7 +156,7 @@ export function dayLabel(day: StatusDay): string {
  * Uma casa, sempre para baixo: 99,97 nunca vira 100. Antes, duas casas (a precisão do servidor):
  * a sobra da conta em ponto flutuante não pode tirar um décimo.
  */
-function percent(value: number): string {
+export function percent(value: number): string {
   const hundredths = Math.round(value * 100);
   if (hundredths >= 10_000) return '100%';
   return `${(Math.floor(hundredths / 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 })}%`;
@@ -192,10 +195,60 @@ export function quietHistory(status: PublicStatus): string | null {
 }
 
 /** O número grande do topo: a média das partes que têm medida na janela. */
-export function overallUptime(components: readonly StatusComponent[], days: number): string | null {
+export function overallUptime(components: readonly StatusComponent[], days: number): number | null {
   const averages = components.map((c) => averageOf(c, days)).filter((a) => a !== null);
   if (averages.length === 0) return null;
-  return percent(averages.reduce((sum, a) => sum + a, 0) / averages.length);
+  return averages.reduce((sum, a) => sum + a, 0) / averages.length;
+}
+
+/** «em 63 dias medidos»: a janela pode ser de 90, mas só vale o que foi visto. */
+export function measuredLabel(days: number): string {
+  return days === 1 ? 'em 1 dia medido' : `em ${days} dias medidos`;
+}
+
+const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+/**
+ * Há quantos dias nada cai, contando do dia em que a última queda acabou. Sem queda nenhuma, conta
+ * só os dias medidos. `null` = sem histórico, e aí não dá para afirmar nada.
+ */
+export function daysWithoutFailure(status: PublicStatus): { days: number | null; detail: string } {
+  if (status.components.some((c) => c.status === 'DOWN'))
+    return { days: 0, detail: 'Tem queda agora' };
+  const failures = [
+    ...status.incidents
+      .filter((i) => i.kind === 'DOWN')
+      .map((i) => todayInBusinessTz(new Date(i.resolvedAt ?? status.generatedAt))),
+    ...status.components.flatMap((c) => c.days.filter((d) => d.status === 'DOWN').map((d) => d.date)),
+  ].sort();
+  const last = failures.at(-1);
+  if (last) {
+    const today = todayInBusinessTz(new Date(status.generatedAt));
+    const days = Math.max(0, dayNumber(today) - dayNumber(last));
+    const [, month, day] = last.split('-');
+    return { days, detail: days === 0 ? 'A última foi hoje' : `A última foi em ${day}/${month}` };
+  }
+  const measured = measuredDays(status.components, status.components[0]?.days.length ?? 0);
+  return measured === 0
+    ? { days: null, detail: 'Histórico indisponível' }
+    : { days: measured, detail: 'Nenhuma desde que medimos' };
+}
+
+/** Há quanto tempo dura o problema de agora: «47 min», «3 h», «2 dias». `null` sem hora de início. */
+export function troubleFor(status: PublicStatus, level: StatusLevel): string | null {
+  const starts = status.components
+    .filter((c) => c.status === level)
+    .map((c) => c.since)
+    .filter((since) => since !== null)
+    .sort();
+  const since = starts[0] ?? status.since;
+  if (!since) return null;
+  const minutes = Math.max(1, Math.floor((Date.parse(status.generatedAt) - Date.parse(since)) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 dia' : `${days} dias`;
 }
 
 export interface IncidentView {
@@ -205,6 +258,9 @@ export interface IncidentView {
   /** «Fora do ar» ou «Lento», a mesma palavra do chip de cada parte. */
   kindLabel: string;
   start: string;
+  /** O dia e o mês do bloquinho de calendário. */
+  day: string;
+  month: string;
   /** «30 min», ou `null` enquanto não acabou. */
   length: string | null;
   note: string;
@@ -218,6 +274,9 @@ function lengthLabel(startedAt: string, resolvedAt: string): string {
   return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
 
+const monthOf = (iso: string): string =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, month: 'short' }).format(new Date(iso)).replace('.', '');
+
 /** Incidente em português claro. */
 export function incidentView(incident: StatusIncident, now: Date = new Date()): IncidentView {
   const down = incident.kind === 'DOWN';
@@ -227,6 +286,8 @@ export function incidentView(incident: StatusIncident, now: Date = new Date()): 
     kind: incident.kind,
     kindLabel: levelLabel(incident.kind),
     start: `Começou ${whenLabel(incident.startedAt, now)}`,
+    day: parts(incident.startedAt).day.slice(0, 2),
+    month: monthOf(incident.startedAt),
     length: incident.resolvedAt ? lengthLabel(incident.startedAt, incident.resolvedAt) : null,
     note: !over
       ? 'Ainda estamos resolvendo.'
