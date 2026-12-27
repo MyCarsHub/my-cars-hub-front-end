@@ -79,7 +79,7 @@ const INPUT =
     <ng-template #street>
       <app-form-field [class]="next() ? '@lg:col-span-3' : 'md:col-span-4'" label="Rua" [controlId]="idPrefix() + '-street'"
         [required]="required()" [control]="group().controls.street" [messages]="texts().street">
-        <input appFieldControl type="text" autocomplete="address-line1" maxlength="200"
+        <input appFieldControl type="text" autocomplete="address-line1" [attr.maxlength]="limits().street ?? 200"
           [formControl]="group().controls.street" [placeholder]="next() ? 'Rua, avenida' : 'Rua das Flores'" data-address-street [class]="inputClass" />
       </app-form-field>
     </ng-template>
@@ -95,7 +95,7 @@ const INPUT =
     <ng-template #complement>
       <app-form-field [class]="next() ? '@lg:col-span-2' : 'md:col-span-4'" label="Complemento" [controlId]="idPrefix() + '-complement'"
         [control]="group().controls.complement">
-        <input appFieldControl type="text" autocomplete="address-line2" maxlength="100"
+        <input appFieldControl type="text" autocomplete="address-line2" [attr.maxlength]="limits().complement ?? 100"
           [formControl]="group().controls.complement" [placeholder]="next() ? 'Ex.: apto 12' : 'Apto 4, bloco B'" data-address-complement [class]="inputClass" />
       </app-form-field>
     </ng-template>
@@ -103,7 +103,7 @@ const INPUT =
     <ng-template #district>
       <app-form-field [class]="next() ? '@lg:col-span-3' : 'md:col-span-3'" label="Bairro" [controlId]="idPrefix() + '-district'"
         [required]="required()" [control]="group().controls.district" [messages]="texts().district">
-        <input appFieldControl type="text" autocomplete="off" maxlength="100"
+        <input appFieldControl type="text" autocomplete="off" [attr.maxlength]="limits().district ?? 100"
           [formControl]="group().controls.district" [placeholder]="next() ? 'Bairro' : 'Centro'" data-address-district [class]="inputClass" />
       </app-form-field>
     </ng-template>
@@ -145,6 +145,8 @@ export class AddressFields {
   readonly required = input(false);
   /** O texto dos erros, de quem exige algum campo: `{ street: { required: 'Informe a rua.' } }`. */
   readonly messages = input<Partial<Record<'cep' | 'street' | 'district' | 'city' | 'uf', Messages>>>({});
+  /** Até quantas letras o servidor de quem monta aceita, quando não é o tamanho de costume. */
+  readonly limits = input<Partial<Record<'street' | 'complement' | 'district', number>>>({});
 
   protected readonly next = inject(UiNext).on;
 
