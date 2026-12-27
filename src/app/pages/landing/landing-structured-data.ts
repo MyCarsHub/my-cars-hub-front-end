@@ -31,7 +31,7 @@ export function organizationJsonLd(): unknown {
     name: 'MyCarsHub',
     url: `${SITE_ORIGIN}/`,
     logo: `${SITE_ORIGIN}/icons/icon-512.png`,
-    image: `${SITE_ORIGIN}/png/og-image.png`,
+    image: `${SITE_ORIGIN}/png/og-image.png?v=3`,
     description: SOFTWARE_DESCRIPTION,
   };
 }
