@@ -146,7 +146,7 @@ describe('the company took the person out (COMPANY_MEMBERSHIP_NOT_ACTIVE)', () =
     expect(layout.pageKeys()).toHaveLength(1);
   });
 
-  it('moving takes the rental draft of the company that was left, and only that one', () => {
+  it('moving takes the rental draft of the company that was left, and only that one', async () => {
     enter();
     sessionStorage.setItem('rentalCreateDraft:u1:c1', '{"v":1}');
     sessionStorage.setItem('rentalCreateDraft:u1:c2', '{"v":1}');
@@ -155,6 +155,8 @@ describe('the company took the person out (COMPANY_MEMBERSHIP_NOT_ACTIVE)', () =
     request('/auth/select-company/c2').flush({ token: token('c2'), kind: 'ACCESS' });
     expect(sessionStorage.getItem('rentalCreateDraft:u1:c1')).toBeNull();
     expect(sessionStorage.getItem('rentalCreateDraft:u1:c2')).not.toBeNull();
+    // The switch goes on by itself: ending here would destroy the router under it.
+    await vi.waitFor(() => expect(router.url).toBe('/dashboard'));
   });
 
   it('with no other company: a calm page that says it, and the way out', async () => {

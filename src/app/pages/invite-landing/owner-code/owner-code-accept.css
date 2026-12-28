@@ -13,26 +13,31 @@
   line-height: 20px;
 }
 .iv-boxes {
-  --box: calc((100cqw - 40px) / 6);
   position: relative;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   container-type: inline-size;
+  border-radius: 20px;
+  /* O campo é mais largo que as casas; `clip` não rola, então o 1º número nunca sai do lugar. */
+  overflow: hidden;
+  overflow: clip;
 }
 .iv-boxes i {
   height: 72px;
+  border: 1.5px solid var(--color-edge-field);
   border-radius: 20px;
   background: var(--iv-tile);
 }
 .iv-boxes input {
   position: absolute;
   z-index: 1;
-  inset: 0;
-  width: 100%;
+  inset: 0 auto auto 0;
   height: 72px;
   /* Cada número anda uma casa: a largura do número (1ch) mais o espaço até a casa seguinte. */
   --step: calc((100cqw + 8px) / 6);
+  /* O espaço depois do 6º número e o cursor também cabem: sem isso o campo rola ao digitar. */
+  width: calc(100cqw + var(--step));
   padding: 0 0 0 calc((var(--step) - 8px - 1ch) / 2);
   letter-spacing: calc(var(--step) - 1ch);
   border: 0;
@@ -42,13 +47,10 @@
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-size: 32px;
   outline: none;
-  overflow: hidden;
 }
 .iv-boxes:focus-within {
-  border-radius: 20px;
   box-shadow: 0 0 0 2px var(--color-white);
 }
 .iv-boxes:has([aria-invalid='true']) {
-  border-radius: 20px;
   box-shadow: 0 0 0 2px var(--color-rose-400);
 }

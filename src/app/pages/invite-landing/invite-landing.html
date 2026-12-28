@@ -99,7 +99,9 @@
     @case ('problem') {
       <app-invite-situation
         [scene]="needsGoogle() ? 'sign-in' : canSwitchAccount() ? 'wrong-account' : 'stopped'"
-        title="Não foi possível aceitar o convite"
+        [title]="
+          needsGoogle() ? 'Entre para aceitar o convite' : 'Não foi possível aceitar o convite'
+        "
         [detail]="inviteeEmail()"
       >
         <span situationText role="alert">{{ problemMessage() }}</span>

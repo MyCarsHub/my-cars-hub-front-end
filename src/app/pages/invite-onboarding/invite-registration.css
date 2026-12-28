@@ -31,10 +31,21 @@
   background: color-mix(in srgb, var(--color-white) 17%, var(--color-canvas));
   font-size: 14px;
 }
-.iv-chip-name {
+.iv-chip-text {
+  display: flex;
+  min-width: 0;
+}
+.iv-chip-name,
+.iv-chip-role {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.iv-chip-role {
+  flex: none;
+}
+.iv-chip-sep {
+  white-space: pre;
 }
 .iv-reg main {
   display: flex;
@@ -63,8 +74,37 @@
   padding: 22px 20px;
   border-radius: 32px;
 }
-.iv-id {
-  align-self: start;
+.iv-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+/* Dados e termos na mesma página: os dois lados respiram mais. */
+.iv-cols:has(.iv-accept) {
+  gap: 28px;
+}
+.iv-reg .iv-accept {
+  background: var(--color-surface);
+}
+.iv-h2 {
+  margin: 0 0 20px;
+  font-size: 25px;
+  line-height: 30px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.iv-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 0 18px 0 15px;
+  border-radius: 22px;
+  background: var(--color-neutral-100);
+  color: var(--color-canvas);
+  font-size: 16px;
 }
 .iv-card {
   background: var(--color-surface);
@@ -88,6 +128,9 @@
   font-weight: 500;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
+}
+.iv-id p.iv-note {
+  margin-top: 18px;
 }
 .iv-id p {
   margin: 3px 0 0;
@@ -183,8 +226,23 @@
   }
 }
 @media (max-width: 767px) {
-  .iv-chip-name {
+  /* Empresa em cima, acesso embaixo; a marca encolhe para os dois caberem. */
+  .iv-reg-top img {
+    height: 18px;
+  }
+  .iv-chip-text {
+    display: block;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .iv-chip-text > span {
+    display: block;
+  }
+  .iv-chip-text > .iv-chip-sep {
     display: none;
+  }
+  .iv-chip-name {
+    color: var(--color-fg);
   }
 }
 @media (min-width: 1024px) {
@@ -205,6 +263,13 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 24px;
     padding-bottom: 56px;
+  }
+  .iv-cols:has(.iv-accept) {
+    gap: 56px;
+  }
+  .iv-h2 {
+    font-size: 30px;
+    line-height: 36px;
   }
   .iv-id,
   .iv-card {

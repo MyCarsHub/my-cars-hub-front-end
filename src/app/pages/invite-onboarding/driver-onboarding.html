@@ -50,6 +50,7 @@
       [lead]="lead()"
       [personName]="fullName()"
       [current]="stepIndex() + 1"
+      [hideCardOnPhone]="stepIndex() > 0"
       [total]="totalSteps()"
     >
       @if (errorMessage(); as message) {

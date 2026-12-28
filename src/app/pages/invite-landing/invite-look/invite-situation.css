@@ -29,7 +29,13 @@
   overflow: hidden;
   border-radius: 36px;
   background: var(--color-surface);
-  animation: iv-rise 480ms var(--iv-ease) backwards;
+  animation: iv-situation-rise 480ms var(--iv-ease) backwards;
+}
+@keyframes iv-situation-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 .iv-scene {
   position: relative;

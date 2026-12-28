@@ -24,6 +24,10 @@
   outline-offset: 3px;
 }
 
+.iv :is(.iv-light, .iv-blue, .iv-white, .iv-green, .iv-amber) :is(a, button):focus-visible {
+  outline-color: var(--color-canvas);
+}
+
 /* Tintas: cada fundo traz a cor do próprio texto. */
 .iv-light {
   background: var(--color-neutral-100);
@@ -498,7 +502,7 @@
   opacity: 0.6;
 }
 
-/* Botões */
+/* Botões. Branco sobre o laranja passa no contraste como texto grande: 19px em negrito. */
 .iv-btn {
   display: flex;
   align-items: center;
@@ -506,12 +510,12 @@
   gap: 10px;
   width: 100%;
   min-height: 58px;
-  padding: 8px 20px;
+  padding: 8px 12px;
   border-radius: 29px;
-  font-size: 18px;
-  line-height: 22px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 19px;
+  line-height: 23px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-align: center;
   background: var(--color-primary-500);
   color: var(--color-white);
@@ -522,6 +526,10 @@
 }
 .iv-btn[aria-busy='true'] {
   cursor: wait;
+}
+.iv-btn:is(.iv-btn-white, .iv-btn-soft, .iv-btn-quiet) {
+  font-size: 18px;
+  font-weight: 500;
 }
 .iv-btn-white {
   background: var(--color-white);

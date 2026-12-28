@@ -225,7 +225,7 @@ export class OwnerCodeAccept implements OnInit {
           this.codeError.set('Este código não vale mais. Peça um novo código.');
           return;
         }
-        this.phase.set('gone');
+        this.end();
         return;
       case 'INVITE_CPF_MISMATCH':
         this.cpfError.set(
@@ -243,11 +243,17 @@ export class OwnerCodeAccept implements OnInit {
         return;
       default:
         if (inviteStateView(err)) {
-          this.phase.set('gone');
+          this.end();
           return;
         }
         this.problem.set(inviteAcceptProblemCopy(err, 'a locadora'));
     }
+  }
+
+  /** O convite acabou: sai da aba também, senão o próximo login com o Google voltaria para ele. */
+  private end(): void {
+    this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+    this.phase.set('gone');
   }
 
   private startCooldown(): void {

@@ -216,6 +216,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     await sendCode();
     await fail({ code: 'INVITE_CODE_INVALID', message: 'x' });
     expect(byTestId('owner-code-gone')).not.toBeNull();
+    // Forgotten too, or the next Google sign-in in this tab would come back to a dead invite.
+    expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
   });
 
   it('a CPF that does not match keeps the code and flags the CPF', async () => {
@@ -273,6 +275,17 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect(byTestId('owner-code-error')).toBeNull();
     expect(byTestId<HTMLButtonElement>('owner-code-verify')!.disabled).toBe(false);
   });
+
+  it.each(['INVITE_EXPIRED', 'INVITE_REVOKED', 'INVITE_ALREADY_USED', 'INVITE_NOT_FOUND'])(
+    '%s while confirming ends here and forgets the invite',
+    async (code) => {
+      await open();
+      await sendCode();
+      await fail({ code, message: 'x' });
+      expect(byTestId('owner-code-gone')).not.toBeNull();
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    },
+  );
 
   it('without a stashed invite token it says the invite is gone', async () => {
     sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);

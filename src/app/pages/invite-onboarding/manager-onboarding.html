@@ -54,6 +54,7 @@
           [personName]="typedName()"
           [phone]="typedPhone()"
           [current]="step()"
+          [hideCardOnPhone]="step() === 2"
           [total]="isOwner() ? 0 : totalSteps"
         >
           <!-- Os passos 1 e 2 ficam no DOM (só escondidos): os campos guardam o erro do servidor

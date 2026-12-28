@@ -13,8 +13,9 @@ import { InviteSteps } from '../invite-landing/invite-look/invite-steps';
 
 /**
  * The page of a registration behind an invite: header with the company, the step's title, the
- * progress, the white card of the person, and what the step asks (projected). `[foot]` holds the
- * buttons: stuck to the bottom of a phone, in the column of a computer.
+ * progress, the white card of the person, and what the step asks (projected). `[person]` goes inside
+ * the white card, `[fields]` right under it, and `[foot]` holds the buttons: stuck to the bottom of
+ * a phone, in the column of a computer.
  */
 @Component({
   selector: 'app-invite-registration',
@@ -40,7 +41,11 @@ import { InviteSteps } from '../invite-landing/invite-look/invite-steps';
       </a>
       <span class="iv-chip" data-testid="company-chip">
         <span class="iv-mark" aria-hidden="true">{{ companyInitial() }}</span>
-        <span class="iv-chip-name">{{ companyName() }} · {{ roleLabel() }}</span>
+        <span class="iv-chip-text">
+          <span class="iv-chip-name">{{ companyName() }}</span>
+          <span class="iv-chip-sep">{{ ' · ' }}</span>
+          <span class="iv-chip-role">{{ roleLabel() }}</span>
+        </span>
       </span>
     </header>
     <main>
@@ -54,31 +59,31 @@ import { InviteSteps } from '../invite-landing/invite-look/invite-steps';
         <div class="h-6"></div>
       }
       <div class="iv-cols">
-        <section
-          class="iv-id iv-white"
-          [class.max-lg:hidden]="current() > 1"
-          aria-label="Seu cadastro"
-        >
-          <div class="iv-id-head">
-            <span class="iv-mark iv-round" aria-hidden="true">{{ personInitial() }}</span>
-            <div class="min-w-0">
-              <h2>{{ personName() || 'Você' }}</h2>
-              <p>{{ roleLabel() }} na {{ companyName() }}</p>
-            </div>
-          </div>
-          <dl>
-            @if (phone()) {
-              <div>
-                <dt>Telefone</dt>
-                <dd>{{ phone() }}</dd>
+        <div class="iv-side" [class.max-lg:hidden]="hideCardOnPhone()">
+          <section class="iv-id iv-white" aria-label="Seu cadastro">
+            <div class="iv-id-head">
+              <span class="iv-mark iv-round" aria-hidden="true">{{ personInitial() }}</span>
+              <div class="min-w-0">
+                <h2>{{ personName() || 'Você' }}</h2>
+                <p>{{ roleLabel() }} na {{ companyName() }}</p>
               </div>
-            }
-            <div>
-              <dt>CPF</dt>
-              <dd class="iv-yes"><app-icon name="check" />Confirmado</dd>
             </div>
-          </dl>
-        </section>
+            <dl>
+              @if (phone()) {
+                <div>
+                  <dt>Telefone</dt>
+                  <dd>{{ phone() }}</dd>
+                </div>
+              }
+              <div>
+                <dt>CPF</dt>
+                <dd class="iv-yes"><app-icon name="check" />Confirmado</dd>
+              </div>
+            </dl>
+            <ng-content select="[person]" />
+          </section>
+          <ng-content select="[fields]" />
+        </div>
         <div class="iv-main">
           <ng-content />
           <footer class="iv-foot"><ng-content select="[foot]" /></footer>
@@ -95,6 +100,8 @@ export class InviteRegistration {
   readonly personName = input('');
   readonly phone = input('');
   readonly current = input(1);
+  /** A step that only asks something new does not repeat the person on a phone. */
+  readonly hideCardOnPhone = input(false);
   /** `0` = no progress to show (the vehicle owner corrects one thing and goes on). */
   readonly total = input(0);
 
