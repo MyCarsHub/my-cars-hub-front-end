@@ -59,7 +59,7 @@ import { InviteSteps } from '../invite-landing/invite-look/invite-steps';
         <div class="h-6"></div>
       }
       <div class="iv-cols">
-        <div class="iv-side" [class.max-lg:hidden]="hideCardOnPhone()">
+        <div class="iv-side" [class.iv-side-away]="hideCardOnPhone()">
           <section class="iv-id iv-white" aria-label="Seu cadastro">
             <div class="iv-id-head">
               <span class="iv-mark iv-round" aria-hidden="true">{{ personInitial() }}</span>
