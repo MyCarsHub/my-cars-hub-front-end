@@ -1,4 +1,12 @@
-<app-default-page-layout title="Membros">
+<app-default-page-layout
+  title="Membros"
+  [description]="next() ? 'Quem fez o que nesta empresa.' : ''"
+>
+  <!-- The same action of the Pessoas tab, so the top and the bottom bar do not change with the tab. -->
+  @if (next() && canInvite && !closed()) {
+    <app-list-create pageActions label="Convidar pessoa" icon="user-plus" (pressed)="invite()" />
+  }
+
   <div class="space-y-stack max-sm:space-y-4">
     <app-people-tabs [active]="route" />
 

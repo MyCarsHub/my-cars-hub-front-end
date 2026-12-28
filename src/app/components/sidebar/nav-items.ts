@@ -64,7 +64,8 @@ export interface NavItem {
   badge?: 'news';
   /**
    * Outras rotas que acendem o item. Novidades acende também em `/roadmap`: o Roadmap virou
-   * uma aba dentro de Novidades (menu novo, 13/11), com a URL de sempre.
+   * uma aba dentro de Novidades (menu novo, 13/11), com a URL de sempre. No celular, a aba tem o
+   * mesmo topo e a mesma barra da página (`ShellDock`), e não o voltar de um detalhe.
    */
   activeAlso?: readonly string[];
   /**
@@ -416,6 +417,7 @@ export const NAV_ITEMS: NavItem[] = [
         icon: ICON_MEMBERS,
         glyph: 'users',
         access: ROUTE_ACCESS.settings,
+        activeAlso: ['/configuracoes/membros/atividade'],
       },
     ],
   },

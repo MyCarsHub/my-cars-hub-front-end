@@ -234,6 +234,7 @@ export function historyKpis(summary: HistorySummary | null): ListKpis {
     value: value ?? null,
     detail: summary && !value ? none : some,
     parts: partsOf(value || null, of),
+    drawing: 'ring' as const,
   });
   return [
     {

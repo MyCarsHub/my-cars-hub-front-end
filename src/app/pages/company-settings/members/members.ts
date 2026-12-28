@@ -200,8 +200,9 @@ export class CompanyMembers implements OnInit {
   protected readonly membersLoaded = this.members.loaded;
   protected readonly invitesLoaded = this.invites.loaded;
   protected readonly loading = computed(() => this.members.loading() || this.invites.loading());
+  /** Until the people come or fail: invites that answer first do not end it. */
   protected readonly initialLoading = computed(
-    () => this.loading() && !this.membersLoaded() && !this.invitesLoaded(),
+    () => this.members.loading() && !this.membersLoaded(),
   );
 
   protected readonly memberRows = computed(() =>
@@ -247,9 +248,9 @@ export class CompanyMembers implements OnInit {
     access: this.access(),
     status: this.status(),
   }));
-  /** The alone-in-the-company page has no filters on screen, so nothing may hide its one row. */
+  /** Alone in the company, the look of before has no filters on screen: nothing may hide the row. */
   protected readonly visiblePeople = computed(() =>
-    this.isEmpty() ? this.people() : filterPeople(this.people(), this.filters()),
+    this.isEmpty() && !this.next() ? this.people() : filterPeople(this.people(), this.filters()),
   );
   protected readonly anyFilter = computed(() => hasAnyFilter(this.filters()));
   protected readonly resultsText = computed(() => resultsLabel(this.visiblePeople().length));

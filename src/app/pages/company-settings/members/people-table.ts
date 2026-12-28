@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { Icon } from '../../../components/core/icon/icon';
@@ -15,17 +15,36 @@ import { accessRights, isTeam } from './access/access-rights';
 import type { PersonTarget } from './access/team-access';
 import { MembersIcon } from './members-icon';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
+import { UiNext } from '../../../services/ui-next.service';
+import { PeopleRecords } from './people-records';
 
 const CHIP =
   'whitespace-nowrap inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium';
 
-/** The unified list as a table on desktop (lg+); row actions in the app's kebab menu. */
+/**
+ * The unified list as a table on desktop (lg+); row actions in the app's kebab menu. In the new look
+ * it is `app-people-records`, the list of the app.
+ */
 @Component({
   selector: 'app-people-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PersonNamePipe, DatePipe, ActionsMenu, Icon, MembersIcon, RouterLink],
+  imports: [PersonNamePipe, DatePipe, ActionsMenu, Icon, MembersIcon, PeopleRecords, RouterLink],
   host: { class: 'block' },
   template: `
+    @if (next()) {
+      <app-people-records
+        [rows]="rows()"
+        [busyId]="busyId()"
+        [team]="team()"
+        [callerRole]="callerRole()"
+        (access)="access.emit($event)"
+        (remove)="remove.emit($event)"
+        (resend)="resend.emit($event)"
+        (copyLink)="copyLink.emit($event)"
+        (sendWhatsApp)="sendWhatsApp.emit($event)"
+        (cancel)="cancel.emit($event)"
+      />
+    } @else {
     <table class="w-full text-sm">
       <thead class="text-xs text-fg-subtle uppercase tracking-wide border-b border-edge">
         <tr>
@@ -237,9 +256,11 @@ const CHIP =
         }
       </tbody>
     </table>
+    }
   `,
 })
 export class PeopleTable {
+  protected readonly next = inject(UiNext).on;
   readonly rows = input.required<readonly PersonRow[]>();
   readonly busyId = input<string | null>(null);
   /** `STAFF_ACCESS` on: the access changes here, without removing and inviting again. */
