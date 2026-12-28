@@ -150,7 +150,25 @@ describe('AccessDraft: the words', () => {
     expect(accessSentence(options, financeiro.permissions)).toBe(
       'mexe em cobranças, gastos, repasses, multas e anotações e só vê o resto',
     );
-    expect(accessSentence(options, zero().set())).toBe('só vê 6 áreas');
+  });
+
+  // The same words as the invite e-mail (`InviteArrival` in the back end).
+  it('with nothing to manage, the sentence says what is seen', () => {
+    // The server always shows six of today's areas; with fewer, the options would be others.
+    const seeing = (...keys: string[]) => {
+      const few = options.filter(({ key }) => keys.includes(key) || key === 'CHARGES');
+      return accessSentence(few, Object.fromEntries(keys.map((key) => [key, 'VIEW'] as const)));
+    };
+    const every = Object.fromEntries(options.map(({ key }) => [key, 'VIEW'] as const));
+    expect(accessSentence(options, every)).toBe('vê tudo e não mexe em nada');
+    expect(accessSentence(options, zero().set())).toBe(
+      'só vê carros, motoristas, aluguéis e mais 3 áreas',
+    );
+    expect(seeing('VEHICLES', 'DRIVERS', 'RENTALS', 'FINES')).toBe(
+      'só vê carros, motoristas, aluguéis e multas',
+    );
+    expect(seeing('FINES')).toBe('só vê multas');
+    expect(seeing()).toBe('');
   });
 
   it('a key the front has never seen is shown, by the name the server gives', () => {

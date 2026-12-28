@@ -6,7 +6,12 @@ import { SessionService } from './session.service';
 import { NotificationService } from './notification.service';
 import { ApiErrorService } from './api-error.service';
 import { ParsedApiError, parseApiError } from './api-error';
-import { OWNED_HTTP_ERRORS, SILENT_HTTP_ERRORS } from './http-errors.context';
+import {
+  MEMBERSHIP_ENDED_ERROR_CODE,
+  OWNED_HTTP_ERRORS,
+  SILENT_HTTP_ERRORS,
+} from './http-errors.context';
+import { MembershipEndedService } from './membership-ended.service';
 import { apiPath } from './auth.interceptor';
 import {
   DRIVER_IDENTITY_ERROR_CODE,
@@ -109,6 +114,8 @@ function isMovedOutOfTeam(status: number, parsed: ParsedApiError, session: Sessi
  *   token do motorista e reenvia a requisição; só cai no /login se a reemissão falhar.
  * - 403 com `code` DRIVER_SCOPE_FORBIDDEN → é falta de permissão MESMO, e definitiva:
  *   sem reemissão (seria laço) e sem toast genérico. Ver `isDriverScopeRefusal`.
+ * - 403 com `code` COMPANY_MEMBERSHIP_NOT_ACTIVE → a pessoa saiu da empresa: sem toast por
+ *   requisição, quem resolve é o `MembershipEndedService`.
  * - 5xx → toast with the backend message or a generic one, user stays put.
  *
  * Durante uma sessão de impersonação, 401 e 403 têm tratamento próprio e
@@ -199,6 +206,19 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         notifications.warning(
           backendMessage ?? 'Rota indisponível durante uma sessão de impersonação.',
         );
+        return throwError(() => error);
+      }
+
+      // The company took the person out: every route answers this, so one place answers for all.
+      if (
+        status === 403 &&
+        parsed.code === MEMBERSHIP_ENDED_ERROR_CODE &&
+        !impersonation.active()
+      ) {
+        // A late refusal of a session that is over says nothing about the one of now.
+        if (session.clears === clears) {
+          injector.get(MembershipEndedService).handle(req.headers.get('Authorization'));
+        }
         return throwError(() => error);
       }
 

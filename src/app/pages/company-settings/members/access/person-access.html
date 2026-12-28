@@ -133,7 +133,7 @@
           [(role)]="target"
           [(start)]="from"
           [today]="row().role"
-          [options]="isStaff() ? null : catalog.options()"
+          [options]="catalog.options()"
         />
         @if (target() === 'MANAGER' && isStaff()) {
           <div class="grid gap-3 p-4" [class]="paper" data-person-gains>
@@ -159,7 +159,7 @@
             Vale na hora. O que {{ firstName() }} já fez continua na atividade com o perfil da
             época.
           </p>
-        } @else if (target() === 'STAFF' && !isStaff() && !catalog.options()) {
+        } @else if (target() === 'STAFF' && !catalog.options()) {
           <app-access-problem />
         }
       }

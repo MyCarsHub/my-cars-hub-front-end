@@ -2,12 +2,9 @@
   title="Membros"
   description="Quem tem acesso a esta empresa e quem foi convidado."
 >
-  @if (next() && canManagePeople && membersLoaded() && !isEmpty()) {
-    <div pageActions>
-      <button type="button" data-invite-open (click)="openInvite()" appButton>
-        <app-members-icon name="userPlus" [size]="18" />Convidar
-      </button>
-    </div>
+  <!-- On the phone it is the round + of the bottom bar, so it is there with nobody to list too. -->
+  @if (next() && canManagePeople && membersLoaded() && (!isEmpty() || isMobile())) {
+    <app-list-create pageActions label="Convidar pessoa" icon="user-plus" (pressed)="openInvite()" />
   }
 
   <div class="space-y-6 lg:space-y-8">
@@ -274,16 +271,20 @@
 </ng-template>
 
 <ng-template #emptyAction>
-  <button
-    type="button"
-    data-invite-open
-    (click)="openInvite()"
-    class="press min-h-12 w-full sm:w-auto px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
-           bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
-           focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-  >
-    <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
-  </button>
+  @if (next() && isMobile()) {
+    <button type="button" data-invite-open (click)="openInvite()" appButton="neutral">Convidar pessoa</button>
+  } @else {
+    <button
+      type="button"
+      data-invite-open
+      (click)="openInvite()"
+      class="press min-h-12 w-full sm:w-auto px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
+             bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+    >
+      <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
+    </button>
+  }
 </ng-template>
 
 <app-row-actions-sheet
