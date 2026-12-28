@@ -64,19 +64,19 @@ const LEAVE_MS = 220;
           [inert]="leaving()"
           data-consent-card
         >
-          <div class="flex items-center justify-between gap-3 px-1">
+          <div class="flex items-center justify-between gap-3">
             <h2 id="consent-title" class="text-2xl font-medium tracking-tight text-fg">Cookies</h2>
             <a
               routerLink="/politica-de-privacidade"
-              class="inline-flex min-h-11 items-center rounded-lg text-sm text-fg-soft underline underline-offset-4 hover:text-fg focus-visible:outline-2 focus-visible:outline-primary-400"
+              class="-my-1.5 inline-flex min-h-11 items-center rounded-lg text-sm text-fg-soft underline underline-offset-4 hover:text-fg focus-visible:outline-2 focus-visible:outline-primary-400"
               >Política de privacidade</a
             >
           </div>
-          <p class="px-1 text-dock text-fg-soft">
-            Usamos o Google Analytics para entender como o site é usado. Ele grava um cookie e só
-            liga se você aceitar. Recusar não muda nada para você.
+          <p class="mt-1 text-dock text-fg-soft">
+            O Google Analytics grava um cookie para vermos como o site é usado. Só liga se você
+            aceitar.
           </p>
-          <div class="mt-4 flex gap-2">
+          <div class="mt-3 flex gap-2">
             <button
               type="button"
               class="press min-h-12 flex-1 rounded-full bg-surface-strong text-base font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"

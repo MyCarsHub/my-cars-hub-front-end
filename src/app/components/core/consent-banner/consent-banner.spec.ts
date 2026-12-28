@@ -56,7 +56,7 @@ describe('ConsentBanner', () => {
 
     expect(text()).toContain('Google Analytics');
     expect(text()).toContain('cookie');
-    expect(text()).toContain('só liga se você aceitar');
+    expect(text()).toContain('Só liga se você aceitar');
     expect(el('a[href="/politica-de-privacidade"]')?.textContent?.trim()).toBe('Política de privacidade');
   });
 
