@@ -1,6 +1,6 @@
 <app-default-page-layout
   title="Membros"
-  description="Quem tem acesso a esta empresa e quem foi convidado."
+  [description]="next() ? 'Quem tem acesso e quem foi convidado.' : 'Quem tem acesso a esta empresa e quem foi convidado.'"
 >
   <!-- Always there, as in the Atividade tab: the top and the bottom bar do not change with the tab. -->
   @if (next() && canManagePeople) {
@@ -233,7 +233,6 @@
                 }
               </ul>
             } @else {
-              <div class="next:bg-surface next:rounded-card next:px-card next:py-1.5 next:overflow-x-auto">
               <app-people-table
                 [rows]="visiblePeople()"
                 [busyId]="busyId()"
@@ -246,7 +245,6 @@
                 (sendWhatsApp)="askShare($event, 'whatsapp')"
                 (cancel)="askCancel($event)"
               />
-              </div>
             }
 
             @if (isEmpty() && (visiblePeople().length > 0 || !anyFilter())) {
