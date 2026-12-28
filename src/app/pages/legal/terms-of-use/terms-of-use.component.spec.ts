@@ -58,7 +58,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-26');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-28');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -141,7 +141,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
 
   it('EN: the same fines, owner and notice clauses', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-26');
+    expect(text).toContain('Last updated: 2026-12-28');
     expect(text).toContain('It is paid per vehicle');
     expect(text).toContain('not included in the trial');
     expect(text).toContain('the cost of the sources that answered plus a margin');
@@ -155,6 +155,15 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('A payout in MyCarsHub is only a record');
     expect(text).toContain("the owner's name and the masked Pix key, without the CPF");
     expect(text).toContain('the dates of the ongoing rental');
+  });
+
+  it('the team the rental company invites, in both languages', async () => {
+    expect(await visit('pt')).toContain(
+      'Equipe da locadora. A locadora escolhe quem convida para a equipe e o que cada pessoa pode ver e fazer. Ela pode mudar ou retirar esse acesso a qualquer momento e responde pelas pessoas que convida.',
+    );
+    expect(await visit('en')).toContain(
+      'It can change or remove that access at any time and is responsible for the people it invites.',
+    );
   });
 
   it('PT: plano do motorista com carro próprio, só com o que o sistema faz', async () => {
