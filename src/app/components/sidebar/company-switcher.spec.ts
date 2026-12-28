@@ -177,6 +177,21 @@ describe('Company switcher', () => {
     expect(host().textContent).toContain('Suas empresas');
   });
 
+  it('names the role as the rest of the app does, whatever word the server uses', async () => {
+    const owned: Membership = { ...alfa, roleLabel: 'Proprietário' };
+    const team: Membership = { ...beta, role: 'STAFF', roleLabel: 'Financeiro' };
+    startAs('co-alfa', 'OWNER', [owned, team]);
+    await mount();
+    openSwitcher();
+    answerMemberships([owned, team]);
+
+    const rows = Array.from(host().querySelectorAll('[data-testid="switcher-active"]'));
+    expect(rows[0].textContent).toContain('Dono');
+    expect(rows[0].textContent).not.toContain('Proprietário');
+    // The access the owner named says more than "Equipe".
+    expect(rows[1].textContent).toContain('Financeiro');
+  });
+
   it('marks the current company from the SESSION, not from the position in the list', async () => {
     // The session is in Beta, but the backend lists Alfa first.
     startAs('co-beta', 'MANAGER', [alfa, beta]);

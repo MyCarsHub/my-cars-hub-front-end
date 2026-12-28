@@ -36,7 +36,7 @@ export class TermsOfUseComponent implements OnDestroy {
 
   /** Driven by `?lang` — `pt` when the param is absent. */
   protected readonly lang = this.langSync.lang;
-  protected readonly lastUpdated = '2026-12-26';
+  protected readonly lastUpdated = '2026-12-28';
 
   constructor() {
     effect(() => this.applyHtmlLang(this.lang()));

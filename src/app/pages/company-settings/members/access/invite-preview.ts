@@ -47,8 +47,7 @@ import { PAPER, PAPER_SOFT } from './access-look';
       />
     </div>
     <p class="mt-2 text-sm text-fg-muted text-pretty" data-invite-login>
-      A pessoa entra com a conta Google desse mesmo e-mail. Cada um precisa do próprio acesso, sem
-      dividir a conta.
+      Cada um precisa do próprio acesso, sem dividir a conta.
     </p>
   `,
 })

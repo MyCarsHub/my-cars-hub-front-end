@@ -120,7 +120,11 @@ export class LayoutStore {
         name: m.companyName,
         initial: m.companyName ? m.companyName.charAt(0).toUpperCase() : 'C',
         role: m.role,
-        roleLabel: labelOf(m.companyId, m.roleLabel || companyRoleLabel(m.role)),
+        // The server's word only for the team: there it is the access the owner named.
+        roleLabel: labelOf(
+          m.companyId,
+          (m.role === 'STAFF' && m.roleLabel) || companyRoleLabel(m.role),
+        ),
         status: m.status,
       }));
     }

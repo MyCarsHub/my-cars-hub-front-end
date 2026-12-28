@@ -161,7 +161,7 @@ describe('InviteLanding (/convite)', () => {
       await settle();
 
       expect(router.url).toBe('/convite');
-      expect(text()).toContain('Você foi convidado para');
+      expect(text()).toContain('convidou você');
     });
 
     it('shows its own screen when the link carries no token and nothing was stashed', async () => {
@@ -181,7 +181,7 @@ describe('InviteLanding (/convite)', () => {
     it('PENDING + NEW renders company, role, CPF field, primary action and the LGPD line', async () => {
       await openWithValidate(pending());
 
-      expect(text()).toContain('Você foi convidado para Locadora Alfa');
+      expect(text()).toContain('Locadora Alfa convidou você');
       expect(text()).toContain('Gerenciador');
       expect(text()).toContain('Confirme seu CPF');
       expect(text()).toContain('Usamos o CPF para garantir que o convite é seu.');
@@ -204,8 +204,8 @@ describe('InviteLanding (/convite)', () => {
     it('uses a 16px CPF input with a 48px target (mobile first)', async () => {
       await openWithValidate(pending());
       const input = dom().querySelector('input#invite-cpf') as HTMLInputElement;
-      expect(input.className).toContain('text-base');
-      expect(input.className).toContain('min-h-12');
+      // 23px and 64px tall in `invite-look.css`: above the iOS zoom and the touch minimums.
+      expect(input.className).toContain('iv-input');
       expect(input.getAttribute('inputmode')).toBe('numeric');
     });
 
@@ -221,6 +221,11 @@ describe('InviteLanding (/convite)', () => {
       expect(dom().querySelector('input#invite-cpf')).toBeNull();
     });
 
+    it.each(terminal)('%s forgets the invite, so the next Google sign-in opens the app', async (state) => {
+      await openWithValidate({ ...pending(), state, accountKind: undefined });
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    });
+
     it('USED offers the way back in (login)', async () => {
       await openWithValidate({ ...pending(), state: 'USED', accountKind: undefined });
       expect(dom().querySelector('a[href="/login"]')?.textContent).toContain('Entrar no MyCarsHub');
@@ -234,6 +239,7 @@ describe('InviteLanding (/convite)', () => {
       );
       await settle();
       expect(dom().querySelector('h1')?.textContent).toContain('Convite não encontrado');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
     });
 
     it('a dead connection offers a retry that validates again', async () => {
@@ -245,7 +251,7 @@ describe('InviteLanding (/convite)', () => {
       (Array.from(dom().querySelectorAll('button')).find((b) => b.textContent?.includes('Tentar de novo')) as HTMLButtonElement).click();
       validateRequest().flush(pending());
       await settle();
-      expect(text()).toContain('Você foi convidado para');
+      expect(text()).toContain('convidou você');
     });
   });
 
@@ -362,7 +368,7 @@ describe('InviteLanding (/convite)', () => {
       );
       await settle();
 
-      expect(dom().querySelector('h1')?.textContent).toContain('Você foi convidado para Locadora Alfa');
+      expect(dom().querySelector('h1')?.textContent).toContain('Locadora Alfa convidou você');
       expect(text()).toContain('Aceitar convite');
       expect(text()).toContain('você entra com sua conta Google');
       expect(dom().querySelector('input#invite-cpf')).toBeNull();
@@ -442,8 +448,8 @@ describe('InviteLanding (/convite)', () => {
 
     it('shows the invitee e-mail next to company and role', async () => {
       await openWithValidate(pending({ email: 'patricia@exemplo.com.br' }));
-      expect(text()).toMatch(/Empresa\s*Locadora Alfa/);
-      expect(text()).toMatch(/Seu acesso\s*Gerenciador/);
+      expect(dom().querySelector('h1')?.textContent).toContain('Locadora Alfa');
+      expect(text()).toContain('Você entra como Gerenciador.');
       expect(text()).toMatch(/E-mail\s*patricia@exemplo\.com\.br/);
     });
 
@@ -484,7 +490,7 @@ describe('InviteLanding (/convite)', () => {
     it('the FIRST action is "Aceitar convite"; Google is the step after it, and the copy says so', async () => {
       await openWithValidate(pending({ accountKind: 'EXISTING' }));
 
-      expect(dom().querySelector('h1')?.textContent).toContain('Você foi convidado para Locadora Alfa');
+      expect(dom().querySelector('h1')?.textContent).toContain('Locadora Alfa convidou você');
       expect(text()).toContain('Depois de aceitar, você entra com sua conta Google');
       expect(text()).not.toContain('Você já tem conta');
       expect(text()).not.toContain('Entrar com Google');
@@ -492,14 +498,15 @@ describe('InviteLanding (/convite)', () => {
       const buttons = Array.from(dom().querySelectorAll('button'));
       expect(buttons).toHaveLength(1);
       expect(buttons[0].textContent).toContain('Aceitar convite');
-      expect(buttons[0].className).toContain('bg-primary-700');
-      expect(buttons[0].className).toContain('min-h-12');
+      // The orange, 58px action (the white, soft and quiet ones carry a second class).
+      expect(buttons[0].className).toContain('iv-btn');
+      expect(buttons[0].className).not.toMatch(/iv-btn-(white|soft|quiet)/);
     });
 
     it('shows the invitee e-mail in the summary with company and role', async () => {
       await openWithValidate(pending({ accountKind: 'EXISTING', email: 'patricia@exemplo.com.br' }));
-      expect(text()).toMatch(/Empresa\s*Locadora Alfa/);
-      expect(text()).toMatch(/Seu acesso\s*Gerenciador/);
+      expect(dom().querySelector('h1')?.textContent).toContain('Locadora Alfa');
+      expect(text()).toContain('Você entra como Gerenciador.');
       expect(text()).toMatch(/E-mail\s*patricia@exemplo\.com\.br/);
     });
 
@@ -688,6 +695,38 @@ describe('InviteLanding (/convite)', () => {
       expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
     });
 
+    it('INVITE_GOOGLE_ACCOUNT_REQUIRED (a dead session) asks for the Google sign-in and comes back to this invite', async () => {
+      await resumeFromGoogle();
+      memberRequest().flush(
+        { code: 'INVITE_GOOGLE_ACCOUNT_REQUIRED', message: 'x' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      await settle();
+
+      expect(text()).toContain('Para aceitar este convite, entre com uma conta Google.');
+      expect(text()).not.toContain('Entrar com outra conta Google');
+      const signIn = Array.from(dom().querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Entrar com o Google'),
+      ) as HTMLButtonElement;
+      signIn.click();
+
+      expect(loginWithGoogle).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+    });
+
+    it('the session ended while the page was open: nothing is sent, Google is asked and the invite stays', async () => {
+      await openWithValidate(pending({ accountKind: 'EXISTING' }));
+      sessionStorage.removeItem('token');
+      const page = harness.routeDebugElement?.componentInstance as InviteLanding;
+      page['joinAsMember']();
+      harness.detectChanges();
+
+      backend.expectNone(byUrl(`${API}/invites/accept-as-member`));
+      expect(text()).toContain('Entrar com o Google');
+      expect(text()).toContain('Para aceitar este convite, entre com uma conta Google.');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+    });
+
     describe('never an endless spinner', () => {
       it('a DRIVER with a pending registration gets an onboarding token and no access token: it goes to the onboarding and keeps the Google session', async () => {
         await resumeFromGoogle();
@@ -841,7 +880,7 @@ describe('InviteLanding (/convite)', () => {
       await openWithValidate(ownerInvite('NEW'));
 
       expect(dom().querySelector('input#invite-cpf')).toBeNull();
-      expect(dom().querySelector('h1')?.textContent).toContain('Confira a locadora');
+      expect(dom().querySelector('h1')?.textContent).toContain('A Locadora Rota Sul é sua');
       expect(text()).toContain(
         'Para aceitar, entre com uma conta Google — qualquer e-mail pode virar uma conta Google.',
       );
@@ -987,22 +1026,53 @@ describe('InviteLanding (/convite)', () => {
       expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
-    it('a member invite keeps the light card on its closed screens', async () => {
+    it('a member invite is dark on its closed screens too, as every invite', async () => {
       await openWithValidate(pending({ state: 'EXPIRED' }));
       const main = dom().querySelector('[data-invite-main]') as HTMLElement;
-      expect(main.classList.contains('dark')).toBe(false);
-      expect(main.classList.contains('bg-surface-muted')).toBe(true);
+      expect(main.classList.contains('dark')).toBe(true);
+      expect(main.classList.contains('bg-canvas')).toBe(true);
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
-    it('a missing roleCode (older backend) keeps the light member form', async () => {
+    it('a missing roleCode (older backend) keeps the member form', async () => {
       await openWithValidate(pending());
       expect(owner()).toBeNull();
-      expect(dom().querySelector('[data-testid="invite-summary"]')).not.toBeNull();
+      expect(dom().querySelector('app-invite-welcome')).not.toBeNull();
+      // The access is said by its name only: nothing is promised about an unknown role.
+      expect(text()).toContain('Você entra como Gerenciador.');
+      expect(text()).not.toContain('Cuidar da frota');
     });
 
-    it('another role keeps the light member form', async () => {
+    it('another role keeps the member form', async () => {
       await openWithValidate(pending({ roleCode: 'MANAGER' }));
       expect(owner()).toBeNull();
+    });
+
+    it('a person of the team reads the access, what it opens, and which Google account to use', async () => {
+      await openWithValidate(
+        pending({ roleCode: 'STAFF', roleLabel: 'Financeiro', email: 'ana@exemplo.com' }),
+      );
+      const access = dom().querySelector('[data-testid="invite-team-access"]')?.textContent ?? '';
+      expect(access).toContain('Financeiro');
+      expect(access).toContain('Você vê e mexe só no que Locadora Alfa liberou para você.');
+      expect(text()).toContain('entre com a conta Google de ana@exemplo.com');
+      expect(text()).not.toContain('Não precisa de conta Google');
+      expect(text()).not.toContain('Fechar aluguéis');
+      expect(dom().querySelectorAll('button').length).toBe(1);
+    });
+
+    it('a person of the team who already has an account accepts with one button and no CPF', async () => {
+      await openWithValidate(
+        pending({
+          roleCode: 'STAFF',
+          roleLabel: 'Financeiro',
+          accountKind: 'EXISTING',
+          email: 'ana@exemplo.com',
+        }),
+      );
+      expect(dom().querySelector('#invite-cpf')).toBeNull();
+      expect(dom().querySelectorAll('button').length).toBe(1);
+      expect(text()).toContain('você entra com sua conta Google de ana@exemplo.com');
     });
 
     it('the same CPF accept runs from the dark screen and moves to the e-mail code page', async () => {

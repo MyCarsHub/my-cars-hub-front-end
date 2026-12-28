@@ -3,6 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AccessStatus } from '../types/billing-access.types';
+import { parseApiError } from './api-error';
+import { MEMBERSHIP_ENDED_ERROR_CODE } from './http-errors.context';
 import { SessionService } from './session.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 
@@ -151,6 +153,12 @@ export class BillingAccessService {
         // 401 belongs to the auth layer (interceptor + authGuard); pretending
         // the tenant is blocked would fight the logout redirect.
         if (err.status === 401) {
+          return of(this.commit(null, generation));
+        }
+
+        // The person is no longer in this company, which says nothing about its plan. Only this
+        // code: `MembershipEndedService` takes the person out of here.
+        if (err.status === 403 && parseApiError(err).code === MEMBERSHIP_ENDED_ERROR_CODE) {
           return of(this.commit(null, generation));
         }
 

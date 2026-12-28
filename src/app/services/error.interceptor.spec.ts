@@ -23,6 +23,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 
 import { errorInterceptor } from './error.interceptor';
 import { OWNED_HTTP_ERRORS, SILENT_HTTP_ERRORS } from './http-errors.context';
+import { MembershipEndedService } from './membership-ended.service';
 import { SessionService } from './session.service';
 import { NotificationService } from './notification.service';
 import { ApiErrorService } from './api-error.service';
@@ -116,6 +117,33 @@ describe('errorInterceptor', () => {
     );
     return caught as HttpErrorResponse | undefined;
   }
+
+  describe('COMPANY_MEMBERSHIP_NOT_ACTIVE', () => {
+    const REFUSED = { code: 'COMPANY_MEMBERSHIP_NOT_ACTIVE' };
+    let handle: Mock;
+    beforeEach(() => {
+      handle = vi.fn();
+      TestBed.overrideProvider(MembershipEndedService, { useValue: { handle } });
+    });
+
+    it('is handed over once, without the generic toast', async () => {
+      expect((await runAndCatch(403, REFUSED))?.status).toBe(403);
+      expect(handle).toHaveBeenCalledTimes(1);
+      expect(notifyWarning).not.toHaveBeenCalled();
+    });
+
+    it('during a support session the person is not moved', async () => {
+      impersonating = true;
+      expect((await runAndCatch(403, REFUSED))?.status).toBe(403);
+      expect(handle).not.toHaveBeenCalled();
+      expect(sessionClear).not.toHaveBeenCalled();
+    });
+
+    it.each([401, 404, 429, 500])('the same code with a %i proves nothing', async (status) => {
+      await runAndCatch(status, REFUSED);
+      expect(handle).not.toHaveBeenCalled();
+    });
+  });
 
   it('clears session and redirects to /login on 401', async () => {
     const err = await runAndCatch(401);

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { DockCreate, DockStore, offerDockAction } from '../../core/dock/dock.store';
 import { Button } from '../../core/button/button';
 import { Icon } from '../../core/icon/icon';
+import type { IconName } from '../../core/icon/icon-set';
 
 /**
  * The one orange action of a list ("Novo veículo"), in the page layout's `pageActions` slot:
@@ -22,10 +23,10 @@ import { Icon } from '../../core/icon/icon';
   host: { class: 'block shrink-0', '[class.hidden]': 'inBar()' },
   template: `
     @if (link(); as to) {
-      <a [appButton]="tone()" [routerLink]="to" [attr.aria-label]="spoken()"><app-icon name="plus" /> {{ short() }}</a>
+      <a [appButton]="tone()" [routerLink]="to" [attr.aria-label]="spoken()"><app-icon [name]="icon()" /> {{ short() }}</a>
     } @else {
       <button type="button" [appButton]="tone()" [attr.aria-label]="spoken()" (click)="pressed.emit()">
-        <app-icon name="plus" /> {{ short() }}
+        <app-icon [name]="icon()" /> {{ short() }}
       </button>
     }
   `,
@@ -38,6 +39,8 @@ export class ListCreate {
   readonly tone = input<'primary' | 'neutral'>('primary');
   /** What is written on the button when "Novo" does not say it ("Cadastrar à mão"). */
   readonly text = input<string | null>(null);
+  /** The drawing of the button on the page; the round button of the bar is always the plus. */
+  readonly icon = input<IconName>('plus');
   readonly pressed = output<void>();
   /** Only "Novo" is drawn: the page title already says of what. The full label is the spoken name. */
   protected readonly short = computed(() => this.text() ?? this.label().split(' ', 1)[0]);

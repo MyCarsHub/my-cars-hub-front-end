@@ -13,6 +13,10 @@ export function inviteFlowErrorCode(error: unknown): string | null {
   return typeof body?.code === 'string' ? body.code.trim().toUpperCase() : null;
 }
 
+/** The refusal of `accept-as-member` without a usable session: the person has to sign in again. */
+export const googleRequired = (): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 403, error: { code: 'INVITE_GOOGLE_ACCOUNT_REQUIRED' } });
+
 /** `attemptsLeft` of an `INVITE_CPF_MISMATCH`; `null` when the body does not carry it. */
 export function inviteAttemptsLeft(error: unknown): number | null {
   if (!(error instanceof HttpErrorResponse)) return null;

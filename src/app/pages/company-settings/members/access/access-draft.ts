@@ -45,16 +45,9 @@ export class AccessDraft {
   readonly along = signal('');
 
   readonly count = computed(() => countLevels(this.areas, this.set()));
-  readonly changes = computed<readonly AccessChange[]>(() => {
-    if (!this.source) return [];
-    const before = this.source.name.trim();
-    const now = this.name().trim();
-    const renamed =
-      before && now !== before
-        ? [{ key: 'name', name: 'Nome do acesso', from: before, to: now, gains: true }]
-        : [];
-    return [...renamed, ...changesBetween(this.permissions, this.source.permissions, this.set())];
-  });
+  readonly changes = computed<readonly AccessChange[]>(() =>
+    this.source ? this.changesFrom(this.source) : [],
+  );
   readonly changesLabel = computed(() => {
     const total = this.changes().length;
     return total === 1 ? '1 mudança' : `${total} mudanças`;
@@ -73,6 +66,17 @@ export class AccessDraft {
     // Created with their values, never `set` here: a draft is built inside a `computed`.
     this.name = signal(this.source?.name ?? '');
     this.set = signal(this.source?.permissions ?? leastAccess(this.permissions));
+  }
+
+  /** What is different from another access, the name included. */
+  changesFrom(source: AccessSource): readonly AccessChange[] {
+    const before = source.name.trim();
+    const now = this.name().trim();
+    const renamed =
+      before && now !== before
+        ? [{ key: 'name', name: 'Nome do acesso', from: before, to: now, gains: true }]
+        : [];
+    return [...renamed, ...changesBetween(this.permissions, source.permissions, this.set())];
   }
 
   choose(area: AccessOption, level: AccessLevel): void {

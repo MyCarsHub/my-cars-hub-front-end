@@ -5,6 +5,7 @@ import { NEVER, type Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../../components/core/bottom-sheet/sheet.testing';
+import { DockStore } from '../../../components/core/dock/dock.store';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
 import { CompanyMembersService } from '../../../services/company-members.service';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
@@ -69,7 +70,12 @@ describe('Membros: the accesses of the team', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  async function render({ on = true, mobile = true, query = {} as Record<string, string> } = {}) {
+  async function render({
+    on = true,
+    mobile = true,
+    people = roster,
+    query = {} as Record<string, string>,
+  } = {}) {
     TestBed.configureTestingModule({
       providers: [
         provideUiNextOn(),
@@ -85,10 +91,10 @@ describe('Membros: the accesses of the team', () => {
         {
           provide: CompanyMembersService,
           useValue: {
-            members: signal(roster),
+            members: signal(people),
             loading: signal(false),
             loaded: signal(true),
-            list: () => of(roster),
+            list: () => of(people),
             accessOptions: () => of(ACCESS_OPTIONS),
           },
         },
@@ -145,7 +151,7 @@ describe('Membros: the accesses of the team', () => {
   it('key off: the invite and the actions of today', async () => {
     const { f, root } = await render({ on: false });
     expect(root.textContent).toContain(ROLE_CHANGE_NOTE);
-    await click(f, root.querySelector('[data-invite-open]'));
+    await click(f, root.querySelector('header app-list-create button'));
     expect(root.querySelector('[data-role-option="MANAGER"]')).not.toBeNull();
     expect(root.querySelector('app-team-invite')).toBeNull();
     await click(f, rowOf(root, 'Gabi')?.querySelector('button'));
@@ -167,7 +173,7 @@ describe('Membros: the accesses of the team', () => {
   it('key on: the invite asks who and what the person may do', async () => {
     const { f, root } = await render();
     expect(root.textContent).not.toContain(ROLE_CHANGE_NOTE);
-    await click(f, root.querySelector('[data-invite-open]'));
+    await click(f, root.querySelector('header app-list-create button'));
     expect(root.querySelector('app-team-invite [data-start="Financeiro"]')).not.toBeNull();
     expect(root.querySelector('[data-role-option]')).toBeNull();
   });
@@ -183,7 +189,7 @@ describe('Membros: the accesses of the team', () => {
 
   it('driver: goes to the list of always, and Back returns to who to invite', async () => {
     const { f, root } = await render();
-    await click(f, root.querySelector('[data-invite-open]'));
+    await click(f, root.querySelector('header app-list-create button'));
     await click(f, root.querySelector('[data-role-choice="DRIVER"] input'));
     await click(f, root.querySelector('[data-team-next]'));
     expect(root.querySelector('app-team-invite')).toBeNull();
@@ -206,7 +212,7 @@ describe('Membros: the accesses of the team', () => {
       ]),
     );
     const { f, root } = await render();
-    await click(f, root.querySelector('[data-invite-open]'));
+    await click(f, root.querySelector('header app-list-create button'));
     await click(f, root.querySelector('[data-role-choice="DRIVER"] input'));
     await click(f, root.querySelector('[data-team-next]'));
     const back = () =>
@@ -243,5 +249,58 @@ describe('Membros: the accesses of the team', () => {
         'personStep'
       ],
     ).toBe('access');
+  });
+
+  describe('where the invite is', () => {
+    /** What `ShellDock` says while the bottom bar is on the screen. */
+    function showBar(f: ComponentFixture<CompanyMembers>): DockStore {
+      const dock = TestBed.inject(DockStore);
+      dock.visible.set(true);
+      f.detectChanges();
+      return dock;
+    }
+    const top = (root: HTMLElement) => root.querySelector<HTMLElement>('header app-list-create');
+
+    it('phone: the + of the bottom bar opens the invite, and the top has no button', async () => {
+      const { f, root } = await render();
+      const dock = showBar(f);
+      expect(top(root)?.classList).toContain('hidden');
+      expect(dock.offer()?.label()).toBe('Convidar pessoa');
+      expect(dock.offer()?.icon?.()).toBe('plus');
+      expect(dock.offer()?.neutral?.()).toBe(false);
+      dock.offer()?.run();
+      await settle(f);
+      expect(root.querySelector('app-team-invite')).not.toBeNull();
+    });
+
+    it('phone, alone in the company: the + is there too, and the button of the text is grey', async () => {
+      const { f, root } = await render({ people: roster.slice(0, 1) });
+      const dock = showBar(f);
+      expect(dock.offer()?.label()).toBe('Convidar pessoa');
+      const button = root.querySelector('[data-empty] button[data-invite-open]');
+      expect(button?.textContent?.trim()).toBe('Convidar pessoa');
+      expect(button?.className).not.toContain('bg-primary');
+      await click(f, button);
+      expect(root.querySelector('app-team-invite')).not.toBeNull();
+    });
+
+    it('computer: the button stays at the top, with its words and its drawing', async () => {
+      const { f, root } = await render({ mobile: false });
+      expect(top(root)?.classList).not.toContain('hidden');
+      const button = top(root)?.querySelector('button');
+      expect(button?.textContent?.trim()).toBe('Convidar');
+      expect(button?.getAttribute('aria-label')).toBe('Convidar pessoa');
+      expect(button?.className).toContain('bg-primary');
+      await click(f, button);
+      expect(root.querySelector('app-team-invite')).not.toBeNull();
+    });
+
+    it('computer, alone in the company: only the orange button of the text, as before', async () => {
+      const { root } = await render({ mobile: false, people: roster.slice(0, 1) });
+      expect(top(root)).toBeNull();
+      const buttons = root.querySelectorAll('[data-invite-open]');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].className).toContain('bg-primary');
+    });
   });
 });

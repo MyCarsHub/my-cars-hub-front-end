@@ -109,6 +109,28 @@ describe('Login', () => {
     expect(notifyError).not.toHaveBeenCalled();
   });
 
+  it('a right password drops the registration token a previous invite left in the tab', () => {
+    const onboarding = TestBed.inject(InviteOnboardingTokenStore);
+    onboarding.set('left-over');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    login.mockReturnValue(
+      of({ id: 'u-1', systemRole: 'USER', companies: [], memberships: [], hasCompletedOnboarding: true }),
+    );
+    fillValidForm();
+    submit();
+    expect(onboarding.has()).toBe(false);
+  });
+
+  it('a wrong password keeps the registration token: nobody signed in', () => {
+    const onboarding = TestBed.inject(InviteOnboardingTokenStore);
+    onboarding.set('in-progress');
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    fillValidForm();
+    submit();
+    expect(onboarding.has()).toBe(true);
+    onboarding.clear();
+  });
+
   /** FIX-1096: the same path as the Google login and as a reload. */
   describe('an invite accepted and left halfway', () => {
     const invite = { companyId: 'c-1', companyName: 'A', role: 'STAFF', status: 'ONBOARDING' };
