@@ -122,7 +122,8 @@ export class MembersKpis {
         label: 'Convites',
         icon: 'mail',
         value: this.pending(),
-        detail: this.expired() ? this.pendingDetail() : 'Aguardando aceite',
+        // The number counts the pending only: "Mais" keeps the expired from reading as part of it.
+        detail: this.expired() ? 'Mais ' + this.pendingDetail() : 'Aguardando aceite',
       },
     ];
   });

@@ -20,12 +20,17 @@ const flat = (el: Element | null | undefined) =>
   (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const failure = (status: number) => throwError(() => new HttpErrorResponse({ status }));
 
-async function open(url = '/lista', answer: unknown = of(page())) {
+async function open(url = '/lista', answer: unknown = of(page()), newLook = true) {
   const list = vi.fn((_query: CompanyHistoryQuery): unknown => answer);
-  const opened = await openListPage(CompanyHistory, url, [
-    { provide: CompanyHistoryService, useValue: { list } },
-    { provide: CompanyMembersService, useValue: { members: signal([]) } },
-  ]);
+  const opened = await openListPage(
+    CompanyHistory,
+    url,
+    [
+      { provide: CompanyHistoryService, useValue: { list } },
+      { provide: CompanyMembersService, useValue: { members: signal([]) } },
+    ],
+    newLook,
+  );
   const person = () => opened.el.querySelector<HTMLSelectElement>('[data-history-person] select')!;
   return { ...opened, list, person, last: () => list.mock.lastCall![0] };
 }
@@ -307,6 +312,18 @@ describe('company history, the states', () => {
     const { el } = await open('/lista', failure(403));
     expect(el.textContent).toContain('só para o dono e os gerenciadores');
     expect(el.querySelector('[data-error], app-data-list')).toBeNull();
+    // An invite button above "only the owner and the managers" would contradict it.
+    expect(el.querySelector('app-list-create')).toBeNull();
+    expect(TestBed.inject(DockStore).offer()).toBeNull();
+  });
+
+  it('the look of before keeps its header, without the line of the new one', async () => {
+    const line = 'Quem fez o que nesta empresa.';
+    expect((await open()).el.textContent).toContain(line);
+    TestBed.resetTestingModule();
+    const { el } = await open('/lista', of(page()), false);
+    expect(el.textContent).not.toContain(line);
+    expect(el.querySelector('app-list-create')).toBeNull();
   });
 
   it('a support session does not even ask', async () => {

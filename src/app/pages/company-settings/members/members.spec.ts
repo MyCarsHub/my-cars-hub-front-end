@@ -1113,7 +1113,7 @@ describe('CompanyMembers — pessoas da empresa', () => {
     expect(strip).toContain('dono e gerenciadores');
     expect(strip).toContain('com acesso pelo celular');
     expect(strip).toContain('Convites pendentes');
-    expect(host(f).querySelector('[data-kpi="pending"] [data-kpi-detail]')?.textContent).toContain(
+    expect(host(f).querySelector('[data-kpi="pending"] [data-kpi-detail]')?.textContent?.trim()).toBe(
       '1 expirado para reenviar',
     );
     expect(host(f).querySelector('[aria-label="Resumo da equipe"]')?.className).toContain(

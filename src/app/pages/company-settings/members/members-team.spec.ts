@@ -76,6 +76,8 @@ describe('Membros: the accesses of the team', () => {
     people = roster,
     invites = [] as InviteResponse[],
     query = {} as Record<string, string>,
+    membersLoaded = signal(true),
+    membersLoading = signal(false),
   } = {}) {
     TestBed.configureTestingModule({
       providers: [
@@ -93,8 +95,8 @@ describe('Membros: the accesses of the team', () => {
           provide: CompanyMembersService,
           useValue: {
             members: signal(people),
-            loading: signal(false),
-            loaded: signal(true),
+            loading: membersLoading,
+            loaded: membersLoaded,
             list: () => of(people),
             accessOptions: () => of(ACCESS_OPTIONS),
           },
@@ -395,6 +397,30 @@ describe('Membros: the accesses of the team', () => {
         '[data-member-row]',
       ]);
       expect(root.querySelectorAll('[data-kpi]')).toHaveLength(4);
+    });
+
+    it('the invites answer before the people: the search stays, with its focus, until they come', async () => {
+      const membersLoaded = signal(false);
+      const membersLoading = signal(true);
+      const { f, root } = await render({ membersLoaded, membersLoading });
+      // The stub of the invites already says "loaded": it is the answer that came first.
+      const box = root.querySelector<HTMLInputElement>('#members-search')!;
+      expect(box).not.toBeNull();
+      expect(root.querySelector('[data-skeleton]')).not.toBeNull();
+      document.body.append(root);
+      box.focus();
+      membersLoaded.set(true);
+      membersLoading.set(false);
+      await settle(f);
+      expect(root.querySelector('#members-search')).toBe(box);
+      expect(document.activeElement).toBe(box);
+      expect(root.querySelector('[data-skeleton]')).toBeNull();
+      expect(root.querySelectorAll('[data-member-row]')).toHaveLength(roster.length);
+    });
+
+    it('the people did not come: no skeleton is left waiting', async () => {
+      const { root } = await render({ membersLoaded: signal(false) });
+      expect(root.querySelector('[data-skeleton], #members-search')).toBeNull();
     });
 
     it('alone: the filter row stays in its place, without chips, and a search can come up empty', async () => {

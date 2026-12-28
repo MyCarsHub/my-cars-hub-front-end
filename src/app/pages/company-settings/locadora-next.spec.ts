@@ -158,7 +158,10 @@ describe('Membros, visual novo', () => {
   });
 
   it('o convite vencido é dito, e carregando não há número', () => {
-    expect(words(cards({ expired: 1 })[3])).toContain('1 expirado para reenviar');
+    // They are not among the pending of the number: "Mais" says so.
+    expect(words(cards({ expired: 1 })[3])).toContain('Mais 1 expirado para reenviar');
+    TestBed.resetTestingModule();
+    expect(words(cards({ expired: 2 })[3])).toContain('Mais 2 expirados para reenviar');
     TestBed.resetTestingModule();
     expect(cards({ loading: true }).map(words).join()).not.toMatch(/\d/);
   });

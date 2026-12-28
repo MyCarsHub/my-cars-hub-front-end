@@ -200,8 +200,9 @@ export class CompanyMembers implements OnInit {
   protected readonly membersLoaded = this.members.loaded;
   protected readonly invitesLoaded = this.invites.loaded;
   protected readonly loading = computed(() => this.members.loading() || this.invites.loading());
+  /** Until the people come or fail: invites that answer first do not end it. */
   protected readonly initialLoading = computed(
-    () => this.loading() && !this.membersLoaded() && !this.invitesLoaded(),
+    () => this.members.loading() && !this.membersLoaded(),
   );
 
   protected readonly memberRows = computed(() =>
