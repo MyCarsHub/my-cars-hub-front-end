@@ -21,9 +21,8 @@ export const CARD_SIZE: Record<CardFormat, { width: number; height: number }> = 
   STORY: { width: 1080, height: 1920 },
 };
 
-/** O logo real do app; a versão "dark" tem o texto claro e o símbolo vermelho. */
+/** O logo real do app; a versão "dark" tem o texto claro e o símbolo no laranja da marca. */
 export const LOGO_URL = 'svg/logo-my-cars-hub-complete-dark.svg';
-const LOGO_SYMBOL_FILL = '#E3230C';
 const LOGO_TEXT_FILL = '#F4F4F5';
 
 const BRAND = '#F63B04';
@@ -90,7 +89,7 @@ export function cardContent(
 export function recolourLogo(svg: string, tone: CardTone): string {
   const symbol = tone === 'ORANGE' ? WHITE : BRAND;
   const text = tone === 'ORANGE' ? WHITE : INK;
-  return svg.replace(new RegExp(LOGO_SYMBOL_FILL, 'gi'), symbol).replace(new RegExp(LOGO_TEXT_FILL, 'gi'), text);
+  return svg.replace(new RegExp(BRAND, 'gi'), symbol).replace(new RegExp(LOGO_TEXT_FILL, 'gi'), text);
 }
 
 export function cardFileName(code: string, format: CardFormat): string {

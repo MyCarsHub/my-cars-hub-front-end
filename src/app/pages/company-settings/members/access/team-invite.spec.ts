@@ -196,14 +196,15 @@ describe('TeamInvite', () => {
     expect(root.querySelector('[data-access-act="VEHICLE_SELL"]')).not.toBeNull();
   });
 
-  it('warns, before sending, about the Google account and the login of each one', () => {
+  it('warns, before sending, about the login of each one, and asks for no Google account', () => {
     const { q, next, person } = render();
     next();
     next();
     person();
     next();
     const warning = q('[data-invite-login]').textContent ?? '';
-    expect(warning).toContain('conta Google desse mesmo e-mail');
+    // This invite always goes with the CPF, which is enough to accept it.
+    expect(warning).not.toContain('Google');
     expect(warning).toContain('Cada um precisa do próprio acesso');
     expect(q('[data-invite-preview]').textContent).toContain('Empresa Exemplo convidou você');
     expect(q('[data-invite-preview]').textContent).toContain(

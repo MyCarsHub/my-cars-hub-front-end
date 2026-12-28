@@ -3,6 +3,7 @@ import { authGuard } from './services/auth-guard';
 import { DRIVER_OWNER_ROUTES } from './pages/driver-owner/driver-owner.routes';
 import { accessGuard } from './services/role.guard';
 import { ROUTE_ACCESS } from './services/route-access';
+import { membershipEndedGuard } from './services/membership-ended.service';
 import { teamHomeGuard } from './services/team-home.guard';
 import { billingRoleGuard } from './pages/billing/billing-role.guard';
 import { openDueAlertsGuard } from './components/notification-bell/open-due-alerts.guard';
@@ -1500,6 +1501,14 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./pages/system-maintenance/system-maintenance-page').then((m) => m.SystemMaintenancePage),
         data: { pageTitle: 'Em manutenção' },
+    },
+    {
+        // A empresa tirou a pessoa e não há outra para abrir. Fora do shell, que só receberia 403.
+        path: 'acesso-encerrado',
+        canActivate: [membershipEndedGuard],
+        loadComponent: () =>
+            import('./pages/membership-ended/membership-ended').then((m) => m.MembershipEnded),
+        data: { pageTitle: 'Acesso encerrado' },
     },
     {
         // Catch-all. NÃO redireciona: `redirectTo: 'login'` transformava toda URL

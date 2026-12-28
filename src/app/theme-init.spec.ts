@@ -91,7 +91,12 @@ describe('public/theme-init.js', () => {
   });
 
   describe('caminho público: sempre claro', () => {
-    const publicPaths = ['/', ...PUBLIC_PATH_PREFIXES, '/blog/um-post', '/convite/cadastro'];
+    // `/convite` is public and always dark: covered below.
+    const publicPaths = [
+      '/',
+      ...PUBLIC_PATH_PREFIXES.filter((path) => !ALWAYS_DARK_PATH_PREFIXES.includes(path)),
+      '/blog/um-post',
+    ];
 
     for (const path of publicPaths) {
       it(`${path} com preferência "dark" e sistema escuro NÃO recebe dark`, () => {
@@ -119,8 +124,14 @@ describe('public/theme-init.js', () => {
     });
   });
 
-  describe('telas escuras sempre (login, status, área do proprietário, código do convite)', () => {
-    const darkPaths = [...ALWAYS_DARK_PATH_PREFIXES, '/proprietario/carros', '/proprietario/repasses'];
+  describe('telas escuras sempre (login, status, área do proprietário, convite)', () => {
+    const darkPaths = [
+      ...ALWAYS_DARK_PATH_PREFIXES,
+      '/proprietario/carros',
+      '/proprietario/repasses',
+      '/convite/codigo',
+      '/convite/cadastro',
+    ];
 
     for (const path of darkPaths) {
       it(`${path} com preferência "light" e sistema claro abre escuro (recarga sem piscar branco)`, () => {
@@ -151,11 +162,11 @@ describe('public/theme-init.js', () => {
       expect(index.indexOf('/theme-init.js')).toBeLessThan(index.indexOf('name="theme-color"'));
     });
 
-    it('o resto do convite segue claro (o /convite do proprietário só se sabe após o validate)', () => {
-      for (const path of ['/convite', '/convite/cadastro']) {
+    it('só o convite é escuro: o endereço antigo (/invite), que redireciona, segue a lista pública', () => {
+      for (const path of ['/invite/accept', '/convites']) {
         html().classList.remove('dark');
         history.replaceState(null, '', path);
-        system(true);
+        system(false);
         run();
         expect(html().classList.contains('dark')).toBe(false);
       }

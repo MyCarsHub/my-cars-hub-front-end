@@ -40,6 +40,17 @@ export function sessionIdentity(session: SessionService): string {
   return JSON.stringify([session.clears, readIdentity(token) ?? token]);
 }
 
+/** The request went out with the session of now: same person, company and support session. */
+export function sentByThisSession(session: SessionService, authorization: string | null): boolean {
+  const now = session.getToken();
+  const sent = authorization?.replace(/^Bearer /, '') ?? null;
+  if (!now || !sent) return false;
+  return (
+    now === sent ||
+    JSON.stringify(readIdentity(now) ?? now) === JSON.stringify(readIdentity(sent) ?? sent)
+  );
+}
+
 function readIdentity(token: string | null): unknown[] | null {
   const claims = tokenIds(token);
   if (typeof claims?.['sub'] !== 'string') return null;

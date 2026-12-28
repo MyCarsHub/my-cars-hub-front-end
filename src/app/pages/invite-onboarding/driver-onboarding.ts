@@ -7,11 +7,20 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
+import { InviteSituation } from '../invite-landing/invite-look/invite-situation';
+import { InviteSteps } from '../invite-landing/invite-look/invite-steps';
+import { DonePlace, InviteDone } from './invite-done';
+import { InviteRegistration } from './invite-registration';
 import { CepService } from '../../services/cep.service';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import { driverOnboardingFailure } from '../../services/invite-flow-errors';
@@ -27,15 +36,30 @@ import { onCepAutofillInput } from '../../utils/cep-autofill';
 
 type StepId = 'personal' | 'license' | 'address' | 'confirm' | 'done';
 
-const CATEGORIES: readonly DriverLicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
+const CATEGORIES: readonly DriverLicenseCategory[] = [
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'AB',
+  'AC',
+  'AD',
+  'AE',
+];
 
 const STEP_TITLES: Readonly<Record<StepId, string>> = {
-  personal: 'Dados pessoais',
-  license: 'CNH',
-  address: 'Endereço',
-  confirm: 'Confirmação',
+  personal: 'Seus dados',
+  license: 'Sua CNH',
+  address: 'Seu endereço',
+  confirm: 'Confirme seu cadastro',
   done: 'Tudo pronto',
 };
+
+const PLACES: readonly DonePlace[] = [
+  { icon: 'key', name: 'Aluguel' },
+  { icon: 'wallet', name: 'Ganhos' },
+];
 
 /** Local `yyyy-MM-dd` of today, to compare with the `<input type="date">` value. */
 function todayIso(): string {
@@ -64,9 +88,18 @@ function notExpired(control: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-driver-onboarding',
-  host: { class: 'flex flex-1 flex-col' },
+  host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, AlertBanner, ReactiveFormsModule, FormField, FieldControl],
+  imports: [
+    AlertBanner,
+    ReactiveFormsModule,
+    FormField,
+    FieldControl,
+    InviteDone,
+    InviteRegistration,
+    InviteSituation,
+    InviteSteps,
+  ],
   templateUrl: './driver-onboarding.html',
 })
 export class DriverOnboarding {
@@ -82,6 +115,7 @@ export class DriverOnboarding {
 
   protected readonly categories = CATEGORIES;
   protected readonly ufs = BR_UFS;
+  protected readonly places = PLACES;
 
   protected readonly forceFull = signal(false);
   protected readonly submitting = signal(false);
@@ -97,13 +131,24 @@ export class DriverOnboarding {
     this.confirmOnly() ? ['confirm', 'done'] : ['personal', 'license', 'address', 'done'],
   );
   protected readonly step = computed<StepId>(() => this.steps()[this.stepIndex()]);
-  protected readonly stepNumbers = computed(() => this.steps().map((_, i) => i + 1));
   protected readonly totalSteps = computed(() => this.steps().length);
   protected readonly title = computed(() => STEP_TITLES[this.step()]);
   protected readonly companyName = computed(() => this.context().companyName);
+  protected readonly lead = computed(() => {
+    switch (this.step()) {
+      case 'license':
+        return 'Necessária para alugar. Os dados da frente do documento.';
+      case 'address':
+        return 'Digite o CEP e preenchemos o resto.';
+      default:
+        return `Confira como ${this.companyName()} cadastrou você.`;
+    }
+  });
   protected readonly roleLabel = computed(() => this.context().roleLabel);
   protected readonly fullName = computed(() => this.context().prefill.name ?? '');
-  protected readonly firstName = computed(() => (this.context().prefill.name ?? '').split(/\s+/)[0] ?? '');
+  protected readonly firstName = computed(
+    () => (this.context().prefill.name ?? '').split(/\s+/)[0] ?? '',
+  );
 
   protected readonly form = this.fb.nonNullable.group({
     rg: ['', [Validators.maxLength(15)]],
@@ -121,7 +166,10 @@ export class DriverOnboarding {
     }),
   });
 
-  protected readonly rgMessages = { maxlength: 'Confira o RG (até 15 caracteres).', server: 'Confira o RG (até 15 caracteres).' };
+  protected readonly rgMessages = {
+    maxlength: 'Confira o RG (até 15 caracteres).',
+    server: 'Confira o RG (até 15 caracteres).',
+  };
   protected readonly licenseMessages = {
     required: 'Informe o número da CNH.',
     pattern: 'A CNH deve ter 11 letras ou números.',
@@ -255,7 +303,9 @@ export class DriverOnboarding {
           control.setErrors({ server: true });
           control.markAsTouched();
         } else {
-          this.errorMessage.set('Precisamos confirmar sua CNH e seu endereço. Preencha os dados abaixo.');
+          this.errorMessage.set(
+            'Precisamos confirmar sua CNH e seu endereço. Preencha os dados abaixo.',
+          );
         }
         return;
       }

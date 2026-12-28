@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { NgOptimizedImage } from '@angular/common';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Icon } from '../../../components/core/icon/icon';
 import { InviteAdditionalCompany } from '../../../types/add-company.types';
 import {
   discountWhile,
@@ -8,6 +9,8 @@ import {
   planCapLabel,
   planDisplayName,
 } from '../../../utils/add-company-copy';
+import { InviteLegal } from '../invite-look/invite-legal';
+import { InviteShell } from '../invite-look/invite-shell';
 
 /** Rows of "Confira a locadora" and "Pagamento"; each optional row renders only when sent. */
 export function additionalCompanyView(a: InviteAdditionalCompany) {
@@ -33,14 +36,14 @@ export function additionalCompanyView(a: InviteAdditionalCompany) {
 }
 
 /**
- * The two screens of an owner invite of a company added through "Adicionar locadora", inside
- * the `/convite` card: "Confira a locadora" (`review`) and "Pagamento" (`payment`). Presentation
+ * The two screens of an owner invite of a company added through "Adicionar locadora", on
+ * `/convite`: "A locadora é sua" (`review`) and "Falta só pagar" (`payment`). Presentation
  * only: accept, decline and checkout stay in `InviteLanding`, which owns the token and the calls.
  */
 @Component({
   selector: 'app-additional-company-invite',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AlertBanner],
+  imports: [NgOptimizedImage, AlertBanner, Icon, InviteLegal, InviteShell],
   templateUrl: './additional-company-invite.html',
 })
 export class AdditionalCompanyInvite {
