@@ -1,77 +1,60 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
-  linkedSignal,
   model,
   output,
-  signal,
+  viewChild,
 } from '@angular/core';
 
-import { FilterButton, FilterSheet } from '../../../components/core/filter-sheet/filter-sheet';
-import { FilterChipGroup } from '../../../components/filter-chip-group/filter-chip-group';
+import { ListPillSelect, PILL } from '../../../components/lists/list-toolbar/list-pill-select';
+import { ListSearchField } from '../../../components/lists/list-toolbar/list-search-field';
+import { ListSummary, ListToolbar } from '../../../components/lists/list-toolbar/list-toolbar';
 import { ACCESS_OPTIONS, AccessFilter, STATUS_OPTIONS, StatusFilter } from './members.model';
 
-/** Busca, Filtros (situação, em rascunho) e os chips de perfil. O estado é da página. */
+/**
+ * O alto da aba Pessoas, na mesma ordem e no mesmo tamanho do da aba Atividade: situação e busca,
+ * os quatro cartões (projetados aqui) e os chips de perfil. O estado é da página.
+ */
 @Component({
   selector: 'app-members-toolbar-next',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FilterButton, FilterSheet, FilterChipGroup],
-  host: { class: 'block space-y-3 min-w-0' },
+  imports: [ListPillSelect, ListSearchField, ListSummary, ListToolbar],
+  host: { class: 'block space-y-stack max-sm:space-y-4 min-w-0' },
   template: `
-    <div class="flex items-center gap-2">
-      <label for="members-search" class="sr-only">Buscar por nome ou e-mail</label>
-      <input
-        id="members-search"
-        type="search"
-        autocomplete="off"
+    <div data-members-top class="flex items-center gap-2">
+      <app-list-pill-select
+        data-members-status
+        [class]="pill()"
+        label="Situação"
+        everything="Situação: todas"
+        [options]="statusOptions"
+        [value]="status()"
+        (picked)="status.set($event)"
+      />
+      <app-list-search-field
+        fieldId="members-search"
+        label="Buscar por nome ou e-mail"
         placeholder="Nome ou e-mail"
         [value]="query()"
-        (input)="onSearch($event)"
-        class="flex-1 min-w-0 lg:max-w-sm min-h-11 px-4 rounded-button bg-surface border border-edge-field
-               text-base lg:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-400"
+        [shares]="true"
+        (typed)="query.set($event)"
       />
-      <app-filter-button [count]="status() ? 1 : 0" (pressed)="openFilters()" />
     </div>
 
-    <app-filter-chip-group
-      ariaLabel="Perfil"
-      [scrollable]="true"
-      [options]="accessOptions()"
-      [value]="access()"
-      (selectionChange)="access.set($event)"
-    />
-
-    @if (anyFilter()) {
-      <button
-        type="button"
-        data-clear-filters
-        (click)="cleared.emit()"
-        class="min-h-11 px-1 text-sm font-semibold text-primary-700 dark:text-primary-400 rounded-lg
-               focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-      >
-        Limpar filtros
-      </button>
-    }
-
-    @if (open()) {
-      <app-filter-sheet
-        applyLabel="Ver resultado"
-        (cleared)="draft.set('')"
-        (applied)="status.set(draft())"
-        (closed)="open.set(false)"
-      >
-        <div class="space-y-2">
-          <p class="m-0 text-sm font-semibold text-fg">Situação</p>
-          <app-filter-chip-group
-            ariaLabel="Situação"
-            [options]="statusOptions"
-            [value]="draft()"
-            (selectionChange)="draft.set($event)"
-          />
-        </div>
-      </app-filter-sheet>
-    }
+    <app-list-toolbar
+      [search]="false"
+      [statusOptions]="alone() ? null : accessOptions()"
+      [status]="access()"
+      statusLabel="Perfil"
+      (statusChange)="access.set($event)"
+      [filtersActive]="anyFilter()"
+      (clearFilters)="cleared.emit()"
+      [resultCount]="anyFilter() ? results() : null"
+    >
+      <div listSummary><ng-content /></div>
+    </app-list-toolbar>
   `,
 })
 export class MembersToolbarNext {
@@ -79,19 +62,19 @@ export class MembersToolbarNext {
   readonly access = model.required<AccessFilter>();
   readonly status = model.required<StatusFilter>();
   readonly anyFilter = input(false);
+  /** How many lines the filters left on the list. */
+  readonly results = input<number | null>(null);
+  /** Só uma pessoa: não há perfis a separar. A linha de cima fica, para as abas não pularem. */
+  readonly alone = input(false);
   readonly cleared = output<void>();
 
   readonly accessOptions = input(ACCESS_OPTIONS);
-  protected readonly statusOptions = STATUS_OPTIONS;
-  protected readonly open = signal(false);
-  protected readonly draft = linkedSignal(() => this.status());
+  /** "Todos" é o próprio "Situação: todas". */
+  protected readonly statusOptions = STATUS_OPTIONS.filter((option) => option.value !== '');
 
-  protected openFilters(): void {
-    this.draft.set(this.status());
-    this.open.set(true);
-  }
-
-  protected onSearch(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-  }
+  private readonly field = viewChild(ListSearchField);
+  /** No celular, a busca aberta precisa da linha inteira. */
+  protected readonly pill = computed(
+    () => `${PILL} md:basis-52 ${this.field()?.open() ? 'grow-0 invisible' : 'grow'}`,
+  );
 }

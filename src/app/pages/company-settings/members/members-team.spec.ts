@@ -17,10 +17,10 @@ import { OwnersService } from '../../../services/owners.service';
 import { SessionService } from '../../../services/session.service';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type { CompanyMemberResponse } from '../../../types/company-member.types';
-import type { InvitableDriver } from '../../../types/invite.types';
+import type { InvitableDriver, InviteResponse } from '../../../types/invite.types';
 import { ACCESS_OPTIONS } from './access/access-options.testing';
 import { CompanyMembers } from './members';
-import { ROLE_CHANGE_NOTE } from './members.model';
+import { LAST_OWNER_LOCKED, ROLE_CHANGE_NOTE } from './members.model';
 
 const [financeiro] = ACCESS_OPTIONS.startingPoints;
 const since = '2026-03-02T12:00:00Z';
@@ -74,7 +74,10 @@ describe('Membros: the accesses of the team', () => {
     on = true,
     mobile = true,
     people = roster,
+    invites = [] as InviteResponse[],
     query = {} as Record<string, string>,
+    membersLoaded = signal(true),
+    membersLoading = signal(false),
   } = {}) {
     TestBed.configureTestingModule({
       providers: [
@@ -92,8 +95,8 @@ describe('Membros: the accesses of the team', () => {
           provide: CompanyMembersService,
           useValue: {
             members: signal(people),
-            loading: signal(false),
-            loaded: signal(true),
+            loading: membersLoading,
+            loaded: membersLoaded,
             list: () => of(people),
             accessOptions: () => of(ACCESS_OPTIONS),
           },
@@ -101,7 +104,7 @@ describe('Membros: the accesses of the team', () => {
         {
           provide: InvitesService,
           useValue: {
-            invites: signal([]),
+            invites: signal(invites),
             loading: signal(false),
             loaded: signal(true),
             list: listInvites,
@@ -146,7 +149,9 @@ describe('Membros: the accesses of the team', () => {
     await settle(f);
   }
   const rowOf = (root: HTMLElement, name: string): Element | undefined =>
-    [...root.querySelectorAll('[data-member-row]')].find((r) => r.textContent?.includes(name));
+    [...root.querySelectorAll('[data-member-row], tr[data-row]')].find((r) =>
+      r.textContent?.includes(name),
+    );
 
   it('key off: the invite and the actions of today', async () => {
     const { f, root } = await render({ on: false });
@@ -295,12 +300,145 @@ describe('Membros: the accesses of the team', () => {
       expect(root.querySelector('app-team-invite')).not.toBeNull();
     });
 
-    it('computer, alone in the company: only the orange button of the text, as before', async () => {
+    it('computer, alone in the company: the button is at the top as in Atividade, the text one is grey', async () => {
       const { root } = await render({ mobile: false, people: roster.slice(0, 1) });
-      expect(top(root)).toBeNull();
+      expect(top(root)?.querySelector('button')?.className).toContain('bg-primary');
       const buttons = root.querySelectorAll('[data-invite-open]');
       expect(buttons).toHaveLength(1);
-      expect(buttons[0].className).toContain('bg-primary');
+      expect(buttons[0].className).not.toContain('bg-primary');
+    });
+  });
+
+  describe('computer: the table of the Atividade tab', () => {
+    const invite = (over: Partial<InviteResponse>): InviteResponse => ({
+      id: 'i1',
+      email: 'nova@exemplo.test',
+      role: 'MANAGER',
+      status: 'PENDING',
+      expiresAt: '2099-01-01T12:00:00Z',
+      createDate: since,
+      ...over,
+    });
+    const invites = [
+      invite({}),
+      invite({ id: 'i2', email: 'velha@exemplo.test', name: 'Vera Exemplo', status: 'EXPIRED' }),
+    ];
+    const words = (el?: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const cells = (row?: Element) => [...(row?.querySelectorAll('td') ?? [])].map(words);
+
+    it('has the same list, headers in normal case and the e-mail under the name', async () => {
+      const { root } = await render({ mobile: false, invites });
+      expect(root.querySelector('app-people-table > table')).toBeNull();
+      expect([...root.querySelectorAll('app-data-list th')].map(words)).toEqual([
+        'Pessoa',
+        'Perfil',
+        'Situação',
+        'Data',
+        'Ações',
+      ]);
+      expect(
+        [...root.querySelectorAll('tr[data-row]')].map((r) => r.getAttribute('data-record')),
+      ).toEqual(['member:o1', 'member:s1', 'member:g1', 'member:d1', 'invite:i2', 'invite:i1']);
+      expect(cells(rowOf(root, 'Fina')).slice(0, 4)).toEqual([
+        'FE Fina Exemplo fina@exemplo.test',
+        'Contas do mês',
+        'Ativo',
+        'Desde 02/03/2026',
+      ]);
+    });
+
+    it('the note of the owner is under the name, and the row has no menu', async () => {
+      const { root } = await render({ mobile: false });
+      const row = rowOf(root, 'Dona');
+      expect(words(row?.querySelector('td:first-child [data-locked]'))).toBe(LAST_OWNER_LOCKED);
+      expect(row?.querySelector('app-actions-menu')).toBeNull();
+    });
+
+    it('an invite says when it was sent and how long it lasts; an expired one is sent again', async () => {
+      const { root } = await render({ mobile: false, invites });
+      const open = cells(rowOf(root, 'nova@'));
+      expect(open[2]).toBe('Convite enviado');
+      expect(open[3]).toMatch(/^Enviado em 02\/03\/2026 Expira em \d+ dias$/);
+      const old = rowOf(root, 'Vera');
+      expect(cells(old)[2]).toBe('Expirado');
+      expect(words(old?.querySelector('[data-inline-resend]'))).toBe('Reenviar');
+      expect(rowOf(root, 'nova@')?.querySelector('[data-inline-resend]')).toBeNull();
+    });
+
+    it('the menu of an invite keeps its actions', async () => {
+      const { f, root } = await render({ mobile: false, invites });
+      await click(f, rowOf(root, 'Vera')?.querySelector('app-actions-menu button'));
+      const menu = document.querySelector('[data-cancel-invite]')?.parentElement;
+      expect([...(menu?.querySelectorAll('[role=menuitem]') ?? [])].map(words)).toEqual([
+        'Reenviar convite',
+        'Copiar link',
+        'Enviar pelo WhatsApp',
+        'Cancelar convite',
+      ]);
+    });
+  });
+
+  describe('the same page as Atividade', () => {
+    const follows = (root: HTMLElement, selectors: string[]) =>
+      selectors
+        .map((s) => root.querySelector(s)!)
+        .reduce((a, b) => {
+          expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+          return b;
+        });
+
+    it('tabs, filters, four cards, chips and then the list', async () => {
+      const { root } = await render();
+      follows(root, [
+        'app-people-tabs',
+        '[data-members-top]',
+        'app-list-kpis',
+        'app-filter-chip-group',
+        '[data-member-row]',
+      ]);
+      expect(root.querySelectorAll('[data-kpi]')).toHaveLength(4);
+    });
+
+    it('the invites answer before the people: the search stays, with its focus, until they come', async () => {
+      const membersLoaded = signal(false);
+      const membersLoading = signal(true);
+      const { f, root } = await render({ membersLoaded, membersLoading });
+      // The stub of the invites already says "loaded": it is the answer that came first.
+      const box = root.querySelector<HTMLInputElement>('#members-search')!;
+      expect(box).not.toBeNull();
+      expect(root.querySelector('[data-skeleton]')).not.toBeNull();
+      document.body.append(root);
+      box.focus();
+      membersLoaded.set(true);
+      membersLoading.set(false);
+      await settle(f);
+      expect(root.querySelector('#members-search')).toBe(box);
+      expect(document.activeElement).toBe(box);
+      expect(root.querySelector('[data-skeleton]')).toBeNull();
+      expect(root.querySelectorAll('[data-member-row]')).toHaveLength(roster.length);
+    });
+
+    it('the people did not come: no skeleton is left waiting', async () => {
+      const { root } = await render({ membersLoaded: signal(false) });
+      expect(root.querySelector('[data-skeleton], #members-search')).toBeNull();
+    });
+
+    it('alone: the filter row stays in its place, without chips, and a search can come up empty', async () => {
+      const { f, root } = await render({ people: roster.slice(0, 1) });
+      follows(root, [
+        'app-people-tabs',
+        '[data-members-top]',
+        'app-list-kpis',
+        '[data-member-row]',
+      ]);
+      expect(root.querySelector('app-filter-chip-group')).toBeNull();
+      const box = root.querySelector<HTMLInputElement>('#members-search')!;
+      box.value = 'zzz';
+      box.dispatchEvent(new Event('input'));
+      await settle(f);
+      expect(root.querySelector('[data-empty-search]')).not.toBeNull();
+      expect(root.querySelector('[data-empty]')).toBeNull();
+      expect(root.querySelector('[data-kpi="total"]')?.textContent).toContain('1');
     });
   });
 });

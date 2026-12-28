@@ -8,7 +8,10 @@
     "!/**/*__*/**",
     "!/api/**",
     "!/v1/**",
-    "!/driver"
+    "!/driver",
+    "!/convite",
+    "!/convite/**",
+    "!/invite/accept"
   ],
   "assetGroups": [
     {

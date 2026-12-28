@@ -18,15 +18,18 @@ import {
   type DateRange,
   DateRangePicker,
 } from '../../../components/date-range-picker/date-range-picker';
+import {
+  ListPillSelect,
+  PILL,
+  PILL_ARROW,
+  type PillOption,
+} from '../../../components/lists/list-toolbar/list-pill-select';
 import { ListSearchField } from '../../../components/lists/list-toolbar/list-search-field';
 import { ListPeriod } from '../../../components/lists/list-toolbar/list-toolbar';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { HISTORY_PRESETS, isGoodRange, presetOf, rangeWords } from './history-filters';
 
-export interface PersonOption {
-  readonly value: string;
-  readonly label: string;
-}
+export type PersonOption = PillOption;
 
 const SEARCH_WAIT_MS = 300;
 
@@ -38,7 +41,15 @@ const SEARCH_WAIT_MS = 300;
 @Component({
   selector: 'app-history-toolbar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheet, Button, DateRangePicker, Icon, ListPeriod, ListSearchField],
+  imports: [
+    BottomSheet,
+    Button,
+    DateRangePicker,
+    Icon,
+    ListPeriod,
+    ListPillSelect,
+    ListSearchField,
+  ],
   host: { class: 'block min-w-0' },
   template: `
     <div class="flex items-center gap-2">
@@ -57,33 +68,15 @@ const SEARCH_WAIT_MS = 300;
         </button>
         <app-icon name="chevron-down" [size]="16" [class]="arrow" />
       </div>
-      <div [class]="pill + ' md:basis-52 ' + room()">
-        <!-- The select covers the pill: its text stays at 16px (iOS zooms below it), what is read fits. -->
-        <select
-          #who
-          data-history-person
-          aria-label="Pessoa"
-          class="peer absolute inset-0 z-10 size-full cursor-pointer appearance-none text-base opacity-0"
-          (change)="personChange.emit(who.value)"
-        >
-          <option value="" [selected]="!person()">{{ everyone }}</option>
-          @for (option of people(); track option.value) {
-            <option [value]="option.value" [selected]="option.value === person()">
-              {{ option.label }}
-            </option>
-          }
-        </select>
-        <span
-          aria-hidden="true"
-          data-history-person-text
-          class="flex min-h-12 items-center rounded-full bg-surface pr-8 pl-4 text-sm font-semibold
-                 text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400
-                 peer-focus-visible:ring-inset sm:pr-10 sm:pl-5 sm:text-base"
-        >
-          <span class="truncate">{{ personText() }}</span>
-        </span>
-        <app-icon name="chevron-down" [size]="16" [class]="arrow" />
-      </div>
+      <app-list-pill-select
+        data-history-person
+        [class]="pill + ' md:basis-52 ' + room()"
+        label="Pessoa"
+        everything="Pessoa: todas"
+        [options]="people()"
+        [value]="person()"
+        (picked)="personChange.emit($event)"
+      />
       <app-list-search-field
         fieldId="history-search"
         label="Buscar por motorista, placa ou valor"
@@ -135,20 +128,13 @@ export class HistoryToolbar {
   readonly queryChange = output<string>();
 
   protected readonly presets = HISTORY_PRESETS;
-  protected readonly pill =
-    'relative min-w-0 basis-0 overflow-hidden rounded-full md:grow-0 md:visible ' +
-    'transition-[flex-grow] duration-enter ease-ios motion-reduce:transition-none';
-  protected readonly arrow =
-    'pointer-events-none absolute inset-y-0 right-3 sm:right-4 items-center text-fg-muted';
+  protected readonly pill = PILL;
+  protected readonly arrow = PILL_ARROW;
 
   protected readonly rangeText = computed(() => rangeWords(this.value()));
   protected readonly picking = signal(false);
   /** The period being chosen: it only counts on "Ver atividade". */
   protected readonly range = linkedSignal(() => this.value());
-  protected readonly everyone = 'Pessoa: todas';
-  protected readonly personText = computed(
-    () => this.people().find((p) => p.value === this.person())?.label ?? this.everyone,
-  );
   protected readonly preset = computed(() => presetOf(this.value()));
   protected readonly good = computed(() => isGoodRange(this.range(), todayInBusinessTz()));
 

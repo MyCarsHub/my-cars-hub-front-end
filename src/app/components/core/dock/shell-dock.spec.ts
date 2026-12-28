@@ -273,6 +273,22 @@ describe('ShellDock', () => {
     expect(TestBed.inject(DockStore).visible()).toBe(true);
   });
 
+  it('Atividade é a outra aba de Membros: o mesmo topo e a mesma barra, com o Menu aceso', async () => {
+    const look = (el: HTMLElement) => ({
+      head: TestBed.inject(DockStore).head(),
+      places: places(el),
+      lit: lit(el),
+      menu: el.querySelector('[data-dock-menu] .name')?.classList.contains('open'),
+      back: el.querySelector('[data-dock-back]'),
+    });
+    const people = look(await render({ role: 'OWNER', url: '/configuracoes/membros' }));
+    expect(people).toEqual({ head: 'place', places: COMPANY, lit: null, menu: true, back: null });
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    const url = '/configuracoes/membros/atividade?pessoa=p-1';
+    expect(look(await render({ role: 'OWNER', url }))).toEqual(people);
+  });
+
   it('no detalhe, o voltar, a ação e o menu da página moram na barra e fazem o clique dela', async () => {
     const el = await render({ role: 'OWNER', url: '/multas/m-1' });
     const page = TestBed.createComponent(PageWithDetail);
@@ -307,6 +323,7 @@ describe('ShellDock', () => {
     expect(label('/veiculos/1/ipva?ano=2026')).toBe('Veículos');
     expect(label('/configuracoes/integracoes/asaas')).toBe('Integrações');
     expect(label('/configuracoes/integracoes')).toBeNull();
+    expect(label('/configuracoes/membros/atividade')).toBeNull();
     expect(label('/planos')).toBeNull();
   });
 
