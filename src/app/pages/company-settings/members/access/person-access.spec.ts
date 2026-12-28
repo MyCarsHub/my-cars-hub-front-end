@@ -274,4 +274,45 @@ describe('PersonAccess', () => {
     });
     expect(success).toHaveBeenCalledWith('Pessoa agora é Administrativo');
   });
+
+  it('Equipe to another starting point: the review compares with what the person has today', () => {
+    const { root, click, button, step } = render({ start: 'swap' });
+    click('[data-role-choice="STAFF"] input');
+    expect(button()?.textContent).toContain('Escolha por onde começar');
+    click('[data-start="Administrativo"] input');
+    expect(button()?.disabled).toBe(false);
+    click('[data-person-next]');
+    expect(step()).toBe('access');
+    expect(button()?.disabled).toBe(false);
+    click('[data-person-next]');
+    expect(step()).toBe('review');
+    const lines = [...root.querySelectorAll('[data-access-change]')].map((l) => l.textContent);
+    expect(lines[0]).toContain('Financeiro');
+    expect(lines[0]).toContain('Administrativo');
+    expect(lines.length).toBeGreaterThan(1);
+    click('[data-person-next]');
+    expect(changeAccess).toHaveBeenCalledWith('u2', {
+      role: 'STAFF',
+      accessName: 'Administrativo',
+      permissions: administrativo.permissions,
+    });
+  });
+
+  it('Equipe from the point the person already has: nothing changed, and back returns to the choice', () => {
+    const { click, button, step } = render({ start: 'swap' });
+    click('[data-role-choice="STAFF"] input');
+    click('[data-start="Financeiro"] input');
+    click('[data-person-next]');
+    expect(button()?.textContent).toContain('Nada mudou ainda');
+    expect(button()?.disabled).toBe(true);
+    click('[data-person-back]');
+    expect(step()).toBe('swap');
+  });
+
+  it('Gerenciador over Gerenciador says that it is the role of today', () => {
+    const { click, button } = render({ row: person('MANAGER'), start: 'swap' });
+    click('[data-role-choice="MANAGER"] input');
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.textContent).toContain('Este já é o perfil de hoje');
+  });
 });

@@ -140,6 +140,7 @@ export class PersonAccess implements OnInit {
    * the rest is a starting point. A new object begins again.
    */
   private readonly begin = signal<{ readonly point: string | null } | null>(null);
+  private readonly fromSwap = computed(() => (this.begin()?.point ?? null) !== null);
   /** The set being put together. The list re-reads itself, and that never undoes what was marked. */
   protected readonly draft = computed(() => {
     const [options, begin] = [this.catalog.options(), this.begin()];
@@ -156,7 +157,11 @@ export class PersonAccess implements OnInit {
   protected readonly changes = computed(() => {
     const [now, draft] = [this.current(), this.draft()];
     if (!now || !draft) return [];
-    if (this.isStaff()) return draft.changes();
+    if (this.isStaff()) {
+      if (!this.fromSwap()) return draft.changes();
+      // "Do zero" begins without a name: that is still to be filled, not a change to show.
+      return now.source ? draft.changesFrom(now.source).filter(({ to }) => to !== '') : [];
+    }
     return changesBetween(draft.permissions, now.set(), draft.set());
   });
 
@@ -222,8 +227,9 @@ export class PersonAccess implements OnInit {
   protected goBack(): void {
     this.saveError.set(null);
     if (this.step() === 'review') return this.go('access');
+    const back = this.step() === 'access' && this.fromSwap() ? 'swap' : 'view';
     this.begin.set(null);
-    this.go(this.step() === 'access' && !this.isStaff() ? 'swap' : 'view');
+    this.go(back);
   }
 
   protected advance(): void {
@@ -237,7 +243,10 @@ export class PersonAccess implements OnInit {
 
   private swapAction(): { label: string; off: boolean } {
     const target = this.target();
-    if (!target || target === this.row().role) return { label: 'Escolha o novo perfil', off: true };
+    if (!target) return { label: 'Escolha o novo perfil', off: true };
+    if (target === 'MANAGER' && !this.isStaff()) {
+      return { label: 'Este já é o perfil de hoje', off: true };
+    }
     if (target === 'MANAGER') return { label: 'Trocar para Gerenciador', off: false };
     if (this.from() === null) return { label: 'Escolha por onde começar', off: true };
     return { label: 'Continuar', off: false };
