@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CompanyMemberResponse } from '../../../types/company-member.types';
-import { InviteResponse } from '../../../types/invite.types';
+import { INVITE_TTL_DAYS, type InviteResponse } from '../../../types/invite.types';
 import type { AccessSet } from '../../../types/staff-access-options.types';
 import { companyRoleLabel } from '../../../utils/role-labels';
 import { parseServerTime } from '../../../utils/server-time';
@@ -204,7 +204,9 @@ export function validityChip(invite: InviteResponse, now: number): Chip {
   // EXPIRED is derived by the server on read; the screen trusts it rather than running a
   // second rule for the same question.
   if (invite.status === 'EXPIRED') return { label: 'Expirado', tone: 'rose' };
-  const left = Math.ceil(((parseServerTime(invite.expiresAt)?.getTime() ?? NaN) - now) / DAY_MS);
+  const days = Math.ceil(((parseServerTime(invite.expiresAt)?.getTime() ?? NaN) - now) / DAY_MS);
+  // A device clock behind the server would give a new invite one day more than it lasts.
+  const left = Math.min(days, INVITE_TTL_DAYS);
   if (!Number.isFinite(left)) return { label: 'Pendente', tone: 'neutral' };
   if (left <= 0) return { label: 'Expira hoje', tone: 'amber' };
   const label = left === 1 ? 'Expira em 1 dia' : `Expira em ${left} dias`;

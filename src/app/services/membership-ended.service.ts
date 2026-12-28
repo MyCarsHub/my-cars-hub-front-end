@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, timeout } from 'rxjs';
@@ -10,13 +10,15 @@ import type { UserCompanies } from '../types/user-companies';
 import { AccessSyncService } from './access-sync.service';
 import { pickLoginCompany } from './company-role-priority';
 import { CompanySelectionService } from './company-selection.service';
+import { endSessionKeepingInvite, isInvitePage, isMembershipEnded } from './ended-session';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
 import { IMPERSONATION_STATE_KEY } from './impersonation.context';
 import { MembershipsService } from './memberships.service';
 import { NotificationService } from './notification.service';
-import { sessionIdentity, whileSameSession } from './same-session';
+import { sentByThisSession, sessionIdentity, whileSameSession } from './same-session';
 import { SessionResetRegistry } from './session-reset.registry';
-import { SessionService } from './session.service';
+import { KEPT_ACROSS_EXPIRY_PREFIXES, SessionService } from './session.service';
+import { TenantCachesService } from './tenant-caches.service';
 
 export const MEMBERSHIP_ENDED_PATH = '/acesso-encerrado';
 
@@ -33,7 +35,10 @@ const silent = (): HttpContext => new HttpContext().set(SILENT_HTTP_ERRORS, true
 /**
  * The company of the token took the person out (`COMPANY_MEMBERSHIP_NOT_ACTIVE`). Moves to another
  * active company and says it once; when there is none, or the server refuses the old token there
- * too, stops at a calm page with the way out.
+ * too, ends the session and stops at a calm page with the way out. An invite page is never left.
+ *
+ * `move()` only runs after a server change that is NOT made yet: the server refuses the old token on
+ * `/auth/memberships` and `/auth/select-company` too, so for now everybody goes through `stop()`.
  */
 @Injectable({ providedIn: 'root' })
 export class MembershipEndedService {
@@ -51,17 +56,24 @@ export class MembershipEndedService {
 
   /** One page has many requests refused at the same time: the first one answers for all. */
   private handling: string | null = null;
+  /** The session that was already told the server gave no clear answer. */
+  private told: string | null = null;
 
   constructor() {
+    // Its hook is what drops the caches and stops the bell when the session is cleared.
+    inject(TenantCachesService);
     inject(SessionResetRegistry).register(() => {
       this._ended.set(null);
       this.handling = null;
+      this.told = null;
     });
   }
 
-  handle(): void {
+  /** `authorization`: the credential of the refused request, which may be of an older session. */
+  handle(authorization: string | null): void {
     if (this.session.getItem(IMPERSONATION_STATE_KEY)) return;
-    if (this._ended()) return this.showPage();
+    if (!sentByThisSession(this.session, authorization)) return;
+    if (isInvitePage(this.router.url)) return endSessionKeepingInvite(this.session);
     const who = sessionIdentity(this.session);
     const left = this.session.getCompanyIdFromToken();
     if (!left || this.handling === who) return;
@@ -76,10 +88,9 @@ export class MembershipEndedService {
         timeout(LIMIT_MS),
         switchMap((answer) => this.move(left, answer)),
         catchError((error: unknown) => {
-          // Somebody else is here now, or the server did not answer: the next refusal tries again.
-          const refused =
-            error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
-          if (refused && sessionIdentity(this.session) === who) this.stop(this.knownOthers(left));
+          if (sessionIdentity(this.session) !== who) return EMPTY;
+          if (isMembershipEnded(error)) this.stop(this.knownOthers(left));
+          else this.tellUnsure(who);
           return EMPTY;
         }),
         finalize(() => {
@@ -94,6 +105,11 @@ export class MembershipEndedService {
     const active = listed.filter(({ status }) => status === 'ACTIVE');
     // A late refusal of the company the person already left: the one of now is fine.
     if (active.some(({ companyId }) => companyId === left)) return EMPTY;
+    // The person opened an invite in the meantime: `stop()` keeps them there.
+    if (isInvitePage(this.router.url)) {
+      this.stop(false);
+      return EMPTY;
+    }
 
     this.memberships.seedFromMe(answer);
     const next = pickLoginCompany(active, answer?.defaultCompanyId);
@@ -126,14 +142,24 @@ export class MembershipEndedService {
     );
   }
 
-  private stop(hasOthers: boolean): void {
-    this._ended.set({ company: this.companyName(), hasOthers });
-    // The page says it all: what the refused requests left on the screen would only repeat it.
-    for (const { id } of this.notifications.notifications()) this.notifications.dismiss(id);
-    this.showPage();
+  /** Nothing proves the access ended, and the screen is broken: says it once, the session stays. */
+  private tellUnsure(who: string): void {
+    if (this.told === who) return;
+    this.told = who;
+    const company = this.companyName() ?? 'essa empresa';
+    this.notifications.warning(
+      `Não conseguimos confirmar o seu acesso a ${company}. Tente de novo em instantes.`,
+    );
   }
 
-  private showPage(): void {
+  private stop(hasOthers: boolean): void {
+    if (isInvitePage(this.router.url)) return endSessionKeepingInvite(this.session);
+    const company = this.companyName();
+    // First: the reset hook also forgets the notice of the person before.
+    this.session.clear();
+    this._ended.set({ company, hasOthers });
+    // The page says it all: what the refused requests left on the screen would only repeat it.
+    for (const { id } of this.notifications.notifications()) this.notifications.dismiss(id);
     void this.router.navigateByUrl(MEMBERSHIP_ENDED_PATH, { replaceUrl: true });
   }
 
@@ -157,9 +183,14 @@ export class MembershipEndedService {
   private forget(left: string): void {
     const kept = this.storedCompanies().filter(({ companyId }) => companyId !== left);
     this.session.setItem('userCompanies', JSON.stringify(kept));
+    const userId = this.session.getUserId();
+    for (const prefix of KEPT_ACROSS_EXPIRY_PREFIXES) {
+      this.session.removeItem(`${prefix}${userId}:${left}`);
+    }
   }
 }
 
-/** The page only exists for who has just lost the company. A reload asks the server again. */
+/** Only for who has just lost the company: with a session in the tab, the notice is of somebody else. */
 export const membershipEndedGuard: CanActivateFn = () =>
-  inject(MembershipEndedService).ended() !== null || inject(Router).createUrlTree(['/dashboard']);
+  (inject(MembershipEndedService).ended() !== null && !inject(SessionService).getToken()) ||
+  inject(Router).createUrlTree(['/dashboard']);

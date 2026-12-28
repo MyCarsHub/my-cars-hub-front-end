@@ -157,6 +157,18 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     expect(text).toContain('the dates of the ongoing rental');
   });
 
+  it('every role a person can have in a company, in both languages', async () => {
+    const pt = await visit('pt');
+    expect(pt).toContain(
+      'com um papel em cada uma: dono, gerenciador, pessoa da equipe com o acesso que a locadora escolher, motorista ou proprietário de veículo. O dono é responsável pelos convites que envia',
+    );
+    const en = await visit('en');
+    expect(en).toContain(
+      'with one role in each: owner, manager, team member with the access the rental company chooses, driver or vehicle owner. The owner is responsible for the invitations they send',
+    );
+    for (const text of [pt, en]) expect(text).not.toMatch(/OWNER|MANAGER/);
+  });
+
   it('the team the rental company invites, in both languages', async () => {
     expect(await visit('pt')).toContain(
       'Equipe da locadora. A locadora escolhe quem convida para a equipe e o que cada pessoa pode ver e fazer. Ela pode mudar ou retirar esse acesso a qualquer momento e responde pelas pessoas que convida.',

@@ -215,7 +215,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         parsed.code === MEMBERSHIP_ENDED_ERROR_CODE &&
         !impersonation.active()
       ) {
-        injector.get(MembershipEndedService).handle();
+        // A late refusal of a session that is over says nothing about the one of now.
+        if (session.clears === clears) {
+          injector.get(MembershipEndedService).handle(req.headers.get('Authorization'));
+        }
         return throwError(() => error);
       }
 

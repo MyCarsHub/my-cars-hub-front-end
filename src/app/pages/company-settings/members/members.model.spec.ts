@@ -39,6 +39,16 @@ describe.each([
     );
   });
 
+  it.each([1_000, 5 * 60_000, 3_600_000])(
+    'a device clock %i ms behind the server does not add a day',
+    (behind) => {
+      vi.stubEnv('TZ', zone);
+      expect(validityChip(invite(createdAt), createdAt - behind).label).toBe(
+        `Expira em ${INVITE_TTL_DAYS} dias`,
+      );
+    },
+  );
+
   it('the last hour is still one day away from nothing: "Expira em 1 dia", then "Expira hoje"', () => {
     vi.stubEnv('TZ', zone);
     const end = createdAt + INVITE_TTL_DAYS * DAY_MS;

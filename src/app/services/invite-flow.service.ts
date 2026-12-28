@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, switchMap } from 'rxjs';
+import { Observable, catchError, defer, switchMap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   InviteAcceptAsMemberResponse,
@@ -13,9 +13,11 @@ import {
   ManagerOnboardingResponse,
 } from '../types/invite-flow.types';
 import { AuthService } from './auth.service';
+import { endSessionKeepingInvite, isMembershipEnded } from './ended-session';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
 import { inviteFlowErrorCode } from './invite-flow-errors';
 import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
+import { sessionIdentity } from './same-session';
 import { SessionService } from './session.service';
 import { UnfinishedInviteService, inviteRefused } from './unfinished-invite.service';
 
@@ -81,13 +83,34 @@ export class InviteFlowService {
     );
   }
 
-  /** `POST /v1/invites/accept-as-member` - needs the Google session (normal token). */
+  /**
+   * `POST /v1/invites/accept-as-member` - needs the Google session (normal token). Who was removed
+   * and invited again may still hold the session of the company that removed them, which the server
+   * refuses here too: that session ends, the invite stays, and the page asks for a new login.
+   */
   acceptAsMember(token: string): Observable<InviteAcceptAsMemberResponse> {
-    return this.http.post<InviteAcceptAsMemberResponse>(
-      `${INVITES}/accept-as-member`,
-      { token },
-      { context: owned() },
-    );
+    return defer(() => {
+      const who = sessionIdentity(this.session);
+      return this.http
+        .post<InviteAcceptAsMemberResponse>(
+          `${INVITES}/accept-as-member`,
+          { token },
+          { context: owned() },
+        )
+        .pipe(
+          catchError((error: unknown) => {
+            if (!isMembershipEnded(error)) return throwError(() => error);
+            if (sessionIdentity(this.session) === who) endSessionKeepingInvite(this.session);
+            return throwError(
+              () =>
+                new HttpErrorResponse({
+                  status: 403,
+                  error: { code: 'INVITE_GOOGLE_ACCOUNT_REQUIRED' },
+                }),
+            );
+          }),
+        );
+    });
   }
 
   /** `GET /v1/invite-onboarding` - the interceptor attaches the onboarding token. */

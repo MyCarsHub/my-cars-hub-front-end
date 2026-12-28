@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { Button } from '../../components/core/button/button';
@@ -17,7 +25,11 @@ import { MembershipEndedService } from '../../services/membership-ended.service'
         class="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl bg-surface px-6 py-12 text-center"
         data-membership-ended
       >
-        <h1 class="text-2xl leading-tight tracking-tight text-fg text-balance">
+        <h1
+          #title
+          tabindex="-1"
+          class="w-full text-2xl leading-tight tracking-tight text-fg text-balance wrap-anywhere focus:outline-none"
+        >
           Você não tem mais acesso a {{ company() }}
         </h1>
         <p class="max-w-xs text-base text-fg-muted text-pretty">{{ hint() }}</p>
@@ -34,6 +46,8 @@ export class MembershipEnded {
   /** Read once: signing out clears it while the page is still on screen. */
   private readonly ended = inject(MembershipEndedService).ended();
 
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+
   protected readonly company = computed(() => this.ended?.company ?? 'essa empresa');
   protected readonly hasOthers = computed(() => this.ended?.hasOthers ?? false);
   protected readonly hint = computed(() =>
@@ -41,6 +55,11 @@ export class MembershipEnded {
       ? 'Para abrir as suas outras empresas, entre de novo.'
       : 'Se foi engano, fale com o dono da empresa.',
   );
+
+  constructor() {
+    // The screen changed by itself: a screen reader starts at what happened.
+    afterNextRender(() => this.title().nativeElement.focus());
+  }
 
   protected leave(): void {
     this.auth.logout();
