@@ -1137,17 +1137,26 @@ body.app-shell-active {
 }
 
 /*
- * Respiro para o banner de consentimento, que e `fixed` no rodape. Sem isto ele
+ * Respiro para o cartao de consentimento, que e `fixed` embaixo. Sem isto ele
  * cobriria o fim do documento no telefone — inclusive o rodape, onde mora o link
- * da politica que o proprio banner manda ler. A classe so existe enquanto o
- * banner esta na tela; ver `components/core/consent-banner`.
+ * da politica. A classe so existe enquanto a pessoa nao decidiu; ver
+ * `components/core/consent-banner`, que publica a altura.
+ * `height: auto`: com os 100% de sempre o conteudo vaza do body, e o respiro ficava
+ * dentro da primeira tela em vez de depois do fim. No shell o body nao rola: quem
+ * reserva e a rolagem dele. O fundo e o da pagina: sem cor, o respiro virava uma faixa
+ * branca (landing) ou cinza (convite) depois do fim.
  */
-body.has-consent-banner {
-  padding-bottom: 200px;
+body.has-consent-banner:not(.app-shell-active) {
+  height: auto;
+  min-height: 100%;
+  padding-bottom: calc(var(--consent-banner-h, 0px) + env(safe-area-inset-bottom));
+  background: var(--color-canvas);
 }
-@media (min-width: 640px) {
-  body.has-consent-banner {
-    padding-bottom: 104px;
+/* A area do proprietario tem a barra de abas dela: o cartao fica acima (62px e 12px de respiro).
+   Vale enquanto ele esta no DOM, e nao so ate a escolha: a classe sai antes de ele terminar de sair. */
+@media (width < 64rem) {
+  body:has([data-owner-tabbar]):has([data-consent-banner]) {
+    --dock-h: calc(4.625rem + env(safe-area-inset-bottom));
   }
 }
 

@@ -355,7 +355,7 @@ describe('AppShell — barra de topo do motorista', () => {
     expect(frame(host).classList.contains('flex-col')).toBe(true);
     expect(frame(host).style.getPropertyValue('--page-top')).toBe('1.25rem');
     // Barra de 56px (3.5rem) + a --page-top: o que a captura guiada desconta de 100dvh.
-    // ...mais a faixa do banner de cookies, que o shell também desconta da altura.
+    // ...mais o cartão de cookies, que a rolagem reserva embaixo.
     expect(frame(host).style.getPropertyValue('--page-fill-offset')).toBe('calc(4.75rem + env(safe-area-inset-top) + env(safe-area-inset-bottom) + var(--consent-banner-h, 0px))');
     // A barra é irmã ANTERIOR do <main>: o conteúdo começa abaixo dela.
     expect(host.querySelector('app-driver-top-bar + app-sidebar + main')).not.toBeNull();
@@ -472,15 +472,20 @@ describe('AppShell — barra de topo do motorista', () => {
   });
 
   /*
-   * O banner de cookies é `fixed` no rodapé, e dentro do shell o body não rola — o respiro
-   * que ele dá ao body não chega ao <main>. Com o shell em `h-dvh` o fim de toda tela (e as
-   * barras `sticky bottom-0` da vistoria) ficava por baixo do banner no celular.
+   * O cartão de cookies é `fixed`, e dentro do shell o body não rola: o respiro do body não chega
+   * ao <main>. O cartão flutua ACIMA da barra de baixo, então o quadro fica inteiro e é a rolagem
+   * que reserva as duas alturas: sem isso o fim de toda tela (e as barras `sticky bottom-0` da
+   * vistoria) ficaria por baixo dele.
    */
-  it('o shell termina ACIMA do banner de cookies (desconta --consent-banner-h)', () => {
+  it('a rolagem do shell termina ACIMA do banner de cookies (soma --consent-banner-h)', () => {
     configure('DRIVER');
     const host = renderMobile();
-    expect(frame(host).classList.contains('h-[calc(100dvh-var(--consent-banner-h,0px))]')).toBe(true);
-    expect(frame(host).classList.contains('h-dvh')).toBe(false);
+    expect(frame(host).classList.contains('h-dvh')).toBe(true);
+    expect(
+      host
+        .querySelector('[data-main-scroller]')!
+        .classList.contains('pb-[calc(var(--dock-h,0px)+var(--consent-banner-h,0px))]'),
+    ).toBe(true);
   });
 
   it('motorista no desktop: sem barra (a sidebar é o menu)', () => {
