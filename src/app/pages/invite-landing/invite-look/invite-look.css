@@ -24,7 +24,10 @@
   outline-offset: 3px;
 }
 
-.iv :is(.iv-light, .iv-blue, .iv-white, .iv-green, .iv-amber) :is(a, button):focus-visible {
+/* `.iv-pal` paints the whole page, dark sheet included: there the blue ring stays. */
+.iv
+  :is(.iv-light, .iv-blue, .iv-white, .iv-green, .iv-amber):not(.iv-pal)
+  :is(a, button):focus-visible {
   outline-color: var(--color-canvas);
 }
 
