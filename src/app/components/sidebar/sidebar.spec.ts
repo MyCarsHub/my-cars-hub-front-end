@@ -153,21 +153,20 @@ describe('Sidebar', () => {
   });
 
   /**
-   * A sidebar fixa é da altura do shell, que termina acima do banner de cookies: em
-   * `h-dvh` o rodapé dela (Suporte, Perfil, Recolher) ficava por baixo do banner.
+   * O rodapé da sidebar (Suporte, Perfil, Recolher) nunca fica por baixo do cartão de cookies: no
+   * computador ele flutua ao lado da coluna, e no celular sai da tela com o drawer aberto
+   * (`consent-banner.spec.ts`). Por isso as duas ocupam a altura toda, sem vão embaixo.
    */
-  it('desktop e drawer terminam acima do banner de cookies', () => {
+  it('desktop e drawer ocupam a altura toda: o cartao de cookies fica ao lado', () => {
     signInAs('DRIVER');
-    const banner = 'h-[calc(100dvh-var(--consent-banner-h,0px))]';
     layout.setMobile(false);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
-    expect(host.querySelector('aside')!.classList.contains(banner)).toBe(true);
+    expect(host.querySelector('aside')!.classList.contains('h-dvh')).toBe(true);
     layout.setMobile(true);
     layout.openMobile();
     fixture.detectChanges();
-    expect(host.querySelector('aside')!.classList.contains(banner)).toBe(true);
-    expect(host.querySelector('aside')!.classList.contains('h-dvh')).toBe(false);
+    expect(host.querySelector('aside')!.classList.contains('h-dvh')).toBe(true);
   });
 
   /**
