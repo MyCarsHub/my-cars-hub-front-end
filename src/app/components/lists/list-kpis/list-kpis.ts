@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { SummaryGrid } from '../../core/summary-grid/summary-grid';
 import type { IconName } from '../../core/icon/icon-set';
-import { KpiCard, type KpiCardTone, type KpiParts, formatKpiNumber } from '../../kpi-card/kpi-card';
+import {
+  KpiCard,
+  type KpiCardTone,
+  type KpiDrawing,
+  type KpiParts,
+  formatKpiNumber,
+} from '../../kpi-card/kpi-card';
 
 export interface ListKpi {
   readonly key: string;
@@ -19,6 +25,8 @@ export interface ListKpi {
   readonly detail?: string | null;
   /** x of y, drawn as blocks or a ring; both must be numbers already on the page. */
   readonly parts?: KpiParts | null;
+  /** By default few items are blocks and many are a ring; `ring` keeps the ring for any number. */
+  readonly drawing?: KpiDrawing;
   /** Colour of the drawing on the last (dark) card; the number stays in the ink of the card. */
   readonly tone?: KpiCardTone;
   /**
@@ -78,6 +86,7 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
           [numberFormat]="card.text ? null : (card.format ?? 'integer')"
           [detail]="card.detail ?? null"
           [parts]="card.parts ?? null"
+          [drawing]="card.drawing ?? 'auto'"
           [tone]="card.tone ?? 'default'"
           [loading]="loading()"
           [anchored]="true"

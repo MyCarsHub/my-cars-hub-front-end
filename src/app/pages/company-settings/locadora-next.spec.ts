@@ -1,11 +1,15 @@
+import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { FineLookupSettingsService } from '../../services/fine-lookup-settings.service';
 import { renderNext } from '../../services/ui-next.testing';
 import { ProfileNext } from '../profile/profile-next';
 import { CompanyHubNext } from './company-hub-next';
+import { historyKpis } from './history/history-view';
+import { MembersKpis } from './members/members-kpis';
 import { MembersToolbarNext } from './members/members-toolbar-next';
 
 const hrefs = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
@@ -100,22 +104,62 @@ describe('Membros, visual novo', () => {
     expect(fixture.componentInstance.access()).toBe('OWNER');
   });
 
-  it('a situação escolhida e não aplicada some ao reabrir os filtros', () => {
+  it('a situação fica à vista, filtra na hora e volta para "todas"', () => {
     const fixture = renderNext(MembersToolbarNext, { query: '', access: '', status: '' });
     const el: HTMLElement = fixture.nativeElement;
-    const toolbar = fixture.componentInstance as unknown as {
-      open: { set(v: boolean): void };
-      draft: { (): string; set(v: string): void };
-    };
-    const openFilters = () => {
-      el.querySelector<HTMLButtonElement>('app-filter-button button')!.click();
+    const field = el.querySelector<HTMLSelectElement>('[data-members-status] select')!;
+    const read = () => el.querySelector('[data-pill-text]')?.textContent?.trim();
+    const pick = (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
       fixture.detectChanges();
     };
-    openFilters();
-    toolbar.draft.set('PENDING');
-    toolbar.open.set(false);
-    fixture.detectChanges();
-    openFilters();
-    expect(toolbar.draft()).toBe('');
+    expect(field.getAttribute('aria-label')).toBe('Situação');
+    expect(read()).toBe('Situação: todas');
+    pick('PENDING');
+    expect(fixture.componentInstance.status()).toBe('PENDING');
+    expect(read()).toBe('Convite enviado');
+    pick('');
+    expect(fixture.componentInstance.status()).toBe('');
+  });
+
+  const NUMBERS = { total: 4, management: 1, drivers: 3, pending: 2 };
+  const cards = (inputs: Record<string, unknown> = {}) => {
+    const el: HTMLElement = renderNext(MembersKpis, { ...NUMBERS, ...inputs }).nativeElement;
+    return [...el.querySelectorAll<HTMLElement>('[data-kpi]')];
+  };
+  const words = (card: HTMLElement) => card.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('os quatro cartões são os das listas, na ordem laranja, branco, azul e escuro', () => {
+    const all = cards();
+    expect(all.map((c) => c.dataset['kpi'])).toEqual(['total', 'management', 'drivers', 'pending']);
+    TestBed.resetTestingModule();
+    const reference: HTMLElement = renderNext(ListKpiCards, {
+      cards: historyKpis({ total: 4, people: 1, money: 1, records: 3, deletions: 2 }),
+    }).nativeElement;
+    const paint = (c: HTMLElement) => c.className.split(' ').filter((n) => n.includes('bg-')).join();
+    expect(all.map(paint)).toEqual(
+      [...reference.querySelectorAll<HTMLElement>('[data-kpi]')].map(paint),
+    );
+    expect(new Set(all.map(paint)).size).toBe(4);
+  });
+
+  it('anel só onde a parte do total é verdade', () => {
+    const rings = cards().map((c) => c.querySelector('[data-kpi-ring]')?.textContent?.trim() ?? null);
+    expect(rings).toEqual([null, '25%', '75%', null]);
+  });
+
+  it('sem motorista não há anel vazio; convites sem resposta são um traço', () => {
+    const [, management, drivers, pending] = cards({ total: 1, drivers: 0, pending: null });
+    expect(management.querySelector('[data-kpi-ring]')?.textContent?.trim()).toBe('100%');
+    expect(drivers.querySelector('[data-kpi-ring]')).toBeNull();
+    expect(words(pending)).toMatch(/^Convites/);
+    expect(words(pending)).not.toMatch(/\d/);
+  });
+
+  it('o convite vencido é dito, e carregando não há número', () => {
+    expect(words(cards({ expired: 1 })[3])).toContain('1 expirado para reenviar');
+    TestBed.resetTestingModule();
+    expect(cards({ loading: true }).map(words).join()).not.toMatch(/\d/);
   });
 });

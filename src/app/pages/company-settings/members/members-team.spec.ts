@@ -295,12 +295,52 @@ describe('Membros: the accesses of the team', () => {
       expect(root.querySelector('app-team-invite')).not.toBeNull();
     });
 
-    it('computer, alone in the company: only the orange button of the text, as before', async () => {
+    it('computer, alone in the company: the button is at the top as in Atividade, the text one is grey', async () => {
       const { root } = await render({ mobile: false, people: roster.slice(0, 1) });
-      expect(top(root)).toBeNull();
+      expect(top(root)?.querySelector('button')?.className).toContain('bg-primary');
       const buttons = root.querySelectorAll('[data-invite-open]');
       expect(buttons).toHaveLength(1);
-      expect(buttons[0].className).toContain('bg-primary');
+      expect(buttons[0].className).not.toContain('bg-primary');
+    });
+  });
+
+  describe('the same page as Atividade', () => {
+    const follows = (root: HTMLElement, selectors: string[]) =>
+      selectors
+        .map((s) => root.querySelector(s)!)
+        .reduce((a, b) => {
+          expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+          return b;
+        });
+
+    it('tabs, filters, four cards, chips and then the list', async () => {
+      const { root } = await render();
+      follows(root, [
+        'app-people-tabs',
+        '[data-members-top]',
+        'app-list-kpis',
+        'app-filter-chip-group',
+        '[data-member-row]',
+      ]);
+      expect(root.querySelectorAll('[data-kpi]')).toHaveLength(4);
+    });
+
+    it('alone: the filter row stays in its place, without chips, and a search can come up empty', async () => {
+      const { f, root } = await render({ people: roster.slice(0, 1) });
+      follows(root, [
+        'app-people-tabs',
+        '[data-members-top]',
+        'app-list-kpis',
+        '[data-member-row]',
+      ]);
+      expect(root.querySelector('app-filter-chip-group')).toBeNull();
+      const box = root.querySelector<HTMLInputElement>('#members-search')!;
+      box.value = 'zzz';
+      box.dispatchEvent(new Event('input'));
+      await settle(f);
+      expect(root.querySelector('[data-empty-search]')).not.toBeNull();
+      expect(root.querySelector('[data-empty]')).toBeNull();
+      expect(root.querySelector('[data-kpi="total"]')?.textContent).toContain('1');
     });
   });
 });

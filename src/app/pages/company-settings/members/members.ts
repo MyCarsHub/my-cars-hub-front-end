@@ -247,9 +247,9 @@ export class CompanyMembers implements OnInit {
     access: this.access(),
     status: this.status(),
   }));
-  /** The alone-in-the-company page has no filters on screen, so nothing may hide its one row. */
+  /** Alone in the company, the look of before has no filters on screen: nothing may hide the row. */
   protected readonly visiblePeople = computed(() =>
-    this.isEmpty() ? this.people() : filterPeople(this.people(), this.filters()),
+    this.isEmpty() && !this.next() ? this.people() : filterPeople(this.people(), this.filters()),
   );
   protected readonly anyFilter = computed(() => hasAnyFilter(this.filters()));
   protected readonly resultsText = computed(() => resultsLabel(this.visiblePeople().length));
