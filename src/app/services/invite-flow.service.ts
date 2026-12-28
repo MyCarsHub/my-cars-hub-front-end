@@ -15,7 +15,7 @@ import {
 import { AuthService } from './auth.service';
 import { endSessionKeepingInvite, isMembershipEnded } from './ended-session';
 import { SILENT_HTTP_ERRORS } from './http-errors.context';
-import { inviteFlowErrorCode } from './invite-flow-errors';
+import { googleRequired, inviteFlowErrorCode } from './invite-flow-errors';
 import { InviteOnboardingTokenStore } from './invite-onboarding-token.store';
 import { sessionIdentity } from './same-session';
 import { SessionService } from './session.service';
@@ -101,13 +101,7 @@ export class InviteFlowService {
           catchError((error: unknown) => {
             if (!isMembershipEnded(error)) return throwError(() => error);
             if (sessionIdentity(this.session) === who) endSessionKeepingInvite(this.session);
-            return throwError(
-              () =>
-                new HttpErrorResponse({
-                  status: 403,
-                  error: { code: 'INVITE_GOOGLE_ACCOUNT_REQUIRED' },
-                }),
-            );
+            return throwError(googleRequired);
           }),
         );
     });

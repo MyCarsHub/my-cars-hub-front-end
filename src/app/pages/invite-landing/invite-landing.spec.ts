@@ -221,6 +221,11 @@ describe('InviteLanding (/convite)', () => {
       expect(dom().querySelector('input#invite-cpf')).toBeNull();
     });
 
+    it.each(terminal)('%s forgets the invite, so the next Google sign-in opens the app', async (state) => {
+      await openWithValidate({ ...pending(), state, accountKind: undefined });
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    });
+
     it('USED offers the way back in (login)', async () => {
       await openWithValidate({ ...pending(), state: 'USED', accountKind: undefined });
       expect(dom().querySelector('a[href="/login"]')?.textContent).toContain('Entrar no MyCarsHub');
@@ -234,6 +239,7 @@ describe('InviteLanding (/convite)', () => {
       );
       await settle();
       expect(dom().querySelector('h1')?.textContent).toContain('Convite não encontrado');
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
     });
 
     it('a dead connection offers a retry that validates again', async () => {
@@ -705,6 +711,19 @@ describe('InviteLanding (/convite)', () => {
       signIn.click();
 
       expect(loginWithGoogle).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
+    });
+
+    it('the session ended while the page was open: nothing is sent, Google is asked and the invite stays', async () => {
+      await openWithValidate(pending({ accountKind: 'EXISTING' }));
+      sessionStorage.removeItem('token');
+      const page = harness.routeDebugElement?.componentInstance as InviteLanding;
+      page['joinAsMember']();
+      harness.detectChanges();
+
+      backend.expectNone(byUrl(`${API}/invites/accept-as-member`));
+      expect(text()).toContain('Entrar com o Google');
+      expect(text()).toContain('Para aceitar este convite, entre com uma conta Google.');
       expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBe('tok-123');
     });
 

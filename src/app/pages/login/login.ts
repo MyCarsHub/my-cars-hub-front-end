@@ -11,6 +11,7 @@ import { LoginService } from '../../services/loginService';
 import { SessionService } from '../../services/session.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { clearServerErrors } from '../../services/api-error';
+import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import {
   INVITE_REGISTRATION_ROUTE,
   UnfinishedInviteService,
@@ -40,6 +41,7 @@ export class Login {
   private readonly sessionService = inject(SessionService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly invites = inject(UnfinishedInviteService);
+  private readonly onboardingToken = inject(InviteOnboardingTokenStore);
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -79,6 +81,8 @@ export class Login {
 
     this.loginService.login(email ?? '', password ?? '').subscribe({
       next: (me) => {
+        // Sobra de outro convite nesta aba: quem entrou agora pode não ser a mesma pessoa.
+        this.onboardingToken.clear();
         // A sessão tinha caído no meio de uma tela: o MESMO usuário volta para ela.
         const back = this.sessionService.takeReturnUrl(this.sessionService.getUserId());
         // Convite aceito e cadastro pela metade: volta para ELE, como no login com o Google.

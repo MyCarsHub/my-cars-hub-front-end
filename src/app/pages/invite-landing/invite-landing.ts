@@ -22,7 +22,9 @@ import { AuthService } from '../../services/auth.service';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import {
   INVITE_UNREACHABLE_COPY,
+  InviteStateView,
   attemptsLeftCopy,
+  googleRequired,
   inviteAcceptProblemCopy,
   inviteAttemptsLeft,
   inviteFlowErrorCode,
@@ -369,7 +371,7 @@ export class InviteLanding implements OnInit {
         },
         error: (err: unknown) => {
           if (inviteFlowErrorCode(err) === 'INVITE_NOT_FOUND') {
-            this.view.set('not-found');
+            this.close('not-found');
             return;
           }
           this.view.set('unreachable');
@@ -380,13 +382,13 @@ export class InviteLanding implements OnInit {
   private decide(details: InviteValidateResponse): void {
     switch (details.state) {
       case 'EXPIRED':
-        this.view.set('expired');
+        this.close('expired');
         return;
       case 'REVOKED':
-        this.view.set('revoked');
+        this.close('revoked');
         return;
       case 'USED':
-        this.view.set('used');
+        this.close('used');
         return;
       case 'PENDING':
         break;
@@ -421,23 +423,32 @@ export class InviteLanding implements OnInit {
 
   private joinAsMember(): void {
     this.pending?.unsubscribe();
+    // A request in the background may have ended the session: never send without one.
+    if (!this.session.getToken()) {
+      this.joinRefused(googleRequired());
+      return;
+    }
     this.view.set('joining');
     this.armJoinWatchdog();
     this.pending = this.flow.acceptAsMember(this.token).subscribe({
       next: (response) => this.joined(response),
       error: (err: unknown) => {
         this.clearJoinWatchdog();
-        const code = inviteFlowErrorCode(err);
-        this.canSwitchAccount.set(
-          code === 'INVITE_EMAIL_MISMATCH' ||
-            code === 'INVITE_GOOGLE_ACCOUNT_REQUIRED' ||
-            code === 'INVITE_EMAIL_NOT_VERIFIED',
-        );
-        this.needsGoogle.set(code === 'INVITE_GOOGLE_ACCOUNT_REQUIRED');
-        if (this.changeScreenFor(err)) return;
-        this.showProblem(inviteAcceptProblemCopy(err, this.companyName()), code === null);
+        this.joinRefused(err);
       },
     });
+  }
+
+  private joinRefused(err: unknown): void {
+    const code = inviteFlowErrorCode(err);
+    this.needsGoogle.set(code === 'INVITE_GOOGLE_ACCOUNT_REQUIRED');
+    this.canSwitchAccount.set(
+      this.needsGoogle() ||
+        code === 'INVITE_EMAIL_MISMATCH' ||
+        code === 'INVITE_EMAIL_NOT_VERIFIED',
+    );
+    if (this.changeScreenFor(err)) return;
+    this.showProblem(inviteAcceptProblemCopy(err, this.companyName()), code === null);
   }
 
   /** The membership exists. Whatever happens from here must not look like "not joined". */
@@ -561,6 +572,12 @@ export class InviteLanding implements OnInit {
     }
   }
 
+  /** The invite is over: forgotten too, or the next Google sign-in in this tab would come back here. */
+  private close(state: InviteStateView): void {
+    this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+    this.view.set(state);
+  }
+
   /** Errors that mean "this invite is in another state": the matching screen replaces the form. */
   private changeScreenFor(err: unknown): boolean {
     if (inviteFlowErrorCode(err) === 'INVITE_LOCKED') {
@@ -569,7 +586,7 @@ export class InviteLanding implements OnInit {
       return true;
     }
     const state = inviteStateView(err);
-    if (state) this.view.set(state);
+    if (state) this.close(state);
     return state !== null;
   }
 
