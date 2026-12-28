@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -15,6 +16,9 @@ import { RouterLink } from '@angular/router';
 
 import { ConsentService } from '../../../services/consent.service';
 import { LayoutStore } from '../layouts/layout.store';
+
+/** O `duration-change` do cartão. */
+const LEAVE_MS = 220;
 
 /**
  * Banner de consentimento do Google Analytics 4.
@@ -25,12 +29,19 @@ import { LayoutStore } from '../layouts/layout.store';
  * nenhuma afirmacao juridica que o produto nao possa sustentar — a politica de
  * privacidade e quem detalha, e o link vai para la.
  *
+ * <h4>Um cartao solto, sempre escuro</h4>
+ * Mesma cor, sombra e letra da barra de baixo, em toda pagina, clara ou escura: por isso leva os
+ * tokens com ele (`ui-next dark`) em vez de herdar os da pagina. Os botoes sao classes e nao o
+ * `appButton`, e nao ha `app-icon`: este componente mora no pacote inicial de todo mundo.
+ *
  * <h4>Por que ele reserva espaco em vez de so flutuar</h4>
- * Ele e `fixed` no rodape, e no telefone o conteudo ocupa a largura toda. Sem
- * reservar altura, ele cobriria o fim do documento — inclusive o rodape, onde
- * mora o link da propria politica que este texto manda ler. Enquanto estiver na
- * tela, o `body` ganha um respiro do tamanho dele. Ja perdemos um node inteiro
+ * Ele e `fixed`, e no telefone ocupa quase a largura toda. Sem reservar altura, cobriria o fim do
+ * documento, inclusive o rodape, onde mora o link da propria politica. Ja perdemos um node inteiro
  * para um botao `fixed` cobrindo o preco anual no telefone (FIX-0295).
+ *
+ * A caixa de fora e transparente e tem as margens do cartao: a altura DELA e o que se reserva. Fica
+ * acima da barra de baixo (`--dock-h`, que ja traz 12px de respiro) ou, sem barra, da area segura;
+ * quem le a variavel soma essas duas por conta propria.
  */
 @Component({
   selector: 'app-consent-banner',
@@ -40,39 +51,44 @@ import { LayoutStore } from '../layouts/layout.store';
     @if (visible()) {
       <div
         #box
-        class="fixed inset-x-0 bottom-0 z-[35] border-t border-rule-contrast bg-paper px-4 py-4 shadow-[0_-8px_24px_-18px_rgba(10,10,10,0.35)] sm:px-6"
+        class="ui-next dark pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h,calc(env(safe-area-inset-bottom)_+_0.75rem))-0.75rem)] z-[35] p-3 font-body sm:right-auto sm:w-106 lg:p-6 lg:in-[.app-shell-active]:left-(--sidebar-w)"
+        [style.--sidebar-w]="layout.sidebarWidth()"
         role="dialog"
         aria-modal="false"
         aria-labelledby="consent-title"
         data-consent-banner
       >
-        <div class="mx-auto flex max-w-[1200px] flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-          <div class="flex-1">
-            <h2 id="consent-title" class="text-sm font-semibold text-ink">Cookies de análise</h2>
-            <p class="mt-1 text-sm leading-[1.5] text-ink-soft">
-              Usamos o Google Analytics para entender como o site é usado. Ele grava um cookie
-              no seu navegador e só é ativado se você aceitar. Recusar não limita nada no site.
-              Detalhes na
-              <a
-                routerLink="/politica-de-privacidade"
-                class="font-semibold text-brand underline hover:text-brand-light"
-                >Política de Privacidade</a
-              >.
-            </p>
+        <div
+          class="enter-up pointer-events-auto rounded-card bg-[color-mix(in_srgb,var(--color-surface-strong)_40%,var(--color-surface))] p-4 shadow-xl transition-[opacity,translate] duration-change [--enter-ms:340ms] [--enter-y:24px]"
+          [class]="leaving() ? 'translate-y-3 opacity-0' : ''"
+          [inert]="leaving()"
+          data-consent-card
+        >
+          <div class="flex items-center justify-between gap-3 px-1">
+            <h2 id="consent-title" class="text-2xl font-medium tracking-tight text-fg">Cookies</h2>
+            <a
+              routerLink="/politica-de-privacidade"
+              class="inline-flex min-h-11 items-center rounded-lg text-sm text-fg-soft underline underline-offset-4 hover:text-fg focus-visible:outline-2 focus-visible:outline-primary-400"
+              >Política de privacidade</a
+            >
           </div>
-          <div class="flex shrink-0 gap-2">
+          <p class="px-1 text-dock text-fg-soft">
+            Usamos o Google Analytics para entender como o site é usado. Ele grava um cookie e só
+            liga se você aceitar. Recusar não muda nada para você.
+          </p>
+          <div class="mt-4 flex gap-2">
             <button
               type="button"
-              class="min-h-[44px] flex-1 rounded-lg border border-rule-contrast px-4 text-sm font-semibold text-ink hover:bg-paper-alt sm:flex-none"
-              (click)="consent.reject()"
+              class="press min-h-12 flex-1 rounded-full bg-surface-strong text-base font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              (click)="choose(false)"
               data-consent-reject
             >
               Recusar
             </button>
             <button
               type="button"
-              class="min-h-[44px] flex-1 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-light sm:flex-none"
-              (click)="consent.accept()"
+              class="press min-h-12 flex-1 rounded-full bg-primary-500 text-base font-semibold text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              (click)="choose(true)"
               data-consent-accept
             >
               Aceitar
@@ -85,7 +101,10 @@ import { LayoutStore } from '../layouts/layout.store';
 })
 export class ConsentBanner {
   protected readonly consent = inject(ConsentService);
-  private readonly layout = inject(LayoutStore);
+  protected readonly layout = inject(LayoutStore);
+
+  /** A escolha já foi gravada e o cartão está saindo. */
+  protected readonly leaving = signal(false);
 
   /**
    * Com o drawer do celular aberto o banner sai da tela: ele fica acima do drawer e cobria o
@@ -94,7 +113,7 @@ export class ConsentBanner {
    * holofote do tour (mesmo z do drawer, depois no DOM) precisa continuar por cima dele.
    */
   protected readonly visible = computed(
-    () => this.consent.undecided() && !this.layout.isMobileOpen(),
+    () => (this.consent.undecided() || this.leaving()) && !this.layout.isMobileOpen(),
   );
 
   private readonly document = inject(DOCUMENT);
@@ -102,10 +121,10 @@ export class ConsentBanner {
 
   /**
    * A caixa do banner, quando está na tela. A altura dela vai para `--consent-banner-h` no
-   * `<html>`: dentro do shell autenticado o body NÃO rola, então o respiro do body (acima)
-   * não protege nada — o shell, a sidebar e o FAB descontam esta variável para terminar
-   * acima do banner. O z (35) fica abaixo de diálogos e sheets (40/50), que cobrem o banner
-   * em vez de serem cobertos, e acima do FAB e da sidebar fixa (30).
+   * `<html>`: o `body` (styles.css), a rolagem do shell, o login, os avisos e o FAB somam esta
+   * variável para o fim de tudo ficar acima do cartão. O z (35) fica abaixo de diálogos e sheets
+   * (40/50), que cobrem o banner em vez de serem cobertos, e acima do FAB, da barra de baixo e da
+   * sidebar fixa (30).
    */
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private observer: ResizeObserver | null = null;
@@ -118,7 +137,8 @@ export class ConsentBanner {
     });
 
     effect(() => {
-      const el = this.box()?.nativeElement;
+      // Saindo, o espaço já volta para a página.
+      const el = this.consent.undecided() ? this.box()?.nativeElement : undefined;
       if (!this.isBrowser) return;
       this.observer?.disconnect();
       this.observer = null;
@@ -131,7 +151,7 @@ export class ConsentBanner {
         this.observer = new ResizeObserver(() =>
           this.publishHeight(el.getBoundingClientRect().height),
         );
-        this.observer.observe(el);
+        this.observer.observe(el, { box: 'border-box' });
       }
     });
 
@@ -139,6 +159,17 @@ export class ConsentBanner {
       this.observer?.disconnect();
       if (this.isBrowser) this.publishHeight(null);
     });
+  }
+
+  /** A escolha vale na hora; só o cartão demora a sair (e sai na hora com menos movimento). */
+  protected choose(accepted: boolean): void {
+    const view = this.document.defaultView;
+    if (view?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      this.leaving.set(true);
+      setTimeout(() => this.leaving.set(false), LEAVE_MS);
+    }
+    if (accepted) this.consent.accept();
+    else this.consent.reject();
   }
 
   private publishHeight(px: number | null): void {

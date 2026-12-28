@@ -56,7 +56,8 @@ describe('ConsentBanner', () => {
 
     expect(text()).toContain('Google Analytics');
     expect(text()).toContain('cookie');
-    expect(el('a[href="/politica-de-privacidade"]')).not.toBeNull();
+    expect(text()).toContain('só liga se você aceitar');
+    expect(el('a[href="/politica-de-privacidade"]')?.textContent?.trim()).toBe('Política de privacidade');
   });
 
   it('aceitar fecha o banner e concede', () => {
@@ -103,7 +104,7 @@ describe('ConsentBanner', () => {
   });
 
   /**
-   * O banner (z-[90]) fica acima do drawer do celular (z-50) e cobria o rodape dele —
+   * O banner ficava acima do drawer do celular (z-50) e cobria o rodape dele —
    * Suporte e Perfil ficavam sem toque ate a pessoa decidir os cookies. Com o drawer
    * aberto ele sai da tela SEM registrar decisao nenhuma, e volta quando o drawer fecha.
    */
@@ -139,6 +140,75 @@ describe('ConsentBanner', () => {
     expect(root.style.getPropertyValue('--consent-banner-h')).toBe('');
   });
 
+  /** O cartão flutua: o que se reserva é a caixa de fora, que tem as margens dele. */
+  it('reserva a altura da caixa inteira, com as margens do cartao', () => {
+    const measure = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { height: this.hasAttribute('data-consent-banner') ? 247.4 : 223.4 } as DOMRect;
+      });
+    render();
+    measure.mockRestore();
+
+    const box = el('[data-consent-banner]')!;
+    expect(document.documentElement.style.getPropertyValue('--consent-banner-h')).toBe('248px');
+    expect(box.classList).toContain('p-3');
+    expect(box.querySelector('[data-consent-card]')).not.toBeNull();
+    // As margens são transparentes ao toque: só o cartão recebe.
+    expect(box.classList).toContain('pointer-events-none');
+    expect(el('[data-consent-card]')!.classList).toContain('pointer-events-auto');
+  });
+
+  it('fica acima da barra de baixo do app e ao lado do menu do computador', () => {
+    render();
+    const box = el('[data-consent-banner]')!;
+    expect(box.className).toContain('bottom-[calc(var(--dock-h,');
+    expect(box.className).toContain('lg:in-[.app-shell-active]:left-(--sidebar-w)');
+    const layout = TestBed.inject(LayoutStore);
+    expect(box.style.getPropertyValue('--sidebar-w')).toBe(layout.sidebarWidth());
+    layout.isCollapsed.set(true);
+    fixture.detectChanges();
+    expect(box.style.getPropertyValue('--sidebar-w')).toBe(layout.sidebarWidth());
+  });
+
+  it('e escuro em toda pagina e nao rouba o foco', () => {
+    const before = document.activeElement;
+    render();
+    expect(el('[data-consent-banner]')!.classList).toContain('dark');
+    expect(document.activeElement).toBe(before);
+  });
+
+  describe('com movimento', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: no-preference)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('grava a escolha e devolve o espaco na hora; o cartao sai depois, sem aceitar toque', () => {
+      render();
+      (el('[data-consent-reject]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(tell).toHaveBeenCalledExactlyOnceWith(false);
+      expect(document.body.classList.contains('has-consent-banner')).toBe(false);
+      expect(document.documentElement.style.getPropertyValue('--consent-banner-h')).toBe('');
+      expect(el('[data-consent-card]')!.classList).toContain('opacity-0');
+      expect((el('[data-consent-card]') as HTMLElement & { inert: boolean }).inert).toBe(true);
+
+      vi.advanceTimersByTime(220);
+      fixture.detectChanges();
+      expect(el('[data-consent-banner]')).toBeNull();
+    });
+  });
+
   it('fica abaixo de diálogos e sheets (z menor que 40)', () => {
     render();
     const z = /(?:^|\s)z-\[?(\d+)\]?(?:\s|$)/.exec(el('[data-consent-banner]')!.className);
@@ -148,12 +218,14 @@ describe('ConsentBanner', () => {
     expect(Number(z![1])).toBeGreaterThan(30);
   });
 
-  /** Alvo de toque no telefone. */
-  it('os dois botoes tem alvo de 44px', () => {
+  /** Recusar tem de ser tão fácil quanto aceitar: mesma altura, mesma largura, mesma letra. */
+  it('os dois botoes tem 48px de altura e o mesmo tamanho', () => {
     render();
 
     for (const sel of ['[data-consent-accept]', '[data-consent-reject]']) {
-      expect(el(sel)?.className).toContain('min-h-[44px]');
+      for (const name of ['min-h-12', 'flex-1', 'rounded-full', 'text-base']) {
+        expect(el(sel)?.classList).toContain(name);
+      }
     }
   });
 });
