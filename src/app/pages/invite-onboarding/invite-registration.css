@@ -1,0 +1,223 @@
+/* Cadastro por trás do convite: página preta, cartão branco da pessoa e os cartões do que falta. */
+.iv-reg {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) 16px 0;
+}
+.iv-reg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 4px;
+}
+.iv-reg-top img {
+  width: auto;
+  height: 24px;
+}
+.iv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: 15px;
+}
+.iv-chip .iv-mark {
+  width: 32px;
+  height: 32px;
+  background: color-mix(in srgb, var(--color-white) 17%, var(--color-canvas));
+  font-size: 14px;
+}
+.iv-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iv-reg main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 12px;
+}
+.iv-reg .iv-steps {
+  margin: 24px 0 20px;
+}
+.iv-cols {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 16px;
+}
+.iv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.iv-id,
+.iv-card {
+  min-width: 0;
+  padding: 22px 20px;
+  border-radius: 32px;
+}
+.iv-id {
+  align-self: start;
+}
+.iv-card {
+  background: var(--color-surface);
+}
+.iv-id-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.iv-id-head .iv-mark {
+  width: 64px;
+  height: 64px;
+  background: var(--color-brand-blue);
+  color: var(--color-canvas);
+  font-size: 29px;
+}
+.iv-id h2 {
+  margin: 0;
+  font-size: 27px;
+  line-height: 30px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.iv-id p {
+  margin: 3px 0 0;
+  color: var(--color-neutral-600);
+  font-size: 15px;
+  line-height: 20px;
+}
+.iv-id dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 14px;
+  margin: 22px 0 0;
+}
+.iv-id dt {
+  color: var(--color-neutral-600);
+  font-size: 14px;
+  line-height: 18px;
+}
+.iv-id dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.iv-id .iv-yes {
+  color: var(--color-emerald-700);
+}
+.iv-form {
+  display: grid;
+  gap: 18px;
+}
+.iv-form label {
+  color: var(--color-fg-muted);
+}
+.iv-form :is(input, select) {
+  width: 100%;
+  padding: 0 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 14px;
+  background-color: transparent;
+  color: var(--color-fg);
+}
+.iv-form select {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 20px;
+}
+.iv-form :is(input, select):focus {
+  outline: none;
+  border-color: var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-white);
+}
+.iv-form :is(input:read-only, :disabled) {
+  color: var(--color-fg-muted);
+}
+.iv-form p:not([role='alert']) {
+  color: var(--color-fg-muted);
+  font-size: 14px;
+}
+.iv-foot {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  gap: 10px;
+  margin: auto -16px 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--color-canvas) 14px);
+}
+.iv-foot-row {
+  display: flex;
+  gap: 10px;
+}
+.iv-foot-row .iv-btn-soft {
+  width: auto;
+  flex: none;
+  padding: 0 24px;
+}
+@media (min-width: 768px) {
+  .iv-reg {
+    padding-inline: 32px;
+  }
+  .iv-reg .iv-title {
+    font-size: 60px;
+    line-height: 60px;
+  }
+}
+@media (max-width: 767px) {
+  .iv-chip-name {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .iv-reg {
+    padding-inline: 56px;
+  }
+  .iv-reg-top {
+    min-height: 92px;
+  }
+  .iv-reg .iv-title {
+    font-size: 76px;
+    line-height: 76px;
+  }
+  .iv-reg .iv-steps {
+    margin: 32px 0;
+  }
+  .iv-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    padding-bottom: 56px;
+  }
+  .iv-id,
+  .iv-card {
+    padding: 28px;
+  }
+  .iv-id h2 {
+    font-size: 34px;
+    line-height: 38px;
+  }
+  .iv-foot {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+}

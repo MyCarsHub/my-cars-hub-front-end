@@ -8,22 +8,26 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT, NgOptimizedImage } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PageLoader } from '../../components/page-loader/page-loader';
+import { InviteConsent } from '../invite-landing/invite-look/invite-consent';
+import { InviteLook } from '../invite-landing/invite-look/invite-look';
+import { InvitePoint, InvitePoints } from '../invite-landing/invite-look/invite-points';
+import { InviteSituation } from '../invite-landing/invite-look/invite-situation';
 import { DriverOnboarding } from './driver-onboarding';
+import { DonePlace, InviteDone } from './invite-done';
+import { InviteRegistration } from './invite-registration';
 import { OwnerTermsStep } from './owner-terms-step';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import { OnboardingFailure, onboardingFailure } from '../../services/invite-flow-errors';
 import { InviteOnboardingTokenStore } from '../../services/invite-onboarding-token.store';
 import { TEAM_ROLE } from '../../services/route-access';
-import {
-  INVITE_TERMS_VERSION,
-  InviteOnboardingContext,
-} from '../../types/invite-flow.types';
+import { INVITE_TERMS_VERSION, InviteOnboardingContext } from '../../types/invite-flow.types';
 import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
 import { homeRouteForRole } from '../../utils/home-route';
 
@@ -33,13 +37,13 @@ const PHONE_PATTERN = /^\(?\d{2}\)?\s?9?\d{4}-?\d{4}$|^\d{10,11}$/;
 type Step = 1 | 2 | 3;
 type Mode = 'loading' | 'wizard' | 'driver' | 'blocked';
 
-const STEP_TITLES: Readonly<Record<Step, string>> = {
-  1: 'Seus dados',
-  2: 'Termos e privacidade',
-  3: 'Tudo pronto',
-};
-
 const TOTAL_STEPS = 3;
+
+const MANAGER_PLACES: readonly DonePlace[] = [
+  { icon: 'car', name: 'Frota' },
+  { icon: 'key', name: 'Aluguéis' },
+  { icon: 'driver', name: 'Motoristas' },
+];
 
 /**
  * Manager onboarding behind an invite: `/convite/cadastro`, guarded by "has onboarding token".
@@ -55,13 +59,18 @@ const TOTAL_STEPS = 3;
   selector: 'app-manager-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgOptimizedImage,
     RouterLink,
     AlertBanner,
     ReactiveFormsModule,
     FormField,
     FieldControl,
     DriverOnboarding,
+    InviteConsent,
+    InviteDone,
+    InviteLook,
+    InvitePoints,
+    InviteRegistration,
+    InviteSituation,
     OwnerTermsStep,
     PageLoader,
   ],
@@ -76,7 +85,7 @@ export class ManagerOnboarding implements OnInit {
   private readonly injector = inject(Injector);
 
   protected readonly totalSteps = TOTAL_STEPS;
-  protected readonly stepNumbers = [1, 2, 3] as const;
+  protected readonly managerPlaces = MANAGER_PLACES;
 
   protected readonly mode = signal<Mode>('loading');
   protected readonly step = signal<Step>(1);
@@ -88,8 +97,6 @@ export class ManagerOnboarding implements OnInit {
   /** First name shown on the last step. */
   protected readonly firstName = signal('');
 
-  protected readonly greeting = computed(() => (this.firstName() ? `, ${this.firstName()}` : ''));
-  protected readonly title = computed(() => STEP_TITLES[this.step()]);
   protected readonly companyName = computed(() => this.context()?.companyName ?? '');
   protected readonly roleLabel = computed(() => this.context()?.roleLabel ?? '');
   protected readonly editable = computed(() => this.context()?.identityEditable === true);
@@ -111,6 +118,39 @@ export class ManagerOnboarding implements OnInit {
     phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]],
     terms: [false],
   });
+  /** The white card repeats what is being typed. */
+  protected readonly typedName = toSignal(this.form.controls.name.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly typedPhone = toSignal(this.form.controls.phone.valueChanges, {
+    initialValue: '',
+  });
+
+  protected readonly lead = computed(() => {
+    if (this.step() === 2) return 'O resumo do que importa. O texto completo está nos links.';
+    return this.editable()
+      ? `Confira como ${this.companyName()} vai ver você. Pode corrigir o que estiver errado.`
+      : `Estes são os dados que ${this.companyName()} informou no convite.`;
+  });
+  protected readonly termsPoints = computed<readonly InvitePoint[]>(() => [
+    {
+      icon: 'eye',
+      title: 'Quem vê seus dados',
+      text: `${this.companyName()} vê seu nome, e-mail e telefone para trabalhar com você.`,
+    },
+    {
+      icon: 'shield-check',
+      title: 'Seu CPF',
+      text: 'Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.',
+    },
+    {
+      icon: 'logout',
+      title: this.isTeam() ? 'Para sair' : 'Sair quando quiser',
+      text: this.isTeam()
+        ? 'Para sair da empresa, fale com o dono dela.'
+        : 'Você pode sair da empresa quando quiser, em Membros.',
+    },
+  ]);
 
   protected readonly nameMessages: Readonly<Record<string, string>> = {
     required: 'Informe seu nome completo.',
@@ -223,7 +263,10 @@ export class ManagerOnboarding implements OnInit {
     this.form.patchValue({
       name: context.prefill.name ?? '',
       // A masked number ("(11) 9****-4321") cannot be submitted, so an editable field starts empty.
-      phone: !context.identityEditable || phoneIsConcrete ? formatPhoneDisplay(context.prefill.phoneMasked) : '',
+      phone:
+        !context.identityEditable || phoneIsConcrete
+          ? formatPhoneDisplay(context.prefill.phoneMasked)
+          : '',
     });
     if (!context.identityEditable) {
       this.form.controls.name.disable();

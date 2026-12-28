@@ -19,10 +19,10 @@
   var root = document.documentElement;
   try {
     var path = window.location.pathname || '/';
-    // Escuras SEMPRE (login, status, area do proprietario e o codigo do convite dele):
+    // Escuras SEMPRE (login, status, area do proprietario e o convite):
     // repete ALWAYS_DARK_PATH_PREFIXES de `services/theme-scope.ts`. Vem antes da lista publica
-    // porque `/convite/codigo` tambem e publico.
-    var alwaysDark = ['/login', '/status', '/proprietario', '/convite/codigo'];
+    // porque `/convite` tambem e publico.
+    var alwaysDark = ['/login', '/status', '/proprietario', '/convite'];
     for (var d = 0; d < alwaysDark.length; d++) {
       var a = alwaysDark[d];
       if (path === a || path.indexOf(a + '/') === 0) {

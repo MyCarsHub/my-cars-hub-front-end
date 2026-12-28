@@ -218,7 +218,7 @@ describe('ThemeService', () => {
   describe('tela que segura o escuro (porta do proprietário)', () => {
     it('pinta o <html> de escuro em rota pública e com "Claro"; soltar volta, sem tocar na escolha', () => {
       fakeSystem(false);
-      history.replaceState(null, '', '/convite');
+      history.replaceState(null, '', '/blog');
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({});
       const service = TestBed.inject(ThemeService);

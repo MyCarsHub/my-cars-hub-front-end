@@ -1,163 +1,109 @@
-<!--
-  Escuro de propósito, mesmo sendo rota pública: é a porta da área do proprietário, que abre
-  escura como o app da locadora (página #000000, cartão #0E0E0E). A classe `dark` mora no host.
--->
-<main
-  class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-[calc(1.5rem+env(safe-area-inset-top))]
-         pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:justify-center sm:py-16"
->
-  <a
-    routerLink="/"
-    class="oc-rise press inline-flex min-h-11 items-center self-start rounded-xl focus:outline-none
-           focus-visible:ring-2 focus-visible:ring-primary-500"
-    aria-label="MyCarsHub, início"
-  >
-    <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="166" height="22" priority alt="" class="h-[22px] w-auto" />
-  </a>
+<app-invite-look>
+  @switch (phase()) {
+    @case ('gone') {
+      <app-invite-situation
+        scene="code-gone"
+        title="Este convite não está mais disponível"
+        titleId="owner-code-title"
+      >
+        <span situationText data-testid="owner-code-gone">
+          Abra de novo o link do e-mail de convite. Se ele expirou, peça para a locadora reenviar.
+        </span>
+        <a situationAction routerLink="/login" class="iv-btn iv-btn-white press">Ir para o login</a>
+      </app-invite-situation>
+    }
 
-  <section class="mt-8 flex flex-1 flex-col sm:flex-none" aria-labelledby="owner-code-title">
-    @switch (phase()) {
-      @case ('gone') {
-        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-          <span
-            class="flex size-12 items-center justify-center rounded-2xl bg-surface text-fg-muted"
-            aria-hidden="true"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 8v4M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
-            </svg>
-          </span>
-          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
-            Este convite não está mais disponível
-          </h1>
-          <p class="text-[15px] leading-relaxed text-fg-muted" data-testid="owner-code-gone">
-            Abra de novo o link do e-mail de convite. Se ele expirou, peça para a locadora reenviar.
-          </p>
-        </div>
-        <a
-          routerLink="/login"
-          class="oc-rise press mt-auto inline-flex min-h-[52px] w-full items-center justify-center rounded-full
-                 bg-surface px-5 text-base font-semibold text-fg sm:mt-8 focus:outline-none
-                 focus-visible:ring-2 focus-visible:ring-primary-500"
-          style="--i: 2"
-        >
-          Ir para o login
-        </a>
-      }
-      @case ('intro') {
-        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-          <app-owner-journey-steps [current]="2" />
-          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
-            Confirme que o e-mail é seu
-          </h1>
-          <p class="text-[15px] leading-relaxed text-fg-muted">
-            Vamos mandar um código de 6 números para o e-mail que recebeu o convite. Ele vale por
-            10 minutos.
-          </p>
-        </div>
-
-        <ul class="oc-rise mt-8 flex flex-col gap-4" style="--i: 2" aria-label="O que você vai ver">
-          <li class="flex items-center gap-3">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM21 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM5 17H3v-6l2-5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0H9m-6-6h15m-6 0V6" /></svg>
-            </span>
-            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Seus carros</span><span class="block text-[13px] text-fg-subtle">Com quem está cada um, agora</span></span>
-          </li>
-          <li class="flex items-center gap-3">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4" /></svg>
-            </span>
-            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Seus repasses</span><span class="block text-[13px] text-fg-subtle">O valor de cada mês, carro a carro</span></span>
-          </li>
-          <li class="flex items-center gap-3">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-muted" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 13h6M9 17h4" /></svg>
-            </span>
-            <span class="min-w-0"><span class="block text-[15px] font-semibold text-fg">Suas multas</span><span class="block text-[13px] text-fg-subtle">E quem vai pagar cada uma</span></span>
-          </li>
-        </ul>
-
+    @case ('intro') {
+      <app-invite-shell
+        tone="black"
+        car="front"
+        title="Confirme que o e-mail é seu"
+        lead="Vamos mandar um código de 6 números para o e-mail que recebeu o convite. Ele vale por 10 minutos."
+        labelledBy="owner-code-title"
+      >
+        <app-owner-journey-steps [current]="2" />
+        <app-invite-points class="iv-block iv-white" [points]="points" label="O que você vai ver" />
         @if (problem(); as message) {
-          <div class="oc-rise mt-6">
-            <app-alert-banner variant="error">{{ message }}</app-alert-banner>
-          </div>
+          <app-alert-banner variant="error">{{ message }}</app-alert-banner>
         }
-        <button
-          type="button"
-          data-testid="owner-code-send"
-          (click)="send()"
-          [disabled]="sending()"
-          [attr.aria-busy]="sending() ? 'true' : null"
-          class="oc-rise press mt-auto inline-flex min-h-[52px] w-full items-center justify-center rounded-full
-                 bg-primary-500 px-5 text-base font-semibold text-white hover:bg-primary-600 sm:mt-8
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400
-                 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
-                 disabled:cursor-not-allowed disabled:opacity-60"
-          style="--i: 3"
-        >
-          {{ sending() ? 'Enviando…' : 'Enviar código' }}
-        </button>
-      }
-      @case ('code') {
-        <div class="oc-rise flex flex-col gap-3" style="--i: 1">
-          <app-owner-journey-steps [current]="2" />
-          <h1 id="owner-code-title" class="oc-balance text-[28px] font-bold leading-tight tracking-tight text-fg">
-            Digite o código
-          </h1>
-          <p class="text-[15px] leading-relaxed text-fg-muted" role="status">
-            Enviamos um código de 6 números para o e-mail do convite. Confira também o spam.
+        <div class="iv-act">
+          <button
+            type="button"
+            data-testid="owner-code-send"
+            class="iv-btn press press-soft"
+            (click)="send()"
+            [disabled]="sending()"
+            [attr.aria-busy]="sending() ? 'true' : null"
+          >
+            {{ sending() ? 'Enviando…' : 'Enviar código' }}
+          </button>
+        </div>
+      </app-invite-shell>
+    }
+
+    @case ('code') {
+      <app-invite-shell
+        tone="black"
+        car="front"
+        title="Confirme que o e-mail é seu"
+        lead="Falta pouco para ver seus carros."
+        labelledBy="owner-code-title"
+        [focus]="true"
+      >
+        <app-owner-journey-steps [current]="2" />
+        <div>
+          <h1 id="owner-code-title" class="iv-title">Digite o código</h1>
+          <p class="iv-lead" role="status">
+            Enviamos 6 números para o e-mail do convite. Vale por 10 minutos. Confira também o spam.
           </p>
         </div>
 
         @if (problem(); as message) {
-          <div class="oc-rise mt-6">
-            <app-alert-banner variant="error">{{ message }}</app-alert-banner>
-          </div>
+          <app-alert-banner variant="error">{{ message }}</app-alert-banner>
         }
         @if (googleOnly()) {
           <a
             routerLink="/convite"
             data-testid="owner-code-google"
-            class="oc-rise press mt-3 inline-flex min-h-[52px] w-full items-center justify-center rounded-full
-                   bg-surface px-5 text-base font-semibold text-fg focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-primary-500"
+            class="iv-btn iv-btn-white press"
           >
             Voltar ao convite
           </a>
         }
 
-        <form (submit)="onSubmit($event)" class="mt-8 flex flex-1 flex-col gap-5" novalidate>
-          <div class="oc-rise flex flex-col gap-2" style="--i: 2">
-            <label for="owner-code" class="text-sm font-semibold text-fg-body">Código do e-mail</label>
-            <input
-              #codeInput
-              id="owner-code"
-              data-testid="owner-code-input"
-              [formControl]="code"
-              type="text"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              pattern="[0-9]*"
-              maxlength="12"
-              placeholder="000000"
-              [attr.aria-invalid]="codeError() ? 'true' : null"
-              [attr.aria-describedby]="codeError() ? 'owner-code-error' : null"
-              (input)="onCodeInput($event)"
-              class="min-h-16 w-full rounded-2xl border border-edge-field bg-surface px-4 text-center
-                     font-bold text-fg tracking-[0.6em] tabular-nums placeholder:text-fg-faint
-                     focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500
-                     transition-colors text-[26px]"
-            />
+        <form
+          (submit)="onSubmit($event)"
+          class="flex flex-1 flex-col gap-5 lg:flex-none"
+          novalidate
+        >
+          <div class="iv-code">
+            <label for="owner-code">Código do e-mail</label>
+            <div class="iv-boxes">
+              <input
+                #codeInput
+                id="owner-code"
+                data-testid="owner-code-input"
+                [formControl]="code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]*"
+                maxlength="12"
+                [attr.aria-invalid]="codeError() ? 'true' : null"
+                [attr.aria-describedby]="codeError() ? 'owner-code-error' : null"
+                (input)="onCodeInput($event)"
+              />
+              @for (box of boxes; track box) {
+                <i aria-hidden="true"></i>
+              }
+            </div>
             @if (codeError(); as message) {
-              <p id="owner-code-error" class="text-sm text-rose-300" role="alert" data-testid="owner-code-error">
-                {{ message }}
-              </p>
+              <p id="owner-code-error" role="alert" data-testid="owner-code-error">{{ message }}</p>
             }
           </div>
 
-          <div class="oc-rise flex flex-col gap-2" style="--i: 3">
-            <label for="owner-code-cpf" class="text-sm font-semibold text-fg-body">Seu CPF</label>
+          <div class="iv-code">
+            <label for="owner-code-cpf">Seu CPF</label>
             <input
               id="owner-code-cpf"
               [formControl]="cpf"
@@ -169,44 +115,37 @@
               [attr.aria-invalid]="cpfError() ? 'true' : null"
               [attr.aria-describedby]="cpfError() ? 'owner-code-cpf-error' : null"
               (input)="onCpfInput($event)"
-              class="min-h-[52px] w-full rounded-2xl border border-edge-field bg-surface px-4 text-base
-                     text-fg tabular-nums placeholder:text-fg-faint focus:border-primary-500
-                     focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors"
+              class="iv-input border-edge-field"
             />
             @if (cpfError(); as message) {
-              <p id="owner-code-cpf-error" class="text-sm text-rose-300" role="alert" data-testid="owner-code-cpf-error">
+              <p id="owner-code-cpf-error" role="alert" data-testid="owner-code-cpf-error">
                 {{ message }}
               </p>
             }
           </div>
 
-          <div class="oc-rise mt-auto flex flex-col gap-3 pt-4 sm:mt-4" style="--i: 4">
+          <div class="iv-act">
             <button
               type="submit"
               data-testid="owner-code-verify"
+              class="iv-btn press press-soft"
               [disabled]="verifying() || needsNewCode()"
               [attr.aria-busy]="verifying() ? 'true' : null"
-              class="press inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-primary-500
-                     px-5 text-base font-semibold text-white hover:bg-primary-600 focus:outline-none
-                     focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2
-                     focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-60"
             >
               {{ verifying() ? 'Confirmando…' : 'Confirmar e entrar' }}
             </button>
             <button
               type="button"
               data-testid="owner-code-resend"
+              class="iv-btn iv-btn-soft press press-soft tabular-nums"
               (click)="send()"
               [disabled]="sending() || cooldown() > 0"
-              class="press inline-flex min-h-12 w-full items-center justify-center rounded-full bg-surface px-5
-                     text-[15px] font-semibold text-fg tabular-nums focus:outline-none focus-visible:ring-2
-                     focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-fg-subtle"
             >
               {{ sending() ? 'Enviando…' : resendLabel() }}
             </button>
           </div>
         </form>
-      }
+      </app-invite-shell>
     }
-  </section>
-</main>
+  }
+</app-invite-look>

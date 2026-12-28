@@ -1,0 +1,248 @@
+/* Quando o convite não segue: o cartão com a cena em cima e o que fazer embaixo. */
+.iv-stop {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+}
+.iv-top {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 4px;
+}
+.iv-top img {
+  width: auto;
+  height: 24px;
+}
+.iv-stop main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+.iv-stc {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 460px;
+  overflow: hidden;
+  border-radius: 36px;
+  background: var(--color-surface);
+  animation: iv-rise 480ms var(--iv-ease) backwards;
+}
+.iv-scene {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 230px;
+}
+.iv-scene > small {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  font-size: 14px;
+  line-height: 18px;
+}
+.iv-stc-body {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 22px 22px;
+}
+.iv-stc h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 33px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.iv-stc-text {
+  margin: 10px 0 0;
+  color: var(--color-fg-body);
+  font-size: 17px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+.iv-stc-act {
+  display: grid;
+  gap: 10px;
+  margin-top: 26px;
+}
+.iv-stc-act:empty {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .iv-stop {
+    padding-inline: 56px;
+  }
+  .iv-top {
+    min-height: 92px;
+  }
+}
+
+/* As peças da cena */
+.iv-ticket {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 240px;
+  min-height: 78px;
+  padding: 10px 18px 10px 16px;
+  border-radius: 24px;
+  background: var(--color-white);
+  color: var(--color-canvas);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--color-canvas) 28%, transparent);
+}
+.iv-ticket .iv-mark {
+  width: 40px;
+  height: 40px;
+  background: var(--color-canvas);
+  color: var(--color-white);
+  font-size: 18px;
+}
+.iv-ticket > span:last-child {
+  min-width: 0;
+}
+.iv-ticket b,
+.iv-ticket small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iv-ticket b {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.iv-ticket small {
+  color: var(--color-neutral-600);
+  font-size: 14px;
+  line-height: 18px;
+}
+.iv-faded {
+  opacity: 0.42;
+  transform: rotate(-5deg);
+}
+.iv-empty {
+  justify-content: center;
+  border: 1.6px dashed var(--color-edge-field);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-fg-muted);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+.iv-seal {
+  position: absolute;
+  top: calc(50% + 14px);
+  left: calc(50% + 56px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-canvas);
+  color: var(--color-white);
+}
+.iv-seal.iv-red {
+  background: var(--color-rose-600);
+}
+.iv-seal.iv-white {
+  background: var(--color-white);
+  color: var(--color-canvas);
+}
+.iv-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 268px;
+  min-height: 54px;
+  padding: 0 18px;
+  border-radius: 28px;
+  background: var(--color-white);
+  color: var(--color-canvas);
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--color-canvas) 20%, transparent);
+}
+.iv-pill > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iv-pills {
+  display: grid;
+  gap: 8px;
+}
+.iv-pill.iv-off {
+  background: color-mix(in srgb, var(--color-canvas) 14%, var(--color-brand-blue));
+  box-shadow: none;
+}
+.iv-pill.iv-done {
+  width: 206px;
+  min-height: 42px;
+  background: var(--color-emerald-600);
+  box-shadow: none;
+}
+.iv-door {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 30px;
+  background: var(--color-white);
+  box-shadow:
+    0 0 0 9px var(--color-emerald-600),
+    0 0 0 13px color-mix(in srgb, var(--color-white) 35%, var(--color-emerald-600));
+}
+.iv-door .iv-mark {
+  width: 52px;
+  height: 52px;
+  font-size: 23px;
+}
+.iv-digits {
+  display: flex;
+  gap: 5px;
+}
+.iv-digits i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 50px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--color-white) 62%, var(--color-amber-400));
+  font-size: 22px;
+  font-style: normal;
+}
+.iv-paper {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  width: 206px;
+  height: 122px;
+  padding: 24px 22px;
+  border-radius: 26px;
+  background: var(--color-white);
+}
+.iv-paper i {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--color-neutral-200);
+}
+.iv-paper i:first-child {
+  width: 60%;
+}
+.iv-paper i:last-child {
+  width: 44%;
+}

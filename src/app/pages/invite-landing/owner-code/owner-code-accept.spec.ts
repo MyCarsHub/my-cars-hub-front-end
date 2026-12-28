@@ -132,7 +132,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect(code.getAttribute('autocomplete')).toBe('one-time-code');
     expect(code.getAttribute('inputmode')).toBe('numeric');
     // 26px: acima dos 16px que evitam o zoom do iOS ao focar o campo.
-    expect(code.classList).toContain('text-[26px]');
+    // Six drawn boxes under ONE field: paste and the system's one-time-code fill keep working.
+    expect(code.closest('.iv-boxes')?.querySelectorAll('i').length).toBe(6);
   });
 
   it('pasting "123 456" fills the field with the 6 digits', async () => {
@@ -148,7 +149,9 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect((dom().querySelector('#owner-code-cpf') as HTMLInputElement).value).toBe(VALID_CPF);
     expect(TestBed.inject(OwnerInviteCpfStore).take()).toBe('');
     expect(JSON.stringify(history.state ?? null)).not.toContain(VALID_CPF_DIGITS);
-    expect(JSON.stringify(router.currentNavigation()?.extras.state ?? null)).not.toContain(VALID_CPF_DIGITS);
+    expect(JSON.stringify(router.currentNavigation()?.extras.state ?? null)).not.toContain(
+      VALID_CPF_DIGITS,
+    );
   });
 
   it('moves focus to the code field when the code step opens', async () => {

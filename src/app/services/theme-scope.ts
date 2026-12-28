@@ -27,16 +27,15 @@ export function isPublicPath(pathname: string): boolean {
 
 /**
  * Telas escuras SEMPRE, seja qual for a escolha salva: o login, a página de status, a área do
- * proprietário e o código do convite dele. `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
+ * proprietário e o convite (`/convite` e o que vem depois dele). `public/theme-init.js` repete esta lista para pintar escuro antes do boot (sem
  * piscar branco ao recarregar); depois, quem segura o escuro é a própria tela
- * (`holdDarkWhileAlive`). O `/convite` do proprietário só se sabe após o `validate`, então
- * não está aqui.
+ * (`holdDarkWhileAlive`).
  */
 export const ALWAYS_DARK_PATH_PREFIXES: readonly string[] = [
   '/login',
   '/status',
   '/proprietario',
-  '/convite/codigo',
+  '/convite',
 ];
 
 /** `true` para um caminho que abre escuro sempre. */

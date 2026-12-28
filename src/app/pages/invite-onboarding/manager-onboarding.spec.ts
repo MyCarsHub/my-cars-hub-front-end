@@ -172,7 +172,7 @@ describe('ManagerOnboarding (/convite/cadastro)', () => {
       await open();
       expect(input('onb-name').className).toContain('text-base');
       expect(input('onb-name').className).toContain('min-h-12');
-      expect(button('Continuar').className).toContain('min-h-12');
+      expect(button('Continuar').className).toContain('iv-btn');
     });
 
     it('is read-only, with a note, when the identity is not editable', async () => {
@@ -303,7 +303,7 @@ describe('ManagerOnboarding (/convite/cadastro)', () => {
       expect(sessionStorage.getItem('onboardingCompleted')).toBe('true');
 
       expect(text()).toContain('Passo 3 de 3');
-      expect(heading()).toContain('Tudo pronto, Patrícia!');
+      expect(heading()).toContain('Você está dentro, Patrícia.');
       expect(text()).toContain('Você já faz parte de Locadora Alfa como Gerenciador.');
     });
 

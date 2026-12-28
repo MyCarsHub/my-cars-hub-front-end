@@ -1,336 +1,176 @@
-@if (view() === 'loading') {
-  <app-page-loader
-    title="Verificando seu convite…"
-    description="Só um instante enquanto confirmamos o link."
-  />
-} @else if (view() === 'joining') {
-  <app-page-loader
-    title="Aceitando convite…"
-    description="Estamos adicionando você a {{ companyName() }}."
-  />
-} @else if (view() === 'form' && vehicleOwner()) {
-  <app-owner-invite-form
-    [companyName]="companyName()"
-    [inviterName]="inviterName()"
-    [email]="inviteeEmail()"
-    [cpf]="cpf"
-    [cpfMessages]="cpfMessages()"
-    [submitting]="submitting()"
-    [redirecting]="redirecting()"
-    [locked]="locked()"
-    [lockMinutes]="lockMinutes"
-    (google)="continueWithGoogle()"
-    (submitCpf)="submit()"
-  />
-} @else {
-<!-- Convite de proprietário (após o validate): erros e telas finais também no escuro da jornada. -->
-<main
-  class="min-h-dvh px-4 py-8 sm:py-16 flex items-start sm:items-center justify-center"
-  [class]="vehicleOwner() ? 'dark bg-canvas text-fg' : 'bg-surface-muted'"
-  data-invite-main
->
-  <section
-    class="w-full max-w-md bg-surface rounded-2xl p-6 sm:p-8"
-    [class]="vehicleOwner() ? '' : 'border border-edge shadow-sm'"
-    aria-labelledby="invite-title"
-  >
-    <a
-      routerLink="/"
-      class="inline-flex mb-6 rounded-lg focus:outline-none focus-visible:ring-2
-             focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-      aria-label="MyCarsHub, início"
-    >
-      <img ngSrc="svg/logo-my-cars-hub-complete.svg" width="160" height="38" priority alt="MyCarsHub" class="dark:hidden" />
-      <img ngSrc="svg/logo-my-cars-hub-complete-dark.svg" width="160" height="38" alt="MyCarsHub" class="hidden dark:block" />
-    </a>
+<app-invite-look data-invite-main>
+  @switch (view()) {
+    @case ('loading') {
+      <app-page-loader
+        title="Verificando seu convite…"
+        description="Só um instante enquanto confirmamos o link."
+      />
+    }
+    @case ('joining') {
+      <app-page-loader
+        title="Aceitando convite…"
+        description="Estamos adicionando você a {{ companyName() }}."
+      />
+    }
 
-    @switch (view()) {
-      @case ('form') {
-        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Você foi convidado para
-          <span class="text-primary-600 dark:text-primary-400">{{ companyName() }}</span>
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted">
-          Confirme seu CPF para entrar. Não precisa de conta Google.
-        </p>
-
-        <ng-container *ngTemplateOutlet="summary" />
-
-        @if (locked()) {
-          <div class="mt-6">
-            <app-alert-banner variant="warning">
-              <strong class="block font-semibold">
-                Muitas tentativas. Tente de novo em {{ lockMinutes }} minutos.
-              </strong>
-              Bloqueamos o convite por segurança. Se o CPF não confere, peça para quem te convidou
-              conferir o convite.
-            </app-alert-banner>
-          </div>
-        }
-
-        <form (submit)="onSubmit($event)" class="mt-6 space-y-4" novalidate>
-          <app-form-field
-            label="Confirme seu CPF"
-            controlId="invite-cpf"
-            [required]="true"
-            hint="Usamos o CPF para garantir que o convite é seu."
-            [control]="cpf"
-            [messages]="cpfMessages()"
-          >
-            <input
-              appFieldControl
-              [formControl]="cpf"
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="000.000.000-00"
-              maxlength="14"
-              (input)="onCpfInput($event)"
-              class="w-full min-h-12 px-4 py-3 bg-surface-muted border rounded-xl text-base
-                     text-fg-body tabular-nums focus:outline-none focus:ring-2
-                     focus:ring-primary-600 focus:border-primary-600 transition-colors
-                     disabled:opacity-60"
-            />
-          </app-form-field>
-
-          <button
-            type="submit"
-            [disabled]="submitting() || locked()"
-            [attr.aria-busy]="submitting() ? 'true' : null"
-            class="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl
-                   bg-primary-700 text-white text-base font-semibold px-5 py-3
-                   hover:bg-primary-800 transition-colors focus:outline-none
-                   focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                   disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            @if (locked()) {
-              <span>Tente de novo em {{ lockMinutes }} minutos</span>
-            } @else {
-              <span>{{ submitting() ? 'Confirmando…' : 'Aceitar convite' }}</span>
-            }
-          </button>
-        </form>
-
-        <p class="mt-4 text-xs text-fg-muted leading-relaxed">
-          Ao aceitar, você concorda com os
-          <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-primary-700 dark:text-primary-400"
-            >Termos de uso</a
-          >
-          e a
-          <a
-            routerLink="/politica-de-privacidade"
-            target="_blank"
-            rel="noopener"
-            class="underline text-primary-700 dark:text-primary-400"
-            >Política de privacidade</a
-          >. Seus dados ficam só com o MyCarsHub e {{ companyName() }}.
-        </p>
-      }
-
-      @case ('existing') {
-        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Você foi convidado para
-          <span class="text-primary-600 dark:text-primary-400">{{ companyName() }}</span>
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted">
-          Depois de aceitar, você entra com sua conta Google para confirmar que o convite é seu.
-        </p>
-
-        <ng-container *ngTemplateOutlet="summary" />
-
-        <button
-          type="button"
-          (click)="acceptExisting()"
-          [disabled]="redirecting()"
-          [attr.aria-busy]="redirecting() ? 'true' : null"
-          class="mt-6 w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-xl
-                 bg-primary-700 text-white text-base font-semibold px-5 py-3
-                 hover:bg-primary-800 transition-colors focus:outline-none
-                 focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                 disabled:opacity-60 disabled:cursor-wait"
-        >
-          <span>{{ redirecting() ? 'Redirecionando…' : 'Aceitar convite' }}</span>
-        </button>
-
-        <p class="mt-4 text-xs text-fg-muted leading-relaxed">
-          Ao aceitar, você concorda com os
-          <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-primary-700 dark:text-primary-400"
-            >Termos de uso</a
-          >
-          e a
-          <a
-            routerLink="/politica-de-privacidade"
-            target="_blank"
-            rel="noopener"
-            class="underline text-primary-700 dark:text-primary-400"
-            >Política de privacidade</a
-          >.
-        </p>
-      }
-
-      @case ('owner') {
-        <app-additional-company-invite
-          mode="review"
-          [additional]="additional()"
-          [signedInAsInvitee]="signedInAsInvitee()"
+    @case ('form') {
+      @if (vehicleOwner()) {
+        <app-owner-invite-form
+          [companyName]="companyName()"
+          [inviterName]="inviterName()"
+          [email]="inviteeEmail()"
+          [cpf]="cpf"
+          [cpfMessages]="cpfMessages()"
+          [submitting]="submitting()"
           [redirecting]="redirecting()"
-          [busy]="busy()"
-          [actionError]="actionError()"
-          (accept)="acceptExisting()"
-          (decline)="declineInvite()"
+          [locked]="locked()"
+          [lockMinutes]="lockMinutes"
+          (google)="continueWithGoogle()"
+          (submitCpf)="submit()"
+        />
+      } @else {
+        <app-invite-welcome
+          mode="cpf"
+          [roleCode]="roleCode()"
+          [roleLabel]="roleLabel()"
+          [companyName]="companyName()"
+          [inviterName]="inviterName()"
+          [email]="inviteeEmail()"
+          [cpf]="cpf"
+          [cpfMessages]="cpfMessages()"
+          [submitting]="submitting()"
+          [locked]="locked()"
+          [lockMinutes]="lockMinutes"
+          (submitCpf)="submit()"
         />
       }
+    }
+    @case ('existing') {
+      <app-invite-welcome
+        mode="google"
+        [roleCode]="roleCode()"
+        [roleLabel]="roleLabel()"
+        [companyName]="companyName()"
+        [inviterName]="inviterName()"
+        [email]="inviteeEmail()"
+        [cpf]="cpf"
+        [cpfMessages]="cpfMessages()"
+        [redirecting]="redirecting()"
+        [lockMinutes]="lockMinutes"
+        (acceptWithGoogle)="acceptExisting()"
+      />
+    }
 
-      @case ('owner-payment') {
-        <app-additional-company-invite
-          mode="payment"
-          [additional]="additional()"
-          [busy]="busy()"
-          [actionError]="actionError()"
-          (payCard)="payWithCard()"
-          (payLater)="payLater()"
-        />
-      }
+    @case ('owner') {
+      <app-additional-company-invite
+        mode="review"
+        [additional]="additional()"
+        [signedInAsInvitee]="signedInAsInvitee()"
+        [redirecting]="redirecting()"
+        [busy]="busy()"
+        [actionError]="actionError()"
+        (accept)="acceptExisting()"
+        (decline)="declineInvite()"
+      />
+    }
+    @case ('owner-payment') {
+      <app-additional-company-invite
+        mode="payment"
+        [additional]="additional()"
+        [busy]="busy()"
+        [actionError]="actionError()"
+        (payCard)="payWithCard()"
+        (payLater)="payLater()"
+      />
+    }
 
-      @case ('unreachable') {
-        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Não deu para verificar o convite
-        </h1>
-        <div class="mt-4">
-          <app-alert-banner
-            variant="error"
-            [message]="problemMessage() || 'Não conseguimos falar com o servidor. Confira sua conexão e tente de novo.'"
-          />
-        </div>
-        <button
-          type="button"
-          (click)="retry()"
-          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
-                 bg-primary-700 text-white text-base font-semibold px-5 py-3 hover:bg-primary-800
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                 focus-visible:ring-offset-2"
-        >
+    @case ('unreachable') {
+      <app-invite-situation scene="offline" title="Não deu para verificar o convite">
+        <span situationText role="alert">{{
+          problemMessage() ||
+            'Não conseguimos falar com o servidor. Confira sua conexão e tente de novo.'
+        }}</span>
+        <button situationAction type="button" class="iv-btn iv-btn-white press" (click)="retry()">
           Tentar de novo
         </button>
-      }
+      </app-invite-situation>
+    }
 
-      @case ('problem') {
-        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Não foi possível aceitar o convite
-        </h1>
-        <div class="mt-4">
-          <app-alert-banner variant="error" [message]="problemMessage()" />
-        </div>
-        @if (retryable()) {
-          <button
-            type="button"
-            (click)="retry()"
-            class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
-                   bg-primary-700 text-white text-base font-semibold px-5 py-3
-                   hover:bg-primary-800 focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-          >
-            Tentar de novo
-          </button>
-        }
-        @if (canSwitchAccount()) {
-          <button
-            type="button"
-            (click)="switchAccount()"
-            [disabled]="redirecting()"
-            class="mt-6 w-full min-h-12 inline-flex items-center justify-center gap-3 rounded-xl
-                   bg-neutral-900 dark:bg-neutral-700 text-white text-base font-semibold px-5 py-3
-                   hover:bg-primary-600 transition-colors focus:outline-none
-                   focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2
-                   disabled:opacity-60"
-          >
-            <img ngSrc="png/google-logo.png" width="20" height="20" alt="" />
-            <span>Entrar com outra conta Google</span>
-          </button>
-          @if (canUseCpf()) {
-            <button
-              type="button"
-              data-testid="owner-use-cpf"
-              (click)="view.set('form')"
-              class="mt-3 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
-                     border-edge text-base font-semibold text-fg-body px-5 py-3
-                     hover:bg-surface-muted focus:outline-none focus-visible:ring-2
-                     focus-visible:ring-primary-600"
-            >
-              Confirmar com CPF
+    @case ('problem') {
+      <app-invite-situation
+        [scene]="needsGoogle() ? 'sign-in' : canSwitchAccount() ? 'wrong-account' : 'stopped'"
+        title="Não foi possível aceitar o convite"
+        [detail]="inviteeEmail()"
+      >
+        <span situationText role="alert">{{ problemMessage() }}</span>
+        <ng-container situationAction>
+          @if (retryable()) {
+            <button type="button" class="iv-btn iv-btn-white press" (click)="retry()">
+              Tentar de novo
             </button>
           }
-        } @else {
-          <a
-            routerLink="/login"
-            class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
-                   border-edge text-base font-semibold text-fg-body px-5 py-3
-                   hover:bg-surface-muted focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-primary-600"
-            >Ir para o login</a
-          >
-        }
-      }
+          @if (canSwitchAccount()) {
+            <button
+              type="button"
+              class="iv-btn iv-btn-white press"
+              (click)="switchAccount()"
+              [disabled]="redirecting()"
+            >
+              <img ngSrc="png/google-logo.png" width="20" height="20" alt="" />
+              {{ needsGoogle() ? 'Entrar com o Google' : 'Entrar com outra conta Google' }}
+            </button>
+            @if (canUseCpf()) {
+              <button
+                type="button"
+                class="iv-btn iv-btn-soft press"
+                data-testid="owner-use-cpf"
+                (click)="view.set('form')"
+              >
+                Confirmar com CPF
+              </button>
+            }
+          } @else {
+            <a
+              routerLink="/login"
+              class="iv-btn press"
+              [class]="retryable() ? 'iv-btn-soft' : 'iv-btn-white'"
+              >Ir para o login</a
+            >
+          }
+        </ng-container>
+      </app-invite-situation>
+    }
 
-      @case ('linked') {
-        <h1 id="invite-title" class="text-xl sm:text-2xl font-bold text-fg">
-          Você já faz parte de
-          <span class="text-primary-600 dark:text-primary-400">{{ companyName() }}</span>
-        </h1>
-        <p class="mt-2 text-sm text-fg-muted leading-relaxed">
+    @case ('linked') {
+      <app-invite-situation
+        scene="linked"
+        [title]="'Você já faz parte de ' + companyName()"
+        [companyName]="companyName()"
+      >
+        <ng-container situationText>
           Seu convite foi aceito, mas não conseguimos abrir o painel agora. Toque em continuar para
           entrar.
-        </p>
+        </ng-container>
         <button
+          situationAction
           type="button"
+          class="iv-btn iv-btn-white press"
           (click)="continueIntoApp()"
-          class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl
-                 bg-primary-700 text-white text-base font-semibold px-5 py-3 hover:bg-primary-800
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                 focus-visible:ring-offset-2"
         >
           Continuar
         </button>
-      }
+      </app-invite-situation>
+    }
 
-      @default {
-        @if (closedKind(); as kind) {
-          <app-invite-closed-state [kind]="kind" [companyName]="companyName()" [inviterName]="inviterName()" />
-        }
+    @default {
+      @if (closedKind(); as kind) {
+        <app-invite-closed-state
+          [kind]="kind"
+          [companyName]="companyName()"
+          [inviterName]="inviterName()"
+          [roleLabel]="roleLabel()"
+        />
       }
     }
-  </section>
-</main>
-}
-
-<ng-template #summary>
-  <dl
-    class="mt-6 rounded-xl border border-edge divide-y divide-edge-soft text-sm"
-    data-testid="invite-summary"
-  >
-    <div class="flex items-center justify-between gap-3 px-4 py-3">
-      <dt class="text-fg-muted shrink-0">Empresa</dt>
-      <dd class="font-medium text-fg text-right break-words min-w-0">
-        {{ companyName() }}
-      </dd>
-    </div>
-    <div class="flex items-center justify-between gap-3 px-4 py-3">
-      <dt class="text-fg-muted shrink-0">Seu acesso</dt>
-      <dd class="font-medium text-fg text-right">{{ roleLabel() }}</dd>
-    </div>
-    @if (inviteeEmail(); as email) {
-      <div class="flex items-center justify-between gap-3 px-4 py-3">
-        <dt class="text-fg-muted shrink-0">E-mail</dt>
-        <dd class="font-medium text-fg text-right break-all min-w-0" data-testid="invite-email">
-          {{ email }}
-        </dd>
-      </div>
-    }
-    @if (inviterName(); as inviter) {
-      <div class="flex items-center justify-between gap-3 px-4 py-3">
-        <dt class="text-fg-muted shrink-0">Convidado por</dt>
-        <dd class="font-medium text-fg text-right break-words min-w-0">{{ inviter }}</dd>
-      </div>
-    }
-  </dl>
-</ng-template>
+  }
+</app-invite-look>
