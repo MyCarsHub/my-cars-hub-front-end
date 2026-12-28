@@ -191,6 +191,8 @@ describe('ConsentBanner', () => {
       }));
     });
     afterEach(() => {
+      // Before the real timers come back: a spy left on the fake clock leaks into the next spec file.
+      vi.restoreAllMocks();
       vi.useRealTimers();
       vi.unstubAllGlobals();
     });
