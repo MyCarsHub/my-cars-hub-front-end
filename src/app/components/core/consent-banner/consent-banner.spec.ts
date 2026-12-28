@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -206,6 +209,42 @@ describe('ConsentBanner', () => {
       vi.advanceTimersByTime(220);
       fixture.detectChanges();
       expect(el('[data-consent-banner]')).toBeNull();
+    });
+
+    /** A regra que sobe o cartão na área do proprietário vale até ele sair, não até a escolha. */
+    it('na area do proprietario, continua acima da barra de abas ate o fim da saida', () => {
+      const css = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8');
+      const raised = /([^{}]*data-owner-tabbar[^{}]*)\{\s*--dock-h:/.exec(css)![1].trim();
+      const tabbar = document.createElement('nav');
+      tabbar.setAttribute('data-owner-tabbar', '');
+      document.body.append(tabbar);
+      try {
+        render();
+        document.body.append(fixture.nativeElement as HTMLElement);
+        expect(document.body.matches(raised)).toBe(true);
+
+        (el('[data-consent-accept]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(document.body.matches(raised)).toBe(true);
+
+        vi.advanceTimersByTime(220);
+        fixture.detectChanges();
+        expect(document.body.matches(raised)).toBe(false);
+      } finally {
+        tabbar.remove();
+      }
+    });
+
+    it('destruido no meio da saida, nao deixa o relogio correndo', () => {
+      render();
+      const start = vi.spyOn(globalThis, 'setTimeout');
+      const stop = vi.spyOn(globalThis, 'clearTimeout');
+      (el('[data-consent-accept]') as HTMLButtonElement).click();
+      const leave = start.mock.calls.findIndex(([, ms]) => ms === 220);
+      expect(leave).toBeGreaterThanOrEqual(0);
+
+      fixture.destroy();
+      expect(stop).toHaveBeenCalledWith(start.mock.results[leave].value);
     });
   });
 

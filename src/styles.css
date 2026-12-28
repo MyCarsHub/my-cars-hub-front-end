@@ -1152,9 +1152,10 @@ body.has-consent-banner:not(.app-shell-active) {
   padding-bottom: calc(var(--consent-banner-h, 0px) + env(safe-area-inset-bottom));
   background: var(--color-canvas);
 }
-/* A area do proprietario tem a barra de abas dela: o cartao fica acima (62px e 12px de respiro). */
+/* A area do proprietario tem a barra de abas dela: o cartao fica acima (62px e 12px de respiro).
+   Vale enquanto ele esta no DOM, e nao so ate a escolha: a classe sai antes de ele terminar de sair. */
 @media (width < 64rem) {
-  body.has-consent-banner:has([data-owner-tabbar]) {
+  body:has([data-owner-tabbar]):has([data-consent-banner]) {
     --dock-h: calc(4.625rem + env(safe-area-inset-bottom));
   }
 }

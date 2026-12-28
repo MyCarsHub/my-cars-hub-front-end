@@ -59,8 +59,8 @@ const LEAVE_MS = 220;
         data-consent-banner
       >
         <div
-          class="enter-up pointer-events-auto rounded-card bg-[color-mix(in_srgb,var(--color-surface-strong)_40%,var(--color-surface))] p-4 shadow-xl transition-[opacity,translate] duration-change [--enter-ms:340ms] [--enter-y:24px]"
-          [class]="leaving() ? 'translate-y-3 opacity-0' : ''"
+          class="enter-up pointer-events-auto rounded-card bg-[color-mix(in_srgb,var(--color-surface-strong)_40%,var(--color-surface))] p-4 shadow-xl transition-opacity duration-change [--enter-ms:340ms] [--enter-y:24px]"
+          [class]="leaving() ? 'opacity-0' : ''"
           [inert]="leaving()"
           data-consent-card
         >
@@ -128,6 +128,7 @@ export class ConsentBanner {
    */
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private observer: ResizeObserver | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     effect(() => {
@@ -157,6 +158,7 @@ export class ConsentBanner {
 
     inject(DestroyRef).onDestroy(() => {
       this.observer?.disconnect();
+      clearTimeout(this.leaveTimer);
       if (this.isBrowser) this.publishHeight(null);
     });
   }
@@ -166,7 +168,7 @@ export class ConsentBanner {
     const view = this.document.defaultView;
     if (view?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
       this.leaving.set(true);
-      setTimeout(() => this.leaving.set(false), LEAVE_MS);
+      this.leaveTimer = setTimeout(() => this.leaving.set(false), LEAVE_MS);
     }
     if (accepted) this.consent.accept();
     else this.consent.reject();
