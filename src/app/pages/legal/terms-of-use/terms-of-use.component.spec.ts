@@ -178,6 +178,17 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     );
   });
 
+  it('Pix Automático: ceiling, notice, debit date and how to stop, in both languages', async () => {
+    const pt = await visit('pt');
+    expect(pt).toContain('que é só o teto: cobramos o valor da fatura.');
+    expect(pt).toContain('cerca de 3 dias depois da fatura');
+    expect(pt).toContain('cancela a autorização no app do banco ou troca para cartão');
+    const en = await visit('en');
+    expect(en).toContain('which is only a ceiling: we charge the invoice amount.');
+    expect(en).toContain('about 3 days after the invoice');
+    expect(en).toContain("cancels the authorization in its bank's app or changes to a card");
+  });
+
   it('PT: plano do motorista com carro próprio, só com o que o sistema faz', async () => {
     const text = await visit('pt');
     for (const rule of [
