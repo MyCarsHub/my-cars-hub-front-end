@@ -20,7 +20,7 @@ import {
 import { BillingAccessService } from './billing-access.service';
 import { TenantResetRegistry } from './tenant-reset.registry';
 import { ApiErrorService } from './api-error.service';
-import { OWNED_HTTP_ERRORS } from './http-errors.context';
+import { OWNED_HTTP_ERRORS, ownedErrors } from './http-errors.context';
 
 const API_BASE = `${environment.apiUrl}/billing`;
 
@@ -180,6 +180,16 @@ export class BillingService {
     return this.http
       .post<{ outcome: string }>(`${API_BASE}/card-updated`, {})
       .pipe(map((res) => res.outcome));
+  }
+
+  /**
+   * Pix Automático: a página da Stripe onde o dono autoriza no banco. Sem corpo: a assinatura e o
+   * valor são do servidor. A folha traduz cada falha, então o erro é da tela.
+   */
+  pixAutomaticUrl(): Observable<string> {
+    return this.http
+      .post<{ url: string }>(`${API_BASE}/pix-automatic/session`, null, { context: ownedErrors() })
+      .pipe(map((res) => res.url));
   }
 
   /**

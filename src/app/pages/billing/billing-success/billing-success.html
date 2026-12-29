@@ -14,6 +14,14 @@
 
   <div class="max-w-xl mx-auto bg-surface rounded-2xl border border-edge shadow-sm p-6 sm:p-10 text-center next:bg-transparent next:border-0 next:shadow-none next:p-2">
 
+    <ng-template #pixLate>
+      @if (pixMayBeLate()) {
+        <p class="text-sm text-fg-muted" data-testid="success-pix-late">
+          Pagou com Pix? O banco pode levar alguns minutos para confirmar. Esta página se atualiza sozinha.
+        </p>
+      }
+    </ng-template>
+
     @if (state() === 'active') {
       <div class="flex flex-col items-center gap-4" role="status" aria-live="polite">
         <div class="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center enter-up next:w-20 next:h-20 next:bg-emerald-700" aria-hidden="true">
@@ -72,8 +80,9 @@
           desistiu do pagamento, não há nada a fazer: seu plano continua como estava.
         </p>
         <p class="text-sm text-fg-muted">
-          Em caso de dúvida sobre uma cobrança, confira o extrato do seu cartão ou fale com o suporte.
+          Em caso de dúvida sobre uma cobrança, confira o extrato do seu {{ pixMayBeLate() ? 'banco' : 'cartão' }} ou fale com o suporte.
         </p>
+        <ng-container *ngTemplateOutlet="pixLate" />
         <div class="mt-2 flex flex-col sm:flex-row gap-3 w-full sm:w-auto next:sm:flex-col next:sm:w-full">
           <button
             type="button"
@@ -152,6 +161,7 @@
           Não recebemos a confirmação a tempo. Isso pode levar alguns minutos.
           Você receberá acesso assim que o pagamento for confirmado.
         </p>
+        <ng-container *ngTemplateOutlet="pixLate" />
         <div class="mt-2 flex flex-col sm:flex-row gap-3 w-full sm:w-auto next:sm:flex-col next:sm:w-full">
           <button
             type="button"

@@ -292,6 +292,31 @@ export interface BillingSummary {
   referralDiscount?: ReferralDiscount | null;
   /** "O que você paga" (FEAT-0593). Ausente em servidor anterior = a página não desenha o card. */
   whatYouPay?: WhatYouPay | null;
+  /** Pix Automático na assinatura. Ausente = desligado no servidor: a página não mostra nada dele. */
+  pixAutomatic?: PixAutomatic | null;
+}
+
+/**
+ * `OFF` paga com cartão. `ACTIVE` autorizado. `REVOKED` cancelado no banco. `REAUTHORIZE` o período do
+ * plano mudou e a autorização não serve. `UNKNOWN` o Stripe não respondeu: nada a afirmar.
+ */
+export type PixAutomaticState = 'OFF' | 'ACTIVE' | 'REVOKED' | 'REAUTHORIZE' | 'UNKNOWN';
+
+export interface PixAutomatic {
+  /** O dono pode autorizar agora, pela primeira vez ou de novo. */
+  available: boolean;
+  /** É a forma de pagamento da assinatura. */
+  current: boolean;
+  state: PixAutomaticState;
+  /** Máximo por cobrança já autorizado. */
+  maxAmountCents: number | null;
+  /** Máximo que uma autorização nova vai pedir no banco. */
+  offerMaxAmountCents: number | null;
+  schedule: 'monthly' | 'yearly' | null;
+  /** Renovação em confirmação no banco (3 a 7 dias); não é atraso. */
+  paymentInProgress: boolean;
+  /** A próxima cobrança passa do máximo e vai falhar. */
+  nextChargeAboveLimit: boolean;
 }
 
 export type ChargeLineKind =

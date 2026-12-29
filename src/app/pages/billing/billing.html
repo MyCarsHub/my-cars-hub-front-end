@@ -223,19 +223,19 @@
         @if (card(); as c) {
           <span class="cardbrand tint" aria-hidden="true">{{ c.short }}</span>
           <span class="t"><b>{{ c.label }}</b>
-            @if (owing()) { <small class="warn-text">Recusado em {{ failureAt() }}</small> }
-            @else if (c.expiry) { <small>{{ c.expiry }}</small> }
+            @if (owing()) { <small class="warn-text">Recusado em {{ failureAt() }}</small> } @else if (c.expiry) { <small>{{ c.expiry }}</small> }
           </span>
         } @else {
           <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-          <span class="t"><b>Cartão</b><small>{{ summaryLoaded() ? 'Nenhum cartão salvo' : 'Carregando…' }}</small></span>
+          <span class="t"><b>{{ pixAuto.method() ? 'Pix Automático' : 'Cartão' }}</b><small>{{ pixAuto.method()?.line ?? (summaryLoaded() ? 'Nenhum cartão salvo' : 'Carregando…') }}</small></span>
         }
         @if (has('UPDATE_CARD')) {
-          <span class="v">{{ cardBusy() ? 'Abrindo…' : 'Trocar' }}</span>
+          <span class="v">{{ cardBusy() ? 'Abrindo…' : pixAuto.method() ? 'Trocar para cartão' : 'Trocar' }}</span>
           <svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>
         }
       </button>
     </app-list-group>
+    <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" />
   </ng-template>
 
   <ng-template #planGroup>
@@ -340,6 +340,7 @@
   </ng-template>
 
   <!-- ====================================================== página -->
+  <app-pix-automatic-flow (pay)="payNow()" />
   @if (!summaryLoaded() && (next() || !subscription())) {
     <div class="skeleton" aria-busy="true" aria-label="Carregando assinatura">
       <div class="card sk-hero"></div>
@@ -357,6 +358,7 @@
         <app-billing-facts [summary]="summary()" [providerUnread]="providerUnread()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
           [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() ? failureLine() : null"
           [canUpdateCard]="has('UPDATE_CARD')" [cardBusy]="cardBusy()" (updateCard)="openCardUpdate()" />
+        <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" [failure]="owing() ? failureLine() : null" />
       }
       <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta.
            Sem saber qual é o plano, o topo já diz que não leu: não há o que escolher aqui. -->
@@ -429,7 +431,7 @@
           <ng-container *ngTemplateOutlet="referralTpl" />
           <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
             (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-          <p class="foot-note">Pague com cartão. Cancele quando quiser.</p>
+          <p class="foot-note">Pague com {{ pixAuto.atCheckout() ? 'cartão ou Pix' : 'cartão' }}. Cancele quando quiser.</p>
           <ng-container *ngTemplateOutlet="helpLine" />
         </div>
       }
@@ -438,9 +440,7 @@
         <div appListRow class="row top" data-testid="partner-row-plan">
           <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h10"/></svg></span>
           <span class="t"><b>{{ p.planName }}<span class="mini-pill v">Plano parceiro</span></b>
-            @if (partnerUsage(); as u) {
-              <small>{{ u.vehicles }} de {{ u.limit }} veículos</small>
-            }
+            @if (partnerUsage(); as u) { <small>{{ u.vehicles }} de {{ u.limit }} veículos</small> }
           </span>
         </div>
         <div appListRow class="row" data-testid="partner-row-billing">
@@ -469,7 +469,7 @@
         <ng-container *ngTemplateOutlet="referralTpl" />
         <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
           (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-        <p class="foot-note">Pague com cartão. Cancele quando quiser.</p>
+        <p class="foot-note">Pague com {{ pixAuto.atCheckout() ? 'cartão ou Pix' : 'cartão' }}. Cancele quando quiser.</p>
         <ng-container *ngTemplateOutlet="helpLine" />
       </div>
     </div>
