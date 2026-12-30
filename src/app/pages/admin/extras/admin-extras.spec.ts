@@ -65,6 +65,8 @@ const NO_SUB: ExtraChargeRow = {
   actions: ['CANCEL'],
 };
 
+/** Meio-dia em São Paulo: "cinco minutos atrás" é sempre hoje, seja qual for a hora da execução. */
+const NOON = new Date('2027-02-10T15:00:00Z');
 const fresh = (): string => new Date(Date.now() - 5 * 60_000).toISOString().replace('Z', '');
 const okPoster = (): ExtraChargePoster => ({
   lastRunAt: fresh(),
@@ -82,6 +84,7 @@ describe('AdminExtras (Extras de uso)', () => {
   let payload: ExtraChargeAttention;
 
   beforeEach(() => {
+    vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
     TestBed.resetTestingModule();
     payload = { rows: [POSTED, FAILED, NO_SUB], poster: okPoster() };
     api = {
@@ -114,7 +117,10 @@ describe('AdminExtras (Extras de uso)', () => {
     });
   });
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+  });
 
   const settle = async (fixture: ComponentFixture<AdminExtras>): Promise<void> => {
     fixture.detectChanges();
@@ -404,6 +410,13 @@ describe('AdminExtras (Extras de uso)', () => {
         '1 na fila morta',
         '0 alertas',
       ]);
+    });
+
+    it('logo depois da meia-noite, a execução de cinco minutos atrás mostra a data de ontem', async () => {
+      vi.setSystemTime(new Date('2027-02-10T03:03:00Z'));
+      payload = { rows: [FAILED], poster: okPoster() };
+      const { el } = await render();
+      expect(squash(byTest(el, 'extras-hb-last-run')?.textContent)).toBe('09/02, 23:58');
     });
 
     it('parado: chip Parado e o motivo no topo', async () => {
