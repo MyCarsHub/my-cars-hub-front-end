@@ -168,7 +168,8 @@ export type PlanChangeReason =
   | 'DOWNGRADE_SCHEDULED'
   | 'CANCELLATION_SCHEDULED'
   | 'DOWNGRADE_LOCKED_UNTIL_PAID'
-  | 'PROVIDER_MISMATCH';
+  | 'PROVIDER_MISMATCH'
+  | 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN';
 
 export interface PlanChangePreview {
   mode: PlanChangeMode;
@@ -313,8 +314,20 @@ export interface PixAutomatic {
   /** Máximo que uma autorização nova vai pedir no banco. */
   offerMaxAmountCents: number | null;
   schedule: 'monthly' | 'yearly' | null;
-  /** Renovação em confirmação no banco (3 a 7 dias); não é atraso. */
+  /** O período já autorizado no banco. */
+  authorizedSchedule: 'monthly' | 'yearly' | null;
+  /**
+   * Renovação em confirmação no banco (3 a 7 dias); não é atraso. Pode vir com `OFF`: o cliente voltou
+   * ao cartão no meio da confirmação.
+   */
   paymentInProgress: boolean;
+  /**
+   * Por que `available` é falso, com os códigos do 409 da autorização. Nulo quando está disponível ou
+   * quando quem olha não é o dono.
+   */
+  unavailableReason: string | null;
+  /** A mudança de plano marcada não cabe na autorização: a renovação vai falhar. */
+  scheduledPlanNotCovered: boolean;
   /** A próxima cobrança passa do máximo e vai falhar. */
   nextChargeAboveLimit: boolean;
 }

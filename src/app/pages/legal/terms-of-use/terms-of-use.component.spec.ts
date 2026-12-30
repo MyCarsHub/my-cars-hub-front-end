@@ -182,10 +182,12 @@ describe('TermsOfUseComponent — canais de aviso', () => {
     const pt = await visit('pt');
     expect(pt).toContain('que é só o teto: cobramos o valor da fatura.');
     expect(pt).toContain('cerca de 3 dias depois da fatura');
+    expect(pt).toContain('uma fatura em aberto, ela precisa ser paga antes da autorização.');
     expect(pt).toContain('cancela a autorização no app do banco ou troca para cartão');
     const en = await visit('en');
     expect(en).toContain('which is only a ceiling: we charge the invoice amount.');
     expect(en).toContain('about 3 days after the invoice');
+    expect(en).toContain('an open invoice, it must be paid before the authorization.');
     expect(en).toContain("cancels the authorization in its bank's app or changes to a card");
   });
 

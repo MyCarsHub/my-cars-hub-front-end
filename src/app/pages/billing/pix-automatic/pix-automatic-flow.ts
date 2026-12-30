@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
@@ -49,6 +49,11 @@ const AUTHORISED: readonly ResultStep[] = [
           >
             Verificar de novo
           </button>
+        </app-alert-banner>
+      }
+      @case ('discarded') {
+        <app-alert-banner class="mb-4 block" variant="warning" data-testid="pix-auto-discarded">
+          A autorização não foi confirmada. {{ desk.discarded() }}
         </app-alert-banner>
       }
       @case ('cancelled') {
@@ -113,27 +118,23 @@ const AUTHORISED: readonly ResultStep[] = [
               </li>
             }
           </ul>
-          @if (desk.invoiceNote(); as note) {
-            <app-alert-banner variant="warning" data-testid="pix-auto-open-invoice">
-              {{ note }}
-              @if (!desk.busy()) {
-                <button
-                  type="button"
-                  class="block min-h-11 font-semibold underline underline-offset-4"
-                  (click)="payInvoice()"
-                  data-testid="pix-auto-pay-open"
-                >
-                  Pagar a fatura agora
-                </button>
-              }
-            </app-alert-banner>
-          }
           @if (desk.failure(); as why) {
             <app-alert-banner variant="error" [message]="why.text" data-testid="pix-auto-error" />
           }
         </div>
-        <div sheetFooter>
+        <div sheetFooter class="grid grid-cols-1 gap-2.5">
           @if (desk.failure()?.retry === false) {
+            @if (desk.failure()?.help) {
+              <button
+                appButton
+                type="button"
+                full
+                (click)="askHelp()"
+                data-testid="pix-auto-sheet-help"
+              >
+                Falar com o suporte
+              </button>
+            }
             <button
               appButton="neutral"
               type="button"
@@ -159,6 +160,37 @@ const AUTHORISED: readonly ResultStep[] = [
         </div>
       </app-bottom-sheet>
     }
+
+    @if (desk.planRefusal(); as why) {
+      <app-bottom-sheet
+        title="O Pix Automático não cobre este plano"
+        (closed)="desk.planRefusal.set(null)"
+      >
+        <p class="text-base text-fg-body" data-testid="pix-auto-plan-refused">{{ why }}</p>
+        <div sheetFooter class="grid grid-cols-1 gap-2.5">
+          @if (canUpdateCard()) {
+            <button
+              appButton
+              type="button"
+              full
+              (click)="changeToCard()"
+              data-testid="pix-auto-plan-card"
+            >
+              Trocar para cartão
+            </button>
+          }
+          <button
+            appButton="neutral"
+            type="button"
+            full
+            (click)="desk.planRefusal.set(null)"
+            data-testid="pix-auto-plan-close"
+          >
+            {{ canUpdateCard() ? 'Agora não' : 'Entendi' }}
+          </button>
+        </div>
+      </app-bottom-sheet>
+    }
   `,
 })
 export class PixAutomaticFlow {
@@ -169,17 +201,25 @@ export class PixAutomaticFlow {
     ...AUTHORISED.slice(1),
   ] as const;
 
-  /** "Pagar agora" da fatura que já está em aberto: o caminho da página. */
-  readonly pay = output<void>();
+  readonly canUpdateCard = input(false);
+  /** "Trocar para cartão": o caminho da página. */
+  readonly card = output<void>();
+  /** A ajuda da página. */
+  readonly help = output<void>();
 
   protected readonly subtitle = computed(() => {
     const charge = this.desk.offer()?.yearly ? 'anuidade' : 'mensalidade';
     return `Autorize uma vez no app do seu banco. Depois a ${charge} sai sozinha, sem cartão.`;
   });
 
-  protected payInvoice(): void {
-    this.desk.open.set(false);
-    this.pay.emit();
+  protected askHelp(): void {
+    this.desk.close();
+    this.help.emit();
+  }
+
+  protected changeToCard(): void {
+    this.desk.planRefusal.set(null);
+    this.card.emit();
   }
 
   protected cameBack(event: PageTransitionEvent): void {

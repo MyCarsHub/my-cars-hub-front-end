@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { Icon } from '../../../components/core/icon/icon';
@@ -43,6 +43,24 @@ import { PixMark } from './pix-mark';
             </button>
           </li>
         </ul>
+      } @else if (desk.first(); as f) {
+        <ul class="rows">
+          <li>
+            <button
+              type="button"
+              class="go-row"
+              (click)="f.kind === 'pay' ? pay.emit() : help.emit()"
+              [attr.data-testid]="'pix-auto-' + f.kind"
+            >
+              <i><app-pix-mark /></i>
+              <span>
+                <b>{{ f.label }}</b>
+                <small>{{ f.detail }}</small>
+              </span>
+              <app-icon name="chevron-right" />
+            </button>
+          </li>
+        </ul>
       }
     }
   `,
@@ -54,6 +72,10 @@ export class PixAutomaticMethod {
   readonly canUpdateCard = input(false);
   /** "Cobrança não paga em 22/12: saldo insuficiente." */
   readonly failure = input<string | null>(null);
+  /** A fatura em aberto, antes de autorizar: o "Pagar agora" da página. */
+  readonly pay = output<void>();
+  /** A ajuda da página. */
+  readonly help = output<void>();
 
   /** De volta do banco, o que o resumo ainda diz é de antes da autorização. */
   protected readonly waiting = computed(() => this.desk.back() === 'waiting');

@@ -235,7 +235,7 @@
         }
       </button>
     </app-list-group>
-    <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" />
+    <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" (pay)="payNow()" (help)="openHelp()" />
   </ng-template>
 
   <ng-template #planGroup>
@@ -340,7 +340,7 @@
   </ng-template>
 
   <!-- ====================================================== página -->
-  <app-pix-automatic-flow (pay)="payNow()" />
+  <app-pix-automatic-flow [canUpdateCard]="has('UPDATE_CARD')" (card)="openCardUpdate()" (help)="openHelp()" />
   @if (!summaryLoaded() && (next() || !subscription())) {
     <div class="skeleton" aria-busy="true" aria-label="Carregando assinatura">
       <div class="card sk-hero"></div>
@@ -358,7 +358,7 @@
         <app-billing-facts [summary]="summary()" [providerUnread]="providerUnread()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
           [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() ? failureLine() : null"
           [canUpdateCard]="has('UPDATE_CARD')" [cardBusy]="cardBusy()" (updateCard)="openCardUpdate()" />
-        <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" [failure]="owing() ? failureLine() : null" />
+        <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" [failure]="owing() ? failureLine() : null" (pay)="payNow()" (help)="openHelp()" />
       }
       <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta.
            Sem saber qual é o plano, o topo já diz que não leu: não há o que escolher aqui. -->

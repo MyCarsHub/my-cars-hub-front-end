@@ -15,6 +15,7 @@ import { UiNext } from '../../../services/ui-next.service';
 import type {
   BillingSummary,
   PixAutomatic,
+  PlanChangePreview,
   PlanResponse,
   SubscriptionResponse,
 } from '../../../types/billing.types';
@@ -89,10 +90,17 @@ const offered = (over: Partial<PixAutomatic> = {}): PixAutomatic => ({
   maxAmountCents: null,
   offerMaxAmountCents: 45000,
   schedule: 'monthly',
+  authorizedSchedule: null,
   paymentInProgress: false,
+  unavailableReason: null,
+  scheduledPlanNotCovered: false,
   nextChargeAboveLimit: false,
   ...over,
 });
+
+/** Não dá para autorizar agora, e o servidor diz por quê. */
+const unavailable = (reason: string, over: Partial<PixAutomatic> = {}): PixAutomatic =>
+  offered({ available: false, unavailableReason: reason, offerMaxAmountCents: null, ...over });
 
 /** Quem paga com Pix: o servidor manda o cartão nulo. */
 const paying = (
@@ -133,6 +141,7 @@ const refused = (status: number, code?: string): HttpErrorResponse =>
 
 describe('Assinatura: Pix Automático', () => {
   let current: ReturnType<typeof signal<BillingSummary | null>>;
+  let planList: ReturnType<typeof signal<PlanResponse[]>>;
   let query: Record<string, string>;
   let nextLook: ReturnType<typeof signal<boolean>>;
   let assign: ReturnType<typeof vi.fn>;
@@ -148,6 +157,7 @@ describe('Assinatura: Pix Automático', () => {
     nextLook = signal(true);
     assign = vi.fn();
     current = signal<BillingSummary | null>(null);
+    planList = signal<PlanResponse[]>([PLAN]);
     notices = { success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() };
     api = {
       loadPlans: vi.fn(() => of([PLAN])),
@@ -157,6 +167,9 @@ describe('Assinatura: Pix Automático', () => {
       syncCardAfterUpdate: vi.fn(() => of('UPDATED')),
       pixAutomaticUrl: vi.fn(() => NEVER),
       createInvoicePix: vi.fn(() => NEVER),
+      planChangePreview: vi.fn(() => NEVER),
+      schedulePlanChange: vi.fn(() => NEVER),
+      upgrade: vi.fn(() => NEVER),
       clearError: vi.fn(),
     };
     TestBed.configureTestingModule({
@@ -167,7 +180,7 @@ describe('Assinatura: Pix Automático', () => {
         {
           provide: BillingService,
           useValue: {
-            plans: signal([PLAN]).asReadonly(),
+            plans: planList.asReadonly(),
             subscription: signal(SUBSCRIPTION).asReadonly(),
             loading: signal(false).asReadonly(),
             error: signal(null).asReadonly(),
@@ -281,7 +294,7 @@ describe('Assinatura: Pix Automático', () => {
       expect(sheet).toContain('Nada é cobrado agora');
       expect(sheet).toContain('Seu banco avisa antes');
       expect(sheet).toContain('O débito sai uns 3 dias depois da fatura');
-      expect(q('pix-auto-open-invoice')).toBeNull();
+      expect(q('pix-auto-pay')).toBeNull();
     });
 
     it('sem o máximo no resumo, explica o teto sem inventar número; no anual, fala anuidade', () => {
@@ -311,10 +324,12 @@ describe('Assinatura: Pix Automático', () => {
       [400, undefined, 'Não encontramos a assinatura', false],
       [403, undefined, 'Só o dono da empresa', false],
       [404, undefined, 'não está disponível agora', false],
-      [409, 'PIX_AUTOMATIC_NOT_AVAILABLE', 'não está disponível para esta assinatura', false],
+      [409, 'PIX_AUTOMATIC_NOT_AVAILABLE', 'Tente mais tarde ou use o cartão', false],
+      [409, 'OPEN_INVOICE', 'Pague essa fatura primeiro e depois autorize', false],
+      [409, 'PAYMENT_IN_PROGRESS', 'Seu banco está confirmando um pagamento', false],
       [409, 'CANCELLATION_SCHEDULED', 'Reative a assinatura', false],
       [409, 'PLAN_CHANGE_SCHEDULED', 'Há uma mudança de plano marcada', false],
-      [409, 'OUTRO', 'não está disponível para esta assinatura', false],
+      [409, 'OUTRO', 'não está disponível agora para esta assinatura', false],
       [429, undefined, 'Espere alguns minutos', true],
       [503, undefined, 'A Stripe não abriu a autorização agora', true],
       [500, undefined, 'Não conseguimos abrir a autorização', true],
@@ -340,15 +355,252 @@ describe('Assinatura: Pix Automático', () => {
       expect(api['loadSummary']).toHaveBeenCalledTimes(reads + 1);
     });
 
-    it('com fatura em aberto, a folha diz que ela não é paga aqui e leva ao "Pagar agora"', () => {
-      const { click, text, q } = render(summary({ ...OWING, pixAutomatic: offered() }));
+    it('a fatura abriu com a folha aberta: recusa, fecha e a página passa a pedir o pagamento', () => {
+      api['pixAutomaticUrl'].mockReturnValue(throwError(() => refused(409, 'OPEN_INVOICE')));
+      const { click, text, q } = render(summary({ pixAutomatic: offered() }));
+      api['loadSummary'].mockImplementation(() => {
+        current.set(summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE') }));
+        return of(current());
+      });
       click('pix-auto-open');
-      expect(text('pix-auto-open-invoice')).toContain(
-        'A fatura em aberto, de R$ 149,90, não é paga por esta autorização.',
+      click('pix-auto-authorize');
+      expect(text('pix-auto-error')).toContain('Pague essa fatura primeiro');
+      click('pix-auto-close');
+      expect(q('pix-auto-open')).toBeNull();
+      expect(text('pix-auto-pay')).toContain('Pagar R$ 149,90');
+    });
+  });
+
+  describe('com fatura em aberto', () => {
+    it.each([true, false])('visual novo = %s: paga primeiro, depois autoriza', (look) => {
+      nextLook.set(look);
+      const { click, text, q } = render(
+        summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE') }),
       );
-      click('pix-auto-pay-open');
-      expect(q('pix-auto-sheet')).toBeNull();
+      expect(q('pix-auto-open')).toBeNull();
+      expect(text('pix-auto-pay')).toContain('Pagar R$ 149,90');
+      expect(text('pix-auto-pay')).toContain(
+        'Primeiro a fatura em aberto. Depois você autoriza o Pix Automático.',
+      );
+      click('pix-auto-pay');
       expect((fixture!.componentInstance as unknown as { sheet(): string }).sheet()).toBe('choose');
+    });
+
+    it('paga a fatura, a autorização volta a ser oferecida', () => {
+      const { page, q } = render(summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE') }));
+      current.set(summary({ pixAutomatic: offered() }));
+      page.detectChanges();
+      expect(q('pix-auto-pay')).toBeNull();
+      expect(q('pix-auto-open')).not.toBeNull();
+    });
+
+    it('fatura recém-aberta, sem o que pagar na página: só explica', () => {
+      const { text, q } = render(summary({ pixAutomatic: unavailable('OPEN_INVOICE') }));
+      expect(q('pix-auto-pay')).toBeNull();
+      expect(text('pix-auto-notice')).toContain('Depois que ela for paga, você pode autorizar');
+    });
+
+    it('cancelado no banco e já devendo: pagar, e só depois autorizar de novo ou cartão', () => {
+      const { text, q } = render(
+        paying({ state: 'REVOKED', available: false, unavailableReason: 'OPEN_INVOICE' }, OWING),
+      );
+      expect(text('pix-auto-notice')).toMatch(
+        /Pague primeiro a fatura em aberto\. Depois, autorize de novo ou troque para cartão\.$/,
+      );
+      expect(text('pix-auto-pay')).toContain('Depois você autoriza o Pix Automático de novo.');
+      expect(q('pix-auto-open')).toBeNull();
+    });
+
+    it('quem não é o dono não vê a linha de pagar', () => {
+      const { q } = render(
+        summary({
+          ...OWING,
+          canManage: false,
+          actions: [],
+          pixAutomatic: offered({ available: false }),
+        }),
+      );
+      expect(q('pix-auto-pay')).toBeNull();
+      expect(q('pix-auto-notice')).toBeNull();
+    });
+  });
+
+  describe('com uma fatura antiga em aberto, que o app não cobra', () => {
+    const OLDER = 'OLDER_INVOICE_OPEN';
+    const helpOf = (page: ComponentFixture<Billing>) =>
+      vi
+        .spyOn(page.componentInstance as unknown as { openHelp(): void }, 'openHelp')
+        .mockImplementation(() => undefined);
+
+    it.each([true, false])('visual novo = %s: leva ao suporte, não ao "Pagar agora"', (look) => {
+      nextLook.set(look);
+      const { page, text, q, click } = render(summary({ pixAutomatic: unavailable(OLDER) }));
+      const help = helpOf(page);
+      expect(q('pix-auto-pay')).toBeNull();
+      expect(q('pix-auto-open')).toBeNull();
+      expect(text('pix-auto-help')).toBe(
+        'Falar com o suporte Há uma fatura antiga em aberto. Depois de acertar essa fatura, você autoriza o Pix Automático.',
+      );
+      click('pix-auto-help');
+      expect(help).toHaveBeenCalledTimes(1);
+    });
+
+    it('com o Pix em ordem, avisa da fatura sem falar em autorizar de novo', () => {
+      const { text } = render(paying({ available: false, unavailableReason: OLDER }));
+      expect(text('pix-auto-help')).toContain('A gente acerta essa fatura com você.');
+      expect(text('pix-auto-help')).not.toContain('autoriza');
+    });
+
+    it('recusa na folha: o suporte é a ação, e a página relê', () => {
+      api['pixAutomaticUrl'].mockReturnValue(throwError(() => refused(409, OLDER)));
+      const { page, text, q, click } = render(summary({ pixAutomatic: offered() }));
+      const help = helpOf(page);
+      click('pix-auto-open');
+      click('pix-auto-authorize');
+      expect(text('pix-auto-error')).toContain('Há uma fatura antiga em aberto. Fale com o suporte');
+      const reads = api['loadSummary'].mock.calls.length;
+      click('pix-auto-sheet-help');
+      expect(help).toHaveBeenCalledTimes(1);
+      expect(q('pix-auto-sheet')).toBeNull();
+      expect(api['loadSummary']).toHaveBeenCalledTimes(reads + 1);
+    });
+
+    it('nas outras recusas a folha não manda ao suporte', () => {
+      api['pixAutomaticUrl'].mockReturnValue(throwError(() => refused(409, 'OPEN_INVOICE')));
+      const { q, click } = render(summary({ pixAutomatic: offered() }));
+      click('pix-auto-open');
+      click('pix-auto-authorize');
+      expect(q('pix-auto-sheet-help')).toBeNull();
+    });
+  });
+
+  describe('voltou ao cartão no meio da confirmação', () => {
+    const back = { paymentInProgress: true };
+
+    it('em dia: o Pix ainda termina a fatura, e a página não marca data', () => {
+      const { text, q } = render(
+        summary({ pixAutomatic: unavailable('PAYMENT_IN_PROGRESS', back) }),
+      );
+      expect(text('stage-text')).toBe('Seu banco está confirmando a renovação.');
+      expect(text('pix-auto-notice')).toContain('As próximas cobranças usam o cartão.');
+      expect(q('pix-auto-open')).toBeNull();
+    });
+
+    it('devendo: não acusa o cartão nem pede para pagar de novo', () => {
+      const { text, q } = render(
+        summary({ ...OWING, pixAutomatic: unavailable('PAYMENT_IN_PROGRESS', back) }),
+      );
+      expect(text('stage-title')).toBe('Pagamento em confirmação.');
+      expect(text('pix-auto-notice')).toContain('Espere o resultado antes de pagar de novo.');
+      expect(q('pix-auto-pay')).toBeNull();
+    });
+  });
+
+  describe('a mudança de plano que a autorização não cobre', () => {
+    const NOT_COVERED = 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN';
+    const YEARLY: PlanResponse = {
+      ...PLAN,
+      id: 'pro-y',
+      code: 'PRO_YEARLY_STRIPE',
+      period: 'YEARLY',
+      price: 1499,
+    };
+    const preview = (over: Partial<PlanChangePreview>): PlanChangePreview => ({
+      mode: 'SCHEDULED',
+      reasonCode: 'INTERVAL_CHANGE',
+      message: null,
+      currentPlanCode: PLAN.code,
+      planCode: YEARLY.code,
+      planName: 'PRO',
+      amountTodayCents: 0,
+      listAmountCents: 149900,
+      nextChargeAt: '2027-01-10T12:00:00',
+      nextAmountCents: 149900,
+      discountAfterChange: null,
+      vehicleCount: 12,
+      targetVehicleLimit: 25,
+      fleetOverLimit: false,
+      ...over,
+    });
+    const choose = (view: ReturnType<typeof render>): void => {
+      (view.page.componentInstance as unknown as { onPlanCta(plan: PlanResponse): void }).onPlanCta(
+        YEARLY,
+      );
+      view.page.detectChanges();
+    };
+
+    beforeEach(() => {
+      planList.set([PLAN, YEARLY]);
+    });
+
+    it('na prévia: diz o motivo do servidor e leva para o cartão', () => {
+      api['planChangePreview'].mockReturnValue(
+        of(preview({ mode: 'BLOCKED', reasonCode: NOT_COVERED, message: 'O período é outro.' })),
+      );
+      const view = render(paying());
+      choose(view);
+      expect(view.text('pix-auto-plan-refused')).toBe('O período é outro.');
+      expect(view.q('plan-notice-message')).toBeNull();
+      view.click('pix-auto-plan-card');
+      expect(api['cardUpdateUrl']).toHaveBeenCalledTimes(1);
+      expect(view.q('pix-auto-plan-refused')).toBeNull();
+    });
+
+    it.each([
+      ['ao agendar', 'SCHEDULED', 'schedulePlanChange'],
+      ['no upgrade', 'IN_PLACE', 'upgrade'],
+    ] as const)('409 %s: troca a confirmação pela saída, sem repetir', (_name, mode, call) => {
+      api['planChangePreview'].mockReturnValue(of(preview({ mode })));
+      api[call].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: NOT_COVERED } })),
+      );
+      const view = render(paying());
+      choose(view);
+      view.click('upgrade-confirm');
+      expect(api[call]).toHaveBeenCalledTimes(1);
+      expect(view.q('upgrade-sheet')).toBeNull();
+      expect(view.text('pix-auto-plan-refused')).toContain(
+        'Troque para cartão, mude de plano e, depois que a mudança acontecer, autorize',
+      );
+    });
+
+    it('sem poder trocar o cartão, só explica', () => {
+      api['planChangePreview'].mockReturnValue(
+        of(preview({ mode: 'BLOCKED', reasonCode: NOT_COVERED })),
+      );
+      const view = render(paying({}, { actions: ['CHANGE_PLAN'] }));
+      choose(view);
+      expect(view.q('pix-auto-plan-card')).toBeNull();
+      expect(view.text('pix-auto-plan-close')).toBe('Entendi');
+    });
+
+    it('já marcada: avisa antes da renovação, com a data e as duas saídas', () => {
+      const { text, q } = render(
+        paying(
+          {
+            scheduledPlanNotCovered: true,
+            nextChargeAboveLimit: true,
+            available: false,
+            unavailableReason: 'PLAN_CHANGE_SCHEDULED',
+          },
+          { scheduledChangePlanCode: YEARLY.code, scheduledChangeAt: '2027-01-10T12:00:00' },
+        ),
+      );
+      expect(text('pix-auto-notice')).toBe(
+        'Sua autorização do Pix Automático não cobre a mudança de plano de 10/01, e essa cobrança não vai passar. Troque para cartão antes disso ou desfaça a mudança em Conta.',
+      );
+      expect(text('stage-text')).not.toContain('no Pix Automático');
+      expect(q('pix-auto-open')).toBeNull();
+    });
+
+    it.each([
+      ['monthly', 'YEARLY', 'Você autorizou uma cobrança mensal, e seu plano agora é anual.'],
+      ['yearly', 'MONTHLY', 'Você autorizou uma cobrança anual, e seu plano agora é mensal.'],
+      ['monthly', 'MONTHLY', 'Seu plano mudou entre mensal e anual'],
+    ] as const)('REAUTHORIZE com autorização %s e plano %s', (authorizedSchedule, period, said) => {
+      const base = paying({ state: 'REAUTHORIZE', authorizedSchedule });
+      const { text } = render({ ...base, plan: { ...base.plan!, period } });
+      expect(text('pix-auto-notice')).toContain(said);
     });
   });
 
@@ -467,6 +719,38 @@ describe('Assinatura: Pix Automático', () => {
       current.set(paying());
       click('pix-auto-check');
       expect(q('pix-auto-done')).not.toBeNull();
+    });
+
+    it.each([
+      ['OPEN_INVOICE', 'Pague essa fatura primeiro'],
+      ['OLDER_INVOICE_OPEN', 'Fale com o suporte para acertar essa fatura'],
+      ['PLAN_CHANGE_SCHEDULED', 'Há uma mudança de plano marcada'],
+      ['PAYMENT_IN_PROGRESS', 'Seu banco está confirmando um pagamento'],
+    ])('autorização descartada por %s: no fim da espera, diz o motivo', (reason, said) => {
+      const { q, text, tick, page } = render(summary({ pixAutomatic: offered() }));
+      current.set(summary({ pixAutomatic: unavailable(reason) }));
+      tick(PIX_RETURN_POLL_MS);
+      expect(q('pix-auto-discarded')).toBeNull();
+      tick(PIX_RETURN_LIMIT_MS);
+      expect(text('pix-auto-discarded')).toContain('A autorização não foi confirmada.');
+      expect(text('pix-auto-discarded')).toContain(said);
+      expect(q('pix-auto-late')).toBeNull();
+      // O motivo passou: a próxima leitura tira o aviso e a oferta volta.
+      current.set(summary({ pixAutomatic: offered() }));
+      (page.componentInstance as unknown as { refreshSummary(): void }).refreshSummary();
+      page.detectChanges();
+      expect(q('pix-auto-discarded')).toBeNull();
+      expect(q('pix-auto-open')).not.toBeNull();
+    });
+
+    it('o motivo só apareceu ao verificar de novo', () => {
+      const { q, tick, click } = render(summary({ pixAutomatic: offered() }));
+      tick(PIX_RETURN_LIMIT_MS);
+      current.set(summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE') }));
+      click('pix-auto-check');
+      tick(PIX_RETURN_LIMIT_MS);
+      expect(q('pix-auto-discarded')).not.toBeNull();
+      expect(q('pix-auto-pay')).not.toBeNull();
     });
 
     it('sair da página para a consulta', () => {

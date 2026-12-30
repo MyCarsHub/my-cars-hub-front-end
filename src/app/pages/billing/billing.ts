@@ -58,6 +58,7 @@ import {
   CHECKOUT_PLAN_CODE_KEY,
   isFreePlanInForce,
 } from '../../services/billing.service';
+import { parseApiError } from '../../services/api-error';
 import { BillingAccessService } from '../../services/billing-access.service';
 import { ExternalNavigationService } from '../../services/external-navigation.service';
 import { LoggerService } from '../../services/logger.service';
@@ -1048,7 +1049,8 @@ export class Billing implements OnInit, OnDestroy {
         this.startCheckout(plan);
         return;
       case 'BLOCKED':
-        this.showPlanNotice(blockedNotice(preview));
+        if (this.pixAuto.refusesPlan(preview.reasonCode, preview.message)) this.closeSheet();
+        else this.showPlanNotice(blockedNotice(preview));
         return;
       default:
         this.previewFailed(plan, afterRefusal);
@@ -1118,8 +1120,12 @@ export class Billing implements OnInit, OnDestroy {
           this.previewPlanChange(offer.plan, true);
           return;
         }
-        this.planOfferRefused.set(!upgradeCanRetry(err));
-        this.sheetError.set(isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : upgradeErrorMessage(err));
+        const { code, message } = parseApiError(err);
+        if (this.pixAuto.refusesPlan(code, message)) this.closePlanOffer();
+        else {
+          this.planOfferRefused.set(!upgradeCanRetry(err));
+          this.sheetError.set(isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : upgradeErrorMessage(err));
+        }
         this.revalidateAfterImmediateChange();
       },
     });
