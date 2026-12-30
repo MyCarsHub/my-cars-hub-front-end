@@ -228,7 +228,7 @@
         Veículo
         <select
           data-filter-vehicle
-          class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
+          class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base next:select-arrow next:min-h-12 next:pr-10 bg-surface text-fg
                  focus:outline-none focus:ring-2 focus:ring-primary-400"
           [ngModel]="filters.draft.vehicle()"
           (ngModelChange)="filters.draft.vehicle.set($event)">
@@ -273,7 +273,7 @@
       Ordenar
       <select
         data-filter-sort
-        class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base bg-surface text-fg
+        class="min-h-[44px] rounded-xl border border-edge-field px-3 py-2 text-base next:select-arrow next:min-h-12 next:pr-10 bg-surface text-fg
                focus:outline-none focus:ring-2 focus:ring-primary-400"
         [ngModel]="filters.draft.sort()"
         (ngModelChange)="filters.draft.sort.set($event)">

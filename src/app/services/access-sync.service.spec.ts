@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../environments/environment';
 import { LayoutStore } from '../components/core/layouts/layout.store';
 import { injectNavMenu } from '../components/sidebar/nav-menu';
+import { AccessService } from './access.service';
 import { AccessSyncService } from './access-sync.service';
 import { errorInterceptor } from './error.interceptor';
 import { NotificationService } from './notification.service';
@@ -168,6 +169,21 @@ describe('AccessSyncService', () => {
     sync.ensure().subscribe();
     http.expectOne(ME).flush(me('STAFF', STAFF_SETS.Financeiro));
     expect(stored()?.companyId).toBe('c1');
+  });
+
+  it('a list of companies without the kind learns it: the driver with his own car is not invited', () => {
+    enter('DRIVER');
+    const [mine] = me('DRIVER').companies;
+    sessionStorage.setItem('userCompanies', JSON.stringify([mine]));
+    const menu = TestBed.runInInjectionContext(() => injectNavMenu());
+    const access = TestBed.inject(AccessService);
+    expect(menu.ownSpace()).toBe(false);
+    expect(access.admits(ROUTE_ACCESS.rentals)).toBe(true);
+
+    sync.reread().subscribe();
+    http.expectOne(ME).flush({ ...me('DRIVER'), companies: [{ ...mine, kind: 'PERSONAL' }] });
+    expect(menu.ownSpace()).toBe(true);
+    expect(access.admits(ROUTE_ACCESS.rentals)).toBe(false);
   });
 
   describe('what mirrors the role and the set', () => {

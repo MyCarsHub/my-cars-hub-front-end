@@ -1010,8 +1010,9 @@ describe('InspectionsList', () => {
       const links = driverCards(fixture).map(
         (c) => c.querySelector<HTMLAnchorElement>('[data-driver-open]')!,
       );
+      const action = (a: Element) => a.querySelector('[data-driver-action]')?.textContent?.trim();
 
-      expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      expect(links.map((a) => [action(a), a.getAttribute('href')])).toEqual([
         ['Continuar vistoria', '/vistorias/a/captura'],
         ['Ver detalhes', '/vistorias/b'],
         ['Ver detalhes', '/vistorias/c'],
@@ -1020,13 +1021,16 @@ describe('InspectionsList', () => {
         (c) => c.querySelector('[data-driver-note]')?.textContent?.trim() ?? null,
       );
       expect(notes).toEqual([null, 'Precisa refazer', 'Laudo em PDF disponível']);
+      // The row is read by its own text: a label on it would hide the status and the note.
+      for (const link of links) expect(link.hasAttribute('aria-label')).toBe(false);
+      expect(links[1].textContent).toMatch(/ABC1D23[^]*Precisa refazer[^]*Ver detalhes/);
     });
 
     it('sem vistoria aberta, o hero oferece COMEÇAR no carro do aluguel ativo', () => {
       const fixture = render();
 
       expect(rentalsList).toHaveBeenCalledWith(expect.objectContaining({ status: 'ACTIVE' }));
-      expect(hero(fixture)?.getAttribute('data-tone')).toBe('primary');
+      expect(hero(fixture)?.getAttribute('data-hero')).toBe('primary');
       expect(hero(fixture)?.textContent).toContain('Vistoria do XYZ9K88');
       expect(
         hero(fixture)?.querySelector('[data-driver-hero-cta]')?.textContent?.trim(),
@@ -1065,7 +1069,7 @@ describe('InspectionsList', () => {
       const cta = hero(fixture)?.querySelector<HTMLAnchorElement>('[data-driver-hero-cta]');
 
       expect(getOneSpy).toHaveBeenCalledWith('b');
-      expect(hero(fixture)?.getAttribute('data-tone')).toBe('rose');
+      expect(hero(fixture)?.getAttribute('data-hero')).toBe('rose');
       expect(hero(fixture)?.querySelector('[data-driver-hero-sub]')?.textContent).toContain(
         'Motivo: painel tremido',
       );
@@ -1107,7 +1111,7 @@ describe('InspectionsList', () => {
       total.set(1);
       const fixture = render();
 
-      expect(hero(fixture)?.getAttribute('data-tone')).toBe('emerald');
+      expect(hero(fixture)?.getAttribute('data-hero')).toBe('emerald');
       expect(hero(fixture)?.textContent).toContain('Aguardando a locadora');
       expect(hero(fixture)?.querySelector('[data-driver-hero-cta]')).toBeNull();
     });
@@ -1158,15 +1162,18 @@ describe('InspectionsList', () => {
       expect(host(fixture).querySelector('[data-driver-list]')).toBeNull();
     });
 
-    it('a miniatura e um quadrado preso ao topo do cartao', () => {
-      items.set([{ ...item, frontPhotoUrl: 'https://x/front.jpg' }]);
-      total.set(1);
-      const fixture = render();
-      const thumb = driverCards(fixture)[0].querySelector<HTMLElement>('[data-driver-thumb]')!;
-
-      expect(thumb.className).toContain('aspect-square');
-      expect(thumb.className).toContain('self-start');
-      expect(thumb.querySelector('img')?.className).toContain('object-cover');
+    it('a foto da frente e a miniatura do app; sem foto, o carro desenhado', () => {
+      items.set([
+        { ...item, frontPhotoUrl: 'https://x/front.jpg' },
+        { ...item, id: 'sem-foto', frontPhotoUrl: null },
+      ]);
+      total.set(2);
+      const thumbs = driverCards(render()).map(
+        (card) => card.querySelector<HTMLElement>('app-vehicle-thumb')!,
+      );
+      expect(thumbs[0].dataset['vehiclePicture']).toBe('photo');
+      expect(thumbs[0].querySelector('img')?.getAttribute('src')).toBe('https://x/front.jpg');
+      expect(thumbs[1].dataset['vehiclePicture']).toBe('car');
     });
   });
 });

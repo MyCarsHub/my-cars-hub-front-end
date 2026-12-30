@@ -302,7 +302,7 @@ describe('GoogleLogin — modos cadastro e entrar', () => {
       const el = await open(DRIVER);
       expect(text(el, 'h1')).toBe('Comece seus 7 dias grátis');
       expect(text(el, '.login-intro')).toBe(
-        'Use sua conta Google, sem cartão. Depois, o plano é R$ 24,90 por mês.',
+        'Use sua conta Google, sem cartão. Depois, o plano é R$ 29,90 por mês.',
       );
       expect(el.textContent).not.toMatch(/14 dias|empresa/);
     });
@@ -349,7 +349,7 @@ describe('GoogleLogin — modos cadastro e entrar', () => {
     it('com a venda fechada, o perfil é ignorado: ninguém lê 7 dias nem leva a escolha', async () => {
       const el = await open(DRIVER, false);
       expect(text(el, 'h1')).toBe('Comece seus 14 dias grátis');
-      expect(el.textContent).not.toMatch(/7 dias|24,90/);
+      expect(el.textContent).not.toMatch(/7 dias|29,90/);
       google(el);
       expect(chosen()).toBeNull();
 

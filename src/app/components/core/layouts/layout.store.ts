@@ -15,7 +15,7 @@ import { sortByRolePriority } from '../../../services/company-role-priority';
 import { homeRouteForRole } from '../../../utils/home-route';
 import { IMPERSONATION_STATE_KEY } from '../../../services/impersonation.context';
 import { AccessSyncService } from '../../../services/access-sync.service';
-import { roleRenewals } from '../../../services/staff-access-session';
+import { accessSessionVersion, roleRenewals } from '../../../services/staff-access-session';
 import { featuresKeptOnCompanySwitch, markFeaturesChanged } from '../../../services/features-session';
 
 /** How long a company switch may leave the screen empty before the app loads again. */
@@ -112,6 +112,7 @@ export class LayoutStore {
     // `tenants` is read first on purpose: `refreshTenants()` runs on entering/leaving an
     // impersonation, and re-evaluating here is what drops the admin's own memberships then.
     const tenants = this.tenants();
+    accessSessionVersion();
     const own = personalSpaces(this.sessionService);
     const labelOf = (id: string, label: string) => (own.includes(id) ? OWN_SPACE_LABEL : label);
     if (this.membershipsService.status() === 'ready' && !this.isImpersonating()) {

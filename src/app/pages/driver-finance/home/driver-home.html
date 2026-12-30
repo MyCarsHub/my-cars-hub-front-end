@@ -34,14 +34,16 @@
                   <app-icon name="trend" [size]="24" />
                 </span>
               </h2>
-              <dl class="m-0 mt-auto grid gap-2">
+              <!-- Three lines are the drawing. With two (no rent, no cost of the car) they fill the card: no hole. -->
+              @let two = hero().parts.length < 3;
+              <dl class="m-0 grid gap-2" [class]="two ? 'flex-1 auto-rows-fr' : 'mt-auto'" data-hero-parts>
                 @for (part of hero().parts; track part.label) {
-                  <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 rounded-full border border-dashed border-white/60 bg-black/20 px-2 py-2 @md:gap-x-2 @md:pr-3 @md:pl-2.5">
+                  <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-1.5 border border-dashed border-white/60 bg-black/20 px-2 py-2 @md:gap-x-2 @md:pr-3 @md:pl-2.5" [class]="two ? 'rounded-inner' : 'rounded-full'">
                     <span class="col-start-1 row-span-2 row-start-1 grid size-6 place-items-center rounded-full bg-white text-primary-500" aria-hidden="true">
                       <app-icon name="check" [size]="16" />
                     </span>
                     <dt class="col-start-2 row-start-2 text-sm/4">{{ part.label }}</dt>
-                    <dd class="col-start-2 row-start-1 m-0 text-sm/5 font-semibold tabular-nums wrap-anywhere @md:text-base/5">{{ part.value }}</dd>
+                    <dd class="col-start-2 row-start-1 m-0 font-semibold tabular-nums wrap-anywhere" [class]="two ? 'text-lg/6' : 'text-sm/5 @md:text-base/5'">{{ part.value }}</dd>
                   </div>
                 }
               </dl>

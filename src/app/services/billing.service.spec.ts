@@ -385,6 +385,19 @@ describe('BillingService: troca de plano', () => {
     expect(options.context.get(OWNED_HTTP_ERRORS)).toBe(true);
   });
 
+  it('Pix Automático: pede a página sem mandar valor nenhum, e a folha é dona do erro', () => {
+    post.mockReturnValue(of({ url: 'https://checkout.stripe.example/s' }));
+    let url = '';
+    TestBed.inject(BillingService)
+      .pixAutomaticUrl()
+      .subscribe((answer) => (url = answer));
+    const [path, body, options] = post.mock.calls[0] as [string, unknown, { context: HttpContext }];
+    expect(path).toMatch(/\/billing\/pix-automatic\/session$/);
+    expect(body).toBeNull();
+    expect(options.context.get(OWNED_HTTP_ERRORS)).toBe(true);
+    expect(url).toBe('https://checkout.stripe.example/s');
+  });
+
   it('upgrade recusado não toca o banner da página nem o cache de acesso', () => {
     post.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
     const service = TestBed.inject(BillingService);

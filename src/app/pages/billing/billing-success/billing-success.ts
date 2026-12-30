@@ -20,7 +20,8 @@ import { BillingAccessService } from '../../../services/billing-access.service';
 import { CompanySelectionService } from '../../../services/company-selection.service';
 import { SessionService } from '../../../services/session.service';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
-import { switchMap, throwIfEmpty } from 'rxjs';
+import { Subscription, switchMap, throwIfEmpty } from 'rxjs';
+import { ApiErrorService } from '../../../services/api-error.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { SubscriptionResponse } from '../../../types/billing.types';
 import {
@@ -45,6 +46,9 @@ type State = 'polling' | 'active' | 'unconfirmed' | 'timeout' | 'unknown';
 
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 30000;
+/** The slow wait for a Pix, after the page already said it could not confirm yet. */
+const PIX_POLL_INTERVAL_MS = 10_000;
+const PIX_POLL_LIMIT_MS = 30 * 60_000;
 
 /**
  * How many consecutive reads must agree before we stop waiting. The webhook and
@@ -84,6 +88,7 @@ export const COMPANY_QUERY_PARAM = 'company';
 })
 export class BillingSuccess implements OnInit, OnDestroy {
   private readonly billingService = inject(BillingService);
+  private readonly apiErrors = inject(ApiErrorService);
   private readonly access = inject(BillingAccessService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
@@ -104,6 +109,9 @@ export class BillingSuccess implements OnInit, OnDestroy {
     this.next() && this.state() === 'active' ? this.subscription() : null,
   );
 
+  /** Still reading in the background for a Pix the bank has not confirmed. */
+  protected readonly pixMayBeLate = signal(false);
+  private pixCheck: Subscription | null = null;
   private timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   private intervalHandle: ReturnType<typeof setInterval> | null = null;
 
@@ -233,7 +241,27 @@ export class BillingSuccess implements OnInit, OnDestroy {
         this.state.set('timeout');
       }
       this.stopPolling();
+      this.waitForPix();
     }, POLL_TIMEOUT_MS);
+  }
+
+  /**
+   * With Pix on offer the bank may confirm minutes after the return. Keep reading the subscription,
+   * slowly and for a bounded time, while the page still says the payment is NOT confirmed. Without
+   * `pixAutomatic` in the summary nothing changes.
+   */
+  private waitForPix(): void {
+    if (this.state() === 'active' || typeof this.billingService.loadSummary !== 'function') return;
+    this.pixCheck = this.billingService.loadSummary().subscribe({
+      next: (summary) => {
+        if (!summary?.pixAutomatic || this.state() === 'active') return;
+        this.pixMayBeLate.set(true);
+        this.intervalHandle = setInterval(() => this.pollOnce(), PIX_POLL_INTERVAL_MS);
+        this.timeoutHandle = setTimeout(() => this.stopPolling(), PIX_POLL_LIMIT_MS);
+      },
+      // Not the owner, or offline: the page stays as it was, with "Verificar novamente".
+      error: (err: unknown) => this.apiErrors.claim(err),
+    });
   }
 
   /**
@@ -285,6 +313,8 @@ export class BillingSuccess implements OnInit, OnDestroy {
           });
           return;
         }
+        // The slow Pix wait only looks for the confirmation: the verdict on screen stays.
+        if (this.state() !== 'polling') return;
         if (this.looksUnconfirmed(sub)) {
           this.unconfirmedReads += 1;
           this.firstUnconfirmedAt ??= Date.now();
@@ -297,6 +327,7 @@ export class BillingSuccess implements OnInit, OnDestroy {
             // plain reload must both still be able to recognise a late payment.
             this.state.set('unconfirmed');
             this.stopPolling();
+            this.waitForPix();
           }
           return;
         }
@@ -310,6 +341,9 @@ export class BillingSuccess implements OnInit, OnDestroy {
   }
 
   private stopPolling(): void {
+    this.pixCheck?.unsubscribe();
+    this.pixCheck = null;
+    this.pixMayBeLate.set(false);
     if (this.intervalHandle) {
       clearInterval(this.intervalHandle);
       this.intervalHandle = null;

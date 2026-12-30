@@ -36,6 +36,9 @@ class FakeSession {
   setToken(t: string): void {
     this.setItem('token', t);
   }
+  getCompanyRoleFromToken(): string | null {
+    return 'OWNER';
+  }
   getToken(): string | null {
     return this.getItem('token');
   }

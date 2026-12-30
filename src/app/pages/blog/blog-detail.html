@@ -38,7 +38,7 @@
           </div>
         }
 
-        <div class="prose" [innerHTML]="safeBody()"></div>
+        <app-article-body [html]="p.bodyHtml" />
 
         <footer class="blog-detail__foot">
           <app-back-link link="/blog" label="Ver outros posts" placement="none" />

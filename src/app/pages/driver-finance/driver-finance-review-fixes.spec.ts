@@ -208,6 +208,24 @@ describe('driver finance — review fixes', () => {
       expect(row('exp')).toBe('R$ 0,00');
       expect(row('rent')).toBe('R$ 700,00');
       expect(model.split.net).toBe('R$ 300,00');
+      expect(row('car')).toBeUndefined();
+      expect(model.split.note).toBe('');
+      expect(model.tiles[3].hint).toBe('depois de despesas e aluguel');
+    });
+
+    it('the own car is a row of today, and a longer period says that it is not in', () => {
+      const items = [income({ amount: 21000 }), expense({ amount: 9600 })];
+      const base = simulateDashboard(items, TODAY, TODAY, TODAY, null, null);
+      const own = (b: object) => periodModel({ ...base, breakdown: { ...base.breakdown, ...b } });
+      const today = own({ leftCents: 7400, carCents: 4000 });
+      expect(today.split.net).toBe('R$ 74,00');
+      expect(today.split.rows.map((r) => [r.key, r.value])).toEqual([
+        ['net', 'R$ 74,00'],
+        ['exp', 'R$ 96,00'],
+        ['car', 'R$ 40,00'],
+      ]);
+      expect(today.split.aria).toContain('carro R$ 40,00');
+      expect(own({ carLeftOut: true }).split.note).toBe('Sem contar o custo do carro.');
     });
   });
 

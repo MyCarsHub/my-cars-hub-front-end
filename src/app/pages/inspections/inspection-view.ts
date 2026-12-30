@@ -8,6 +8,7 @@ import type {
   InspectionListItem,
   InspectionPhoto,
 } from '../../types/inspection.types';
+import type { VehicleThumbSource } from '../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import {
   angleLabel,
   catalogFor,
@@ -137,6 +138,8 @@ export interface InspectionCardView {
   readonly rentalId: string | null;
   /** O veiculo e moto (V175); ausente/carro = `false`, o caminho de antes. */
   readonly motorcycle: boolean;
+  /** A foto da frente; sem ela, o carro desenhado na cor e no modelo do veiculo. */
+  readonly picture: VehicleThumbSource;
 }
 
 /**
@@ -188,6 +191,12 @@ export function toCardView(item: InspectionListItem): InspectionCardView {
     status: item.status,
     rentalId: item.rentalId,
     motorcycle: isMotorcycle(item.vehicleType),
+    picture: {
+      photoUrl: item.frontPhotoUrl || null,
+      type: item.vehicleType,
+      model: item.vehicleModel,
+      color: item.vehicleColor,
+    },
   };
 }
 

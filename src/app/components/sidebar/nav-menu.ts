@@ -101,6 +101,7 @@ export function injectNavMenu(): NavMenu {
   });
   const ownSpace = computed(() => {
     layout.selectedTenant();
+    accessSessionVersion();
     return role() === 'DRIVER' && inOwnSpace(session);
   });
   const permissions = computed(() => {

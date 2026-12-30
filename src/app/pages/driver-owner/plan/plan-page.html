@@ -153,6 +153,7 @@
                 Não deu para ler o cartão e as faturas agora. Atualize a página daqui a pouco.
               </p>
             }
+            <app-plan-address [missing]="plan.addressMissing" (completed)="desk.addressGiven()" />
             <app-plan-charges [invoices]="plan.invoices" />
           </div>
         </div>

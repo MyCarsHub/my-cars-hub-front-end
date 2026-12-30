@@ -14,6 +14,10 @@ export interface PlansFacts {
   /** O plano em vigor; nulo quando não há ou não foi lido. */
   readonly current: PlanResponse | null;
   readonly cycle: BillingCycle;
+  /** O checkout aceita Pix além do cartão. */
+  readonly takesPix?: boolean;
+  /** Um pagamento está no banco, ou não deu para ler (`planLock`): a frase que trava tudo. */
+  readonly hold?: string | null;
 }
 
 export interface PlansRule {
@@ -34,9 +38,11 @@ const open = (note: string | null): PlansRule => ({ note, locked: false });
  */
 export function plansRule(f: PlansFacts): PlansRule {
   if (!f.canManage) return locked('Só o dono da empresa pode mudar de plano.');
-  if (f.owing) return open('O plano que você escolher é pago agora, com cartão.');
+  if (f.hold) return locked(f.hold);
+  const means = f.takesPix ? 'cartão ou Pix' : 'cartão';
+  if (f.owing) return open(`O plano que você escolher é pago agora, com ${means}.`);
   if (f.choosing || (f.current && f.current.price <= 0)) {
-    return open('Pague com cartão. Cancele quando quiser.');
+    return open(`Pague com ${means}. Cancele quando quiser.`);
   }
   if (f.partnership) {
     return locked(

@@ -21,6 +21,7 @@ import { LayoutStore } from './layout.store';
 import { BillingAccessService } from '../../../services/billing-access.service';
 import { followAccess } from '../../../services/access-follow';
 import { SessionService } from '../../../services/session.service';
+import { accessSessionVersion } from '../../../services/staff-access-session';
 import { PaywallDialog } from '../../paywall-dialog/paywall-dialog';
 import { NoticesPopup } from '../../notices/notices-popup';
 import { NewsNoticesService } from '../../notices/news-notices.service';
@@ -34,7 +35,7 @@ import { DriverTopBar } from '../../sidebar/driver-top-bar';
 import { ThemeToggle } from '../../theme-toggle/theme-toggle';
 import { AdminSidebar } from '../../../pages/admin/shell/admin-sidebar';
 import { isAdminAreaUrl } from '../../../pages/admin/shell/admin-menu';
-import { NotificationFeedService } from '../../../services/notification-feed.service';
+import { NotificationFeedService, hasNotifications } from '../../../services/notification-feed.service';
 import { ThemeService } from '../../../services/theme.service';
 import { UiNext, uiNextWhileAlive } from '../../../services/ui-next.service';
 import { PastDueBannerStore } from '../../past-due-banner/past-due-banner';
@@ -269,11 +270,15 @@ export class AppShell implements OnInit, OnDestroy {
    * onboarding concluído: em `/onboarding` o usuário ainda não tem empresa, e
    * pedir o feed sem tenant é ruído garantido. `sessionStorage` não é reativo,
    * por isso o cálculo é reavaliado a cada navegação via `currentUrl()`.
+   *
+   * O motorista não tem sino (`hasNotifications`); a troca de empresa ou de papel refaz a conta.
    */
 
   protected readonly showBell = computed(() => {
     const url = this.currentUrl();
-    if (url.startsWith('/onboarding')) return false;
+    this.layout.selectedTenant();
+    accessSessionVersion();
+    if (url.startsWith('/onboarding') || !hasNotifications(this.session)) return false;
     return this.session.isOnboardingCompleted();
   });
 

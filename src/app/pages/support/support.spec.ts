@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -9,6 +10,8 @@ import { SupportTicketService } from '../../services/support-ticket.service';
 import { ExternalNavigationService } from '../../services/external-navigation.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { SessionService } from '../../services/session.service';
+import { renderNext } from '../../services/ui-next.testing';
 
 describe('SupportPage — feedback standard', () => {
   let create: ReturnType<typeof vi.fn>;
@@ -163,5 +166,24 @@ describe('SupportPage — feedback standard', () => {
       expect(listMine).toHaveBeenCalledTimes(2);
       expect(fixture.nativeElement.textContent).toContain('Recém enviado.');
     });
+  });
+});
+
+describe('SupportPage in the new look, for a driver', () => {
+  it('is the page of the rental company: WhatsApp, e-mail and his tickets, with no window', () => {
+    vi.spyOn(SessionService.prototype, 'getCompanyRoleFromToken').mockReturnValue('DRIVER');
+    const mine = { id: 't-1', createdDate: '2026-12-21T14:30:00', message: 'Como troco a foto?', channel: 'EMAIL', status: 'RESOLVED', resolvedAt: null };
+    const el = renderNext(SupportPage, {}, [
+      provideRouter([]),
+      { provide: SupportTicketService, useValue: { create: vi.fn(), listMine: () => of({ content: [mine] }) } },
+      { provide: ExternalNavigationService, useValue: { openExternal: vi.fn() } },
+    ]).nativeElement as HTMLElement;
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    expect(el.querySelector('app-painted-card')!.textContent).toContain('Chamar no WhatsApp');
+    expect(el.querySelector('button[type=submit]')!.textContent).toContain('Enviar e-mail');
+    expect(el.querySelector('[data-my-tickets] app-status-chip')!.textContent!.trim()).toBe('Resolvido');
+    // Nothing of the company's: he cannot open those pages.
+    expect(el.textContent).not.toContain('Resolva agora');
+    vi.restoreAllMocks();
   });
 });

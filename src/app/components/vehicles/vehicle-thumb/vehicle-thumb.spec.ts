@@ -28,6 +28,18 @@ describe('VehicleThumb', () => {
     expect(el.querySelector('img')!.getAttribute('loading')).toBe('eager');
   });
 
+  it('the drawn car that is the scene is decoded whole, not at the size it was born with', () => {
+    const fixture = TestBed.createComponent(VehicleThumb);
+    fixture.componentRef.setInput('vehicle', { type: 'CAR', model: 'Onix' });
+    fixture.componentRef.setInput('eager', true);
+    fixture.componentRef.setInput('sizes', '216px');
+    fixture.detectChanges();
+    const img = (fixture.nativeElement as HTMLElement).querySelector('img')!;
+    expect(img.getAttribute('decoding')).toBe('sync');
+    expect(img.getAttribute('loading')).toBe('eager');
+    expect(img.getAttribute('sizes')).toBe('216px');
+  });
+
   it('a photo that does not load becomes the drawn car, and a new address is tried again', () => {
     const { fixture, el, kind } = render({ photoUrl: 'https://x.test/old.jpg', type: 'CAR', model: 'Argo' });
     el.querySelector('img')!.dispatchEvent(new Event('error'));

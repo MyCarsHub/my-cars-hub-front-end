@@ -102,7 +102,7 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
       </div>
     }
 
-    <div class="grid min-w-0 gap-stack xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+    <div class="grid min-w-0 grid-cols-1 gap-stack xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       @if (r.financial.monthlyRevenue.length > 0) {
         <app-page-card title="Recebido por mês">
           <div class="min-w-0 p-card">
@@ -129,7 +129,7 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
       }
     </div>
 
-    <div class="grid min-w-0 items-start gap-stack lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-stack lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <app-page-card title="Carros">
         <div class="min-w-0 space-y-4 p-card">
           <app-pill-tabs [options]="carTabs" [value]="carTab()" ariaLabel="Ver carros por" (selected)="pickCarTab($event)" />
@@ -200,7 +200,7 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
       </app-page-card>
     </div>
 
-    <div class="grid min-w-0 items-start gap-stack md:grid-cols-3" id="operacao">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-stack md:grid-cols-3" id="operacao">
       <app-page-card title="Ocupação">
         <div class="space-y-3 p-card">
           <p class="text-figure font-medium tabular-nums text-fg">{{ occupancy() }}%</p>

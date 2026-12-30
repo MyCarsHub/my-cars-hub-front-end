@@ -35,8 +35,8 @@ export function carTiles(
       label: 'Sobrou',
       icon: 'trend',
       variant: 'light',
-      value: data?.totals.netCents ?? null,
-      hint: data ? `De ${brl(data.totals.incomeCents)}` : 'Sem os números agora',
+      value: data?.breakdown.leftCents ?? null,
+      hint: data ? leftHint(data) : 'Sem os números agora',
     },
     {
       label: 'Por km',
@@ -53,6 +53,12 @@ export function carTiles(
       hint: ipvaHint(car),
     },
   ];
+}
+
+function leftHint({ breakdown: b }: DriverDashboardData): string {
+  const from = `De ${brl(b.incomeCents)}`;
+  if (b.carLeftOut) return `${from}, sem contar o custo do carro`;
+  return b.carCents ? `${from}, já sem o carro` : from;
 }
 
 function ipvaHint(car: OwnCar): string {

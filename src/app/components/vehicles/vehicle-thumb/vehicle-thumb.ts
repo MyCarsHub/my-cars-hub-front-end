@@ -53,6 +53,7 @@ export interface VehicleThumbSource {
         @if (look(); as car) {
           <app-car-image
             [sizes]="sizes()"
+            [priority]="eager()"
             [body]="car.body"
             [color]="car.color"
             (failed)="carBroken.set(true)"

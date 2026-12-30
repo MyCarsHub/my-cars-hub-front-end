@@ -1,7 +1,17 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Button } from '../../../components/core/button/button';
+import { Icon } from '../../../components/core/icon/icon';
+import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { PaintedCard, type PaintedTone } from '../../../components/core/painted-card/painted-card';
+import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
+import {
+  VehicleThumb,
+  type VehicleThumbSource,
+} from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { RENTAL_PHOTO_ANGLES } from '../../../types/rental.types';
 
 /** A way out of the hero: a link (continue, redo) or starting a new inspection of a car. */
@@ -31,22 +41,20 @@ export interface DriverInspectionItem {
   readonly chipClass: string;
   readonly meta: string;
   readonly note: string | null;
-  readonly noteTone: 'rose' | 'emerald' | null;
-  readonly photoUrl: string | null;
+  readonly picture: VehicleThumbSource;
   readonly actionLabel: string;
   readonly actionLink: readonly string[];
 }
 
-const HERO_TONES: Readonly<Record<DriverInspectionHero['tone'], string>> = {
-  primary: 'bg-primary-500 text-white',
-  rose: 'bg-rose-700 text-white',
-  emerald: 'bg-emerald-700 text-white',
-  neutral: 'bg-surface text-fg border border-edge',
+/** The heroes that are a painted card of the app; refused and "nothing to do" have no paint there. */
+const PAINTED: Readonly<Partial<Record<DriverInspectionHero['tone'], PaintedTone>>> = {
+  primary: 'orange',
+  emerald: 'green',
 };
 
 /**
  * `/vistorias` for the DRIVER (owner's prototype "Motorista Vistorias"): a hero with the one
- * thing to do now, then "Minhas vistorias" as cards. Presentation only — `InspectionsList`
+ * thing to do now, then "Minhas vistorias" as rows. Presentation only — `InspectionsList`
  * loads the data and decides the hero.
  *
  * States: skeleton, load error with "Tentar novamente", and an empty message (never an empty
@@ -55,7 +63,20 @@ const HERO_TONES: Readonly<Record<DriverInspectionHero['tone'], string>> = {
 @Component({
   selector: 'app-driver-inspections-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AlertBanner, DefaultPageLayout],
+  imports: [
+    AlertBanner,
+    Button,
+    DefaultPageLayout,
+    Icon,
+    ListChevron,
+    ListGroup,
+    ListRow,
+    NgTemplateOutlet,
+    PaintedCard,
+    RouterLink,
+    StatusChip,
+    VehicleThumb,
+  ],
   templateUrl: './driver-inspections-home.html',
 })
 export class DriverInspectionsHome {
@@ -80,9 +101,8 @@ export class DriverInspectionsHome {
   readonly startInspection = output<string>();
   readonly prev = output<void>();
   readonly next = output<void>();
-  readonly photoError = output<string>();
 
-  protected heroClass(tone: DriverInspectionHero['tone']): string {
-    return HERO_TONES[tone];
+  protected painted(tone: DriverInspectionHero['tone']): PaintedTone | null {
+    return PAINTED[tone] ?? null;
   }
 }
