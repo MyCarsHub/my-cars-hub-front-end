@@ -1,4 +1,4 @@
-import type { DriverPlan } from '../../../types/driver-plan.types';
+import type { DriverPlan, SavedPlanAddress } from '../../../types/driver-plan.types';
 import type { DriverLookup, DriverLookupStatus } from '../../../types/driver-fine.types';
 
 export function driverPlan(over: Partial<DriverPlan> = {}): DriverPlan {
@@ -22,6 +22,16 @@ export function driverPlan(over: Partial<DriverPlan> = {}): DriverPlan {
     ...over,
   };
 }
+
+export const ADDRESS: SavedPlanAddress = {
+  cep: '01001000',
+  street: 'Rua Exemplo',
+  number: '100',
+  complement: null,
+  district: 'Centro',
+  city: 'São Paulo',
+  uf: 'SP',
+};
 
 const USED = { state: 'UNAVAILABLE', days: 7, endsAt: null, cardRequired: false } as const;
 const CARD = { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2029 };

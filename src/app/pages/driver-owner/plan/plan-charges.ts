@@ -1,14 +1,20 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { tap } from 'rxjs';
 
+import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
-import { ListChevron, ListGroup, ListRow } from '../../../components/core/list-group/list-group';
+import { ListGroup, ListRow } from '../../../components/core/list-group/list-group';
 import { LoadFailed } from '../../../components/core/load-failed/load-failed';
+import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
+import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { BrlPipe } from '../../../pipes/brl.pipe';
 import { parseApiError } from '../../../services/api-error';
 import { ApiErrorService } from '../../../services/api-error.service';
+import { BillingService } from '../../../services/billing.service';
 import { DriverFinesService } from '../../../services/driver-fines.service';
+import { ExternalNavigationService } from '../../../services/external-navigation.service';
 import type { BillingInvoice } from '../../../types/billing.types';
 import type { DriverLookup } from '../../../types/driver-fine.types';
 import { ddmmyyyy } from '../../driver-finance/driver-finance.calc';
@@ -23,31 +29,52 @@ const INVOICE_STATUS: Readonly<Record<string, string>> = {
   UNCOLLECTIBLE: 'Não paga',
 };
 
+/** The server only says that there is no note to download, not which of the two it is. */
+const NO_NOTE = 'Nota fiscal cancelada ou ainda não emitida';
+
 /** Everything the plan charged him: the invoices, and each paid lookup of fines, by date and amount. */
 @Component({
   selector: 'app-plan-charges',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrlPipe, Button, Icon, ListChevron, ListGroup, ListRow, LoadFailed],
+  imports: [ActionsMenu, BrlPipe, Button, DataListMenuItem, Icon, ListGroup, ListRow, LoadFailed],
   host: { class: 'block empty:hidden' },
   template: `
     @if (bills().length) {
       <app-list-group heading="Faturas" data-plan-invoices>
-        @for (bill of bills(); track bill.ref) {
-          @if (bill.url; as url) {
-            <a appListRow [href]="url" target="_blank" rel="noopener noreferrer">
-              <app-icon name="file" [size]="24" class="shrink-0" />
-              <span class="t"><b>{{ bill.day }}</b><small>{{ bill.status }}</small></span>
-              <span class="v">{{ bill.amountCents | brl }}</span>
-              <app-list-chevron />
-            </a>
-          } @else {
-            <div appListRow>
-              <app-icon name="file" [size]="24" class="shrink-0" />
-              <span class="t"><b>{{ bill.day }}</b><small>{{ bill.status }}</small></span>
-              <span class="v">{{ bill.amountCents | brl }}</span>
-            </div>
+        <ul class="m-0 list-none p-0">
+          @for (bill of bills(); track bill.ref) {
+            <li>
+              <div appListRow data-bill>
+                <app-icon name="file" [size]="24" class="shrink-0" />
+                <span class="t">
+                  <b>{{ bill.day }}</b><small>{{ bill.status }}</small>
+                  @if (bill.noteText; as text) {<small data-bill-note>{{ text }}</small>}
+                </span>
+                <span class="v">{{ bill.amountCents | brl }}</span>
+                <span class="-mr-2 grid size-11 shrink-0 place-items-center">
+                  @if (bill.hasNote || bill.url) {
+                    <app-actions-menu
+                      [label]="'Ações: ' + bill.name"
+                      [heading]="bill.name"
+                      [subtitle]="bill.amountCents | brl"
+                    >
+                      @if (bill.hasNote) {
+                        <button type="button" dataListMenuItem data-bill-open-note (click)="openNote(bill)">
+                          <app-icon name="download" [size]="24" /> Baixar nota fiscal
+                        </button>
+                      }
+                      @if (bill.url; as url) {
+                        <button type="button" dataListMenuItem data-bill-open (click)="external.openExternal(url)">
+                          <app-icon name="receipt" [size]="24" /> Ver fatura
+                        </button>
+                      }
+                    </app-actions-menu>
+                  }
+                </span>
+              </div>
+            </li>
           }
-        }
+        </ul>
       </app-list-group>
     }
     @if (paid().length) {
@@ -74,6 +101,9 @@ const INVOICE_STATUS: Readonly<Record<string, string>> = {
 export class PlanCharges {
   readonly invoices = input.required<readonly BillingInvoice[]>();
 
+  private readonly billing = inject(BillingService);
+  private readonly preview = inject(DocumentPreviewService);
+  protected readonly external = inject(ExternalNavigationService);
   private readonly fines = inject(DriverFinesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly destroyRef = inject(DestroyRef);
@@ -85,15 +115,21 @@ export class PlanCharges {
   protected readonly reading = signal(false);
 
   protected readonly paid = computed(() => this.lookups().filter((item) => item.priceCents > 0));
+  /** Notes that were there when the page was read and are not anymore: cancelled meanwhile. */
+  private readonly gone = signal<ReadonlySet<string>>(new Set());
   protected readonly bills = computed(() =>
     this.invoices().map((bill) => {
       const day = dayOf(bill.createdAt);
+      const hasNote = !!bill.serviceInvoiceAvailable && !this.gone().has(bill.ref);
       return {
         ref: bill.ref,
         day: day ? ddmmyyyy(day) : 'Fatura do plano',
+        name: day ? `Fatura de ${ddmmyyyy(day)}` : 'Fatura do plano',
         status: INVOICE_STATUS[bill.status] ?? 'Em análise',
         amountCents: bill.amountCents,
         url: bill.hostedUrl ?? bill.pdfUrl,
+        hasNote,
+        noteText: hasNote ? 'Nota fiscal pronta' : bill.status === 'PAID' ? NO_NOTE : null,
       };
     }),
   );
@@ -104,6 +140,24 @@ export class PlanCharges {
 
   protected day(item: DriverLookup): string {
     return ddmmyyyy(item.date);
+  }
+
+  /** The PDF opens in the document viewer of the app, which downloads it. */
+  protected openNote({ ref, day, name }: { ref: string; day: string; name: string }): void {
+    this.preview.open({
+      source: () =>
+        this.billing.serviceInvoiceUrl(ref).pipe(
+          tap({
+            error: (err: unknown) => {
+              if (parseApiError(err).status === 404) this.gone.update((refs) => new Set(refs).add(ref));
+            },
+          }),
+        ),
+      fileName: `nota-fiscal-${day.replace(/\W+/g, '-').toLowerCase()}.pdf`,
+      title: 'Nota fiscal',
+      caption: name,
+      errorMessage: 'Não foi possível abrir a nota fiscal. Tente de novo.',
+    });
   }
 
   protected read(): void {

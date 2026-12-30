@@ -214,6 +214,11 @@ export class PlanDesk {
       });
   }
 
+  /** He gave the address on the page: the checkout goes straight to the payment. */
+  addressGiven(): void {
+    this.plan.update((plan) => plan && { ...plan, addressMissing: false });
+  }
+
   private show(plan: DriverPlan): void {
     this.plan.set(plan);
     this.state.set('ready');
