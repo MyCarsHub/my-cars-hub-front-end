@@ -13,8 +13,16 @@ interface RenderedBar {
     label: string;
     heightPct: number;
     value: string;
+    /** "R$ 12,4k": what fits over the bar on a phone. */
+    shortValue: string;
     isCurrent: boolean;
 }
+
+/** Where each writing of the value and of the month fits, by the width of the chart. */
+const LABELS = {
+    few: { full: 'hidden @md:inline', short: '@md:hidden', year: '' },
+    many: { full: 'hidden @4xl:inline', short: 'hidden @lg:inline @4xl:hidden', year: 'hidden @lg:inline' },
+} as const;
 
 interface RenderedLolli {
     month: string;
@@ -76,8 +84,9 @@ const FOCUS_PAD_Y = 8;
     selector: 'app-monthly-billing-chart',
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="w-full min-w-0">
+        <div class="@container w-full min-w-0">
             @if (mode() === 'bar') {
+                @let fits = labels();
                 <div class="flex items-end gap-1 sm:gap-2 h-40" role="list">
                     @for (bar of bars(); track bar.month) {
                         <button
@@ -89,7 +98,8 @@ const FOCUS_PAD_Y = 8;
                             (click)="barClick.emit(bar.month)"
                         >
                             <span class="text-[10px] text-gray-500 dark:text-fg-subtle tabular-nums mb-1 truncate w-full text-center">
-                                {{ bar.value }}
+                                <span [class]="fits.full">{{ bar.value }}</span>
+                                <span [class]="fits.short">{{ bar.shortValue }}</span>
                             </span>
                             <div
                                 class="w-full rounded-t-md transition-all duration-500 min-h-[2px]"
@@ -103,7 +113,7 @@ const FOCUS_PAD_Y = 8;
                 <div class="flex gap-1 sm:gap-2 mt-2">
                     @for (bar of bars(); track bar.month) {
                         <span class="flex-1 text-[10px] sm:text-xs text-gray-600 dark:text-fg-muted text-center truncate">
-                            {{ bar.label }}
+                            {{ bar.label.slice(0, 3) }}<span [class]="fits.year">{{ bar.label.slice(3) }}</span>
                         </span>
                     }
                 </div>
@@ -352,10 +362,12 @@ export class MonthlyBillingChart {
                 label,
                 heightPct: (r.amountCents / max) * 100,
                 value: formatBRL(r.amountCents),
+                shortValue: this.formatShortBRL(r.amountCents),
                 isCurrent,
             };
         });
     });
+    protected readonly labels = computed(() => (this.bars().length > 7 ? LABELS.many : LABELS.few));
 
     protected readonly isLineEmpty = computed<boolean>(() => {
         const rows = this.data() ?? [];
