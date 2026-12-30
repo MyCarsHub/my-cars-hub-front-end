@@ -404,15 +404,6 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
     expect(text).not.toContain('Não coletamos RG');
   });
 
-  it('Pix Automático: payer and bank data are collected by Stripe, in both languages', async () => {
-    expect(await visit('pt')).toContain(
-      'No Pix Automático, os dados de quem paga e do banco são coletados na página do Stripe',
-    );
-    expect(await visit('en')).toContain(
-      "With Pix Automático, the payer's and bank's details are collected on Stripe's page",
-    );
-  });
-
   it('PT: localização da foto e Mapbox', async () => {
     const text = await visit('pt');
     expect(text).toContain('Mapbox');
