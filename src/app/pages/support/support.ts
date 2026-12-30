@@ -92,10 +92,14 @@ export class SupportPage implements OnInit {
   private readonly next = inject(UiNext).on;
   private readonly message = viewChild<ElementRef<HTMLTextAreaElement>>('messageBox');
 
-  /** Visual novo da locadora: o suporte é uma página. Os demais seguem na janela. */
+  /** Visual novo: o suporte é uma página, da locadora e do motorista (prancha `MotSuporteTela`). */
   protected readonly paged = computed(
     () =>
-      this.next() && (this.role === 'OWNER' || this.role === 'MANAGER' || this.access.isTeam()),
+      this.next() &&
+      (this.role === 'OWNER' ||
+        this.role === 'MANAGER' ||
+        this.role === 'DRIVER' ||
+        this.access.isTeam()),
   );
   /** Só o que a pessoa pode mesmo fazer. */
   protected readonly shortcuts = ([
