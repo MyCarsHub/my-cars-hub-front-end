@@ -266,7 +266,9 @@ function pausedMoment(f: StageFacts): Moment {
     status: ['Pausado', f.graceEnd ? `desde ${dayAndHour(f.graceEnd)}` : ''],
     title: 'Seu acesso está pausado.',
     amount: f.amount,
-    text: 'Carros, motoristas e cobranças continuam salvos. Pague e liberamos na hora.',
+    text: pixInProgress(f.summary)
+      ? 'Carros, motoristas e cobranças continuam salvos. Liberamos quando seu banco confirmar.'
+      : 'Carros, motoristas e cobranças continuam salvos. Pague e liberamos na hora.',
     ...payActions(f),
   };
 }

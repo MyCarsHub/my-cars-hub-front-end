@@ -239,12 +239,12 @@ function canPay(sum: BillingSummary): boolean {
 
 /**
  * O checkout do plano aceita Pix? Quem está em teste não tem o que autorizar (`available` é falso),
- * mas o campo só vem com a opção ligada; `OFF` descarta o de quem já autorizou, que vem mesmo com ela
- * desligada.
+ * mas o campo só vem com a opção ligada. Com ela desligada ele ainda vem para quem já autorizou:
+ * `OFF` descarta quem paga com Pix, e a confirmação em curso, quem acabou de voltar ao cartão.
  */
 export function checkoutTakesPix(sum: BillingSummary | null): boolean {
   const pix = sum?.pixAutomatic;
-  return !!pix && (pix.available || pix.state === 'OFF');
+  return !!pix && (pix.available || (pix.state === 'OFF' && !pix.paymentInProgress));
 }
 
 export interface PixFailure {
@@ -324,14 +324,14 @@ export function pixFailure(err: unknown): PixFailure {
 
 const NO_ANSWER = 'Não conseguimos abrir a autorização. Nada foi cobrado. Tente de novo.';
 
-/** A volta de "Trocar cartão". Com o Pix em uso, sair sem salvar um cartão mantém o Pix. */
+/** A volta de "Trocar cartão". Com o Pix em uso (ou já cancelado no banco), sair sem salvar não muda nada. */
 export function cardReturnMessage(
   outcome: string | null | undefined,
   usedPix: boolean,
   owing: boolean,
 ): { readonly saved: boolean; readonly text: string } {
   if (usedPix && outcome !== 'UPDATED') {
-    return { saved: false, text: 'Nenhum cartão novo foi salvo. O Pix Automático continua.' };
+    return { saved: false, text: 'Nenhum cartão novo foi salvo. Sua forma de pagamento não mudou.' };
   }
   const next = owing
     ? 'Pague a fatura em aberto para liberar o acesso na hora.'

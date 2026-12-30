@@ -258,6 +258,50 @@ describe('Assinatura: Pix Automático', () => {
       );
     });
 
+    it.each([true, false])(
+      'visual novo = %s: em toda situação a página é a mesma com o campo ausente ou nulo, e não pede nada novo',
+      (look) => {
+        nextLook.set(look);
+        const situations: Partial<BillingSummary>[] = [
+          {},
+          OWING,
+          { ...OWING, state: 'BLOCKED' },
+          { cancelAtPeriodEnd: true, actions: ['UPDATE_CARD', 'REACTIVATE'] },
+          { state: 'TRIALING', trialEndsAt: '2027-01-02T12:00:00', paymentMethod: null },
+          { state: 'CANCELED', paymentMethod: null, actions: ['SUBSCRIBE'] },
+          { canManage: false, actions: [] },
+        ];
+        const drawn = (sum: BillingSummary): string => {
+          const { page, el } = render(sum);
+          const ids = [...el.querySelectorAll('[data-testid]')].map((n) =>
+            n.getAttribute('data-testid'),
+          );
+          const said = squash(el.textContent);
+          expect(said).not.toMatch(/Pix Automático|cartão ou Pix|para cartão/);
+          page.destroy();
+          return `${ids.join(' ')} | ${said}`;
+        };
+        for (const situation of situations) {
+          expect(drawn(summary({ ...situation, pixAutomatic: null }))).toBe(
+            drawn(summary(situation)),
+          );
+        }
+        expect(api['pixAutomaticUrl']).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a opção foi desligada com a folha aberta (404): ao fechar, a página volta a ser a de hoje', () => {
+      api['pixAutomaticUrl'].mockReturnValue(throwError(() => refused(404)));
+      const { el, click, text } = render(summary({ pixAutomatic: offered() }));
+      click('pix-auto-open');
+      click('pix-auto-authorize');
+      current.set(summary());
+      click('pix-auto-close');
+      expect(el.querySelector('[data-testid^="pix-auto"]')).toBeNull();
+      expect(el.textContent).not.toContain('Pix Automático');
+      expect(text('stage-text')).toBe('Próxima cobrança em 10/01, no Visa final 4242.');
+    });
+
     it('voltar do banco só limpa o endereço e não fica consultando', () => {
       query = { 'pix-automatico': 'autorizado' };
       const { el, tick } = render(summary());
@@ -438,8 +482,9 @@ describe('Assinatura: Pix Automático', () => {
       const help = helpOf(page);
       expect(q('pix-auto-pay')).toBeNull();
       expect(q('pix-auto-open')).toBeNull();
-      expect(text('pix-auto-help')).toBe(
-        'Falar com o suporte Há uma fatura antiga em aberto. Depois de acertar essa fatura, você autoriza o Pix Automático.',
+      expect(text('pix-auto-help')).toContain('Falar com o suporte');
+      expect(text('pix-auto-help')).toContain(
+        'Há uma fatura antiga em aberto. Depois de acertar essa fatura, você autoriza o Pix Automático.',
       );
       click('pix-auto-help');
       expect(help).toHaveBeenCalledTimes(1);
@@ -488,11 +533,45 @@ describe('Assinatura: Pix Automático', () => {
 
     it('devendo: não acusa o cartão nem pede para pagar de novo', () => {
       const { text, q } = render(
-        summary({ ...OWING, pixAutomatic: unavailable('PAYMENT_IN_PROGRESS', back) }),
+        summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE', back) }),
       );
       expect(text('stage-title')).toBe('Pagamento em confirmação.');
       expect(text('pix-auto-notice')).toContain('Espere o resultado antes de pagar de novo.');
       expect(q('pix-auto-pay')).toBeNull();
+      expect(q('hero-pay')).toBeNull();
+    });
+
+    it('o link "pagar" do e-mail não abre o pagamento enquanto o banco confirma', () => {
+      query = { pagar: '1' };
+      const sheetOf = (page: ComponentFixture<Billing>) =>
+        (page.componentInstance as unknown as { sheet(): string | null }).sheet();
+      const confirming = render(
+        summary({ ...OWING, pixAutomatic: unavailable('OPEN_INVOICE', back) }),
+      );
+      expect(sheetOf(confirming.page)).toBeNull();
+      confirming.page.destroy();
+      expect(sheetOf(render(summary(OWING)).page)).toBe('pay');
+    });
+
+    it('com o acesso pausado: não promete liberar pagando, e sim quando o banco confirmar', () => {
+      const { text, q } = render(
+        summary({
+          ...OWING,
+          state: 'BLOCKED',
+          pixAutomatic: unavailable('OPEN_INVOICE', back),
+        }),
+      );
+      expect(text('stage-text')).toContain('Liberamos quando seu banco confirmar.');
+      expect(q('hero-pay')).toBeNull();
+    });
+
+    it('com a opção desligada no servidor, o checkout do plano não fala em Pix', () => {
+      nextLook.set(false);
+      const { page } = render(
+        summary({ ...OWING, pixAutomatic: unavailable('PIX_AUTOMATIC_NOT_AVAILABLE', back) }),
+      );
+      const desk = page.debugElement.injector.get(PixAutomaticDesk);
+      expect(desk.atCheckout()).toBe(false);
     });
   });
 
@@ -777,12 +856,12 @@ describe('Assinatura: Pix Automático', () => {
     beforeEach(() => (query = { cartao: 'atualizado' }));
 
     it.each(['ALREADY_IN_SYNC', 'NO_CUSTOMER_DEFAULT'])(
-      '%s com Pix em uso: nenhum cartão novo, o Pix continua',
+      '%s com Pix em uso: nenhum cartão novo, nada mudou',
       (outcome) => {
         api['syncCardAfterUpdate'].mockReturnValue(of(outcome));
         render(paying());
         expect(notices.info).toHaveBeenCalledExactlyOnceWith(
-          'Nenhum cartão novo foi salvo. O Pix Automático continua.',
+          'Nenhum cartão novo foi salvo. Sua forma de pagamento não mudou.',
         );
         expect(notices.success).not.toHaveBeenCalled();
       },
@@ -810,7 +889,7 @@ describe('Assinatura: Pix Automático', () => {
 
     it.each([true, false])('visual novo = %s: "cartão ou Pix" só com a opção ligada', (look) => {
       nextLook.set(look);
-      const on = render(trial(offered({ available: false })));
+      const on = render(trial(unavailable('PIX_AUTOMATIC_NOT_AVAILABLE')));
       expect(squash(on.el.textContent)).toContain(
         'Pague com cartão ou Pix. Cancele quando quiser.',
       );

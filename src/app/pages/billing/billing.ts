@@ -1923,8 +1923,8 @@ export class Billing implements OnInit, OnDestroy {
   /** Cartão disponível para pagar a fatura (página da Stripe ou troca de cartão). */
   protected readonly canPayByCard = computed(() => this.canPayInvoice() || this.has('UPDATE_CARD'));
 
-  /** O botão "Pagar R$ …" do cartão de status tem para onde levar o dono. */
-  protected readonly canPayNow = computed(() => this.pixAvailable() || this.canPayInvoice());
+  /** O botão "Pagar R$ …" tem para onde levar o dono. Com um Pix no banco, pagar de novo seria em dobro. */
+  protected readonly canPayNow = computed(() => !this.pixAuto.inProgress() && (this.pixAvailable() || this.canPayInvoice()));
 
   /** Início do ciclo, para o anel e a linha do tempo do "em dia". */
   private readonly periodStart = computed<Date | null>(() => {
@@ -2238,7 +2238,7 @@ export class Billing implements OnInit, OnDestroy {
 
   /** A fatura em aberto pode ser paga daqui: o "Pagar" da linha faz o mesmo que o do topo. */
   protected readonly invoicesPayable = computed(
-    () => this.canManage() && this.owing() && (this.pixAvailable() || this.canPayByCard()),
+    () => this.canManage() && this.owing() && !this.pixAuto.inProgress() && (this.pixAvailable() || this.canPayByCard()),
   );
 
   protected openLastInvoice(): void {
@@ -2820,7 +2820,7 @@ export class Billing implements OnInit, OnDestroy {
     this.queryIntentHandled = true;
     const params = this.route.snapshot.queryParamMap;
     const owingNow = sum.state === 'PAST_DUE' || sum.state === 'BLOCKED';
-    if (params.get('pagar') === '1' && owingNow && sum.canManage) {
+    if (params.get('pagar') === '1' && owingNow && sum.canManage && !this.pixAuto.inProgress()) {
       this.openPay();
     } else if (params.get('cartao') === '1' && sum.canManage && sum.actions.includes('UPDATE_CARD')) {
       this.openCardUpdate();
