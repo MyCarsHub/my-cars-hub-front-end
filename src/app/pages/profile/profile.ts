@@ -217,8 +217,8 @@ export class Profile implements OnInit, OnDestroy {
       },
       error: () => void 0,
     });
-    // The subscription is never of the team: the server refuses it.
-    if (this.access.isTeam()) return;
+    // Only who sees the plan block asks for it: the server refuses the subscription to everyone else.
+    if (!this.canManageBilling()) return;
     // `/plans` is what turns `isFreeActive` from "unknown" into a fact.
     this.billingService
       .loadPlans()

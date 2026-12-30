@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { Router, RouterLink } from '@angular/router';
 
+import { hasNotifications } from '../../../services/notification-feed.service';
 import { SessionService } from '../../../services/session.service';
+import { accessSessionVersion } from '../../../services/staff-access-session';
 import { DockStore } from '../../core/dock/dock.store';
 import { Icon } from '../../core/icon/icon';
 import { NotificationBell } from '../../notification-bell/notification-bell';
@@ -79,7 +81,9 @@ import { NotificationBell } from '../../notification-bell/notification-bell';
     }
     @if (store.head() === 'place') {
       <div class="flex flex-none gap-2" data-page-corner>
-        <app-notification-bell variant="round" />
+        @if (bell()) {
+          <app-notification-bell variant="round" />
+        }
         @if (!greeting()) {
           <ng-container [ngTemplateOutlet]="account" />
         }
@@ -97,6 +101,11 @@ export class PageTop {
   private readonly session = inject(SessionService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
+
+  protected readonly bell = computed(() => {
+    accessSessionVersion();
+    return hasNotifications(this.session);
+  });
 
   /** A letra da pessoa, em todo papel: é o perfil dela que abre. A da empresa fica onde ela é nomeada. */
   protected readonly initial = computed(() => {

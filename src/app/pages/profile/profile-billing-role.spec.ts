@@ -146,6 +146,24 @@ describe('Profile — bloco de plano travado por PAPEL, não só por dado', () =
     expect(billingButtons(host).length).toBe(0);
   });
 
+  // Asking for what the server refuses put "Acesso negado" on the screen of who only opened Perfil.
+  it.each(['MANAGER', 'STAFF', 'DRIVER', null])(
+    'role %s: Perfil never asks for the subscription, nor for the plans that only explain it',
+    (tokenRole) => {
+      render(tokenRole, null);
+      const billing = TestBed.inject(BillingService);
+      expect(billing.loadSubscription).not.toHaveBeenCalled();
+      expect(billing.loadPlans).not.toHaveBeenCalled();
+    },
+  );
+
+  it('OWNER: Perfil still reads both', () => {
+    render('OWNER', PAID);
+    const billing = TestBed.inject(BillingService);
+    expect(billing.loadSubscription).toHaveBeenCalledTimes(1);
+    expect(billing.loadPlans).toHaveBeenCalledTimes(1);
+  });
+
   // -------------------------------------------------------------- O DONO VÊ
   it('OWNER continua vendo o bloco e o botão — a trava não apagou a tela de ninguém', () => {
     const host = render('OWNER', PAID).nativeElement as HTMLElement;

@@ -163,8 +163,12 @@ describe('AppShell: topo do celular no visual novo', () => {
     expect(host.querySelector(HAMBURGER)).toBeNull();
     const row = host.querySelector('app-page-top')!;
     expect(row.querySelector('h1')?.textContent?.trim()).toBe('Veículos');
-    expect(row.querySelectorAll('app-notification-bell').length).toBe(1);
-    expect(row.querySelector('[data-bell-count]')?.textContent).toBe('3');
+    // The server refuses the notifications to a driver: he has no bell, and nobody asks for him.
+    const bells = role === 'DRIVER' ? 0 : 1;
+    expect(row.querySelectorAll('app-notification-bell').length).toBe(bells);
+    expect(row.querySelectorAll('[data-bell-count]').length).toBe(bells);
+    if (bells) expect(row.querySelector('[data-bell-count]')?.textContent).toBe('3');
+    expect(polling.start.mock.calls.length > 0).toBe(bells > 0);
     expect(row.querySelector('[data-page-account]')?.textContent?.trim()).toBe('M');
     // Nas páginas do menu não há linha de apoio.
     expect(host.querySelector('main')!.textContent).not.toContain('Gerencie a frota.');

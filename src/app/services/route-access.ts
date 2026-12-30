@@ -20,6 +20,11 @@ export interface RouteAccess {
   readonly roles: readonly string[];
   /** What a person of the team needs: `'MEMBER'` = being in the company, `null` = never. */
   readonly team: AccessNeed | 'MEMBER' | null;
+  /**
+   * About a car rented from a company: the driver who is in his OWN space does not open it. The role
+   * of both drivers is the same, so `AccessService.admits` reads the kind of the space.
+   */
+  readonly rentedCar?: true;
 }
 
 const rentalCompany = (team: RouteAccess['team']): RouteAccess => ({
@@ -30,6 +35,7 @@ const withDriver = (team: RouteAccess['team']): RouteAccess => ({
   roles: ['OWNER', 'MANAGER', 'DRIVER'],
   team,
 });
+const rentedCar = (team: RouteAccess['team']): RouteAccess => ({ ...withDriver(team), rentedCar: true });
 
 /** The level each page asks is the one its own reading (or its form) asks on the server. */
 export const ROUTE_ACCESS = {
@@ -38,7 +44,7 @@ export const ROUTE_ACCESS = {
   driverPanel: { roles: ['DRIVER'], team: null },
   dueAlerts: rentalCompany(see('VEHICLES')),
 
-  rentals: withDriver(see('RENTALS')),
+  rentals: rentedCar(see('RENTALS')),
   rentalForm: rentalCompany(change('RENTALS')),
   notes: rentalCompany(see('NOTES')),
 
@@ -58,8 +64,8 @@ export const ROUTE_ACCESS = {
   maintenanceEdit: rentalCompany(
     either(change('MAINTENANCE'), both(see('MAINTENANCE'), change('EXPENSES'))),
   ),
-  inspections: withDriver(see('INSPECTIONS')),
-  inspectionCapture: withDriver(change('INSPECTIONS')),
+  inspections: rentedCar(see('INSPECTIONS')),
+  inspectionCapture: rentedCar(change('INSPECTIONS')),
   fines: rentalCompany(see('FINES')),
   fineForm: rentalCompany(change('FINES')),
   incidents: rentalCompany(see('INSPECTIONS')),

@@ -365,11 +365,11 @@ describe('AppShell — barra de topo do motorista', () => {
    * Menu novo (13/11): no celular o sino e o tema ficam presos na barra de topo, não rolam
    * com a página. O cabeçalho da página não reserva mais coluna para eles.
    */
-  it('motorista no celular: sino e tema presos na barra de topo, título com a largura toda', () => {
+  it('motorista no celular: tema preso na barra de topo, sem sino, título com a largura toda', () => {
     configure('DRIVER');
     const host = renderMobile();
     const actions = host.querySelector('app-driver-top-bar [data-top-bar-actions]');
-    expect(actions?.querySelector('app-notification-bell')).not.toBeNull();
+    expect(actions?.querySelector('app-notification-bell')).toBeNull();
     expect(actions?.querySelector('[data-theme-toggle]')).not.toBeNull();
     expect(bellRow(host)).toBeNull();
     expect(frame(host).style.getPropertyValue('--page-header-end')).toBe('');
