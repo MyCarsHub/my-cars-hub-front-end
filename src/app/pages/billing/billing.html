@@ -178,7 +178,7 @@
                 }
                 @default {
                   @if (!canManage()) {
-                    <button type="button" class="btn primary block" disabled aria-describedby="hero-ro" data-testid="hero-pay">{{ payTitle() }}</button>
+                    @if (!pixAuto.hold()) { <button type="button" class="btn primary block" disabled aria-describedby="hero-ro" data-testid="hero-pay">{{ payTitle() }}</button> }
                     <button type="button" class="btn tonal block" disabled aria-describedby="hero-ro" data-testid="hero-card">Trocar cartão</button>
                     <p class="note" id="hero-ro" data-testid="billing-readonly">Só o dono da empresa pode pagar.</p>
                   } @else {
@@ -223,7 +223,7 @@
         @if (card(); as c) {
           <span class="cardbrand tint" aria-hidden="true">{{ c.short }}</span>
           <span class="t"><b>{{ c.label }}</b>
-            @if (owing()) { <small class="warn-text">Recusado em {{ failureAt() }}</small> } @else if (c.expiry) { <small>{{ c.expiry }}</small> }
+            @if (owing() && !pixAuto.hold()) { <small class="warn-text">Recusado em {{ failureAt() }}</small> } @else if (c.expiry) { <small>{{ c.expiry }}</small> }
           </span>
         } @else {
           <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
@@ -356,9 +356,9 @@
       }
       @if (!partner() && !showsInlinePicker() && !unread()) {
         <app-billing-facts [summary]="summary()" [providerUnread]="providerUnread()" [chargeAt]="chargeAt()" [amount]="heroAmount()"
-          [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() ? failureLine() : null"
+          [yearly]="(summary()?.plan?.period ?? 'MONTHLY') === 'YEARLY'" [failure]="owing() && !pixAuto.hold() ? failureLine() : null"
           [canUpdateCard]="has('UPDATE_CARD')" [cardBusy]="cardBusy()" (updateCard)="openCardUpdate()" />
-        <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" [failure]="owing() ? failureLine() : null" (pay)="payNow()" (help)="openHelp()" />
+        <app-pix-automatic-method [summary]="summary()" [canUpdateCard]="has('UPDATE_CARD')" [failure]="owing() && !pixAuto.hold() ? failureLine() : null" (pay)="payNow()" (help)="openHelp()" />
       }
       <!-- Devendo, a página pede o pagamento: os planos ficam atrás de "Mudar de plano", em Conta.
            Sem saber qual é o plano, o topo já diz que não leu: não há o que escolher aqui. -->
@@ -431,7 +431,7 @@
           <ng-container *ngTemplateOutlet="referralTpl" />
           <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
             (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-          <p class="foot-note">Pague com {{ pixAuto.atCheckout() ? 'cartão ou Pix' : 'cartão' }}. Cancele quando quiser.</p>
+          <p class="foot-note">{{ pixAuto.checkoutNote() }}</p>
           <ng-container *ngTemplateOutlet="helpLine" />
         </div>
       }
@@ -469,7 +469,7 @@
         <ng-container *ngTemplateOutlet="referralTpl" />
         <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
           (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-        <p class="foot-note">Pague com {{ pixAuto.atCheckout() ? 'cartão ou Pix' : 'cartão' }}. Cancele quando quiser.</p>
+        <p class="foot-note">{{ pixAuto.checkoutNote() }}</p>
         <ng-container *ngTemplateOutlet="helpLine" />
       </div>
     </div>
@@ -570,7 +570,7 @@
         } @else {
           <app-plan-grid [columns]="planColumns()" [cycle]="cycle()" [savings]="yearlySavingsBadge()"
             (cycleChange)="setCycle($event)" (choose)="onColumn($event)" />
-          <p class="foot-note">Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.</p>
+          <p class="foot-note">{{ pixAuto.planLock() ?? 'Ao trocar de plano, o valor e o que acontece com o período já pago aparecem antes de confirmar.' }}</p>
         }
       </app-bottom-sheet>
     }

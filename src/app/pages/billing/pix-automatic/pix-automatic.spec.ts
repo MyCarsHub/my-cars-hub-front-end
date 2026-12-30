@@ -198,7 +198,8 @@ describe('Assinatura: Pix Automático', () => {
           provide: SessionService,
           useValue: {
             isPlatformAdmin: () => false,
-            getItem: () => null,
+            // Esta aba foi ao banco; o endereço digitado sem ter ido está em `pix-confirmation.spec.ts`.
+            getItem: (key: string) => (key === 'pixAutomaticAsked' ? '1' : null),
             setItem: vi.fn(),
             removeItem: vi.fn(),
           },
@@ -502,7 +503,9 @@ describe('Assinatura: Pix Automático', () => {
       const help = helpOf(page);
       click('pix-auto-open');
       click('pix-auto-authorize');
-      expect(text('pix-auto-error')).toContain('Há uma fatura antiga em aberto. Fale com o suporte');
+      expect(text('pix-auto-error')).toContain(
+        'Há uma fatura antiga em aberto. Fale com o suporte',
+      );
       const reads = api['loadSummary'].mock.calls.length;
       click('pix-auto-sheet-help');
       expect(help).toHaveBeenCalledTimes(1);
@@ -728,7 +731,7 @@ describe('Assinatura: Pix Automático', () => {
     it('UNKNOWN: não afirma nada sobre a autorização', () => {
       const { text, q } = render(paying({ state: 'UNKNOWN', maxAmountCents: null }));
       expect(text('pix-method')).toContain('Não conseguimos ler a autorização agora.');
-      expect(q('pix-auto-notice')).toBeNull();
+      expect(text('pix-auto-notice')).toContain('Não conseguimos ler seu Pix Automático agora.');
       expect(q('pix-auto-open')).toBeNull();
       expect(text('stage-text')).not.toContain('Pix');
     });
@@ -739,12 +742,12 @@ describe('Assinatura: Pix Automático', () => {
       expect(text('pix-auto-notice')).toContain('Leva de 3 a 7 dias e não é atraso.');
     });
 
-    it('devendo com Pix em uso: não culpa um cartão e aponta o "Pagar agora"', () => {
+    it('devendo com Pix em uso: não culpa um cartão e pede o pagamento', () => {
       const { text, el } = render(paying({}, OWING));
       expect(text('stage-title')).toBe('A fatura não foi paga.');
       expect(text('hero-card')).toBe('Trocar para cartão');
       expect(text('pix-auto-notice')).toBe(
-        'Cobrança não paga em 22/12: saldo insuficiente. A fatura em aberto não sai pelo Pix Automático. Pague em “Pagar agora”.',
+        'Cobrança não paga em 22/12: saldo insuficiente. A fatura em aberto não sai pelo Pix Automático. Pague essa fatura aqui na página.',
       );
       expect(el.textContent).not.toContain('Cartão recusado');
     });

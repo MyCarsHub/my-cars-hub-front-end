@@ -4,6 +4,7 @@ import { parseApiError } from '../../../services/api-error';
 import type { BillingSummary, PixAutomatic } from '../../../types/billing.types';
 import { formatDayMonth, parseServerTime } from '../../../utils/server-time';
 import { formatCents } from '../billing-format';
+import { type PixHold, pixHold } from './pix-confirmation';
 
 /**
  * O Pix Automático na Assinatura, em palavras. Funções puras: o resumo entra, o texto sai. Nenhum
@@ -19,6 +20,8 @@ type Broken = 'REVOKED' | 'REAUTHORIZE' | 'SCHEDULED_PLAN' | 'ABOVE_LIMIT';
 export interface PixNotice {
   readonly tone: 'info' | 'warning';
   readonly text: string;
+  /** Não deu para ler: a mensagem traz o "Tentar de novo". */
+  readonly reread?: boolean;
 }
 
 export interface PixMethodView {
@@ -37,14 +40,6 @@ export interface PixOffer {
 
 export function pixIsCurrent(sum: BillingSummary | null): boolean {
   return sum?.pixAutomatic?.current === true;
-}
-
-/**
- * Um pagamento por Pix espera o banco: o período seguinte ainda não tem data nem valor a afirmar.
- * Vale também para quem voltou ao cartão no meio da confirmação: o Pix ainda termina essa fatura.
- */
-export function pixInProgress(sum: BillingSummary | null): boolean {
-  return sum?.pixAutomatic?.paymentInProgress === true;
 }
 
 /** Autorizado, cobrindo a próxima cobrança e lido agora: ela sai mesmo por aqui. */
@@ -94,7 +89,9 @@ export function pixNotice(
   const pix = sum?.pixAutomatic;
   if (!sum || !pix) return null;
   const owing = isOwing(sum);
-  if (pix.paymentInProgress) return { tone: 'info', text: progressText(owing, pix.current) };
+  const hold = pixHold(sum);
+  if (hold === 'IN_PROGRESS') return { tone: 'info', text: progressText(owing, pix.current) };
+  if (hold === 'UNKNOWN') return { tone: 'info', text: unreadText(owing), reread: true };
   if (!pix.current) return waitingInvoice(sum, pix);
   // Terminando, não há próxima cobrança que falhe.
   const broken = sum.cancelAtPeriodEnd && !owing ? null : brokenOf(pix);
@@ -102,10 +99,24 @@ export function pixNotice(
   if (owing) {
     return {
       tone: 'info',
-      text: `${failure ?? ''} A fatura em aberto não sai pelo Pix Automático. Pague em “Pagar agora”.`.trim(),
+      text: [
+        failure,
+        'A fatura em aberto não sai pelo Pix Automático.',
+        canPay(sum) ? 'Pague essa fatura aqui na página.' : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
     };
   }
-  return null;
+  return pix.state === 'UNKNOWN'
+    ? { tone: 'info', text: 'Não conseguimos ler seu Pix Automático agora.', reread: true }
+    : null;
+}
+
+function unreadText(owing: boolean): string {
+  return owing
+    ? 'Não conseguimos ler se há um pagamento em confirmação no seu banco. Espere antes de pagar, para não pagar duas vezes.'
+    : 'Não conseguimos ler seu Pix Automático agora.';
 }
 
 function progressText(owing: boolean, current: boolean): string {
@@ -132,7 +143,7 @@ function brokenText(
   pix: PixAutomatic,
   canUpdateCard: boolean,
 ): string {
-  const wayOut = brokenWayOut(broken, pix, canUpdateCard);
+  const wayOut = brokenWayOut(broken, sum, pix, canUpdateCard);
   switch (broken) {
     case 'REVOKED':
       return `O Pix Automático foi cancelado no seu banco, e a próxima cobrança não vai passar. ${wayOut}`.trim();
@@ -145,7 +156,21 @@ function brokenText(
   }
 }
 
-function brokenWayOut(broken: Broken, pix: PixAutomatic, canUpdateCard: boolean): string {
+/**
+ * Dá para autorizar, e a autorização nova pagaria a próxima cobrança. Com o máximo do plano abaixo dela
+ * (extras do mês), outra autorização falharia igual.
+ */
+function offers(sum: BillingSummary, pix: PixAutomatic): boolean {
+  const next = sum.nextChargeAmountCents ?? 0;
+  return pix.available && (pix.offerMaxAmountCents == null || pix.offerMaxAmountCents >= next);
+}
+
+function brokenWayOut(
+  broken: Broken,
+  sum: BillingSummary,
+  pix: PixAutomatic,
+  canUpdateCard: boolean,
+): string {
   if (broken === 'SCHEDULED_PLAN') {
     return canUpdateCard ? 'Troque para cartão antes disso ou desfaça a mudança em Conta.' : '';
   }
@@ -153,7 +178,7 @@ function brokenWayOut(broken: Broken, pix: PixAutomatic, canUpdateCard: boolean)
     const then = canUpdateCard ? 'autorize de novo ou troque para cartão' : 'autorize de novo';
     return `Pague primeiro a fatura em aberto. Depois, ${then}.`;
   }
-  if (!pix.available) return canUpdateCard ? 'Troque para cartão.' : '';
+  if (!offers(sum, pix)) return canUpdateCard ? 'Troque para cartão.' : '';
   return canUpdateCard ? 'Autorize de novo ou troque para cartão.' : 'Autorize de novo.';
 }
 
@@ -188,9 +213,9 @@ function aboveLimit(sum: BillingSummary, pix: PixAutomatic): string {
  */
 export function pixOffer(sum: BillingSummary | null): PixOffer | null {
   const pix = sum?.pixAutomatic;
-  if (!sum?.canManage || !pix?.available) return null;
+  if (!sum?.canManage || !pix || !offers(sum, pix) || pixHold(sum)) return null;
   const again = brokenOf(pix) !== null;
-  if (pix.current && (!again || pix.paymentInProgress)) return null;
+  if (pix.current && !again) return null;
   return {
     again,
     max: pix.offerMaxAmountCents == null ? null : formatCents(pix.offerMaxAmountCents),
@@ -211,7 +236,7 @@ export interface PixFirst {
  */
 export function pixFirst(sum: BillingSummary | null): PixFirst | null {
   const pix = sum?.pixAutomatic;
-  if (!sum?.canManage || !pix || pix.paymentInProgress) return null;
+  if (!sum?.canManage || !pix || pixHold(sum)) return null;
   const again = brokenOf(pix) !== null;
   const settled = pix.current && !again;
   const then = `você autoriza o Pix Automático${again ? ' de novo' : ''}.`;
@@ -234,7 +259,8 @@ export function pixFirst(sum: BillingSummary | null): PixFirst | null {
 }
 
 function canPay(sum: BillingSummary): boolean {
-  return isOwing(sum) && sum.openInvoice !== null && sum.actions.includes('PAY_NOW');
+  const ways = sum.actions.includes('PAY_NOW') || sum.payWith.includes('PIX');
+  return sum.canManage && isOwing(sum) && sum.openInvoice !== null && ways;
 }
 
 /**
@@ -244,7 +270,7 @@ function canPay(sum: BillingSummary): boolean {
  */
 export function checkoutTakesPix(sum: BillingSummary | null): boolean {
   const pix = sum?.pixAutomatic;
-  return !!pix && (pix.available || (pix.state === 'OFF' && !pix.paymentInProgress));
+  return !!pix && (pix.available || (pix.state === 'OFF' && !pixHold(sum)));
 }
 
 export interface PixFailure {
@@ -275,6 +301,21 @@ const REFUSED: Record<string, string> = {
 export function pixDiscarded(sum: BillingSummary | null): string | null {
   const reason = sum?.pixAutomatic?.unavailableReason;
   return reason ? (REFUSED[reason] ?? REFUSED['PIX_AUTOMATIC_NOT_AVAILABLE']) : null;
+}
+
+/**
+ * O banco confirmou, mas o máximo ficou abaixo da próxima cobrança. Só com o máximo já no que o
+ * servidor pediria hoje: menor que isso, pode ser ainda a autorização antiga.
+ */
+export function pixFallsShort(sum: BillingSummary | null): boolean {
+  const pix = sum?.pixAutomatic;
+  return (
+    !!pix &&
+    brokenOf(pix) === 'ABOVE_LIMIT' &&
+    pix.maxAmountCents != null &&
+    pix.offerMaxAmountCents != null &&
+    pix.maxAmountCents >= pix.offerMaxAmountCents
+  );
 }
 
 const NOT_COVERED = 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN';
@@ -329,9 +370,20 @@ export function cardReturnMessage(
   outcome: string | null | undefined,
   usedPix: boolean,
   owing: boolean,
+  hold: PixHold | null = null,
 ): { readonly saved: boolean; readonly text: string } {
   if (usedPix && outcome !== 'UPDATED') {
-    return { saved: false, text: 'Nenhum cartão novo foi salvo. Sua forma de pagamento não mudou.' };
+    return {
+      saved: false,
+      text: 'Nenhum cartão novo foi salvo. Sua forma de pagamento não mudou.',
+    };
+  }
+  if (owing && hold) {
+    const wait =
+      hold === 'IN_PROGRESS'
+        ? 'Seu banco ainda está confirmando o pagamento desta fatura. Espere o resultado antes de pagar.'
+        : 'Não conseguimos ler se há um pagamento em confirmação no seu banco. Espere antes de pagar a fatura.';
+    return { saved: true, text: `Cartão atualizado. ${wait}` };
   }
   const next = owing
     ? 'Pague a fatura em aberto para liberar o acesso na hora.'

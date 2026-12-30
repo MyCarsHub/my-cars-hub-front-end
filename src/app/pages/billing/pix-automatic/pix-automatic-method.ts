@@ -20,7 +20,19 @@ import { PixMark } from './pix-mark';
   template: `
     @if (!waiting()) {
       @if (notice(); as n) {
-        <app-alert-banner [variant]="n.tone" [message]="n.text" data-testid="pix-auto-notice" />
+        <app-alert-banner [variant]="n.tone" data-testid="pix-auto-notice">
+          {{ n.text }}
+          @if (n.reread) {
+            <button
+              type="button"
+              class="block min-h-11 font-semibold underline underline-offset-4"
+              (click)="desk.rereadNow()"
+              data-testid="pix-auto-reread"
+            >
+              Tentar de novo
+            </button>
+          }
+        </app-alert-banner>
       }
       @if (desk.offer(); as o) {
         <ul class="rows" data-testid="pix-auto-offer">

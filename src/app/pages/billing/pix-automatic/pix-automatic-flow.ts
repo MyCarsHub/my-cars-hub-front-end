@@ -56,6 +56,14 @@ const AUTHORISED: readonly ResultStep[] = [
           A autorização não foi confirmada. {{ desk.discarded() }}
         </app-alert-banner>
       }
+      @case ('short') {
+        <app-alert-banner
+          class="mb-4 block"
+          variant="warning"
+          message="Seu banco confirmou a autorização, mas o máximo dela não cobre a próxima cobrança."
+          data-testid="pix-auto-short"
+        />
+      }
       @case ('cancelled') {
         <app-alert-banner
           class="mb-4 block"

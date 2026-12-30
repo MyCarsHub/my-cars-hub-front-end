@@ -169,7 +169,8 @@ export type PlanChangeReason =
   | 'CANCELLATION_SCHEDULED'
   | 'DOWNGRADE_LOCKED_UNTIL_PAID'
   | 'PROVIDER_MISMATCH'
-  | 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN';
+  | 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN'
+  | 'PLAN_CHANGE_PAYMENT_CONFIRMING';
 
 export interface PlanChangePreview {
   mode: PlanChangeMode;
@@ -303,6 +304,9 @@ export interface BillingSummary {
  */
 export type PixAutomaticState = 'OFF' | 'ACTIVE' | 'REVOKED' | 'REAUTHORIZE' | 'UNKNOWN';
 
+/** O banco está confirmando um pagamento da última fatura? */
+export type PaymentConfirmation = 'NONE' | 'IN_PROGRESS' | 'UNKNOWN';
+
 export interface PixAutomatic {
   /** O dono pode autorizar agora, pela primeira vez ou de novo. */
   available: boolean;
@@ -318,9 +322,11 @@ export interface PixAutomatic {
   authorizedSchedule: 'monthly' | 'yearly' | null;
   /**
    * Renovação em confirmação no banco (3 a 7 dias); não é atraso. Pode vir com `OFF`: o cliente voltou
-   * ao cartão no meio da confirmação.
+   * ao cartão no meio da confirmação. Falso também quando não deu para ler: veja `paymentConfirmation`.
    */
   paymentInProgress: boolean;
+  /** Ausente em servidor anterior. `UNKNOWN`: o banco pode estar debitando, então ninguém é chamado a pagar. */
+  paymentConfirmation?: PaymentConfirmation;
   /**
    * Por que `available` é falso, com os códigos do 409 da autorização. Nulo quando está disponível ou
    * quando quem olha não é o dono.
