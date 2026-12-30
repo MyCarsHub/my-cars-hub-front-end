@@ -22,6 +22,9 @@ import { FilterButton, FilterSheet } from '../../core/filter-sheet/filter-sheet'
 import { FilterChipGroup, type FilterChipOption } from '../../filter-chip-group/filter-chip-group';
 import { ListSearchField } from './list-search-field';
 
+/** A native select of the iPhone ignores the height given to it: ours has the arrow of our own. */
+const OWN_ARROW = 'next:select-arrow ';
+
 /**
  * A select on the toolbar's search line ("Papel: Todos", "Plano: Pro"): 44px, 16px text at every
  * width (no iOS zoom), full width on the phone. Write the prefix in the option text, like
@@ -53,7 +56,8 @@ export class ListFilterSelect {
     ? ''
     : 'w-full sm:w-auto min-h-[44px] px-3 text-base border border-edge-field rounded-field ' +
       'bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-400 ' +
-      'next:w-full next:min-h-12 next:pr-10 next:text-ellipsis';
+      'next:w-full next:min-h-12 next:pr-10 next:text-ellipsis ' +
+      ('selectedIndex' in this.field ? OWN_ARROW : '');
 
   isOn(): boolean {
     if ('selectedIndex' in this.field) {
@@ -81,9 +85,12 @@ export class ListFilterSelect {
 })
 export class ListPeriod {
   private readonly ui = inject(UiNext);
-  private readonly stepper =
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.nodeName === 'APP-PERIOD-STEPPER';
-  protected readonly look = computed(() => (this.stepper ? '' : this.fieldLook()));
+  private readonly tag = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.nodeName;
+  protected readonly look = computed(() =>
+    this.tag === 'APP-PERIOD-STEPPER'
+      ? ''
+      : (this.tag === 'SELECT' ? OWN_ARROW : '') + this.fieldLook(),
+  );
   private readonly fieldLook = computed(
     () =>
       'w-full text-base text-fg cursor-pointer focus:outline-none focus-visible:ring-2 ' +
