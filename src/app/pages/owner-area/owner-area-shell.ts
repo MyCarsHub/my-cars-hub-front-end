@@ -283,6 +283,8 @@ export class OwnerAreaShell {
     // de perfil). A escolha da pessoa não é tocada; ela volta a valer no `AppShell`.
     holdDarkWhileAlive();
     uiNextWhileAlive();
+    // Como no `AppShell`: é daqui que vem o nome do acesso da equipe ("Financeiro") em "Outros perfis".
+    this.layout.ensureMembershipsLoaded();
     inject(DestroyRef).onDestroy(() => this.stopEscape?.());
   }
 
