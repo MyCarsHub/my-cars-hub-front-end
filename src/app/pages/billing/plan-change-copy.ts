@@ -53,7 +53,11 @@ const BLOCKED_TITLES: Partial<Record<PlanChangeReason, string>> = {
   CANCELLATION_SCHEDULED: 'Antes, desfaça o cancelamento',
   DOWNGRADE_LOCKED_UNTIL_PAID: 'Disponível depois do pagamento',
   PROVIDER_MISMATCH: 'Precisamos revisar sua assinatura',
+  PLAN_CHANGE_PAYMENT_CONFIRMING: 'Espere o banco confirmar',
 };
+
+/** Um Pix da fatura está no banco: o servidor recusa toda troca, com esta frase na resposta. */
+const PAYMENT_CONFIRMING_CODE = 'PLAN_CHANGE_PAYMENT_CONFIRMING';
 
 /** Só para o caso de o servidor não mandar `message` num `BLOCKED`. */
 const BLOCKED_MESSAGES: Partial<Record<PlanChangeReason, string>> = {
@@ -65,6 +69,8 @@ const BLOCKED_MESSAGES: Partial<Record<PlanChangeReason, string>> = {
     'A volta para um plano menor fica disponível depois que a próxima fatura for paga.',
   PROVIDER_MISMATCH:
     'A Stripe mostra a assinatura diferente do que temos aqui. Nada foi alterado. Fale com o suporte.',
+  PLAN_CHANGE_PAYMENT_CONFIRMING:
+    'Seu banco ainda está confirmando um pagamento. Espere o resultado antes de mudar de plano.',
 };
 
 export const PREVIEW_FAILED_NOTICE: PlanNotice = {
@@ -194,6 +200,7 @@ const REFUSAL_REASONS: Record<string, PlanChangeReason> = {
   [DOWNGRADE_LOCKED_CODE]: 'DOWNGRADE_LOCKED_UNTIL_PAID',
   UPGRADE_DOWNGRADE_SCHEDULED: 'DOWNGRADE_SCHEDULED',
   UPGRADE_CANCELLATION_SCHEDULED: 'CANCELLATION_SCHEDULED',
+  [PAYMENT_CONFIRMING_CODE]: 'PLAN_CHANGE_PAYMENT_CONFIRMING',
 };
 
 export function refusalNotice(err: unknown): PlanNotice | null {
@@ -231,6 +238,9 @@ export function upgradeErrorMessage(err: unknown): string {
   if (!(err instanceof HttpErrorResponse)) return UNKNOWN_OUTCOME_MESSAGE;
   const parsed = parseApiError(err);
   if (parsed.code === DOWNGRADE_LOCKED_CODE && parsed.message) return parsed.message;
+  if (parsed.code === PAYMENT_CONFIRMING_CODE) {
+    return parsed.message ?? (BLOCKED_MESSAGES.PLAN_CHANGE_PAYMENT_CONFIRMING as string);
+  }
   const refusal = parsed.code ? UPGRADE_REFUSALS[parsed.code] : undefined;
   if (refusal) return refusal;
   switch (err.status) {

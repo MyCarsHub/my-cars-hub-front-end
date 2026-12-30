@@ -168,7 +168,9 @@ export type PlanChangeReason =
   | 'DOWNGRADE_SCHEDULED'
   | 'CANCELLATION_SCHEDULED'
   | 'DOWNGRADE_LOCKED_UNTIL_PAID'
-  | 'PROVIDER_MISMATCH';
+  | 'PROVIDER_MISMATCH'
+  | 'PIX_AUTOMATIC_DOES_NOT_COVER_PLAN'
+  | 'PLAN_CHANGE_PAYMENT_CONFIRMING';
 
 export interface PlanChangePreview {
   mode: PlanChangeMode;
@@ -292,6 +294,48 @@ export interface BillingSummary {
   referralDiscount?: ReferralDiscount | null;
   /** "O que você paga" (FEAT-0593). Ausente em servidor anterior = a página não desenha o card. */
   whatYouPay?: WhatYouPay | null;
+  /** Pix Automático na assinatura. Ausente = desligado no servidor: a página não mostra nada dele. */
+  pixAutomatic?: PixAutomatic | null;
+}
+
+/**
+ * `OFF` paga com cartão. `ACTIVE` autorizado. `REVOKED` cancelado no banco. `REAUTHORIZE` o período do
+ * plano mudou e a autorização não serve. `UNKNOWN` o Stripe não respondeu: nada a afirmar.
+ */
+export type PixAutomaticState = 'OFF' | 'ACTIVE' | 'REVOKED' | 'REAUTHORIZE' | 'UNKNOWN';
+
+/** O banco está confirmando um pagamento da última fatura? */
+export type PaymentConfirmation = 'NONE' | 'IN_PROGRESS' | 'UNKNOWN';
+
+export interface PixAutomatic {
+  /** O dono pode autorizar agora, pela primeira vez ou de novo. */
+  available: boolean;
+  /** É a forma de pagamento da assinatura. */
+  current: boolean;
+  state: PixAutomaticState;
+  /** Máximo por cobrança já autorizado. */
+  maxAmountCents: number | null;
+  /** Máximo que uma autorização nova vai pedir no banco. */
+  offerMaxAmountCents: number | null;
+  schedule: 'monthly' | 'yearly' | null;
+  /** O período já autorizado no banco. */
+  authorizedSchedule: 'monthly' | 'yearly' | null;
+  /**
+   * Renovação em confirmação no banco (3 a 7 dias); não é atraso. Pode vir com `OFF`: o cliente voltou
+   * ao cartão no meio da confirmação. Falso também quando não deu para ler: veja `paymentConfirmation`.
+   */
+  paymentInProgress: boolean;
+  /** Ausente em servidor anterior. `UNKNOWN`: o banco pode estar debitando, então ninguém é chamado a pagar. */
+  paymentConfirmation?: PaymentConfirmation;
+  /**
+   * Por que `available` é falso, com os códigos do 409 da autorização. Nulo quando está disponível ou
+   * quando quem olha não é o dono.
+   */
+  unavailableReason: string | null;
+  /** A mudança de plano marcada não cabe na autorização: a renovação vai falhar. */
+  scheduledPlanNotCovered: boolean;
+  /** A próxima cobrança passa do máximo e vai falhar. */
+  nextChargeAboveLimit: boolean;
 }
 
 export type ChargeLineKind =

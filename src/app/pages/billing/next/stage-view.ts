@@ -9,6 +9,8 @@ import {
   formatTime,
   parseServerTime,
 } from '../../../utils/server-time';
+import { pixIsCurrent } from '../pix-automatic/pix-automatic-view';
+import { pixHold } from '../pix-automatic/pix-confirmation';
 import { partnerDate, scheduledPartnerOf } from '../partner-billing';
 import { NOT_RENEWING } from '../renewal-copy';
 import { couponOf } from './stage-coupon';
@@ -203,7 +205,9 @@ function activeMoment(f: StageFacts): Moment {
     ...base,
     status: ['Em dia', f.chargeAt ? `até ${formatFullDate(f.chargeAt)}` : ''],
     title: 'Tudo em dia.',
-    text: f.scheduled ?? (charge ? `Próxima cobrança ${charge}.` : 'Seu plano está ativo.'),
+    text: pixHold(f.summary) === 'IN_PROGRESS'
+      ? 'Seu banco está confirmando a renovação.'
+      : (f.scheduled ?? (charge ? `Próxima cobrança ${charge}.` : 'Seu plano está ativo.')),
   };
 }
 
@@ -241,13 +245,22 @@ function owingMoment(f: StageFacts): Moment {
     tone: 'owe',
     plan: f.plan || 'Assinatura',
     status: ['Em aberto', since ? `desde ${formatFullDate(since)}` : ''],
-    title: 'O cartão foi recusado.',
+    title: owingTitle(f.summary),
     amount: f.amount,
     text: f.graceEnd
       ? `O acesso continua até ${dayAndHour(f.graceEnd)}. Depois disso, pausa até o pagamento.`
-      : 'Pague para manter o acesso.',
+      : pixHold(f.summary)
+        ? 'Espere antes de pagar.'
+        : 'Pague para manter o acesso.',
     ...payActions(f),
   };
+}
+
+/** Com o Pix em uso a fatura pode ser a do cartão antigo: a frase não acusa nenhum dos dois. */
+function owingTitle(summary: BillingSummary | null): string {
+  const hold = pixHold(summary);
+  if (hold) return hold === 'IN_PROGRESS' ? 'Pagamento em confirmação.' : 'Há uma fatura em aberto.';
+  return pixIsCurrent(summary) ? 'A fatura não foi paga.' : 'O cartão foi recusado.';
 }
 
 function pausedMoment(f: StageFacts): Moment {
@@ -257,9 +270,15 @@ function pausedMoment(f: StageFacts): Moment {
     status: ['Pausado', f.graceEnd ? `desde ${dayAndHour(f.graceEnd)}` : ''],
     title: 'Seu acesso está pausado.',
     amount: f.amount,
-    text: 'Carros, motoristas e cobranças continuam salvos. Pague e liberamos na hora.',
+    text: `Carros, motoristas e cobranças continuam salvos. ${pausedWayOut(f.summary)}`,
     ...payActions(f),
   };
+}
+
+function pausedWayOut(summary: BillingSummary | null): string {
+  const hold = pixHold(summary);
+  if (!hold) return 'Pague e liberamos na hora.';
+  return hold === 'IN_PROGRESS' ? 'Liberamos quando seu banco confirmar.' : 'Espere antes de pagar.';
 }
 
 /** "29/12 às 09:00": o prazo acaba numa hora, não no fim do dia. */
@@ -269,18 +288,19 @@ function dayAndHour(at: Date): string {
 
 /** O suporte vê os MESMOS botões, desligados, e uma linha dizendo por quê. */
 function payActions(f: StageFacts): Pick<Moment, 'actions' | 'note'> {
+  const change = pixIsCurrent(f.summary) ? 'Trocar para cartão' : 'Trocar cartão';
   if (!f.canManage) {
     return {
       actions: [
-        action('pay', 'Pagar agora', 'hero-pay', true),
-        action('card', 'Trocar cartão', 'hero-card', true),
+        ...(pixHold(f.summary) ? [] : [action('pay', 'Pagar agora', 'hero-pay', true)]),
+        action('card', change, 'hero-card', true),
       ],
       note: 'Só o dono da empresa pode pagar.',
     };
   }
   const pay = f.canPay ? [action('pay', 'Pagar agora', 'hero-pay')] : [];
   const card = f.canUpdateCard
-    ? [action('card', f.cardBusy ? 'Abrindo…' : 'Trocar cartão', 'hero-card', f.cardBusy)]
+    ? [action('card', f.cardBusy ? 'Abrindo…' : change, 'hero-card', f.cardBusy)]
     : [];
   return { actions: [...pay, ...card] };
 }

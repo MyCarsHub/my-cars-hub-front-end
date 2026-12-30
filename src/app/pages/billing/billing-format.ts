@@ -56,3 +56,11 @@ const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 export function formatCents(cents: number): string {
   return BRL.format(cents / 100).replace(/\u00A0/g, ' ');
 }
+
+/** O número grande: "1.234" e "56", repartidos do mesmo texto. */
+export function splitCents(value: number): { reais: string; cents: string } {
+  const [reais, cents] = formatCents(value)
+    .replace(/^R\$\s*/, '')
+    .split(',');
+  return { reais, cents };
+}

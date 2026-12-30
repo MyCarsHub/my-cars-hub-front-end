@@ -58,6 +58,7 @@ import {
   CHECKOUT_PLAN_CODE_KEY,
   isFreePlanInForce,
 } from '../../services/billing.service';
+import { parseApiError } from '../../services/api-error';
 import { BillingAccessService } from '../../services/billing-access.service';
 import { ExternalNavigationService } from '../../services/external-navigation.service';
 import { LoggerService } from '../../services/logger.service';
@@ -80,8 +81,13 @@ import {
 import { IMPERSONATION_STATE_KEY } from '../../services/impersonation.context';
 import { environment } from '../../../environments/environment';
 import { PlanColumn, PlanGrid } from './plan-grid';
-import { brandName, brandShort, displayPlanName, formatCents, formatPlanPrice } from './billing-format';
-import type { HeroView } from './hero-view';
+import { brandName, brandShort, displayPlanName, formatCents, formatPlanPrice, splitCents } from './billing-format';
+import { PixAutomaticDesk } from './pix-automatic/pix-automatic-desk';
+import { PixAutomaticFlow } from './pix-automatic/pix-automatic-flow';
+import { PixAutomaticMethod } from './pix-automatic/pix-automatic-method';
+import { cardReturnMessage } from './pix-automatic/pix-automatic-view';
+import { heldHero, payClosed } from './pix-automatic/pix-confirmation';
+import { type HeroView, paidHero } from './hero-view';
 import { BillingAccount } from './next/billing-account';
 import { BillingFacts } from './next/billing-facts';
 import { BillingPlans, PlansLoad } from './next/billing-plans';
@@ -211,7 +217,10 @@ const INVOICE_WATCH_MS = 15 * 60 * 1000;
     BillingFacts,
     BillingPlans,
     BillingAccount,
+    PixAutomaticFlow,
+    PixAutomaticMethod,
   ],
+  providers: [PixAutomaticDesk],
   templateUrl: './billing.html',
   styleUrls: ['./billing-kit.css', './billing.css', './billing-pix.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -229,6 +238,7 @@ export class Billing implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   protected readonly next = inject(UiNext).on;
+  protected readonly pixAuto = inject(PixAutomaticDesk);
 
   protected readonly plans = this.billingService.plans;
   protected readonly subscription = this.billingService.subscription;
@@ -914,7 +924,7 @@ export class Billing implements OnInit, OnDestroy {
   }
 
   protected planCtaDisabled(plan: PlanResponse): boolean {
-    if (this.planDataUnknown()) return true;
+    if (this.planDataUnknown() || this.pixAuto.hold()) return true;
     const intent = this.planIntent(plan);
     if (intent === 'CURRENT' || intent === 'SCHEDULED') return true;
     // NOTE: PENDING_PAYMENT is deliberately NOT a disabling intent — that is
@@ -1040,7 +1050,8 @@ export class Billing implements OnInit, OnDestroy {
         this.startCheckout(plan);
         return;
       case 'BLOCKED':
-        this.showPlanNotice(blockedNotice(preview));
+        if (this.pixAuto.refusesPlan(preview.reasonCode, preview.message)) this.closeSheet();
+        else this.showPlanNotice(blockedNotice(preview));
         return;
       default:
         this.previewFailed(plan, afterRefusal);
@@ -1110,8 +1121,12 @@ export class Billing implements OnInit, OnDestroy {
           this.previewPlanChange(offer.plan, true);
           return;
         }
-        this.planOfferRefused.set(!upgradeCanRetry(err));
-        this.sheetError.set(isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : upgradeErrorMessage(err));
+        const { code, message } = parseApiError(err);
+        if (this.pixAuto.refusesPlan(code, message)) this.closePlanOffer();
+        else {
+          this.planOfferRefused.set(!upgradeCanRetry(err));
+          this.sheetError.set(isPartnerPlanManaged(err) ? PARTNER_PLAN_MANAGED_MESSAGE : upgradeErrorMessage(err));
+        }
         this.revalidateAfterImmediateChange();
       },
     });
@@ -1746,12 +1761,7 @@ export class Billing implements OnInit, OnDestroy {
       const price = sum?.plan?.price ?? this.currentPlan()?.price ?? null;
       if (price != null && price > 0) cents = Math.round(price * 100);
     }
-    if (cents == null) return null;
-    const reais = Math.floor(cents / 100);
-    return {
-      reais: new Intl.NumberFormat('pt-BR').format(reais),
-      cents: String(cents % 100).padStart(2, '0'),
-    };
+    return cents == null ? null : splitCents(cents);
   });
 
   /** "Plano <valor> + extras <soma> − desconto <valor>" sob o valor da próxima cobrança. */
@@ -1782,7 +1792,7 @@ export class Billing implements OnInit, OnDestroy {
 
   protected readonly card = computed(() => {
     const pm = this.summary()?.paymentMethod;
-    if (!pm || !pm.last4) return null;
+    if (!pm || !pm.last4 || this.pixAuto.method()) return null;
     const brand = brandName(pm.brand);
     return {
       label: `${brand} final ${pm.last4}`,
@@ -1802,8 +1812,8 @@ export class Billing implements OnInit, OnDestroy {
     const failure = this.summary()?.lastFailure;
     const message = (failure?.message ?? 'O banco recusou a cobrança').trim();
     const reason = message.charAt(0).toLowerCase() + message.slice(1);
-    const who = this.card()?.label ?? 'Cartão';
-    return `${who} recusado em ${this.failureAt()}: ${reason}.`;
+    const who = this.pixAuto.method() ? 'Cobrança não paga' : `${this.card()?.label ?? 'Cartão'} recusado`;
+    return `${who} em ${this.failureAt()}: ${reason}.`;
   });
 
   protected readonly graceEnd = computed(() => parseServerTime(this.summary()?.graceEndsAt ?? null));
@@ -1914,8 +1924,8 @@ export class Billing implements OnInit, OnDestroy {
   /** Cartão disponível para pagar a fatura (página da Stripe ou troca de cartão). */
   protected readonly canPayByCard = computed(() => this.canPayInvoice() || this.has('UPDATE_CARD'));
 
-  /** O botão "Pagar R$ …" do cartão de status tem para onde levar o dono. */
-  protected readonly canPayNow = computed(() => this.pixAvailable() || this.canPayInvoice());
+  /** O botão "Pagar R$ …" tem para onde levar o dono. Com um Pix no banco, pagar de novo seria em dobro. */
+  protected readonly canPayNow = computed(() => !this.pixAuto.hold() && (this.pixAvailable() || this.canPayInvoice()));
 
   /** Início do ciclo, para o anel e a linha do tempo do "em dia". */
   private readonly periodStart = computed<Date | null>(() => {
@@ -1930,14 +1940,14 @@ export class Billing implements OnInit, OnDestroy {
     return start;
   });
 
-  protected readonly hero = computed<HeroView | null>(() => {
-    const state = this.state();
-    if (this.showsPaidHero()) return this.paidHero();
+  protected readonly hero = computed(() => heldHero(this.heroOf(this.state()), this.pixAuto.hold()));
+
+  private heroOf(state: BillingState): HeroView | null {
+    if (this.showsPaidHero()) return paidHero(this.paidReceipt()!, this.heroAmount(), formatDayMonth(this.periodEnd()));
     if (state === 'PAST_DUE') return this.pastDueHero();
     if (state === 'BLOCKED') return this.blockedHero();
-    if (state === 'ACTIVE') return this.activeHero();
-    return null;
-  });
+    return state === 'ACTIVE' ? this.activeHero() : null;
+  }
 
   private activeHero(): HeroView {
     const now = this.now();
@@ -1957,10 +1967,10 @@ export class Billing implements OnInit, OnDestroy {
     else if (ending) reason = `Acesso até ${formatFullDate(end)}. ${NOT_RENEWING}`;
     else if (this.scheduledChangeCode()) {
       reason = `Em ${formatDayMonth(this.scheduledChangeAt() ?? end)} você passa para o ${this.scheduledChangeName()}.`;
-    } else
-      reason = card
-        ? `Próxima cobrança em ${dayMonth} no ${card.label}.`
-        : `Próxima cobrança em ${dayMonth}.`;
+    } else {
+      const payer = this.pixAuto.payer() ?? card?.label;
+      reason = `Próxima cobrança em ${dayMonth}${payer ? ` no ${payer}` : ''}.`;
+    }
     const unit = days === 1 ? 'dia' : 'dias';
     return {
       tone: 'ok',
@@ -2099,42 +2109,6 @@ export class Billing implements OnInit, OnDestroy {
     };
   }
 
-  private paidHero(): HeroView {
-    const r = this.paidReceipt()!;
-    const cents = r.cents;
-    return {
-      tone: 'paid',
-      chip: { cls: 'w', label: 'Pagamento confirmado' },
-      amount:
-        cents != null
-          ? {
-              reais: new Intl.NumberFormat('pt-BR').format(Math.floor(cents / 100)),
-              cents: String(cents % 100).padStart(2, '0'),
-            }
-          : this.heroAmount(),
-      per: r.viaPix ? 'pago via Pix' : 'pago',
-      reasonIcon: 'check',
-      reason: `Plano ${r.planName} em dia até ${r.until}. Obrigado!`,
-      ring: {
-        pct: 100,
-        value: null,
-        unit: null,
-        icon: 'check',
-        caption: 'Pago hoje',
-        sub: r.at,
-        label: 'Pagamento confirmado',
-      },
-      timeline: {
-        fill: 50,
-        stops: [
-          { cls: 'done', date: r.failedAt, label: 'Cobrança recusada' },
-          { cls: 'now', date: r.at, label: r.viaPix ? 'Pago via Pix' : 'Pagamento confirmado' },
-          { cls: '', date: formatDayMonth(this.periodEnd()), label: 'Próxima cobrança' },
-        ],
-      },
-    };
-  }
-
   // ===================================================== visual novo (prancha AssinaturaTela)
 
   private readonly inlinePlans = viewChild(BillingPlans);
@@ -2161,6 +2135,8 @@ export class Billing implements OnInit, OnDestroy {
       canManage: this.canManage(),
       current: this.currentPlan(),
       cycle: this.cycle(),
+      takesPix: this.pixAuto.atCheckout(),
+      hold: this.pixAuto.planLock(),
     }),
   );
 
@@ -2173,7 +2149,7 @@ export class Billing implements OnInit, OnDestroy {
       summary: this.summary(),
       subscription: this.subscription(),
       plan: this.planName(),
-      card: this.card()?.label ?? null,
+      card: this.pixAuto.payer() ?? this.card()?.label ?? null,
       amount: this.hero()?.amount ?? null,
       usage: this.usage(),
       periodEnd: this.periodEnd(),
@@ -2196,7 +2172,7 @@ export class Billing implements OnInit, OnDestroy {
   /** O dia da próxima cobrança; nulo sem o resumo, devendo, com o fim marcado ou sem valor a cobrar. */
   protected readonly chargeAt = computed(() => {
     const none = !this.summary() || this.owing() || isEnding(this.summary(), this.subscription()) || noNextCharge(this.summary());
-    return !none && (this.heroAmount() || this.heroPending()) ? this.periodEnd() : null;
+    return !none && !this.pixAuto.hold() && (this.heroAmount() || this.heroPending()) ? this.periodEnd() : null;
   });
 
   protected onStage(kind: StageActionKind): void {
@@ -2234,7 +2210,7 @@ export class Billing implements OnInit, OnDestroy {
 
   /** A fatura em aberto pode ser paga daqui: o "Pagar" da linha faz o mesmo que o do topo. */
   protected readonly invoicesPayable = computed(
-    () => this.canManage() && this.owing() && (this.pixAvailable() || this.canPayByCard()),
+    () => this.canManage() && this.owing() && !this.pixAuto.hold() && (this.pixAvailable() || this.canPayByCard()),
   );
 
   protected openLastInvoice(): void {
@@ -2303,12 +2279,7 @@ export class Billing implements OnInit, OnDestroy {
 
   protected readonly pixAmount = computed(() => {
     const cents = this.pix()?.amountCents ?? this.summary()?.amountDueCents ?? null;
-    if (cents == null) return null;
-    return {
-      reais: new Intl.NumberFormat('pt-BR').format(Math.floor(cents / 100)),
-      cents: String(cents % 100).padStart(2, '0'),
-      label: formatCents(cents),
-    };
+    return cents == null ? null : { ...splitCents(cents), label: formatCents(cents) };
   });
 
   protected readonly pixSubtitle = computed(() => {
@@ -2780,7 +2751,19 @@ export class Billing implements OnInit, OnDestroy {
         parseServerTime(sum.lastFailure?.at ?? sum.pastDueSince ?? null),
       );
     }
+    this.closePaying();
     this.handleQueryIntent(sum);
+    this.pixAuto.read(sum, () => this.refreshSummary());
+  }
+
+  /** A leitura trouxe um pagamento no banco: a folha que cobraria de novo fecha. A do QR já emitido fica. */
+  private closePaying(): void {
+    const hold = this.pixAuto.hold();
+    const open = this.periodSwitchTarget() || ['pay', 'choose', 'upgrade'].includes(this.sheet() ?? '');
+    if (!hold || !open || this.planOfferBusy()) return;
+    this.periodSwitchTarget.set(null);
+    this.closePlanOffer();
+    this.notifications.info(payClosed(hold));
   }
 
   /** O atraso virou ACTIVE com a página aberta: confirma o pagamento. */
@@ -2802,7 +2785,7 @@ export class Billing implements OnInit, OnDestroy {
         ? 'Pix'
         : paid?.cardLast4
           ? `${brandName(paid.cardBrand)} final ${paid.cardLast4}`
-          : 'Cartão',
+          : sum.pixAutomatic?.current ? 'Pix' : 'Cartão',
       viaPix,
       at: formatDayMonthTime(new Date()),
       failedAt: this.lastOwingFailedAt,
@@ -2820,7 +2803,7 @@ export class Billing implements OnInit, OnDestroy {
     this.queryIntentHandled = true;
     const params = this.route.snapshot.queryParamMap;
     const owingNow = sum.state === 'PAST_DUE' || sum.state === 'BLOCKED';
-    if (params.get('pagar') === '1' && owingNow && sum.canManage) {
+    if (params.get('pagar') === '1' && owingNow && sum.canManage && !this.pixAuto.hold()) {
       this.openPay();
     } else if (params.get('cartao') === '1' && sum.canManage && sum.actions.includes('UPDATE_CARD')) {
       this.openCardUpdate();
@@ -2836,12 +2819,9 @@ export class Billing implements OnInit, OnDestroy {
    */
   private syncCardAfterPortal(owingNow: boolean): void {
     this.billingService.syncCardAfterUpdate().subscribe({
-      next: () => {
-        this.notifications.success(
-          owingNow
-            ? 'Cartão atualizado. Pague a fatura em aberto para liberar o acesso na hora.'
-            : 'Cartão atualizado. As próximas cobranças usam o cartão novo.',
-        );
+      next: (outcome) => {
+        const said = cardReturnMessage(outcome, this.pixAuto.method() !== null, owingNow, this.pixAuto.hold());
+        this.notifications[said.saved ? 'success' : 'info'](said.text);
         this.refreshSummary();
       },
       error: (err: unknown) => {
