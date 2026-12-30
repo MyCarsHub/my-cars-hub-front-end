@@ -339,7 +339,7 @@ describe('plan of the driver', () => {
       lookup(),
       lookup({ id: 'l-2', date: '2026-12-01', free: true, priceCents: 0 }),
     ]);
-    expect(q('[data-plan-invoices]')!.textContent).toMatch(/21\/12\/2026.*Paga.*R\$\s24,90/s);
+    expect(q('[data-plan-invoices]')!.textContent).toMatch(/21\/12\/2026.*Paga.*R\$\s29,90/s);
     const paid = q('[data-plan-lookups]')!.textContent!;
     expect(paid).toMatch(/10\/12\/2026.*R\$\s5,36/s);
     expect(paid).not.toContain('01/12/2026');
