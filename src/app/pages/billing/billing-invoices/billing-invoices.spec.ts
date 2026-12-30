@@ -134,6 +134,19 @@ describe('BillingInvoices (FEAT-0598)', () => {
     expect(q('inv-pdf')?.textContent?.trim()).toBe('Baixar PDF');
   });
 
+  it.each([
+    ['CANCELLED', 'Nota fiscal cancelada'],
+    ['NOT_ISSUED', 'Nota fiscal ainda não emitida'],
+    [undefined, undefined],
+  ])('sem nota para baixar (%s): a folha diz %s', (serviceInvoiceState, said) => {
+    const { fixture, q, all } = render([
+      invoice({ serviceInvoiceAvailable: false, serviceInvoiceState }),
+    ]);
+    all('inv-row')[0].click();
+    fixture.detectChanges();
+    expect(q('inv-note-state')?.textContent?.trim()).toBe(said);
+  });
+
   it('desktop table: "Itens" summarises the lines, falls back to the plan description', () => {
     const { el } = render([invoice(), invoice({ ref: 'in_0', lines: [] })]);
     const cells = Array.from(el.querySelectorAll('[data-testid=invoices-table] tbody tr')).map(

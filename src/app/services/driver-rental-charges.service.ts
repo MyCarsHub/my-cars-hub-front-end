@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { DriverCharge, DriverChargePix } from '../types/driver-charges.types';
 import { ChargeStatus } from '../types/rental.types';
+import { httpsLink } from '../utils/https-link';
 
 const RENTALS = `${environment.apiUrl}/rentals`;
 
@@ -74,17 +75,6 @@ const STATUSES: readonly ChargeStatus[] = [
   'RENEGOTIATED',
 ];
 
-/** The payment link opens in the driver's browser: only https, never http, `javascript:` and co. */
-function safeLink(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  try {
-    const { protocol } = new URL(value);
-    return protocol === 'https:' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Keeps only what the screen reads; a row without id or amount is dropped, not guessed. */
 function toCharge(raw: unknown): DriverCharge | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -105,7 +95,7 @@ function toCharge(raw: unknown): DriverCharge | null {
     ...(typeof r['agreementSeq'] === 'number' ? { agreementSeq: r['agreementSeq'] } : {}),
     // A status this build does not know is an OPEN charge with no button: it stays on the
     // screen (the driver still owes it) but nothing here can say how to pay it.
-    checkoutUrl: knownStatus ? safeLink(r['checkoutUrl']) : null,
+    checkoutUrl: knownStatus ? httpsLink(r['checkoutUrl']) : null,
   };
 }
 

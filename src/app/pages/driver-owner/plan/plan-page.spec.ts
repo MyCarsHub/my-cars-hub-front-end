@@ -465,6 +465,41 @@ describe('plan of the driver', () => {
       expect(q('[data-bill-open]')).not.toBeNull();
     });
 
+    it('says which it is when the server does, and nothing for an invoice of zero', () => {
+      open({
+        ...ACTIVE_PLAN,
+        invoices: [
+          { ...PAID, serviceInvoiceState: 'NOT_ISSUED' },
+          { ...PAID, ref: 'inv-c', serviceInvoiceState: 'CANCELLED' },
+          { ...PAID, ref: 'inv-z', amountCents: 0, serviceInvoiceState: 'NOT_ISSUED' },
+        ],
+      });
+      expect(
+        rows().map((row) => row.querySelector('[data-bill-note]')?.textContent ?? null),
+      ).toEqual(['Nota fiscal ainda não emitida', 'Nota fiscal cancelada', null]);
+    });
+
+    it('an open invoice is to be paid; an address that is not https never opens', () => {
+      const pdfUrl = 'https://pay.example.test/inv.pdf';
+      open({
+        ...ACTIVE_PLAN,
+        invoices: [
+          { ...PAID, status: 'OPEN' },
+          { ...PAID, ref: 'inv-p', status: 'OPEN', hostedUrl: null, pdfUrl },
+          { ...PAID, ref: 'inv-x', hostedUrl: 'http://pay.example.test/inv-x' },
+        ],
+      });
+      const [toPay, onlyPdf, unsafe] = rows();
+      menu(toPay);
+      expect(q('[data-bill-open]')!.textContent!.trim()).toBe('Pagar fatura');
+      menu(toPay);
+      menu(onlyPdf);
+      expect([...document.querySelectorAll('[data-bill-open]')].at(-1)!.textContent!.trim()).toBe(
+        'Ver fatura',
+      );
+      expect(unsafe.querySelector('button, a')).toBeNull();
+    });
+
     it('asks the note of that payment, and one cancelled meanwhile loses the button', () => {
       open({ ...ACTIVE_PLAN, invoices: [{ ...PAID, serviceInvoiceAvailable: true }] });
       menu(rows()[0]);

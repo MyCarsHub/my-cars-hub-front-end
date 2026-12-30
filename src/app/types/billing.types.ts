@@ -412,6 +412,8 @@ export interface BillingInvoice {
    * anterior à nota = sem botão "Nota".
    */
   serviceInvoiceAvailable?: boolean;
+  /** Why there is no note to download. Absent on an older server, which does not say which it is. */
+  serviceInvoiceState?: 'NOT_ISSUED' | 'AVAILABLE' | 'CANCELLED' | (string & {});
   /** Itens da fatura (FEAT-0593). Ausente em servidor anterior = a folha mostra só o total. */
   lines?: BillingInvoiceLine[];
 }

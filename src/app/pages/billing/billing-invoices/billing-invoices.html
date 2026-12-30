@@ -115,6 +115,9 @@
       }
       <div class="inv-total"><dt>{{ d.totalLabel }}</dt><dd class="mono" data-testid="inv-detail-total">{{ invoiceAmount(d.inv) }}</dd></div>
     </dl>
+    @if (d.note; as note) {
+      <p class="inv-empty" data-testid="inv-note-state">{{ note }}</p>
+    }
     @if (!d.lines.length) {
       <p class="inv-empty">Os itens desta fatura não estão disponíveis. O PDF traz o detalhe.</p>
     }

@@ -17,6 +17,8 @@ import { DriverFinesService } from '../../../services/driver-fines.service';
 import { ExternalNavigationService } from '../../../services/external-navigation.service';
 import type { BillingInvoice } from '../../../types/billing.types';
 import type { DriverLookup } from '../../../types/driver-fine.types';
+import { httpsLink } from '../../../utils/https-link';
+import { serviceInvoiceNote } from '../../../utils/service-invoice-note';
 import { ddmmyyyy } from '../../driver-finance/driver-finance.calc';
 import { dayOf } from './plan-view';
 
@@ -28,9 +30,6 @@ const INVOICE_STATUS: Readonly<Record<string, string>> = {
   VOID: 'Cancelada',
   UNCOLLECTIBLE: 'Não paga',
 };
-
-/** The server only says that there is no note to download, not which of the two it is. */
-const NO_NOTE = 'Nota fiscal cancelada ou ainda não emitida';
 
 /** Everything the plan charged him: the invoices, and each paid lookup of fines, by date and amount. */
 @Component({
@@ -65,7 +64,8 @@ const NO_NOTE = 'Nota fiscal cancelada ou ainda não emitida';
                       }
                       @if (bill.url; as url) {
                         <button type="button" dataListMenuItem data-bill-open (click)="external.openExternal(url)">
-                          <app-icon name="receipt" [size]="24" /> Ver fatura
+                          <app-icon [name]="bill.toPay ? 'card' : 'receipt'" [size]="24" />
+                          {{ bill.toPay ? 'Pagar fatura' : 'Ver fatura' }}
                         </button>
                       }
                     </app-actions-menu>
@@ -120,16 +120,21 @@ export class PlanCharges {
   protected readonly bills = computed(() =>
     this.invoices().map((bill) => {
       const day = dayOf(bill.createdAt);
-      const hasNote = !!bill.serviceInvoiceAvailable && !this.gone().has(bill.ref);
+      // A note that was cancelled meanwhile: what the server said when the page opened is not true.
+      const now = this.gone().has(bill.ref)
+        ? { ...bill, serviceInvoiceAvailable: false, serviceInvoiceState: undefined }
+        : bill;
+      const payPage = httpsLink(bill.hostedUrl);
       return {
         ref: bill.ref,
         day: day ? ddmmyyyy(day) : 'Fatura do plano',
         name: day ? `Fatura de ${ddmmyyyy(day)}` : 'Fatura do plano',
         status: INVOICE_STATUS[bill.status] ?? 'Em análise',
         amountCents: bill.amountCents,
-        url: bill.hostedUrl ?? bill.pdfUrl,
-        hasNote,
-        noteText: hasNote ? 'Nota fiscal pronta' : bill.status === 'PAID' ? NO_NOTE : null,
+        url: payPage ?? httpsLink(bill.pdfUrl),
+        toPay: bill.status === 'OPEN' && payPage !== null,
+        hasNote: !!now.serviceInvoiceAvailable,
+        noteText: serviceInvoiceNote(now),
       };
     }),
   );
