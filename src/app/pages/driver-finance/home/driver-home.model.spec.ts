@@ -16,6 +16,15 @@ describe('home do motorista, visual novo', () => {
     expect(flat(hero.goal?.strong ?? '')).toBe('R$ 39,40 para a meta');
   });
 
+  it('"Do carro" só entra quando há custo do carro no dia', () => {
+    const dash = simulateDashboard([income({ amount: 21000 })], TODAY, TODAY, TODAY, null, GOALS);
+    const labels = (carCents?: number) =>
+      homeHero({ ...dash.today, carCents }, null).parts.map((p) => p.label);
+    expect(labels()).toEqual(['Ganhou', 'Gastou']);
+    expect(labels(0)).toEqual(['Ganhou', 'Gastou']);
+    expect(labels(4000)).toEqual(['Ganhou', 'Gastou', 'Do carro']);
+  });
+
   it('nenhum valor dos dois cartões quebra depois do R$', () => {
     const items = [income({ amount: 21000 }), expense({ amount: 22886 })];
     const dash = simulateDashboard(items, TODAY, TODAY, TODAY, null, GOALS);

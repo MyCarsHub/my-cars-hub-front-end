@@ -74,6 +74,7 @@ export function heroModel(today: DriverDashboardData['today'], goals: DriverGoal
   const pct = goals?.goal ? Math.min(100, goals.today.percent) : null;
   const parts = [`Ganhou ${brl(today.incomeCents)}`, `gastou ${brl(today.expenseCents)}`];
   if (today.rentAccruedCents > 0) parts.push(`aluguel do dia ${brl(today.rentAccruedCents)}`);
+  if (today.carCents) parts.push(`carro do dia ${brl(today.carCents)}`);
   return {
     net: brl(today.profitCents),
     line: parts.join(' · '),

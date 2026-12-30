@@ -277,6 +277,20 @@ describe('HttpDriverFinanceSource — wire contract', () => {
       expect(best).toBe(4);
     });
 
+    it("the day of the own car: its share comes from breakEven and is out of what is left", () => {
+      const day = { date: TODAY, incomeCents: 21000, expenseCents: 9600, rentAccruedCents: 0, profitCents: 11400 };
+      const read = (breakEven: unknown) => {
+        let today: { carCents?: number; profitCents: number } | null = null;
+        source.dashboard(TODAY, TODAY).subscribe((d) => (today = d.today));
+        http.expectOne((r) => r.url === `${API}/driver/dashboard`).flush({ today: day, breakEven });
+        return today;
+      };
+      const car = { missingCents: 0, costsCents: 9600, rentCents: 0, carCents: 4000, earnedCents: 21000 };
+      expect(read(car)).toMatchObject({ carCents: 4000, profitCents: 7400 });
+      expect(read({ ...car, carCents: 0 })).toMatchObject({ carCents: 0, profitCents: 11400 });
+      expect(read(null)).toMatchObject({ carCents: 0, profitCents: 11400 });
+    });
+
     it('asks the calendar by month and drops item types it does not know', () => {
       let count = -1;
       source.calendar('2026-10').subscribe((c) => (count = c.days[0].items.length));

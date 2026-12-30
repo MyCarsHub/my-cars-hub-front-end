@@ -402,7 +402,7 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       incomeCents: cents(today['incomeCents']),
       expenseCents: cents(today['expenseCents']),
       rentAccruedCents: cents(today['rentAccruedCents']),
-      profitCents: cents(today['profitCents']),
+      ...toDayResult(today, r['breakEven']),
       rides: int(today['rides']),
       hours: int(today['hours']),
       km: int(today['km']),
@@ -444,6 +444,20 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       costPerKmCents: opt(stats['costPerKmCents']),
     },
     history,
+  };
+}
+
+/**
+ * The server's `profitCents` leaves the own car out; `breakEven` brings its share of the day with the
+ * amounts of the same day, so what is left is told from there.
+ */
+function toDayResult(today: Raw, breakEven: unknown): { carCents: number; profitCents: number } {
+  const b = obj(breakEven);
+  const carCents = int(b['carCents']);
+  if (carCents <= 0) return { carCents: 0, profitCents: cents(today['profitCents']) };
+  return {
+    carCents,
+    profitCents: cents(b['earnedCents']) - cents(b['costsCents']) - cents(b['rentCents']) - carCents,
   };
 }
 

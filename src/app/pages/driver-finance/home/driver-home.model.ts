@@ -76,6 +76,7 @@ export function homeHero(today: DriverDashboardData['today'], goals: DriverGoals
   if (today.rentAccruedCents > 0) {
     parts.push({ label: 'Do aluguel', value: keep(today.rentAccruedCents) });
   }
+  if (today.carCents) parts.push({ label: 'Do carro', value: keep(today.carCents) });
   const goal = goals?.goal ? goals.today : null;
   return {
     parts,

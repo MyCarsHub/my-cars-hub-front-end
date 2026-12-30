@@ -149,6 +149,9 @@ export interface DriverDashboardData {
     incomeCents: number;
     expenseCents: number;
     rentAccruedCents: number;
+    /** The day's share of the instalment, insurance and IPVA of his own car. 0 = none registered. */
+    carCents?: number;
+    /** What is left after the costs, the rent and the car. */
     profitCents: number;
     rides: number;
     hours: number;
