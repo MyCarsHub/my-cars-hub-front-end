@@ -23,6 +23,7 @@ import { SILENT_HTTP_ERRORS } from './http-errors.context';
 import { IMPERSONATION_STATE_KEY } from './impersonation.context';
 import { isRoleGuard } from './role.guard';
 import { sessionIdentity, whileSameSession } from './same-session';
+import { writeKinds } from './own-space';
 import { SessionService } from './session.service';
 import { markAccessChanged, roleRenewals, writeStaffAccess } from './staff-access-session';
 
@@ -33,7 +34,7 @@ const silent = (): HttpContext => new HttpContext().set(SILENT_HTTP_ERRORS, true
 
 /**
  * Brings to the session what the owner decided about the person, without a new login: reads
- * `/auth/me`, keeps the `access`, and asks for a new token when the role of the token is no longer
+ * `/auth/me`, keeps the `access` and the kind of each company, and asks for a new token when the role of the token is no longer
  * the one of the company. A failed reading changes nothing: what was not read is not granted.
  */
 @Injectable({ providedIn: 'root' })
@@ -58,6 +59,7 @@ export class AccessSyncService {
     const role = this.session.getCompanyRoleFromToken();
     const companyId = role ? this.session.getCompanyIdFromToken() : null;
     const companies = Array.isArray(me.companies) ? me.companies : [];
+    if (writeKinds(this.session, companies)) markAccessChanged();
     const current = companies.find((company) => company.companyId === companyId);
     if (!companyId || !current || current.role === role) return of(undefined);
 

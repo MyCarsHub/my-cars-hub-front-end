@@ -3,7 +3,7 @@ import { Router, UrlTree, provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { signInDriver } from './own-space.testing';
-import { inOwnSpace, ownSpaceGuard } from './own-space';
+import { inOwnSpace, ownSpaceGuard, writeKinds } from './own-space';
 import { SessionService } from './session.service';
 
 /** The driver of a rental company and the one with his own car carry the same role in the token. */
@@ -40,6 +40,23 @@ describe('inOwnSpace', () => {
       ]),
     );
     expect(inOwnSpace(session)).toBe(false);
+  });
+});
+
+describe('writeKinds', () => {
+  it('fills the kind of a list kept from before it existed, and leaves the rest as it was', () => {
+    TestBed.configureTestingModule({});
+    const session = TestBed.inject(SessionService);
+    signInDriver(session);
+    const mine = { companyId: 'c1', companyName: 'Outro nome', role: 'DRIVER' } as const;
+    expect(writeKinds(session, [{ ...mine }])).toBe(false);
+    expect(writeKinds(session, [{ ...mine, kind: 'PERSONAL' }])).toBe(true);
+    expect(JSON.parse(session.getItem('userCompanies')!)).toEqual([
+      { companyId: 'c1', companyName: 'Diego Exemplo', role: 'DRIVER', kind: 'PERSONAL' },
+    ]);
+    expect(writeKinds(session, [{ ...mine, kind: 'PERSONAL' }])).toBe(false);
+    session.setItem('userCompanies', '{broken');
+    expect(writeKinds(session, [{ ...mine, kind: 'PERSONAL' }])).toBe(false);
   });
 });
 
