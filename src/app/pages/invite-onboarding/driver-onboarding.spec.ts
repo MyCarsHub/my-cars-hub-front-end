@@ -136,8 +136,8 @@ describe('DriverOnboarding (/convite/cadastro, role DRIVER)', () => {
       await open();
       expect(field('drv-rg').className).toContain('text-base');
       expect(field('drv-rg').className).toContain('min-h-12');
-      expect(button('Continuar').className).toContain('min-h-12');
-      expect(dom().querySelector('footer')?.className).toContain('sticky');
+      expect(button('Continuar').className).toContain('iv-btn');
+      expect(dom().querySelector('footer')?.className).toContain('iv-foot');
     });
 
     it('does not leave the CNH step with an empty or malformed CNH', async () => {
@@ -230,7 +230,7 @@ describe('DriverOnboarding (/convite/cadastro, role DRIVER)', () => {
 
       expect(sessionStorage.getItem('token')).toBe(access);
       expect(sessionStorage.getItem(INVITE_ONBOARDING_TOKEN_KEY)).toBeNull();
-      expect(heading()).toContain('Tudo pronto, João!');
+      expect(heading()).toContain('Você está dentro, João.');
       expect(text()).toContain('Passo 4 de 4');
 
       await click('Ir para o meu painel');
@@ -297,7 +297,7 @@ describe('DriverOnboarding (/convite/cadastro, role DRIVER)', () => {
       expect(req.request.body).toEqual({});
       req.flush({ accessToken: jwt({ sub: 'u1' }) });
       await settle();
-      expect(heading()).toContain('Tudo pronto');
+      expect(heading()).toContain('Você está dentro');
       expect(sessionStorage.getItem(INVITE_ONBOARDING_TOKEN_KEY)).toBeNull();
     });
 

@@ -41,16 +41,13 @@
 }
 
 /*
- * Primeira visita: o aviso de cookies fica preso embaixo. O respiro que o `body` reserva para ele
- * (styles.css) some aqui, porque a página já tem a altura da tela; sem isto o aviso cobre o botão.
+ * Primeira visita: o aviso de cookies fica embaixo. O espaço dele entra DENTRO da página, para o
+ * botão subir e aparecer sem rolar; a margem devolve o que o `body` reservou (styles.css).
  */
 :host-context(body.has-consent-banner) .login-page {
-  padding-bottom: 200px;
-}
-@media (min-width: 640px) {
-  :host-context(body.has-consent-banner) .login-page {
-    padding-bottom: 104px;
-  }
+  --consent: calc(var(--consent-banner-h, 0px) + env(safe-area-inset-bottom));
+  padding-bottom: var(--consent);
+  margin-bottom: calc(var(--consent) * -1);
 }
 
 a {

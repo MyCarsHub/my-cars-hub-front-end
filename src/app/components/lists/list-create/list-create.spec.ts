@@ -1,19 +1,23 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DockStore } from '../../core/dock/dock.store';
+import { Icon } from '../../core/icon/icon';
+import type { IconName } from '../../core/icon/icon-set';
 import { ListCreate } from './list-create';
 
 @Component({
   imports: [ListCreate],
-  template: `<app-list-create [link]="link()" label="Nova vistoria" [tone]="tone()" [text]="text()" (pressed)="pressed()" />`,
+  template: `<app-list-create [link]="link()" label="Nova vistoria" [tone]="tone()" [text]="text()" [icon]="icon()" (pressed)="pressed()" />`,
 })
 class Page {
   readonly link = signal<string | null>(null);
   readonly tone = signal<'primary' | 'neutral'>('primary');
   readonly text = signal<string | null>(null);
+  readonly icon = signal<IconName>('plus');
   readonly pressed = vi.fn();
 }
 
@@ -81,5 +85,15 @@ describe('ListCreate', () => {
     page.tone.set('primary');
     fixture.detectChanges();
     expect(dock.offer()).toBeNull();
+  });
+
+  it('a drawing of its own stays on the page: the round button of the bar is always the plus', () => {
+    const { fixture, page, dock } = open(null);
+    const drawn = () => (fixture.debugElement.query(By.directive(Icon)).componentInstance as Icon).name();
+    expect(drawn()).toBe('plus');
+    page.icon.set('user-plus');
+    fixture.detectChanges();
+    expect(drawn()).toBe('user-plus');
+    expect(dock.offer()!.icon!()).toBe('plus');
   });
 });

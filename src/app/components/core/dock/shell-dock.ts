@@ -62,11 +62,16 @@ function menuPages(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((item) => [item, ...(item.children ?? [])]).filter((item) => !!item.route);
 }
 
+/** `path` é uma página do menu, ou a outra aba de uma delas (`activeAlso`): Atividade é Membros. */
+function isMenuPage(pages: readonly NavItem[], path: string): boolean {
+  return pages.some((page) => page.route === path || page.activeAlso?.includes(path));
+}
+
 /** A página do menu que contém `url` ("/veiculos/1/ipva" → Veículos); `null` se `url` é ela mesma. */
 export function parentPage(items: readonly NavItem[], url: string): NavItem | null {
   const path = url.split(/[?#]/, 1)[0];
   const pages = menuPages(items);
-  if (pages.some((page) => page.route === path)) return null;
+  if (isMenuPage(pages, path)) return null;
   return pages
     .filter((page) => path.startsWith(`${page.route}/`))
     .reduce<NavItem | null>(
@@ -178,7 +183,7 @@ export class ShellDock {
   /** Um registro ou uma sub-página: o que está dentro de uma página do menu, ou oferece um voltar. */
   protected readonly detail = computed(() => {
     const path = this.url().split(/[?#]/, 1)[0];
-    const inMenu = menuPages(this.items()).some((page) => page.route === path);
+    const inMenu = isMenuPage(menuPages(this.items()), path);
     return !inMenu && (this.parent() !== null || this.store.back() !== null);
   });
   /** "Voltar para a lista" vira o nome da lista. */

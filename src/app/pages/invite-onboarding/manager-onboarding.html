@@ -1,79 +1,18 @@
-@if (mode() === 'loading') {
-  <app-page-loader title="Carregando seu cadastro…" description="Só um instante." />
-} @else if (mode() === 'wizard' && isOwner() && step() === 2) {
-  <!-- Proprietário de veículo: só os termos, na tela escura da jornada dele. -->
-  <app-owner-terms-step
-    [companyName]="companyName()"
-    [terms]="form.controls.terms"
-    [termsError]="termsError()"
-    [submitting]="submitting()"
-    [errorMessage]="errorMessage()"
-    [canGoBack]="canGoBack()"
-    (accept)="acceptTerms()"
-    (back)="back()"
-    (termsChanged)="termsError.set(false)"
-  />
-} @else {
-<div class="min-h-dvh flex flex-col bg-surface-muted">
-  @if (mode() !== 'driver') {
-  <header class="bg-surface border-b border-edge px-4 pt-4 pb-3">
-    <div class="mx-auto w-full max-w-lg">
-      <div class="flex items-center justify-between gap-3">
-        <img ngSrc="svg/logo-my-cars-hub.svg" width="34" height="26" priority alt="MyCarsHub" />
-        @if (companyName()) {
-          <span
-            class="min-w-0 truncate rounded-full bg-surface-sunken px-3 py-1.5 text-sm text-fg-body"
-            data-testid="company-chip"
-            >{{ companyName() }} · {{ roleLabel() }}</span
-          >
-        }
-      </div>
-
-      <!-- O proprietário de veículo só aceita os termos: um passo só, sem barra de progresso. -->
-      @if (mode() === 'wizard' && !isOwner()) {
-        <div
-          class="mt-4 flex items-center gap-1.5"
-          role="progressbar"
-          [attr.aria-valuenow]="step()"
-          aria-valuemin="1"
-          [attr.aria-valuemax]="totalSteps"
-          [attr.aria-label]="'Passo ' + step() + ' de ' + totalSteps"
-        >
-          @for (n of stepNumbers; track n) {
-            <div
-              class="h-1.5 flex-1 rounded-full transition-colors"
-              [class.bg-primary-500]="n <= step()"
-              [class.bg-surface-strong]="n > step()"
-            ></div>
-          }
-        </div>
-        <div class="mt-2 flex items-center justify-between text-sm text-fg-muted">
-          <span>Passo {{ step() }} de {{ totalSteps }}</span>
-          <span>{{ title() }}</span>
-        </div>
-      }
-    </div>
-  </header>
-  }
-
+<app-invite-look>
   @switch (mode()) {
+    @case ('loading') {
+      <app-page-loader title="Carregando seu cadastro…" description="Só um instante." />
+    }
+
     @case ('blocked') {
-      <main class="flex-1 px-4 py-6">
-        <div class="mx-auto w-full max-w-lg">
-          <h1 class="text-xl font-bold text-fg">Não foi possível continuar</h1>
-          <div class="mt-4">
-            <app-alert-banner variant="error" [message]="blockedMessage()" />
-          </div>
-          <a
-            routerLink="/login"
-            class="mt-6 w-full min-h-12 inline-flex items-center justify-center rounded-xl border
-                   border-edge bg-surface text-base font-semibold text-fg-body px-5 py-3
-                   hover:bg-surface-muted focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-primary-600"
-            >Ir para o login</a
-          >
-        </div>
-      </main>
+      <app-invite-situation
+        scene="stopped"
+        title="Não foi possível continuar"
+        [companyName]="companyName()"
+      >
+        <span situationText role="alert">{{ blockedMessage() }}</span>
+        <a situationAction routerLink="/login" class="iv-btn iv-btn-white press">Ir para o login</a>
+      </app-invite-situation>
     }
 
     @case ('driver') {
@@ -81,249 +20,137 @@
     }
 
     @case ('wizard') {
-      <main class="flex-1 px-4 py-6">
-        <div class="mx-auto w-full max-w-lg">
-          <!-- Steps 1 and 2 stay in the DOM (only hidden): the controls keep their server-side
-               errors when the user is sent back to step 1. -->
+      @if (step() === 3) {
+        <app-invite-done
+          [companyName]="companyName()"
+          [roleLabel]="roleLabel()"
+          [firstName]="firstName()"
+          [note]="isTeam() ? 'A empresa escolheu o que você vê e o que pode mexer.' : ''"
+          [step]="'Passo 3 de ' + totalSteps"
+          [places]="isTeam() ? [] : managerPlaces"
+          [action]="isTeam() ? 'Entrar' : 'Ir para o painel'"
+          (go)="goToDashboard()"
+        />
+      } @else if (isOwner() && step() === 2) {
+        <!-- Proprietário de veículo: só os termos, na cena preta da jornada dele. -->
+        <app-owner-terms-step
+          [companyName]="companyName()"
+          [terms]="form.controls.terms"
+          [termsError]="termsError()"
+          [submitting]="submitting()"
+          [errorMessage]="errorMessage()"
+          [canGoBack]="canGoBack()"
+          (accept)="acceptTerms()"
+          (back)="back()"
+          (termsChanged)="termsError.set(false)"
+        />
+      } @else {
+        <!-- O proprietário de veículo só passa aqui para corrigir um dado: sem barra de progresso. -->
+        <app-invite-registration
+          [companyName]="companyName()"
+          [roleLabel]="roleLabel()"
+          [title]="step() === 1 ? 'Seus dados' : 'Termos e privacidade'"
+          [lead]="lead()"
+          [personName]="typedName()"
+          [phone]="typedPhone()"
+          [current]="step()"
+          [hideCardOnPhone]="step() === 2"
+          [total]="isOwner() ? 0 : totalSteps"
+        >
+          <!-- Os passos 1 e 2 ficam no DOM (só escondidos): os campos guardam o erro do servidor
+               quando a pessoa volta ao passo 1. -->
           <div [hidden]="step() !== 1">
-              <h1 class="text-2xl font-bold text-fg">Seus dados</h1>
-              <p class="mt-2 text-sm text-fg-muted">
-                @if (editable()) {
-                  Confira como {{ companyName() }} vai ver você. Pode corrigir o que estiver errado.
-                } @else {
-                  Estes são os dados que {{ companyName() }} informou no convite.
-                }
-              </p>
-
+            <div class="iv-card iv-form">
+              <app-form-field
+                label="Nome completo"
+                controlId="onb-name"
+                [required]="true"
+                [control]="form.controls.name"
+                [messages]="nameMessages"
+              >
+                <input
+                  appFieldControl
+                  [formControl]="form.controls.name"
+                  type="text"
+                  autocomplete="name"
+                  class="min-h-12 text-base"
+                />
+              </app-form-field>
+              <app-form-field
+                label="Telefone"
+                controlId="onb-phone"
+                [required]="true"
+                [control]="form.controls.phone"
+                [messages]="phoneMessages"
+              >
+                <input
+                  appFieldControl
+                  [formControl]="form.controls.phone"
+                  type="tel"
+                  inputmode="tel"
+                  autocomplete="tel"
+                  placeholder="(00) 00000-0000"
+                  maxlength="30"
+                  (input)="onPhoneInput($event)"
+                  class="min-h-12 text-base tabular-nums"
+                />
+              </app-form-field>
               @if (!editable()) {
-                <div class="mt-4">
-                  <app-alert-banner variant="info">
-                    Esses dados vêm do cadastro que já existe e não podem ser alterados aqui. Para
-                    corrigir algo, fale com quem te convidou.
-                  </app-alert-banner>
-                </div>
+                <p class="iv-note">
+                  Esses dados vêm do cadastro que já existe e não podem ser alterados aqui. Para
+                  corrigir algo, fale com quem te convidou.
+                </p>
               }
-
-              <div class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 shadow-sm">
-                <app-form-field
-                  label="Nome completo"
-                  controlId="onb-name"
-                  [required]="true"
-                  [control]="form.controls.name"
-                  [messages]="nameMessages"
-                >
-                  <input
-                    appFieldControl
-                    [formControl]="form.controls.name"
-                    type="text"
-                    autocomplete="name"
-                    class="w-full min-h-12 px-4 py-3 bg-surface-muted border rounded-xl text-base
-                           text-fg-body focus:outline-none focus:ring-2
-                           focus:ring-primary-600 focus:border-primary-600 transition-colors
-                           read-only:text-fg-muted disabled:text-fg-muted"
-                  />
-                </app-form-field>
-
-                <app-form-field
-                  label="Telefone"
-                  controlId="onb-phone"
-                  [required]="true"
-                  [control]="form.controls.phone"
-                  [messages]="phoneMessages"
-                >
-                  <input
-                    appFieldControl
-                    [formControl]="form.controls.phone"
-                    type="tel"
-                    inputmode="tel"
-                    autocomplete="tel"
-                    placeholder="(00) 00000-0000"
-                    maxlength="30"
-                    (input)="onPhoneInput($event)"
-                    class="w-full min-h-12 px-4 py-3 bg-surface-muted border rounded-xl text-base
-                           text-fg-body tabular-nums focus:outline-none focus:ring-2
-                           focus:ring-primary-600 focus:border-primary-600 transition-colors
-                           disabled:text-fg-muted"
-                  />
-                </app-form-field>
-              </div>
-
-              <dl class="mt-4 rounded-2xl border border-edge bg-surface text-sm divide-y divide-edge-soft">
-                <div class="flex items-center justify-between gap-3 px-4 py-3">
-                  <dt class="text-fg-muted">CPF</dt>
-                  <dd class="font-medium text-emerald-800 dark:text-emerald-200">Confirmado</dd>
-                </div>
-              </dl>
+            </div>
           </div>
 
           <div [hidden]="step() !== 2">
-              <h1 class="text-2xl font-bold text-fg">Termos e privacidade</h1>
-              <p class="mt-2 text-sm text-fg-muted">
-                O resumo do que importa. O texto completo está nos links.
-              </p>
-
-              <ul class="mt-6 rounded-2xl border border-edge bg-surface p-4 space-y-4 text-sm text-fg-body shadow-sm">
-                <li>{{ companyName() }} vê seu nome, e-mail e telefone para trabalhar com você.</li>
-                <li>Seu CPF serve para confirmar quem você é. Ele não aparece para outros membros.</li>
-                <li>
-                  {{ isTeam() ? 'Para sair da empresa, fale com o dono dela.' : 'Você pode sair da empresa quando quiser, em Membros.' }}
-                </li>
-              </ul>
-
+            <div class="grid gap-4">
+              <app-invite-points
+                class="iv-card"
+                [points]="termsPoints()"
+                label="O que você aceita"
+              />
               @if (errorMessage(); as message) {
-                <div class="mt-4">
-                  <app-alert-banner variant="error" [message]="message" />
-                </div>
+                <app-alert-banner variant="error" [message]="message" />
               }
-
-              <div
-                class="mt-4 rounded-2xl border p-4"
-                [class.border-primary-300]="!termsError()" [class.dark:border-primary-500/40]="!termsError()"
-                [class.bg-primary-50]="!termsError()" [class.dark:bg-primary-500/10]="!termsError()"
-                [class.border-rose-400]="termsError()"
-                [class.bg-rose-50]="termsError()" [class.dark:bg-rose-500/10]="termsError()"
-              >
-                <label class="flex items-start gap-3 text-sm text-fg min-h-11 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    [formControl]="form.controls.terms"
-                    id="onb-terms"
-                    class="mt-0.5 size-6 shrink-0 accent-primary-700"
-                    [attr.aria-invalid]="termsError() ? 'true' : null"
-                    [attr.aria-describedby]="termsError() ? 'onb-terms-error' : null"
-                    (change)="termsError.set(false)"
-                  />
-                  <span>
-                    Li e aceito os
-                    <a routerLink="/termos-de-uso" target="_blank" rel="noopener" class="underline text-primary-700 dark:text-primary-400"
-                      >Termos de uso</a
-                    >
-                    e a
-                    <a
-                      routerLink="/politica-de-privacidade"
-                      target="_blank"
-                      rel="noopener"
-                      class="underline text-primary-700 dark:text-primary-400"
-                      >Política de privacidade</a
-                    >.
-                  </span>
-                </label>
-                @if (termsError()) {
-                  <p id="onb-terms-error" role="alert" class="mt-2 text-sm text-rose-700 dark:text-rose-300">
-                    Marque a caixa para aceitar e continuar.
-                  </p>
-                }
-              </div>
+              <app-invite-consent
+                [control]="form.controls.terms"
+                [missing]="termsError()"
+                (touched)="termsError.set(false)"
+              />
+            </div>
           </div>
 
-          @if (step() === 3) {
-              <div class="text-center">
-                <div
-                  class="mx-auto inline-flex size-14 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
-                  aria-hidden="true"
-                >
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-                    <path d="M8 12.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </div>
-                <h1 class="mt-4 text-2xl font-bold text-fg">
-                  Tudo pronto{{ greeting() }}!
-                </h1>
-                <p class="mt-2 text-sm text-fg-muted">
-                  Você já faz parte de {{ companyName() }} como {{ roleLabel() }}.
-                </p>
-                @if (isTeam()) {
-                  <p class="mt-2 text-sm text-fg-muted">
-                    A empresa escolheu o que você vê e o que pode mexer.
-                  </p>
-                }
-              </div>
-
-              @if (!isTeam()) {
-              <section class="mt-6 rounded-2xl border border-edge bg-surface p-4 shadow-sm" aria-labelledby="onb-can">
-                <h2 id="onb-can" class="text-xs font-semibold uppercase tracking-wide text-fg-muted">
-                  O que você já pode fazer
-                </h2>
-                <ul class="mt-3 space-y-3 text-sm">
-                  <li>
-                    <strong class="block text-fg">Cuidar da frota</strong>
-                    <span class="text-fg-muted">Veículos, manutenções, multas e vistorias.</span>
-                  </li>
-                  <li>
-                    <strong class="block text-fg">Fechar aluguéis</strong>
-                    <span class="text-fg-muted">Contratos, cobranças e devoluções.</span>
-                  </li>
-                  <li>
-                    <strong class="block text-fg">Cadastrar motoristas</strong>
-                    <span class="text-fg-muted">O convite sai junto com o cadastro.</span>
-                  </li>
-                </ul>
-              </section>
-              }
-            }
-        </div>
-      </main>
-
-      <footer class="sticky bottom-0 bg-surface border-t border-edge px-4 py-3">
-        <div class="mx-auto w-full max-w-lg flex items-center gap-3">
-          @switch (step()) {
-            @case (1) {
-              <button
-                type="button"
-                (click)="next()"
-                class="flex-1 min-h-12 inline-flex items-center justify-center rounded-xl
-                       bg-primary-700 text-white text-base font-semibold px-5 py-3
-                       hover:bg-primary-800 transition-colors focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2"
-              >
+          <div foot class="iv-foot-row">
+            @if (step() === 1) {
+              <button type="button" class="iv-btn press press-soft" (click)="next()">
                 Continuar
               </button>
-            }
-            @case (2) {
+            } @else {
               @if (canGoBack()) {
-              <button
-                type="button"
-                (click)="back()"
-                [disabled]="submitting()"
-                class="min-h-12 min-w-11 inline-flex items-center justify-center rounded-xl px-4 py-3
-                       text-base font-semibold text-fg-body hover:bg-surface-sunken
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                       disabled:opacity-60"
-              >
-                Voltar
-              </button>
+                <button
+                  type="button"
+                  class="iv-btn iv-btn-soft press press-soft"
+                  (click)="back()"
+                  [disabled]="submitting()"
+                >
+                  Voltar
+                </button>
               }
               <button
                 type="button"
+                class="iv-btn press press-soft"
                 (click)="acceptTerms()"
                 [disabled]="submitting()"
                 [attr.aria-busy]="submitting() ? 'true' : null"
-                class="flex-1 min-h-12 inline-flex items-center justify-center rounded-xl
-                       bg-primary-700 text-white text-base font-semibold px-5 py-3
-                       hover:bg-primary-800 transition-colors focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2
-                       disabled:opacity-60 disabled:cursor-wait"
               >
                 {{ submitting() ? 'Salvando…' : 'Aceitar e continuar' }}
               </button>
             }
-            @case (3) {
-              <button
-                type="button"
-                (click)="goToDashboard()"
-                class="flex-1 min-h-12 inline-flex items-center justify-center rounded-xl
-                       bg-primary-700 text-white text-base font-semibold px-5 py-3
-                       hover:bg-primary-800 transition-colors focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-primary-700 focus-visible:ring-offset-2"
-              >
-                {{ isTeam() ? 'Entrar' : 'Ir para o painel' }}
-              </button>
-            }
-          }
-        </div>
-      </footer>
+          </div>
+        </app-invite-registration>
+      }
     }
   }
-</div>
-}
+</app-invite-look>

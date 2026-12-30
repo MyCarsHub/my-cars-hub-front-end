@@ -132,7 +132,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect(code.getAttribute('autocomplete')).toBe('one-time-code');
     expect(code.getAttribute('inputmode')).toBe('numeric');
     // 26px: acima dos 16px que evitam o zoom do iOS ao focar o campo.
-    expect(code.classList).toContain('text-[26px]');
+    // Six drawn boxes under ONE field: paste and the system's one-time-code fill keep working.
+    expect(code.closest('.iv-boxes')?.querySelectorAll('i').length).toBe(6);
   });
 
   it('pasting "123 456" fills the field with the 6 digits', async () => {
@@ -148,7 +149,9 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect((dom().querySelector('#owner-code-cpf') as HTMLInputElement).value).toBe(VALID_CPF);
     expect(TestBed.inject(OwnerInviteCpfStore).take()).toBe('');
     expect(JSON.stringify(history.state ?? null)).not.toContain(VALID_CPF_DIGITS);
-    expect(JSON.stringify(router.currentNavigation()?.extras.state ?? null)).not.toContain(VALID_CPF_DIGITS);
+    expect(JSON.stringify(router.currentNavigation()?.extras.state ?? null)).not.toContain(
+      VALID_CPF_DIGITS,
+    );
   });
 
   it('moves focus to the code field when the code step opens', async () => {
@@ -213,6 +216,8 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     await sendCode();
     await fail({ code: 'INVITE_CODE_INVALID', message: 'x' });
     expect(byTestId('owner-code-gone')).not.toBeNull();
+    // Forgotten too, or the next Google sign-in in this tab would come back to a dead invite.
+    expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
   });
 
   it('a CPF that does not match keeps the code and flags the CPF', async () => {
@@ -270,6 +275,17 @@ describe('OwnerCodeAccept (/convite/codigo)', () => {
     expect(byTestId('owner-code-error')).toBeNull();
     expect(byTestId<HTMLButtonElement>('owner-code-verify')!.disabled).toBe(false);
   });
+
+  it.each(['INVITE_EXPIRED', 'INVITE_REVOKED', 'INVITE_ALREADY_USED', 'INVITE_NOT_FOUND'])(
+    '%s while confirming ends here and forgets the invite',
+    async (code) => {
+      await open();
+      await sendCode();
+      await fail({ code, message: 'x' });
+      expect(byTestId('owner-code-gone')).not.toBeNull();
+      expect(sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY)).toBeNull();
+    },
+  );
 
   it('without a stashed invite token it says the invite is gone', async () => {
     sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);

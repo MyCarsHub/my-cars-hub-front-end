@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { AlertBanner } from '../../../components/alert-banner/alert-banner';
+import { Icon } from '../../../components/core/icon/icon';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
-import { holdDarkWhileAlive } from '../../../services/theme.service';
 import { applyMaskedDocumentInput, maskCpf } from '../../../utils/document-mask';
+import { initialOf } from '../invite-look/initial-of';
+import { InviteLegal } from '../invite-look/invite-legal';
+import { InvitePoints, VEHICLE_OWNER_POINTS } from '../invite-look/invite-points';
+import { InviteShell } from '../invite-look/invite-shell';
 import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
 
 /**
  * `/convite` de um proprietário de veículo (`validate.roleCode === 'VEHICLE_OWNER'`): a porta
- * da área dele, escura como `/convite/codigo` e a própria área, com o logo e a entrada em
- * cascata. O aviso dos termos vem antes das duas entradas, uma vez só; os passos ficam no caminho
+ * da área dele, com a cena preta de `/convite/codigo` e da própria área. O aviso dos termos vem antes das duas entradas, uma vez só; os passos ficam no caminho
  * do CPF, porque o Google pula os outros. Só apresenta: o Google, o CPF, o aceite e os erros continuam no
  * `InviteLanding`, que responde `INVITE_EMAIL_CODE_REQUIRED` levando ao `/convite/codigo`.
  *
@@ -23,17 +24,17 @@ import { OwnerJourneySteps } from '../owner-journey/owner-journey-steps';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgOptimizedImage,
-    RouterLink,
     ReactiveFormsModule,
-    AlertBanner,
     FormField,
     FieldControl,
+    Icon,
+    InviteLegal,
+    InvitePoints,
+    InviteShell,
     OwnerJourneySteps,
   ],
   templateUrl: './owner-invite-form.html',
-  styleUrl: '../owner-journey/owner-journey.css',
-  // Escuro sempre: `dark` no host troca os tokens só desta tela; o `<html>` segue junto.
-  host: { class: 'dark block min-h-dvh bg-canvas text-fg antialiased', 'data-owner-invite': '' },
+  host: { class: 'dark block', 'data-owner-invite': '' },
 })
 export class OwnerInviteForm {
   readonly companyName = input.required<string>();
@@ -52,9 +53,10 @@ export class OwnerInviteForm {
   /** "Continuar": o `InviteLanding` valida o CPF e chama o aceite. */
   readonly submitCpf = output<void>();
 
-  constructor() {
-    holdDarkWhileAlive();
-  }
+  protected readonly points = VEHICLE_OWNER_POINTS;
+  protected readonly inviterInitial = computed(() =>
+    initialOf(this.inviterName() || this.companyName()),
+  );
 
   protected onCpfInput(event: Event): void {
     applyMaskedDocumentInput(event, this.cpf(), maskCpf);

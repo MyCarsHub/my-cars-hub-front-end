@@ -7,21 +7,24 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { DOCUMENT, NgOptimizedImage } from '@angular/common';
+import { FormControl, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
-import { AlertBanner } from '../../components/alert-banner/alert-banner';
-import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PageLoader } from '../../components/page-loader/page-loader';
 import { AdditionalCompanyInvite } from './additional-company/additional-company-invite';
 import { InviteClosedState, closedKindOf } from './invite-closed-state/invite-closed-state';
+import { InviteLook } from './invite-look/invite-look';
+import { InviteSituation } from './invite-look/invite-situation';
+import { InviteWelcome } from './invite-welcome/invite-welcome';
 import { OwnerInviteForm } from './owner-invite/owner-invite-form';
 import { AuthService } from '../../services/auth.service';
 import { InviteFlowService } from '../../services/invite-flow.service';
 import {
   INVITE_UNREACHABLE_COPY,
+  InviteStateView,
   attemptsLeftCopy,
+  googleRequired,
   inviteAcceptProblemCopy,
   inviteAttemptsLeft,
   inviteFlowErrorCode,
@@ -34,14 +37,13 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { CHECKOUT_PLAN_CODE_KEY } from '../../services/billing.service';
 import { LoginService } from '../../services/loginService';
 import { SessionService } from '../../services/session.service';
-import { holdDarkWhile } from '../../services/theme.service';
 import { homeRouteForRole } from '../../utils/home-route';
 import {
   InviteAcceptAsMemberResponse,
   InviteValidateResponse,
 } from '../../types/invite-flow.types';
 import { InviteAdditionalCompany } from '../../types/add-company.types';
-import { applyMaskedDocumentInput, cpfShapeValidator, maskCpf, normalizeCpf } from '../../utils/document-mask';
+import { cpfShapeValidator, normalizeCpf } from '../../utils/document-mask';
 import { cpfValidator } from '../../utils/validators/cpf.validator';
 import { PENDING_INVITE_TOKEN_KEY } from '../invites/invite-session';
 import {
@@ -66,8 +68,7 @@ export const INVITE_JOIN_TIMEOUT_MS = 20_000;
 /** Ceiling of the "checking the invite" call. */
 export const INVITE_VALIDATE_TIMEOUT_MS = 15_000;
 
-const SLOW_COPY =
-  'A resposta demorou mais do que o esperado. Confira sua conexão e tente de novo.';
+const SLOW_COPY = 'A resposta demorou mais do que o esperado. Confira sua conexão e tente de novo.';
 
 const CHECKOUT_FALLBACK = 'Não foi possível iniciar o pagamento. Tente novamente.';
 const DECLINE_FALLBACK = 'Não foi possível recusar o convite. Tente novamente.';
@@ -112,25 +113,23 @@ const sameEmail = (a: string | null | undefined, b: string | null | undefined): 
  *     click, `OauthSuccess` returns here with the resume flag and the page finishes on its own.
  *     A new VEHICLE OWNER may take this way too: only the server knows if there is a CPF on file.
  *  5. Owner invite of a company added through "Adicionar locadora" (`validate.additional`):
- *     Google only, whatever `accountKind` says (the CPF accept answers 409 for it). "Confira a
- *     locadora" shows the masked data with "Recusar convite" (`POST /invites/decline`, only
+ *     Google only, whatever `accountKind` says (the CPF accept answers 409 for it). "A locadora é
+ *     sua" shows the masked data with "Recusar convite" (`POST /invites/decline`, only
  *     possible BEFORE the accept); `accept-as-member` answers `ADDITIONAL_COMPANY`, and when the
- *     owner pays, the page ends on "Pagamento" (card checkout).
+ *     owner pays, the page ends on "Falta só pagar" (card checkout).
  */
 @Component({
   selector: 'app-invite-landing',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgOptimizedImage,
-    NgTemplateOutlet,
     RouterLink,
-    AlertBanner,
-    ReactiveFormsModule,
-    FormField,
-    FieldControl,
     PageLoader,
     AdditionalCompanyInvite,
     InviteClosedState,
+    InviteLook,
+    InviteSituation,
+    InviteWelcome,
     OwnerInviteForm,
   ],
   templateUrl: './invite-landing.html',
@@ -172,6 +171,8 @@ export class InviteLanding implements OnInit {
   protected readonly problemMessage = signal('');
   /** Set when the member join failed in a way a different Google account fixes. */
   protected readonly canSwitchAccount = signal(false);
+  /** No usable session: the person only has to sign in, no account to change. */
+  protected readonly needsGoogle = signal(false);
   /** The failure may go away on its own (slow or broken network, 5xx): offer "Tentar de novo". */
   protected readonly retryable = signal(false);
   /** Where "Continuar" of the `linked` screen goes (a full page load). */
@@ -184,8 +185,9 @@ export class InviteLanding implements OnInit {
   protected readonly inviteeEmail = computed(() => this.details()?.email?.trim() ?? '');
   /** Closed screens (expired, revoked…): one child component, picked by the view. */
   protected readonly closedKind = computed(() => closedKindOf(this.view()));
-  /** Vehicle owner invite: its own dark screen. No `roleCode` (older backend) = not an owner. */
-  protected readonly vehicleOwner = computed(() => this.details()?.roleCode === 'VEHICLE_OWNER');
+  protected readonly roleCode = computed(() => this.details()?.roleCode ?? '');
+  /** Vehicle owner invite: its own screen. No `roleCode` (older backend) = not an owner. */
+  protected readonly vehicleOwner = computed(() => this.roleCode() === 'VEHICLE_OWNER');
   private readonly knownAccount = computed(() => this.details()?.accountKind === 'EXISTING');
   /** Way out of a wrong Google account. Not for an existing account: the server refuses its CPF. */
   protected readonly canUseCpf = computed(() => this.vehicleOwner() && !this.knownAccount());
@@ -215,7 +217,6 @@ export class InviteLanding implements OnInit {
   });
 
   constructor() {
-    holdDarkWhile(() => this.vehicleOwner() && this.view() !== 'loading');
     this.destroyRef.onDestroy(() => {
       this.clearJoinWatchdog();
       this.pending?.unsubscribe();
@@ -247,16 +248,6 @@ export class InviteLanding implements OnInit {
    */
   protected retry(): void {
     this.validate();
-  }
-
-  protected onCpfInput(event: Event): void {
-    applyMaskedDocumentInput(event, this.cpf, maskCpf);
-  }
-
-  /** Native `submit`: this form has no `NgForm`, so there is no `ngSubmit` to listen to. */
-  protected onSubmit(event: Event): void {
-    event.preventDefault();
-    this.submit();
   }
 
   /** New account: CPF gate, then the onboarding (manager or driver) confirms the data. */
@@ -380,7 +371,7 @@ export class InviteLanding implements OnInit {
         },
         error: (err: unknown) => {
           if (inviteFlowErrorCode(err) === 'INVITE_NOT_FOUND') {
-            this.view.set('not-found');
+            this.close('not-found');
             return;
           }
           this.view.set('unreachable');
@@ -391,13 +382,13 @@ export class InviteLanding implements OnInit {
   private decide(details: InviteValidateResponse): void {
     switch (details.state) {
       case 'EXPIRED':
-        this.view.set('expired');
+        this.close('expired');
         return;
       case 'REVOKED':
-        this.view.set('revoked');
+        this.close('revoked');
         return;
       case 'USED':
-        this.view.set('used');
+        this.close('used');
         return;
       case 'PENDING':
         break;
@@ -432,22 +423,32 @@ export class InviteLanding implements OnInit {
 
   private joinAsMember(): void {
     this.pending?.unsubscribe();
+    // A request in the background may have ended the session: never send without one.
+    if (!this.session.getToken()) {
+      this.joinRefused(googleRequired());
+      return;
+    }
     this.view.set('joining');
     this.armJoinWatchdog();
     this.pending = this.flow.acceptAsMember(this.token).subscribe({
       next: (response) => this.joined(response),
       error: (err: unknown) => {
         this.clearJoinWatchdog();
-        const code = inviteFlowErrorCode(err);
-        this.canSwitchAccount.set(
-          code === 'INVITE_EMAIL_MISMATCH' ||
-            code === 'INVITE_GOOGLE_ACCOUNT_REQUIRED' ||
-            code === 'INVITE_EMAIL_NOT_VERIFIED',
-        );
-        if (this.changeScreenFor(err)) return;
-        this.showProblem(inviteAcceptProblemCopy(err, this.companyName()), code === null);
+        this.joinRefused(err);
       },
     });
+  }
+
+  private joinRefused(err: unknown): void {
+    const code = inviteFlowErrorCode(err);
+    this.needsGoogle.set(code === 'INVITE_GOOGLE_ACCOUNT_REQUIRED');
+    this.canSwitchAccount.set(
+      this.needsGoogle() ||
+        code === 'INVITE_EMAIL_MISMATCH' ||
+        code === 'INVITE_EMAIL_NOT_VERIFIED',
+    );
+    if (this.changeScreenFor(err)) return;
+    this.showProblem(inviteAcceptProblemCopy(err, this.companyName()), code === null);
   }
 
   /** The membership exists. Whatever happens from here must not look like "not joined". */
@@ -571,6 +572,12 @@ export class InviteLanding implements OnInit {
     }
   }
 
+  /** The invite is over: forgotten too, or the next Google sign-in in this tab would come back here. */
+  private close(state: InviteStateView): void {
+    this.session.removeItem(PENDING_INVITE_TOKEN_KEY);
+    this.view.set(state);
+  }
+
   /** Errors that mean "this invite is in another state": the matching screen replaces the form. */
   private changeScreenFor(err: unknown): boolean {
     if (inviteFlowErrorCode(err) === 'INVITE_LOCKED') {
@@ -579,7 +586,7 @@ export class InviteLanding implements OnInit {
       return true;
     }
     const state = inviteStateView(err);
-    if (state) this.view.set(state);
+    if (state) this.close(state);
     return state !== null;
   }
 

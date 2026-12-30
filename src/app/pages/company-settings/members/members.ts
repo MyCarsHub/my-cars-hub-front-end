@@ -33,6 +33,7 @@ import {
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { LayoutStore } from '../../../components/core/layouts/layout.store';
+import { ListCreate } from '../../../components/lists/list-create/list-create';
 import { PageCard } from '../../../components/core/page-card/page-card';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { ApiErrorService } from '../../../services/api-error.service';
@@ -117,6 +118,7 @@ export const MEMBERS_AUTO_REFRESH_MS = 15_000;
     NgTemplateOutlet,
     MembersToolbarNext,
     Button,
+    ListCreate,
     DefaultPageLayout,
     PageCard,
     AlertBanner,
@@ -198,8 +200,9 @@ export class CompanyMembers implements OnInit {
   protected readonly membersLoaded = this.members.loaded;
   protected readonly invitesLoaded = this.invites.loaded;
   protected readonly loading = computed(() => this.members.loading() || this.invites.loading());
+  /** Until the people come or fail: invites that answer first do not end it. */
   protected readonly initialLoading = computed(
-    () => this.loading() && !this.membersLoaded() && !this.invitesLoaded(),
+    () => this.members.loading() && !this.membersLoaded(),
   );
 
   protected readonly memberRows = computed(() =>
@@ -245,9 +248,9 @@ export class CompanyMembers implements OnInit {
     access: this.access(),
     status: this.status(),
   }));
-  /** The alone-in-the-company page has no filters on screen, so nothing may hide its one row. */
+  /** Alone in the company, the look of before has no filters on screen: nothing may hide the row. */
   protected readonly visiblePeople = computed(() =>
-    this.isEmpty() ? this.people() : filterPeople(this.people(), this.filters()),
+    this.isEmpty() && !this.next() ? this.people() : filterPeople(this.people(), this.filters()),
   );
   protected readonly anyFilter = computed(() => hasAnyFilter(this.filters()));
   protected readonly resultsText = computed(() => resultsLabel(this.visiblePeople().length));

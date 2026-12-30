@@ -46,5 +46,8 @@ export const SILENT_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
  */
 export const OWNED_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
 
+/** Code of the 403 of every route when the company of the token took the person out. */
+export const MEMBERSHIP_ENDED_ERROR_CODE = 'COMPANY_MEMBERSHIP_NOT_ACTIVE';
+
 /** O contexto pronto de uma leitura cuja falha a própria tela mostra. */
 export const ownedErrors = (): HttpContext => new HttpContext().set(OWNED_HTTP_ERRORS, true);

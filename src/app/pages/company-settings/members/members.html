@@ -1,16 +1,13 @@
 <app-default-page-layout
   title="Membros"
-  description="Quem tem acesso a esta empresa e quem foi convidado."
+  [description]="next() ? 'Quem tem acesso e quem foi convidado.' : 'Quem tem acesso a esta empresa e quem foi convidado.'"
 >
-  @if (next() && canManagePeople && membersLoaded() && !isEmpty()) {
-    <div pageActions>
-      <button type="button" data-invite-open (click)="openInvite()" appButton>
-        <app-members-icon name="userPlus" [size]="18" />Convidar
-      </button>
-    </div>
+  <!-- Always there, as in the Atividade tab: the top and the bottom bar do not change with the tab. -->
+  @if (next() && canManagePeople) {
+    <app-list-create pageActions label="Convidar pessoa" icon="user-plus" (pressed)="openInvite()" />
   }
 
-  <div class="space-y-6 lg:space-y-8">
+  <div [class]="next() ? 'space-y-stack max-sm:space-y-4' : 'space-y-6 lg:space-y-8'">
     <app-people-tabs active="/configuracoes/membros" />
     @if (!canManagePeople) {
       <app-alert-banner
@@ -58,18 +55,16 @@
         }
       }
 
-      <!-- KPI strip (Dashboard pattern). Whole-company numbers: the list filters never
-           change them. Hidden while the page is the empty invitation to invite. -->
       @if (initialLoading() || membersLoaded()) {
-        <app-members-kpis
-          [loading]="initialLoading()"
-          [total]="totalCount()"
-          [management]="managementCount()"
-          [team]="hasTeam()"
-          [drivers]="driversCount()"
-          [pending]="invitesLoaded() ? pendingInvitesCount() : null"
-          [expired]="expiredInvitesCount()"
-        />
+        @if (next()) {
+          <app-members-toolbar-next [(query)]="query" [(access)]="access" [(status)]="status"
+            [accessOptions]="accessOptions()" [anyFilter]="anyFilter()" [alone]="isEmpty()"
+            [results]="visiblePeople().length" (cleared)="clearFilters()">
+            <ng-container [ngTemplateOutlet]="numbers" />
+          </app-members-toolbar-next>
+        } @else {
+          <ng-container [ngTemplateOutlet]="numbers" />
+        }
       }
 
       @if (initialLoading()) {
@@ -111,13 +106,21 @@
 
 </app-default-page-layout>
 
+<!-- Whole-company numbers: the list filters never change them. -->
+<ng-template #numbers>
+  <app-members-kpis
+    [loading]="initialLoading()"
+    [total]="totalCount()"
+    [management]="managementCount()"
+    [team]="hasTeam()"
+    [drivers]="driversCount()"
+    [pending]="invitesLoaded() ? pendingInvitesCount() : null"
+    [expired]="expiredInvitesCount()"
+  />
+</ng-template>
+
 <ng-template #listBody>
           <div class="px-4 sm:px-6 pb-4 sm:pb-6 next:px-0 next:sm:px-0 next:pb-0 next:sm:pb-0 space-y-4">
-            @if (next() && !isEmpty()) {
-              <app-members-toolbar-next [(query)]="query" [(access)]="access" [(status)]="status"
-                [accessOptions]="accessOptions()" [anyFilter]="anyFilter()" (cleared)="clearFilters()" />
-              <p data-results role="status" aria-live="polite" class="sr-only">{{ resultsText() }}</p>
-            }
             @if (!next() && !isEmpty()) {
               <!-- Search + filters, the same controls on every width: stacked on phones,
                    in one row from lg. -->
@@ -230,7 +233,6 @@
                 }
               </ul>
             } @else {
-              <div class="next:bg-surface next:rounded-card next:px-card next:py-1.5 next:overflow-x-auto">
               <app-people-table
                 [rows]="visiblePeople()"
                 [busyId]="busyId()"
@@ -243,10 +245,9 @@
                 (sendWhatsApp)="askShare($event, 'whatsapp')"
                 (cancel)="askCancel($event)"
               />
-              </div>
             }
 
-            @if (isEmpty()) {
+            @if (isEmpty() && (visiblePeople().length > 0 || !anyFilter())) {
               <div
                 data-empty
                 class="enter-up rounded-2xl bg-canvas p-5 text-center space-y-3"
@@ -259,7 +260,7 @@
                 </p>
                 <ng-container [ngTemplateOutlet]="emptyAction" />
               </div>
-            } @else {
+            } @else if (!isEmpty()) {
               @if (!team.on()) {
                 <p class="text-xs text-fg-subtle pt-1">{{ roleChangeNote }}</p>
               }
@@ -274,16 +275,20 @@
 </ng-template>
 
 <ng-template #emptyAction>
-  <button
-    type="button"
-    data-invite-open
-    (click)="openInvite()"
-    class="press min-h-12 w-full sm:w-auto px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
-           bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
-           focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-  >
-    <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
-  </button>
+  @if (next()) {
+    <button type="button" data-invite-open (click)="openInvite()" appButton="neutral">Convidar pessoa</button>
+  } @else {
+    <button
+      type="button"
+      data-invite-open
+      (click)="openInvite()"
+      class="press min-h-12 w-full sm:w-auto px-5 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2
+             bg-primary-500 text-white hover:bg-primary-600 focus:outline-none
+             focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
+    >
+      <app-members-icon name="userPlus" [size]="18" />Convidar pessoa
+    </button>
+  }
 </ng-template>
 
 <app-row-actions-sheet

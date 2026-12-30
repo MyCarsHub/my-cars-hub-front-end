@@ -82,9 +82,9 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
       valendo e é o CONTEÚDO que encolhe — sem isso a barra cobriria o topo da
       sidebar e o botão do menu no mobile.
 
-      A altura é 100dvh MENOS a faixa do banner de cookies (\`--consent-banner-h\`, que o
-      próprio banner publica): aqui dentro o body não rola, então o respiro que o banner
-      dá ao body não chega ao <main>, e o fim de toda tela ficava por baixo dele.
+      O cartão de cookies flutua acima da barra de baixo e não encurta o quadro. Aqui dentro o
+      body não rola, então quem guarda o lugar dele é a rolagem do conteúdo, lá embaixo, com a
+      altura que ele publica (\`--consent-banner-h\`).
     -->
     <!--
       Abaixo de lg (qualquer papel): coluna com a barra de topo do protótipo NO FLUXO e o conteúdo
@@ -94,7 +94,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
       ocupa a altura toda (captura guiada da vistoria) desconta isso e cabe sem rolar.
     -->
     <div
-      class="flex h-[calc(100dvh-var(--consent-banner-h,0px))] overflow-hidden bg-canvas"
+      class="flex h-dvh overflow-hidden bg-canvas"
       [class.pt-14]="impersonating()"
       [class.flex-col]="layout.mobileTopBar()"
       [style.--page-top]="flatTop() ? '0.75rem' : layout.mobileTopBar() ? '1.25rem' : null"
@@ -154,7 +154,7 @@ const PAST_DUE_SNOOZE_MS = 24 * 60 * 60 * 1000;
           conteúdo. Sem ele, o bloco de referência é o <main>, que corta e não rola: focar esse
           campo empurra o <main> e a tela some.
         -->
-        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip next:pb-[var(--dock-h,0px)] next:*:block" [attr.aria-busy]="layout.pageKeys().length ? null : 'true'" data-main-scroller>
+        <div #mainScroller class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip pb-[calc(var(--dock-h,0px)+var(--consent-banner-h,0px))] next:*:block" [attr.aria-busy]="layout.pageKeys().length ? null : 'true'" data-main-scroller>
           @if (cornerInPage()) {
             <!-- Visual novo, computador: tema e sino na linha do título, rolando com a página
                  (\`--page-header-end\` guarda o lugar deles). Página sem o cabeçalho comum: faixa própria. -->

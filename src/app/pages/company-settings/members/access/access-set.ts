@@ -173,22 +173,27 @@ export function areaLine(
   return levelWord(level) + (off.length > 0 ? ', menos ' + joinWords(off.map(actWord)) : '');
 }
 
-/** "mexe em cobranças, gastos e multas e só vê o resto": how the invite tells the access. */
+/** Up to five by name; from six on, the first three and how many more. */
+const named = (words: readonly string[]): string =>
+  joinWords(words.length > 5 ? [...words.slice(0, 3), `mais ${words.length - 3} áreas`] : words);
+
+/**
+ * "mexe em cobranças, gastos e multas e só vê o resto": how the invite tells the access. The invite
+ * e-mail says the same words (`InviteArrival` in the back end): change both.
+ */
 export function accessSentence(options: readonly AccessOption[], set: AccessSet): string {
   const areas = areasOf(options);
   const words = (level: AccessLevel): string[] =>
     areas.filter((o) => levelOf(o, set) === level).map(areaWord);
   const [manage, view, none] = [words('MANAGE'), words('VIEW'), words('NONE')];
-  const changes =
-    manage.length > 5 ? [...manage.slice(0, 3), `mais ${manage.length - 3} áreas`] : manage;
+  if (manage.length === 0) {
+    if (view.length === 0) return '';
+    // Nothing to change: there is no "rest" to speak of.
+    return none.length === 0 ? 'vê tudo e não mexe em nada' : 'só vê ' + named(view);
+  }
   const sees =
     none.length === 0 ? 'o resto' : view.length > 3 ? `${view.length} áreas` : joinWords(view);
-  return [
-    manage.length > 0 ? 'mexe em ' + joinWords(changes) : '',
-    view.length > 0 ? 'só vê ' + sees : '',
-  ]
-    .filter(Boolean)
-    .join(' e ');
+  return 'mexe em ' + named(manage) + (view.length > 0 ? ' e só vê ' + sees : '');
 }
 
 /** What is different, in the order of the screen. An act that only followed its area is not told. */

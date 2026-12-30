@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { initialOf } from '../invite-look/initial-of';
+import { InviteShell } from '../invite-look/invite-shell';
+import { InviteSituation } from '../invite-look/invite-situation';
 
 const CLOSED_KINDS = ['declined', 'expired', 'revoked', 'used', 'not-found', 'no-token'] as const;
 
@@ -12,17 +15,21 @@ export function closedKindOf(view: string): InviteClosedKind | null {
 }
 
 /**
- * Closed screens of `/convite` (declined, expired, revoked, used, not found, incomplete link),
- * inside the landing card. Presentation only: each one ends on a link, never on a call.
+ * Closed screens of `/convite` (declined, expired, revoked, used, not found, incomplete link).
+ * Presentation only: each one ends on a link, never on a call.
  */
 @Component({
   selector: 'app-invite-closed-state',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, InviteShell, InviteSituation],
   templateUrl: './invite-closed-state.html',
 })
 export class InviteClosedState {
   readonly kind = input.required<InviteClosedKind>();
   readonly companyName = input('');
   readonly inviterName = input('');
+  readonly roleLabel = input('');
+
+  protected readonly who = computed(() => this.inviterName() || this.companyName());
+  protected readonly inviterInitial = computed(() => initialOf(this.inviterName()));
 }

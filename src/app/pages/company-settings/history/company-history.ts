@@ -8,12 +8,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 
 import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import type { DateRange } from '../../../components/date-range-picker/date-range-picker';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import type { DataListWords } from '../../../components/lists/data-list/data-list-state';
+import { ListCreate } from '../../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../../components/lists/list-kpis/list-kpis';
 import { ListLoad } from '../../../components/lists/list-load';
 import { tabsWithCounts } from '../../../components/lists/list-tabs';
@@ -23,10 +25,13 @@ import { AccessService } from '../../../services/access.service';
 import { CompanyHistoryService } from '../../../services/company-history.service';
 import { CompanyMembersService } from '../../../services/company-members.service';
 import { SessionService } from '../../../services/session.service';
+import { UiNext } from '../../../services/ui-next.service';
 import type { CompanyHistoryPage, HistoryType } from '../../../types/company-history.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
 import { fullDate } from '../../../utils/fine-display';
+import { MEMBERS_INVITE_PARAM, MEMBERS_ROUTE } from '../../../utils/owner-access-view';
+import { canManageInvites } from '../members/members.model';
 import { HistoryEntrySheet } from './history-entry-sheet';
 import { HistoryFilters, SUPPORT, SYSTEM } from './history-filters';
 import { HistoryRecords } from './history-records';
@@ -56,6 +61,7 @@ const PAGE_SIZE = 20;
     HistoryEntrySheet,
     HistoryRecords,
     HistoryToolbar,
+    ListCreate,
     ListKpiCards,
     ListSummary,
     ListToolbar,
@@ -68,6 +74,11 @@ export class CompanyHistory implements OnInit {
   private readonly members = inject(CompanyMembersService).members;
   private readonly apiErrors = inject(ApiErrorService);
 
+  private readonly router = inject(Router);
+
+  protected readonly next = inject(UiNext).on;
+  /** Who invites in the Pessoas tab invites from here. */
+  protected readonly canInvite = canManageInvites(inject(SessionService).getCompanyRoleFromToken());
   protected readonly route = HISTORY_ROUTE;
   protected readonly noun = ['ação', 'ações'] as const;
   protected readonly filters = new HistoryFilters();
@@ -160,6 +171,13 @@ export class CompanyHistory implements OnInit {
         status === 0
           ? 'A conexão caiu antes de terminar. Nada foi perdido.'
           : this.apiErrors.messageFor(error, 'Tente de novo em instantes. Nada foi perdido.'),
+    });
+  }
+
+  /** The invite lives in the Pessoas tab, and its address opens it. */
+  protected invite(): void {
+    void this.router.navigate([MEMBERS_ROUTE], {
+      queryParams: { [MEMBERS_INVITE_PARAM]: 'pessoa' },
     });
   }
 

@@ -1,0 +1,127 @@
+<app-invite-shell
+  [tone]="tone()"
+  [car]="car()"
+  [title]="title()"
+  [lead]="lead()"
+  [companyName]="companyName()"
+>
+  @if (inviterName(); as inviter) {
+    <div class="iv-who">
+      <span class="iv-mark iv-round" aria-hidden="true">{{ inviterInitial() }}</span>
+      <span class="min-w-0">
+        <small>Convidado por</small>
+        <b>{{ inviter }}</b>
+      </span>
+    </div>
+  }
+
+  @if (locked()) {
+    <div class="iv-block iv-amber flex items-start gap-4" role="alert">
+      <span class="iv-ic"><app-icon name="clock" [size]="24" /></span>
+      <p class="min-w-0">
+        <strong class="block font-medium">
+          Muitas tentativas. Tente de novo em {{ lockMinutes() }} minutos.
+        </strong>
+        Bloqueamos o convite por segurança. Se o CPF não confere, peça para quem te convidou
+        conferir o convite.
+      </p>
+    </div>
+  } @else if (team()) {
+    <div class="iv-block iv-blue" data-testid="invite-team-access">
+      <p class="text-base">Seu acesso</p>
+      <p class="iv-access">{{ roleLabel() }}</p>
+      <p class="text-base">Você vê e mexe só no que {{ companyName() }} liberou para você.</p>
+    </div>
+  } @else if (manager()) {
+    <app-invite-points
+      class="iv-block iv-blue"
+      [points]="managerPoints"
+      label="O que você vai poder fazer"
+    />
+  } @else if (driver()) {
+    <div class="iv-tiles">
+      <div class="iv-blue">
+        <app-icon name="key" [size]="28" />
+        <span><b>Seu aluguel</b><small>Contrato, cobranças e vistorias</small></span>
+      </div>
+      <div class="iv-white">
+        <app-icon name="trend" [size]="28" />
+        <span><b>Seus ganhos</b><small>Quanto entrou, custos e metas</small></span>
+      </div>
+    </div>
+  }
+
+  @if (email(); as address) {
+    <dl class="iv-rows" data-testid="invite-summary">
+      <div>
+        <dt>E-mail</dt>
+        <dd data-testid="invite-email">{{ address }}</dd>
+      </div>
+    </dl>
+  }
+
+  @if (mode() === 'cpf') {
+    <form (submit)="onSubmit($event)" class="flex flex-1 flex-col gap-5 lg:flex-none" novalidate>
+      <app-form-field
+        class="iv-field"
+        label="Confirme seu CPF"
+        controlId="invite-cpf"
+        [required]="true"
+        [hint]="cpfHint()"
+        [control]="cpf()"
+        [messages]="cpfMessages()"
+      >
+        <input
+          appFieldControl
+          [formControl]="cpf()"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="000.000.000-00"
+          maxlength="14"
+          (input)="onCpfInput($event)"
+          class="iv-input"
+        />
+      </app-form-field>
+      <div class="iv-act">
+        <button
+          type="submit"
+          class="iv-btn press press-soft"
+          [disabled]="submitting() || locked()"
+          [attr.aria-busy]="submitting() ? 'true' : null"
+        >
+          @if (locked()) {
+            Tente de novo em {{ lockMinutes() }} minutos
+          } @else {
+            {{ submitting() ? 'Confirmando…' : 'Aceitar convite' }}
+          }
+        </button>
+        @if (team()) {
+          <p class="iv-legal">
+            Nas próximas vezes, entre com a conta Google
+            {{ email() ? 'de ' + email() : 'deste e-mail' }}.
+          </p>
+        }
+        <app-invite-legal />
+      </div>
+    </form>
+  } @else {
+    <div class="iv-act">
+      <button
+        type="button"
+        class="iv-btn press press-soft"
+        (click)="acceptWithGoogle.emit()"
+        [disabled]="redirecting()"
+        [attr.aria-busy]="redirecting() ? 'true' : null"
+      >
+        {{ redirecting() ? 'Redirecionando…' : 'Aceitar convite' }}
+      </button>
+      <p class="iv-legal">
+        Depois de aceitar, você entra com sua conta Google
+        {{ email() ? 'de ' + email() : 'do e-mail que recebeu o convite' }}, para confirmar que o
+        convite é seu.
+      </p>
+      <app-invite-legal />
+    </div>
+  }
+</app-invite-shell>

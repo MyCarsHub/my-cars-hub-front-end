@@ -13,7 +13,7 @@
 
 <!-- ==================== SIDEBAR (DESKTOP) ==================== -->
 @if (!layout.isMobile()) {
-<aside class="app-sidebar fixed top-0 left-0 z-30 h-[calc(100dvh-var(--consent-banner-h,0px))] bg-surface
+<aside class="app-sidebar fixed top-0 left-0 z-30 h-dvh bg-surface
            flex flex-col overflow-hidden" [@.disabled]="animationsDisabled()" [@sidebarWidth]="layout.isCollapsed() ? 'collapsed' : 'expanded'"
   role="navigation" [attr.aria-label]="menuLabel()">
   <ng-container *ngTemplateOutlet="sidebarContent" />
@@ -22,7 +22,7 @@
 
 <!-- ==================== SIDEBAR (MOBILE DRAWER) ==================== -->
 @if (drawerOpen()) {
-<aside #drawer class="app-sidebar fixed top-0 left-0 z-50 h-[calc(100dvh-var(--consent-banner-h,0px))] w-[min(304px,85vw)] bg-surface
+<aside #drawer class="app-sidebar fixed top-0 left-0 z-50 h-dvh w-[min(304px,85vw)] bg-surface
            rounded-r-3xl flex flex-col shadow-2xl" @mobileSlide [attr.role]="modalDrawer() ? 'dialog' : 'navigation'"
   [attr.aria-modal]="modalDrawer() ? 'true' : null" [attr.aria-label]="menuLabel()" (keydown)="trapTab($event)">
   <ng-container *ngTemplateOutlet="sidebarContent" />
