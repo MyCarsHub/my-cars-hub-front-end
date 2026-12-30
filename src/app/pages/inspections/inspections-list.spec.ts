@@ -1021,6 +1021,9 @@ describe('InspectionsList', () => {
         (c) => c.querySelector('[data-driver-note]')?.textContent?.trim() ?? null,
       );
       expect(notes).toEqual([null, 'Precisa refazer', 'Laudo em PDF disponível']);
+      // The row is read by its own text: a label on it would hide the status and the note.
+      for (const link of links) expect(link.hasAttribute('aria-label')).toBe(false);
+      expect(links[1].textContent).toMatch(/ABC1D23[^]*Precisa refazer[^]*Ver detalhes/);
     });
 
     it('sem vistoria aberta, o hero oferece COMEÇAR no carro do aluguel ativo', () => {

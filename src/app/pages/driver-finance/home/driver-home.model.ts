@@ -151,9 +151,20 @@ function delta(current: number | null, previous: number | null): KpiDelta | null
     : { text: `${Math.abs(pct)}% abaixo`, tone: 'bad' };
 }
 
+/** Said wherever a result does not have the own car's cost in it. */
+export const NO_CAR_COST = 'Sem contar o custo do carro';
+
+/** What was already taken out of the profit. */
+export function profitHint(b: DriverDashboardData['breakdown']): string {
+  if (b.carLeftOut) return NO_CAR_COST;
+  if (!b.carCents) return 'Depois de despesas e aluguel';
+  return b.rentAccruedCents > 0 ? 'Depois de despesas, aluguel e carro' : 'Depois de despesas e do carro';
+}
+
 export function homeTiles({
   efficiency: now,
   previousEfficiency: before,
+  breakdown,
 }: DriverDashboardData): HomeTile[] {
   return [
     {
@@ -185,13 +196,14 @@ export function homeTiles({
       icon: 'trend',
       variant: 'light',
       value: now.profitPerKmCents,
-      hint: 'Depois de despesas e aluguel',
-      delta: delta(now.profitPerKmCents, before?.profitPerKmCents ?? null),
+      hint: profitHint(breakdown),
+      // The day before comes without the car: there is nothing equal to compare with.
+      delta: breakdown.carCents ? null : delta(now.profitPerKmCents, before?.profitPerKmCents ?? null),
     },
   ];
 }
 
-/** The server's `breakdown`, as sent. With a loss there is no "what is left" to draw: the text says it. */
+/** The `breakdown` of the period. With a loss there is no "what is left" to draw: the text says it. */
 export function homeSplit({ breakdown: b }: DriverDashboardData): RingSlice[] {
   const slices: RingSlice[] = [];
   if (b.leftCents >= 0) {
@@ -204,10 +216,22 @@ export function homeSplit({ breakdown: b }: DriverDashboardData): RingSlice[] {
   if (b.rentAccruedCents > 0) {
     slices.push({ label: 'Aluguel', value: b.rentAccruedCents, color: 'var(--color-primary-500)' });
   }
+  if (b.carCents) {
+    slices.push({ label: 'Carro', value: b.carCents, color: 'var(--color-amber-500)' });
+  }
   if (Number.isFinite(b.expenseCents)) {
     slices.push({ label: 'Despesas', value: b.expenseCents, color: 'var(--color-brand-blue)' });
   }
   return slices;
+}
+
+export function homeSplitText({ breakdown: b }: DriverDashboardData): string {
+  const parts = [
+    `De ${brl(b.incomeCents)} ganhos no período`,
+    b.leftCents < 0 ? `Saiu mais do que entrou: ${brl(b.leftCents)}` : '',
+    b.carLeftOut ? NO_CAR_COST : '',
+  ].filter(Boolean);
+  return unbrokenMoney(parts.length > 1 ? `${parts.join('. ')}.` : parts[0]);
 }
 
 /** The line of "Seus melhores dias" before it opens. */

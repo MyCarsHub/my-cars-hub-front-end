@@ -7,22 +7,7 @@ import {
 } from '@angular/core';
 import { formatBRL, MonthlyPointDto } from '../../../types/dashboard.types';
 import { moneyAxisTopFor } from '../../../utils/money-axis';
-
-interface RenderedBar {
-    month: string;
-    label: string;
-    heightPct: number;
-    value: string;
-    /** "R$ 12,4k": what fits over the bar on a phone. */
-    shortValue: string;
-    isCurrent: boolean;
-}
-
-/** Where each writing of the value and of the month fits, by the width of the chart. */
-const LABELS = {
-    few: { full: 'hidden @md:inline', short: '@md:hidden', year: '' },
-    many: { full: 'hidden @4xl:inline', short: 'hidden @lg:inline @4xl:hidden', year: 'hidden @lg:inline' },
-} as const;
+import { MonthlyBar, MonthlyBars } from './monthly-bars';
 
 interface RenderedLolli {
     month: string;
@@ -83,40 +68,11 @@ const FOCUS_PAD_Y = 8;
 @Component({
     selector: 'app-monthly-billing-chart',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MonthlyBars],
     template: `
-        <div class="@container w-full min-w-0">
+        <div class="w-full min-w-0">
             @if (mode() === 'bar') {
-                @let fits = labels();
-                <div class="flex items-end gap-1 sm:gap-2 h-40" role="list">
-                    @for (bar of bars(); track bar.month) {
-                        <button
-                            type="button"
-                            role="listitem"
-                            class="flex-1 min-w-0 flex flex-col items-center justify-end h-full rounded-md focus:outline-none focus:ring-2 focus:ring-primary-400"
-                            [attr.aria-label]="bar.label + ': ' + bar.value"
-                            [title]="bar.label + ' — ' + bar.value"
-                            (click)="barClick.emit(bar.month)"
-                        >
-                            <span class="text-[10px] text-gray-500 dark:text-fg-subtle tabular-nums mb-1 truncate w-full text-center">
-                                <span [class]="fits.full">{{ bar.value }}</span>
-                                <span [class]="fits.short">{{ bar.shortValue }}</span>
-                            </span>
-                            <div
-                                class="w-full rounded-t-md transition-all duration-500 min-h-[2px]"
-                                [class.bg-primary-500]="bar.isCurrent"
-                                [class.bg-primary-200]="!bar.isCurrent" [class.dark:bg-primary-500/25]="!bar.isCurrent"
-                                [style.height.%]="bar.heightPct"
-                            ></div>
-                        </button>
-                    }
-                </div>
-                <div class="flex gap-1 sm:gap-2 mt-2">
-                    @for (bar of bars(); track bar.month) {
-                        <span class="flex-1 text-[10px] sm:text-xs text-gray-600 dark:text-fg-muted text-center truncate">
-                            {{ bar.label.slice(0, 3) }}<span [class]="fits.year">{{ bar.label.slice(3) }}</span>
-                        </span>
-                    }
-                </div>
+                <app-monthly-bars [bars]="bars()" (barClick)="barClick.emit($event)" />
             } @else {
                 @if (isLineEmpty()) {
                     <div
@@ -346,7 +302,7 @@ export class MonthlyBillingChart {
     protected readonly focusBoxY = PLOT_T - FOCUS_PAD_Y;
     protected readonly focusBoxH = PLOT_H + FOCUS_PAD_Y * 2;
 
-    protected readonly bars = computed<RenderedBar[]>(() => {
+    protected readonly bars = computed<MonthlyBar[]>(() => {
         const rows = this.data() ?? [];
         // A altura NAO e mais normalizada pelo proprio pico da serie: assim a
         // barra mais alta parava de encostar no teto so por ser a mais alta, e
@@ -367,7 +323,6 @@ export class MonthlyBillingChart {
             };
         });
     });
-    protected readonly labels = computed(() => (this.bars().length > 7 ? LABELS.many : LABELS.few));
 
     protected readonly isLineEmpty = computed<boolean>(() => {
         const rows = this.data() ?? [];

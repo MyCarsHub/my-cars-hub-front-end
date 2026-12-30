@@ -384,6 +384,8 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
   const history = toHistory(r['history']);
   const start = str(r['from'], from);
   const end = str(r['to'], to);
+  const day = toDayResult(today, r['breakEven']);
+  const own = toPeriodResult(breakdown, r['efficiency'], day.carCents, onlyDay(str(today['date']), start, end));
   return {
     from: start,
     to: end,
@@ -402,24 +404,19 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       incomeCents: cents(today['incomeCents']),
       expenseCents: cents(today['expenseCents']),
       rentAccruedCents: cents(today['rentAccruedCents']),
-      ...toDayResult(today, r['breakEven']),
+      ...day,
       rides: int(today['rides']),
       hours: int(today['hours']),
       km: int(today['km']),
       avgPerRideCents: opt(today['avgPerRideCents']),
     },
     goals: r['goals'] ? toGoalsState(r['goals']) : null,
-    efficiency: toEfficiency(r['efficiency']),
+    efficiency: own.efficiency,
     previousEfficiency:
       r['previousEfficiency'] && !hidesPrevious(history, start, end)
         ? toEfficiency(r['previousEfficiency'])
         : null,
-    breakdown: {
-      incomeCents: cents(breakdown['incomeCents']),
-      expenseCents: cents(breakdown['expenseCents']),
-      rentAccruedCents: cents(breakdown['rentAccruedCents']),
-      leftCents: cents(breakdown['leftCents']),
-    },
+    breakdown: own.breakdown,
     incomeByApp: arr(r['incomeByApp']).map((a) => {
       const x = obj(a);
       return {
@@ -458,6 +455,29 @@ function toDayResult(today: Raw, breakEven: unknown): { carCents: number; profit
   return {
     carCents,
     profitCents: cents(b['earnedCents']) - cents(b['costsCents']) - cents(b['rentCents']) - carCents,
+  };
+}
+
+/** No entry is of a day to come: a period that starts today has only today in it. */
+const onlyDay = (today: string, from: string, to: string): boolean =>
+  !!today && from === today && to >= today;
+
+/** The own car is out of the period of today, as it is out of the day; longer ones say it is not in. */
+function toPeriodResult(b: Raw, rates: unknown, carCents: number, isToday: boolean) {
+  const car = isToday ? carCents : 0;
+  const leftCents = cents(b['leftCents']) - car;
+  const efficiency = toEfficiency(rates);
+  if (car && efficiency.km > 0) efficiency.profitPerKmCents = Math.round(leftCents / efficiency.km);
+  return {
+    efficiency,
+    breakdown: {
+      incomeCents: cents(b['incomeCents']),
+      expenseCents: cents(b['expenseCents']),
+      rentAccruedCents: cents(b['rentAccruedCents']),
+      carCents: car,
+      carLeftOut: carCents > 0 && !isToday,
+      leftCents,
+    },
   };
 }
 

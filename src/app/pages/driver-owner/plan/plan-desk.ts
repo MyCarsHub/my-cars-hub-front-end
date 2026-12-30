@@ -8,6 +8,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { DriverPlanService } from '../../../services/driver-plan.service';
 import { LEAVE_TO, lostAnswer } from '../../../services/lost-answer';
 import type { DriverPlan, DriverPlanAddress } from '../../../types/driver-plan.types';
+import { httpsLink } from '../../../utils/https-link';
 
 /** How long the page waits for the bank by itself, after he comes back from the payment. */
 export const CONFIRM_EVERY_MS = 4_000;
@@ -151,7 +152,7 @@ export class PlanDesk {
   }
 
   payOpenInvoice(): void {
-    const url = this.plan()?.openInvoice?.payUrl;
+    const url = httpsLink(this.plan()?.openInvoice?.payUrl);
     if (!url || this.busy()) return;
     this.step.set('pay');
     this.leave(url, 'pay');

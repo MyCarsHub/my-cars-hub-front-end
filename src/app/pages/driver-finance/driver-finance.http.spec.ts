@@ -4,14 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { OWNED_HTTP_ERRORS, ownedErrors } from '../../services/http-errors.context';
-import { expenseLabel } from './driver-finance.calc';
+import { addDays, expenseLabel } from './driver-finance.calc';
 import { DriverFinanceClock } from './driver-finance.clock';
 import {
   DRIVER_FINANCE_TODAY,
   DriverFinanceSource,
   HttpDriverFinanceSource,
 } from './driver-finance.source';
-import { DriverGoalsState, LedgerItem } from './driver-finance.types';
+import { DriverDashboardData, DriverGoalsState, LedgerItem } from './driver-finance.types';
 import { TODAY, income } from './driver-finance.testing';
 import { LedgerEntrySheet } from './ledger-entry-sheet';
 
@@ -289,6 +289,47 @@ describe('HttpDriverFinanceSource — wire contract', () => {
       expect(read(car)).toMatchObject({ carCents: 4000, profitCents: 7400 });
       expect(read({ ...car, carCents: 0 })).toMatchObject({ carCents: 0, profitCents: 11400 });
       expect(read(null)).toMatchObject({ carCents: 0, profitCents: 11400 });
+    });
+
+    describe('the period says the same profit as the day of the own car', () => {
+      const day = { date: TODAY, incomeCents: 21000, expenseCents: 9600, rentAccruedCents: 0, profitCents: 11400 };
+      const breakdown = { incomeCents: 21000, expenseCents: 9600, rentAccruedCents: 0, leftCents: 11400 };
+      const efficiency = { rides: 9, hours: 6, km: 100, profitPerKmCents: 114 };
+      const breakEven = { costsCents: 9600, rentCents: 0, carCents: 4000, earnedCents: 21000 };
+      const read = (from: string, to: string, extra: object = { breakEven }) => {
+        let data!: DriverDashboardData;
+        source.dashboard(from, to).subscribe((d) => (data = d));
+        http
+          .expectOne((r) => r.url === `${API}/driver/dashboard`)
+          .flush({ from, to, today: day, breakdown, efficiency, ...extra });
+        return data;
+      };
+
+      it('today: the car is out of what is left and of the profit per km', () => {
+        const d = read(TODAY, TODAY);
+        expect(d.breakdown).toMatchObject({ leftCents: 7400, carCents: 4000, carLeftOut: false });
+        expect(d.breakdown.leftCents).toBe(d.today.profitCents);
+        expect(d.efficiency.profitPerKmCents).toBe(74);
+      });
+
+      it('a month that starts today has only today in it', () => {
+        expect(read(TODAY, addDays(TODAY, 30)).breakdown).toMatchObject({ leftCents: 7400, carCents: 4000 });
+      });
+
+      it('a longer period stays as the server sent it, and says that the car is not in it', () => {
+        const d = read(addDays(TODAY, -6), TODAY);
+        expect(d.breakdown).toMatchObject({ leftCents: 11400, carCents: 0, carLeftOut: true });
+        expect(d.efficiency.profitPerKmCents).toBe(114);
+      });
+
+      it('who rents has nothing changed, today or in the week', () => {
+        const rented = { breakEven: { ...breakEven, carCents: 0 } };
+        for (const from of [TODAY, addDays(TODAY, -6)]) {
+          const d = read(from, TODAY, rented);
+          expect(d.breakdown).toMatchObject({ leftCents: 11400, carCents: 0, carLeftOut: false });
+          expect(d.efficiency.profitPerKmCents).toBe(114);
+        }
+      });
     });
 
     it('asks the calendar by month and drops item types it does not know', () => {

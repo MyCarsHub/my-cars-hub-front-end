@@ -13,7 +13,7 @@ import type { DriverLookup } from '../../../types/driver-fine.types';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { typeIn } from '../car/own-car.testing';
 import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
-import { CONFIRM_EVERY_MS, CONFIRM_TRIES } from './plan-desk';
+import { CONFIRM_EVERY_MS, CONFIRM_TRIES, PlanDesk } from './plan-desk';
 import { PlanPage } from './plan-page';
 import { ACTIVE_PLAN, ADDRESS, FAILED_PLAN, driverPlan, lookup, lookupStatus } from './plan.testing';
 
@@ -336,6 +336,13 @@ describe('plan of the driver', () => {
     expect(text()).toContain('O cartão não tinha limite.');
     press('[data-plan-main]');
     expect(leave).toHaveBeenCalledWith('https://pay.example.test/inv-2');
+  });
+
+  it('an address that is not https is not offered as "Pagar agora", and opens nothing', () => {
+    open({ ...FAILED_PLAN, openInvoice: { ...FAILED_PLAN.openInvoice!, payUrl: 'http://pay.example.test/inv-2' } });
+    expect(q('[data-plan-main]')!.textContent).toContain('Trocar cartão');
+    fixture.debugElement.injector.get(PlanDesk).payOpenInvoice();
+    expect(leave).not.toHaveBeenCalled();
   });
 
   it('lists the invoices and every paid lookup with date and amount, never the free ones', () => {
