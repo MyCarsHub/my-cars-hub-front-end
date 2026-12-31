@@ -107,10 +107,19 @@ export function monthPage(summary: OwnerPayoutSummary, owners: readonly Owner[],
   return pageOf(summary, summary.owners.map((r) => monthRow(r, byId.get(r.ownerId), today)));
 }
 
-/** O dinheiro é o do back. Quantos faltam sai das linhas: o back conta também o mês fechado em R$ 0,00. */
-function pageOf(summary: Omit<OwnersPage, 'rows'>, rows: readonly PageRow[]): OwnersPage {
+/** Os totais do back. Num anterior a eles, quantos faltam sai das linhas: ele conta também o mês fechado em R$ 0,00. */
+function pageOf(
+  summary: Omit<OwnersPage, 'rows'> & Pick<PeriodSummary, 'paidAmountCents' | 'toPayCents' | 'toPayCount'>,
+  rows: readonly PageRow[],
+): OwnersPage {
   const pending = rows.filter((r) => r.status === 'PENDING' || r.status === 'PARTIAL');
-  return { ...summary, pendingCount: new Set(pending.map((r) => r.ownerId)).size, rows };
+  return {
+    pendingCents: summary.toPayCents ?? summary.pendingCents,
+    pendingCount: summary.toPayCount ?? new Set(pending.map((r) => r.ownerId)).size,
+    paidCents: summary.paidAmountCents ?? summary.paidCents,
+    paidCount: summary.paidCount,
+    rows,
+  };
 }
 
 /** Fechado e sem nada a repassar: "Sem repasse", como o período em que nada foi recebido. */
@@ -145,7 +154,7 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
 }
 
 export function periodPage(summary: PeriodSummary, today: string): OwnersPage {
-  // A diferença dos repassados antes do fim vem à parte do que falta marcar: na tela tudo falta.
+  // Só para o back sem `toPayCents`, em que a diferença vem à parte do que falta marcar.
   const pendingCents = summary.pendingCents + (summary.complementDueCents ?? 0);
   return pageOf({ ...summary, pendingCents }, summary.owners.map((r) => periodRow(r, today)));
 }

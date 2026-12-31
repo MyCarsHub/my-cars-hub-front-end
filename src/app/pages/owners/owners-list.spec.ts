@@ -65,9 +65,9 @@ describe('OwnersList', () => {
   let summary: ReturnType<typeof vi.fn>;
   let navigate: MockInstance<Router['navigate']>;
 
-  function setup(opts: { mobile?: boolean; query?: Record<string, string>; uiNext?: Pick<UiNext, 'on' | 'enterShell'> } = {}) {
+  function setup(opts: { over?: Partial<OwnerPayoutSummary>; mobile?: boolean; query?: Record<string, string>; uiNext?: Pick<UiNext, 'on' | 'enterShell'> } = {}) {
     TestBed.resetTestingModule();
-    summary = vi.fn().mockReturnValue(of(SUMMARY));
+    summary = vi.fn().mockReturnValue(of({ ...SUMMARY, ...opts.over }));
     TestBed.configureTestingModule({
       imports: [OwnersList],
       providers: [
@@ -114,6 +114,13 @@ describe('OwnersList', () => {
     expect(el.querySelector('#owners-month')).not.toBeNull();
     expect(text(el.querySelector('[data-new-owner]'))).toBe('Novo proprietário');
     expect(summary).toHaveBeenCalledTimes(1);
+  });
+
+  it('com os totais novos do back, o topo mostra o que falta com a diferença e o que foi pago de verdade', () => {
+    const { el } = setup({ over: { toPayCents: 128000, toPayCount: 2, paidAmountCents: 290000 } });
+    expect(text(kpi(el, 'pending'))).toContain('R$ 1.280,00');
+    expect(text(kpi(el, 'pending'))).toContain('para 2 proprietários');
+    expect(text(kpi(el, 'paid'))).toContain('R$ 2.900,00');
   });
 
   it('os quatro números: falta, já repassado, proprietários com carros e cadastros incompletos', () => {

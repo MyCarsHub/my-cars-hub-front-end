@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Owner, OwnerPayoutRow, PeriodBreakdown } from '../types/owner.types';
 import type { PeriodSummary } from '../types/owner-period.types';
 import { payoutState, periodChip, stateLine } from './owner-payout-now';
-import { monthPage, overviewRows, periodPage } from './owners-overview';
+import { monthPage, overviewKpis, overviewRows, periodPage } from './owners-overview';
 import { breakdownView } from './period-breakdown';
 
 const TODAY = '2026-12-30';
@@ -111,5 +111,28 @@ describe('a lista do mês', () => {
     ]);
     expect(got.cents).toBe(45000);
     expect(got.readyText).toMatch(/^Falta marcar 21\/12 a 27\/12, R\$\s450,00/);
+  });
+});
+
+describe('os totais do topo', () => {
+  const owner = { id: 'o1', fullName: 'Olívia', payoutFrequency: 'WEEKLY', vehicleCount: 1, complete: true } as Owner;
+  const period = { key: p().key, frequency: 'WEEKLY' as const, start: p().start, end: p().end };
+  const base = { pendingCents: 100, pendingCount: 5, paidCents: 45000, paidCount: 1, ownerCount: 1 };
+  /** De propósito nada fecha com nada: cada número é o do back. */
+  const fresh = { paidAmountCents: 44000, toPayCents: 8100, toPayCount: 3 };
+  const top = (page: ReturnType<typeof periodPage>) => {
+    const [pending, paid] = overviewKpis([owner], '', page, period, true);
+    return [pending.value, pending.detail, paid.value];
+  };
+  const week = (over: object) => periodPage({ ...base, period, owners: [], complementDueCents: 8000, ...over }, TODAY);
+  const month = (over: object) => monthPage({ ...base, month: '2026-12', owners: [], ...over }, [owner], TODAY);
+
+  it.each([['período', week], ['mês', month]] as const)('%s: o que falta, a quantos e o que foi pago, sem soma na tela', (_, page) => {
+    expect(top(page(fresh))).toEqual([8100, 'Para 3 proprietários', 44000]);
+  });
+
+  it('back anterior: como era', () => {
+    expect(top(week({}))).toEqual([8100, 'Ninguém a pagar', 45000]);
+    expect(top(month({}))).toEqual([100, 'Ninguém a pagar', 45000]);
   });
 });

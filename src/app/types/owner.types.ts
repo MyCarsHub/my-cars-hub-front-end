@@ -161,4 +161,8 @@ export interface OwnerPayoutSummary {
   paidCount: number;
   ownerCount: number;
   owners: OwnerPayoutRow[];
+  /** O que foi pago de verdade, o que falta pagar com as diferenças e a quantos. Ausentes num back anterior. */
+  paidAmountCents?: number;
+  toPayCents?: number;
+  toPayCount?: number;
 }

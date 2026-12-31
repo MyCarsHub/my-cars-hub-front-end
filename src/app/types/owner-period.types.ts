@@ -66,6 +66,10 @@ export interface PeriodSummary {
   paidCount: number;
   ownerCount: number;
   owners: PeriodOwnerRow[];
+  /** O que foi pago de verdade, o que falta pagar com as diferenças e a quantos. Ausentes num back anterior. */
+  paidAmountCents?: number;
+  toPayCents?: number;
+  toPayCount?: number;
   /** Quanto falta, e a quantos, em períodos repassados antes de terminar; fora de `pending*`. */
   complementDueCents?: number;
   complementDueCount?: number;
