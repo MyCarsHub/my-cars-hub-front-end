@@ -43,6 +43,7 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { isAnswerLost } from '../../../services/record-write';
 import { recordRights } from '../../../services/record-rights';
 import { UiNext } from '../../../services/ui-next.service';
 import { VehiclePictures } from '../../../services/vehicle-pictures';
@@ -75,6 +76,9 @@ import { ReceiptView, StatementSummary } from './statement-summary';
 const HISTORY_LIMIT = 52;
 /** `yyyy-MM` ou `yyyy-MM-dd`. Outro texto em `?periodo=` não vai para o endereço da API. */
 const PERIOD_KEY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+
+const UNDO_LOST =
+  'Não recebemos a confirmação. O repasse pode ter sido desfeito: confira antes de tentar de novo.';
 
 type SheetState =
   | { kind: 'new'; vehicleId: string | null }
@@ -496,7 +500,11 @@ export class OwnerStatement implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.undoing.set(false);
-        this.undoError.set(this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.'));
+        const message = this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.');
+        const lost = isAnswerLost(err);
+        // A releitura limpa o aviso: ele entra depois dela.
+        if (lost) this.open(key, true);
+        this.undoError.set(lost ? UNDO_LOST : message);
       },
     });
   }

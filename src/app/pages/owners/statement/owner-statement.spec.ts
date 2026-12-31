@@ -589,6 +589,24 @@ describe('OwnerStatement', () => {
     expect(svc.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: null, end: WEEK.end, expectedTotalCents: -5000 });
   });
 
+  it.each([0, 502])('desfazer sem resposta (%i): pode ter sido desfeito, e o repasse é lido de novo', (status) => {
+    const { fixture, el } = setup(PAID);
+    svc.unmark.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    const reads = svc.statement.mock.calls.length;
+    (el.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el.querySelector('[data-menu-undo]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    fixture.debugElement
+      .queryAll(By.directive(ConfirmDialog))
+      .find((d) => d.componentInstance.title() === 'Desfazer repasse')!
+      .componentInstance.confirmed.emit();
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-undo-error]'))).toContain('O repasse pode ter sido desfeito');
+    expect(text(el)).not.toContain('Não foi possível desfazer');
+    expect(svc.statement.mock.calls.length).toBe(reads + 1);
+  });
+
   it('desfazer recusado (409): a mensagem do back fica na página, palavra por palavra', () => {
     const message =
       'Um item deste período foi editado ou apagado depois do repasse e o ajuste já foi repassado em um período posterior. Desfaça primeiro o repasse de 14/12 a 20/12.';
