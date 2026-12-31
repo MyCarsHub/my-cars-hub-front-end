@@ -1,15 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
+import { NotificationService } from '../../../services/notification.service';
 import { DockStore } from '../../../components/core/dock/dock.store';
 import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerStatementEmailService } from '../../../services/owner-statement-email.service';
-import { everyTestAsOwner } from '../../../services/staff-access.testing';
+import { STAFF_SETS, everyTestAsOwner, signInStaff } from '../../../services/staff-access.testing';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import { VehiclesService } from '../../../services/vehicles.service';
 import type { PeriodComplement, PeriodStatement } from '../../../types/owner-period.types';
@@ -36,25 +39,27 @@ describe('repasse antes de o período terminar', () => {
   let read: ReturnType<typeof vi.fn>;
   let settle: ReturnType<typeof vi.fn>;
   let undo: ReturnType<typeof vi.fn>;
+  let mark: ReturnType<typeof vi.fn>;
 
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-30T15:00:00Z'), toFake: ['Date'] }));
   afterEach(() => vi.useRealTimers());
 
-  async function open(s: PeriodStatement): Promise<void> {
+  async function open(s: PeriodStatement, next = true): Promise<void> {
     read = vi.fn((): Observable<PeriodStatement> => of(s));
     settle = vi.fn((): Observable<PeriodStatement> => new Subject());
     undo = vi.fn((): Observable<PeriodStatement> => new Subject());
+    mark = vi.fn((): Observable<PeriodStatement> => new Subject());
     const failed = () => throwError(() => new Error('x'));
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]), provideNoopAnimations(), provideUiNextOn(),
+        provideRouter([]), provideNoopAnimations(), ...(next ? [provideUiNextOn()] : []),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }), queryParamMap: convertToParamMap({ periodo: WEEK.key }) } },
         },
         {
           provide: OwnerPayoutPeriodsService,
-          useValue: { periods: () => of([{ period: WEEK }]), statement: read, settle, undoComplement: undo },
+          useValue: { periods: () => of([{ period: WEEK }]), statement: read, settle, mark, undoComplement: undo },
         },
         { provide: OwnerPayoutEditService, useValue: { details: failed } },
         { provide: OwnerStatementEmailService, useValue: { owner: failed, status: failed } },
@@ -130,6 +135,111 @@ describe('repasse antes de o período terminar', () => {
     await press('[data-sheet-save]');
     expect(el('[data-complement-sheet]')).not.toBeNull();
     expect(text('[data-complement-hint]')).toMatch(/R\$\s90,00/);
+  });
+
+  const confirmUndo = () => (fixture.componentInstance as unknown as { askUndoSettle(): void }).askUndoSettle();
+  const NONE_LEFT = { differenceCents: 0, canSettle: false, payments: [PAYMENT] };
+
+  it('outra pessoa já repassou a diferença (409): a folha sai dizendo por quê e não volta sozinha', async () => {
+    await open(later());
+    const warned = vi.spyOn(TestBed.inject(NotificationService), 'warning');
+    settle.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'mudou' } })));
+    read.mockReturnValue(of(later(NONE_LEFT)));
+    dock().run();
+    await settled();
+    await press('[data-sheet-save]');
+    expect(el('[data-complement-sheet]')).toBeNull();
+    expect(warned).toHaveBeenCalledExactlyOnceWith('Não há mais diferença a repassar neste período.');
+
+    undo.mockReturnValueOnce(of(later()));
+    read.mockReturnValue(of(later()));
+    confirmUndo();
+    await settled();
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Desfazer')!.click();
+    await settled();
+    expect(text('[data-later-difference]')).toMatch(/80,00/);
+    expect(el('[data-complement-sheet]')).toBeNull();
+  });
+
+  it('repassada, e a releitura chega antes de a folha sair: sem aviso, e a folha não volta', async () => {
+    await open(later());
+    const warned = vi.spyOn(TestBed.inject(NotificationService), 'warning');
+    settle.mockReturnValueOnce(of(later(NONE_LEFT)));
+    read.mockReturnValue(of(later(NONE_LEFT)));
+    dock().run();
+    await settled();
+    await press('[data-sheet-save]');
+    expect(warned).not.toHaveBeenCalled();
+    read.mockReturnValue(of(later()));
+    (fixture.componentInstance as unknown as { open(key: string, soft: boolean): void }).open(WEEK.key, true);
+    await settled();
+    expect(text('[data-later-difference]')).toMatch(/80,00/);
+    expect(el('[data-complement-sheet]')).toBeNull();
+  });
+
+  it.each([
+    ['diferença', later(), 'settle'],
+    ['repasse', RUNNING, 'mark'],
+  ] as const)('%s sem resposta: ao fechar a folha o repasse é lido de novo, uma vez', async (_, first, call) => {
+    await open(first);
+    (call === 'settle' ? settle : mark).mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    dock().run();
+    await settled();
+    await press(call === 'settle' ? '[data-sheet-save]' : '[data-mark-confirm]');
+    expect(read).toHaveBeenCalledTimes(1);
+    const sheet = fixture.debugElement.query(By.directive(BottomSheet)).componentInstance as BottomSheet;
+    sheet.closed.emit();
+    await settled();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(el('[data-complement-sheet]')).toBeNull();
+    expect(el('app-mark-payout-sheet')).toBeNull();
+  });
+
+  describe('a folha impressa do período que ainda corre', () => {
+    beforeEach(() => vi.stubGlobal('print', vi.fn()));
+    afterEach(() => {
+      window.dispatchEvent(new Event('afterprint'));
+      vi.unstubAllGlobals();
+    });
+    /** O que sai no papel: sem o que é `no-print`. */
+    const printed = () => {
+      const paper = el('app-statement-summary')!.cloneNode(true) as HTMLElement;
+      paper.querySelectorAll('.no-print').forEach((n) => n.remove());
+      return paper.textContent!.replace(/\s+/g, ' ');
+    };
+    const share = async () => {
+      (fixture.componentInstance as unknown as { share(): void }).share();
+      await settled();
+    };
+
+    it('quem só vê: o período está aberto, nunca "fechou"', async () => {
+      signInStaff(STAFF_SETS.Administrativo);
+      await open(RUNNING);
+      expect(text('[data-statement-hero-line]')).toContain('ainda está aberto');
+      await share();
+      expect(printed()).toContain('O período ainda está aberto e o valor pode mudar.');
+      expect(printed()).not.toContain('O período fechou');
+    });
+
+    it('quem só vê, no visual de antes: a tela também', async () => {
+      signInStaff(STAFF_SETS.Administrativo);
+      await open(RUNNING, false);
+      expect(text('[data-statement-ready]')).toBe('O período ainda está aberto e o valor pode mudar.');
+      expect(printed()).not.toContain('O período fechou');
+    });
+
+    it('quem só vê, período terminado: fechou e falta marcar', async () => {
+      signInStaff(STAFF_SETS.Administrativo);
+      await open({ ...RUNNING, period: { ...WEEK, key: '2026-12-21', start: '2026-12-21', end: '2026-12-27' } }, false);
+      expect(text('[data-statement-ready]')).toBe('O período fechou. Falta marcar como repassado.');
+    });
+
+    it('quem marca: o papel também diz que está aberto', async () => {
+      await open(RUNNING);
+      await share();
+      expect(printed()).toContain('O período ainda está aberto e o valor pode mudar.');
+      expect(printed()).not.toContain('Marcar como repassado');
+    });
   });
 
   it('contra o proprietário: aparece à parte do que foi pago, e ninguém é cobrado', async () => {

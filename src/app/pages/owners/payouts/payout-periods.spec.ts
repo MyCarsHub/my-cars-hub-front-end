@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BottomSheet } from '../../../components/core/bottom-sheet/bottom-sheet';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutEditService } from '../../../services/owner-payout-edit.service';
@@ -106,6 +108,30 @@ describe('PayoutPeriods', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('com os totais novos do back, o topo mostra o que falta com a diferença e o que foi pago de verdade', () => {
+    const { el } = setup([owner('o2', 'Maria Lima', 'WEEKLY')], {}, (f, p) =>
+      of({ ...summaryFor(f, p), complementDueCents: 8000, toPayCents: 83180, toPayCount: 2, paidAmountCents: 49000 }),
+    );
+    const top = text(el.querySelector('[data-periods-hero]'));
+    expect(text(el.querySelector('[data-periods-pending]'))).toMatch(/^R\$\s831,80$/);
+    expect(top).toMatch(/proprietários a pagar\s?2|2\s?proprietários a pagar/);
+    expect(top).toMatch(/R\$\s490,00/);
+  });
+
+  it('marcar sem resposta: ao fechar a folha a lista é lida de novo', () => {
+    const { fixture, el } = setup([owner('o1', 'José Antônio', 'WEEKLY')], { freq: 'WEEKLY', periodo: '2026-12-07' });
+    periods.mark.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    click(el, '[data-period-mark]');
+    fixture.detectChanges();
+    (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const reads = periods.summary.mock.calls.length;
+    (fixture.debugElement.query(By.directive(BottomSheet)).componentInstance as BottomSheet).closed.emit();
+    fixture.detectChanges();
+    expect(periods.summary.mock.calls.length).toBe(reads + 1);
+    expect(document.querySelector('app-mark-payout-sheet')).toBeNull();
   });
 
   it('pago em parte: o que foi pago no valor e "falta R$ 80,00" na linha', () => {

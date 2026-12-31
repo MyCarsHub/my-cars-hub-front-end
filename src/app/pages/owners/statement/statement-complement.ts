@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { ComplementSheet } from '../../../components/owner-payouts/complement-sheet';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
@@ -77,7 +77,7 @@ const signed = (cents: number): string =>
       }
     }
     @if (settling() && statement().complement?.canSettle) {
-      <app-complement-sheet [statement]="statement()" (done)="saved.emit($event)" (stale)="stale.emit()" (closed)="settling.set(false)" />
+      <app-complement-sheet [statement]="statement()" (done)="onSettled($event)" (stale)="stale.emit()" (closed)="closeSheet()" />
     }
     <app-confirm-dialog
       [open]="undoing()"
@@ -116,6 +116,30 @@ export class StatementComplement {
       total: signed(c.totalCents),
     })),
   );
+
+  /** Repassada por aqui: a folha que sai com a releitura não precisa dizer por quê. */
+  private settled = false;
+
+  constructor() {
+    // A releitura tirou a diferença: a folha some sem emitir `closed`, e `settling` a reabriria depois.
+    effect(() => {
+      if (!this.settling() || this.statement().complement?.canSettle) return;
+      untracked(() => {
+        if (!this.settled) this.notifications.warning('Não há mais diferença a repassar neste período.');
+        this.closeSheet();
+      });
+    });
+  }
+
+  protected onSettled(statement: PeriodStatement): void {
+    this.settled = true;
+    this.saved.emit(statement);
+  }
+
+  protected closeSheet(): void {
+    this.settling.set(false);
+    this.settled = false;
+  }
 
   protected undo(): void {
     if (this.busy()) return;

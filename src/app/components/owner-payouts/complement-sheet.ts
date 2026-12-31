@@ -44,7 +44,7 @@ const COMPLEMENT_LOST =
   imports: [AlertBanner, AmountBox, BottomSheet, DayChoice, IconRow, SheetActions],
   template: `
     <app-bottom-sheet title="Repassar a diferença" [subtitle]="statement().ownerName" [busy]="busy()"
-      [quietScroll]="true" (closed)="closed.emit()">
+      [quietScroll]="true" (closed)="onClosed()">
       <div class="flex flex-col gap-5" data-complement-sheet>
         <div class="flex flex-col gap-3">
           <app-amount-box [(amount)]="amount" [error]="shown().amount ?? null" />
@@ -71,7 +71,7 @@ export class ComplementSheet {
   /** Com `complement.canSettle`. Lido de novo depois de uma recusa, o valor acompanha a diferença. */
   readonly statement = input.required<PeriodStatement>();
   readonly done = output<PeriodStatement>();
-  /** A diferença mudou: quem usa lê o repasse de novo, e a pessoa confere aqui. */
+  /** A diferença mudou, ou pode ter mudado: quem usa lê o repasse de novo, e a pessoa confere aqui. */
   readonly stale = output<void>();
   readonly closed = output<void>();
 
@@ -83,6 +83,8 @@ export class ComplementSheet {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly submitted = signal(false);
+  /** Uma resposta se perdeu: a tela de trás pode estar velha e é lida de novo quando a folha sai. */
+  private readAgain = false;
 
   protected readonly title = computed(() => payoutTitle(this.statement().period));
   protected readonly already = computed(() => {
@@ -116,6 +118,7 @@ export class ComplementSheet {
       .subscribe({
         // `busy` segue ligado até a folha sair: um toque atrasado não registra de novo.
         next: (statement) => {
+          this.readAgain = false;
           this.notifications.success('Diferença marcada como repassada.');
           this.done.emit(statement);
           this.sheet().requestClose(true);
@@ -123,9 +126,21 @@ export class ComplementSheet {
         error: (err: unknown) => {
           this.busy.set(false);
           const message = this.apiErrors.messageFor(err, 'Não foi possível registrar a diferença.');
-          this.error.set(isAnswerLost(err) ? COMPLEMENT_LOST : message);
-          if (err instanceof HttpErrorResponse && [404, 409].includes(err.status)) this.stale.emit();
+          const lost = isAnswerLost(err);
+          this.error.set(lost ? COMPLEMENT_LOST : message);
+          if (lost) this.readAgain = true;
+          if (err instanceof HttpErrorResponse && [404, 409].includes(err.status)) this.reread();
         },
       });
+  }
+
+  protected onClosed(): void {
+    if (this.readAgain) this.reread();
+    this.closed.emit();
+  }
+
+  private reread(): void {
+    this.readAgain = false;
+    this.stale.emit();
   }
 }

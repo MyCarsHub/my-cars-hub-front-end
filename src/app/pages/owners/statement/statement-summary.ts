@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { PaintedCard, PaintedStats } from '../../../components/core/painted-card/painted-card';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodStatement } from '../../../types/owner-period.types';
-import { READER_READY } from '../../../utils/owner-payout-now';
+import { READER_OPEN, READER_READY } from '../../../utils/owner-payout-now';
 import { fullDate } from '../../../utils/owners-view';
 import { nextDueDate, statementSummary } from '../../../utils/payout-periods';
 
@@ -109,9 +109,9 @@ export interface ReceiptView {
           {{ markFrom() ? 'O período ainda está aberto. Dá para marcar o repasse a partir de ' + date(markFrom()) + '.' : 'O período ainda está aberto e nada foi recebido. Quando entrar um aluguel, já dá para marcar o repasse.' }}
         </p>
       } @else if (readOnly()) {
-        <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ readerReady }}</p>
+        <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ early() ? readerOpen : readerReady }}</p>
       } @else {
-        @if (early()) { <p class="text-sm text-fg-muted text-pretty no-print" data-mark-early>{{ early() }}</p> }
+        @if (early(); as after) { <p class="text-sm text-fg-muted text-pretty" data-mark-early>{{ readerOpen }} <span class="no-print">{{ after }}</span></p> }
         <button
           type="button"
           data-statement-mark
@@ -165,6 +165,7 @@ export class StatementSummary {
   /** Quem só vê repasses: sem botão nenhum. */
   readonly readOnly = input(false);
   protected readonly readerReady = READER_READY;
+  protected readonly readerOpen = READER_OPEN;
   readonly mark = output<void>();
   readonly changeDates = output<void>();
 

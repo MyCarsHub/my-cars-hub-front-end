@@ -117,7 +117,7 @@ const MARK_LOST =
                 data-mark-change-dates
                 aria-label="Mudar as datas do repasse"
                 [disabled]="busy() || reloading()"
-                (click)="changeDates.emit()"
+                (click)="toDates()"
               >Mudar</button>
             }
           </app-icon-row>
@@ -197,7 +197,7 @@ const MARK_LOST =
               data-mark-change-dates
               aria-label="Mudar as datas do repasse"
               [disabled]="busy() || reloading()"
-              (click)="changeDates.emit()"
+              (click)="toDates()"
               class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
                      disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >Mudar</button>
@@ -343,6 +343,7 @@ export class MarkPayoutSheet {
       .mark(this.ownerId(), this.period().key, sent)
       .subscribe({
         next: (statement) => {
+          this.readAgain = false;
           // Antes do comprovante: o arquivo daqui não pode trocar o de quem marcou primeiro.
           const notice = isOtherMark(statement, sent) ? cannotMark(statement, this.today) : null;
           if (notice) {
@@ -364,10 +365,12 @@ export class MarkPayoutSheet {
         error: (err: unknown) => {
           this.busy.set(false);
           const message = this.apiErrors.messageFor(err, 'Não foi possível marcar o repasse.');
-          this.serverError.set(isAnswerLost(err) ? MARK_LOST : message);
+          const lost = isAnswerLost(err);
+          this.serverError.set(lost ? MARK_LOST : message);
+          if (lost) this.readAgain = true;
           // O repasse mudou no meio: a folha fica, com o motivo, e recebe o repasse de agora.
           const conflict = err instanceof HttpErrorResponse && err.status === 409;
-          if (conflict || saveOutcome(err) === 'stale') this.stale.emit();
+          if (conflict || saveOutcome(err) === 'stale') this.reread();
         },
       });
   }
@@ -392,7 +395,22 @@ export class MarkPayoutSheet {
   protected onClosed(): void {
     const marked = this.marked();
     if (marked && !this.finished) this.done.emit(marked);
+    if (this.readAgain) this.reread();
     this.closed.emit();
+  }
+
+  /** "Mudar" também tira esta folha da tela. */
+  protected toDates(): void {
+    if (this.readAgain) this.reread();
+    this.changeDates.emit();
+  }
+
+  /** Uma resposta se perdeu: a tela de trás pode estar velha e é lida de novo quando a folha sai. */
+  private readAgain = false;
+
+  private reread(): void {
+    this.readAgain = false;
+    this.stale.emit();
   }
 
   private finished = false;
