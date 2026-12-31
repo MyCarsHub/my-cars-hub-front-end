@@ -154,6 +154,7 @@ export function markLine(item: RentalInvoiceItem): string | null {
 const STATE_LINE: Record<RentalInvoiceChargeState, string> = {
   CANCELED: 'Cobrança cancelada',
   RENEGOTIATED: 'Cobrança renegociada',
+  LOSS: 'Perda registrada',
   REFUNDED: 'Cobrança devolvida',
   DISPUTED: 'Pagamento contestado',
   RELEASED: 'Cobrança dispensada',
@@ -162,21 +163,25 @@ const STATE_LINE: Record<RentalInvoiceChargeState, string> = {
 const STATE_DETAIL: Record<RentalInvoiceChargeState, string> = {
   CANCELED: 'Esta cobrança foi cancelada.',
   RENEGOTIATED: 'Esta cobrança entrou em um acordo e deu lugar a outras.',
+  LOSS: 'O motorista não vai pagar esta cobrança: ela foi registrada como perda.',
   REFUNDED: 'O pagamento desta cobrança foi devolvido.',
   DISPUTED: 'O motorista contestou o pagamento desta cobrança.',
   RELEASED: 'Esta cobrança foi dispensada sem pagamento.',
   DELETED: 'Esta cobrança foi excluída, com o aluguel dela.',
 };
 
+/** Um estado que esta versão não conhece. */
+const UNKNOWN_STATE = 'A cobrança mudou de situação';
+
 /** O que aconteceu com a cobrança, na linha da lista. */
 export function chargeStateLine(item: RentalInvoiceItem): string | null {
-  return item.chargeState ? STATE_LINE[item.chargeState] : null;
+  return item.chargeState ? (STATE_LINE[item.chargeState] ?? UNKNOWN_STATE) : null;
 }
 
 /** O mesmo, na nota aberta. A marca não muda sozinha. */
 export function chargeStateDetail(item: RentalInvoiceItem): string | null {
   if (!item.chargeState) return null;
-  const said = STATE_DETAIL[item.chargeState];
+  const said = STATE_DETAIL[item.chargeState] ?? `${UNKNOWN_STATE}.`;
   if (item.status === 'ISSUED') return `${said} A nota continua anotada aqui.`;
   if (item.status === 'NOT_NEEDED') return `${said} A marca continua aqui.`;
   return said;

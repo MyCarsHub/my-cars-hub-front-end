@@ -11,6 +11,8 @@ import {
     formatBRL,
     formatDate,
 } from '../../../types/dashboard.types';
+import { RouterLink } from '@angular/router';
+
 import { PopupMotion } from '../../../components/core/popup-motion/popup-motion';
 
 /** Desenho do ícone da linha (traço 2, 24x24). */
@@ -21,7 +23,8 @@ export type CashflowIcon =
     | 'ipva'
     | 'insurance'
     | 'financing'
-    | 'expense';
+    | 'expense'
+    | 'payout';
 
 export interface KindMeta {
     label: string;
@@ -68,6 +71,7 @@ export const CASHFLOW_KIND_META: Record<CashflowKind, KindMeta> = {
     FINANCING_PAID: { label: 'Parcela de financiamento paga', ...PAID_LOOK, icon: 'financing' },
     EXPENSE_PAID: { label: 'Gasto pago', ...PAID_LOOK, icon: 'expense' },
     FINANCING_DUE: { label: 'Parcela de financiamento a vencer', ...DUE_LOOK, icon: 'financing' },
+    OWNER_PAYOUT_DUE: { label: 'Repasse a fazer', ...DUE_LOOK, icon: 'payout' },
 };
 
 /** Meta de um tipo; um tipo desconhecido (backend mais novo) cai num neutro com o nome cru. */
@@ -90,7 +94,7 @@ export function cashflowKindMeta(kind: string): KindMeta {
 @Component({
     selector: 'app-cashflow-day-sheet',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PopupMotion],
+    imports: [PopupMotion, RouterLink],
     template: `
         @if (date(); as d) {
             <div appPopupMotion="popup" class="fixed inset-0 z-40 flex items-end sm:items-center sm:justify-end"><!-- gate-ok: fe-handmade-overlay the overlay is today's, only the motion attribute is new -->
@@ -182,6 +186,10 @@ export function cashflowKindMeta(kind: string): KindMeta {
                                                 @case ('insurance') {
                                                     <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
                                                 }
+                                                @case ('payout') {
+                                                    <circle cx="9" cy="7" r="4" /><path d="M2 21v-2a4 4 0 0 1 4-4h5" />
+                                                    <path d="M15 18h7" /><path d="m19 15 3 3-3 3" />
+                                                }
                                                 @case ('financing') {
                                                     <path d="M3 21h18" /><path d="M5 21V10" /><path d="M19 21V10" />
                                                     <path d="M9 21v-7" /><path d="M15 21v-7" /><path d="M12 3 3 8h18z" />
@@ -196,7 +204,12 @@ export function cashflowKindMeta(kind: string): KindMeta {
                                         >
                                             {{ kindMeta(e).label }}
                                         </p>
+                                        @if (e.kind === 'OWNER_PAYOUT_DUE' && e.ownerId) {
+                                            <a [routerLink]="['/proprietarios', e.ownerId]" data-cashflow-owner
+                                               class="-my-2 flex min-h-11 items-center text-sm text-fg underline underline-offset-4 wrap-anywhere">{{ e.label }}</a>
+                                        } @else {
                                         <p class="text-sm text-gray-900 dark:text-fg truncate">{{ e.label }}</p>
+                                        }
                                     </div>
                                     <p
                                         class="text-sm font-semibold tabular-nums whitespace-nowrap"

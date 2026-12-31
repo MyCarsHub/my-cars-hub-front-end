@@ -6,7 +6,7 @@ import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { recordRights } from '../../services/record-rights';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
-import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
+import { OwnerRow, carCountLabel, initials, monthCents, openLine, payoutChip } from '../../utils/owners-view';
 
 /**
  * Um proprietário na lista do celular (< lg), no molde do cartão de Membros: o toque no
@@ -73,7 +73,10 @@ export class OwnerCard {
 
   protected readonly initials = initials;
   protected readonly cars = computed(() => carCountLabel(this.row().owner.vehicleCount));
-  protected readonly value = computed(() => formatBRL(this.row().payout?.totalCents ?? 0));
+  protected readonly value = computed(() => {
+    const p = this.row().payout;
+    return formatBRL(p ? monthCents(p) : 0);
+  });
   protected readonly chip = computed(() => {
     const p = this.row().payout;
     return p ? payoutChip(p.status) : null;

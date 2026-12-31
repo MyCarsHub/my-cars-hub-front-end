@@ -120,6 +120,10 @@ export interface OwnerPayoutRow {
   /** O trazido de períodos anteriores, já dentro de `totalCents`. */
   carriedFromEarlierCents: number;
   openCents: number;
+  /** O que falta repassar no mês, com cada período negativo valendo zero. Ausente num back anterior. */
+  toPayCents?: number;
+  /** A soma do que foi marcado como pago nos períodos do mês; zero sem marca. Ausente num back anterior. */
+  paidAmountCents?: number;
   periods: PeriodBreakdown[];
 }
 
@@ -132,7 +136,8 @@ export interface PeriodBreakdown {
   key: string;
   start: string;
   end: string;
-  status: 'PENDING' | 'PAID' | 'NOT_RECEIVED';
+  /** PARTIAL: repassado antes de terminar, e o que chegou depois ainda falta. */
+  status: 'PENDING' | 'PARTIAL' | 'PAID' | 'NOT_RECEIVED';
   totalCents: number;
   paidOn: string | null;
   carriedCents: number;
@@ -140,6 +145,13 @@ export interface PeriodBreakdown {
   paidInKey: string | null;
   paidInStart: string | null;
   paidInEnd: string | null;
+  /**
+   * Só no repassado antes de terminar: o que chegou depois. Negativo = não foi descontado do que se
+   * pagou. Nulo nos outros; ausente num back anterior, que só marca depois que o período termina.
+   */
+  differenceCents?: number | null;
+  /** O valor marcado como pago, com os complementos. Nulo sem marca própria; ausente num back anterior. */
+  paidAmountCents?: number | null;
 }
 
 /** O mês da lista de Proprietários (`OwnerPayoutSummaryDto`), os que faltam primeiro. */
@@ -151,4 +163,8 @@ export interface OwnerPayoutSummary {
   paidCount: number;
   ownerCount: number;
   owners: OwnerPayoutRow[];
+  /** O que foi pago de verdade, o que falta pagar com as diferenças e a quantos. Ausentes num back anterior. */
+  paidAmountCents?: number;
+  toPayCents?: number;
+  toPayCount?: number;
 }

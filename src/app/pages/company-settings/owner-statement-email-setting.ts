@@ -10,6 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
+import { SwitchRow } from '../../components/access-row/switch-row';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { UiNext } from '../../services/ui-next.service';
@@ -24,6 +25,7 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
 @Component({
   selector: 'app-owner-statement-email-setting',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SwitchRow],
   styleUrls: ['../../components/core/create-card/create-card.css'],
   template: `
     @if (enabled() !== null || pending()) {
@@ -34,52 +36,15 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
       >
         <h2 class="rc-ch" id="company-owner-email-title">Proprietários</h2>
         <div class="rc-cb">
-          <div class="flex items-center justify-between gap-4">
-            <div class="min-w-0">
-              <p id="owner-statement-email-label" class="text-sm font-semibold text-fg text-pretty">
-                Enviar prestação de contas por e-mail ao proprietário
-              </p>
-              <p
-                id="owner-statement-email-hint"
-                class="mt-0.5 text-[13px] text-fg-subtle text-pretty"
-              >
-                Ao fim de cada período de repasse, o proprietário recebe o extrato dos carros dele,
-                com o nome do motorista. Quem pediu para não receber fica de fora.
-              </p>
-            </div>
-            @if (enabled() === null) {
-              <span class="h-6.5 w-13 shrink-0 animate-pulse rounded-full bg-placeholder-fill" aria-hidden="true"></span>
-            } @else {
-            <button
-              type="button"
-              role="switch"
-              data-owner-statement-email-switch
-              [attr.aria-checked]="enabled()"
-              aria-labelledby="owner-statement-email-label"
-              aria-describedby="owner-statement-email-hint"
-              [attr.aria-disabled]="saving() ? 'true' : null"
-              [attr.aria-busy]="saving() ? 'true' : null"
-              (click)="toggle()"
-              class="flex h-11 w-13 shrink-0 items-center justify-center rounded-full
-                     aria-disabled:cursor-wait aria-disabled:opacity-60
-                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            >
-              <span
-                class="relative block h-6.5 w-11 rounded-full transition-colors motion-reduce:transition-none"
-                [class.bg-primary-500]="enabled()"
-                [class.bg-neutral-300]="!enabled()"
-                [class.dark:bg-neutral-600]="!enabled()"
-                aria-hidden="true"
-              >
-                <span
-                  class="absolute top-[3px] left-[3px] h-5 w-5 rounded-full bg-surface shadow
-                         transition-transform motion-reduce:transition-none"
-                  [style.transform]="enabled() ? 'translateX(18px)' : null"
-                ></span>
-              </span>
-            </button>
-            }
-          </div>
+          @if (enabled() === null) {
+            <span class="block h-14 animate-pulse rounded-inner bg-placeholder-fill" aria-hidden="true"></span>
+          } @else {
+            <app-switch-row
+              label="Enviar prestação de contas por e-mail ao proprietário"
+              hint="Ao fim de cada período de repasse, o proprietário recebe o extrato dos carros dele, com o nome do motorista. Quem pediu para não receber fica de fora."
+              [checked]="enabled()!" (checkedChange)="toggle()" [disabled]="saving()"
+            />
+          }
         </div>
       </section>
     }

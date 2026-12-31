@@ -132,7 +132,9 @@ export type CashflowKind =
     | 'INSURANCE_PAID'
     | 'FINANCING_DUE'
     | 'FINANCING_PAID'
-    | 'EXPENSE_PAID';
+    | 'EXPENSE_PAID'
+    /** The day the company asked to be reminded of a payout still to be made; `ownerId` is who. */
+    | 'OWNER_PAYOUT_DUE';
 
 /** Cash-flow event on a specific day (kinds: see {@link CashflowKind}). */
 export interface CashflowEventDto {
@@ -144,6 +146,7 @@ export interface CashflowEventDto {
     rentalId?: string | null;
     vehicleId?: string | null;
     driverId?: string | null;
+    ownerId?: string | null;
     label: string;
 }
 

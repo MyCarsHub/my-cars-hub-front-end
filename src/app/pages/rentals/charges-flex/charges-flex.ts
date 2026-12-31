@@ -4,6 +4,8 @@ import {
   ChargeStatus,
   RentalBillingFrequency,
   RentalChargeDto,
+  RentalResponseDto,
+  chargeKindLabel,
 } from '../../../types/rental.types';
 import { isOpenChargeStatus } from '../../../utils/rental-charges';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -306,11 +308,13 @@ export function agreementName(seq: number | null | undefined): string {
 
 /**
  * Rótulo FEAT-0573 da linha, ou `null` quando a cobrança é inteira (1 de 1, sem acordo) — o
- * chamador então usa o rótulo de sempre, e a tela sem plano fica exatamente como hoje.
+ * chamador então usa o rótulo de sempre, e a tela sem plano fica exatamente como hoje. `used` é o
+ * ", 1 dia de 7" do último período, que vem antes da parcela.
  */
 export function flexChargeLabel(
   c: LabelSource,
   frequency: RentalBillingFrequency | null | undefined,
+  used = '',
 ): string | null {
   const count = c.instalmentCount ?? 1;
   const index = c.instalmentIndex ?? 1;
@@ -320,9 +324,45 @@ export function flexChargeLabel(
   if (count <= 1) return null;
   if (c.kind === 'CAUCAO') return `Caução, parte ${index} de ${count}`;
   if (c.kind === 'RENTAL_PERIOD' && c.periodIndex != null) {
-    return `${periodWord(frequency)} ${c.periodIndex + 1}, parcela ${index} de ${count}`;
+    return `${periodWord(frequency)} ${c.periodIndex + 1}${used}, parcela ${index} de ${count}`;
   }
   return `Parcela ${index} de ${count}`;
+}
+
+/**
+ * Nome curto da cobrança ("Semana 2", "Caução", "Acordo, parcela 1 de 4"), o mesmo na lista e nas
+ * folhas. `used` como em {@link flexChargeLabel}.
+ */
+export function shortChargeName(
+  c: LabelSource,
+  frequency: RentalBillingFrequency | null | undefined,
+  used = '',
+): string {
+  const flex = flexChargeLabel(c, frequency, used);
+  if (flex) return flex;
+  if (c.kind === 'CAUCAO') return 'Caução';
+  if (c.kind === 'RENTAL_PERIOD' && c.periodIndex != null) {
+    return `${periodWord(frequency)} ${c.periodIndex + 1}${used}`;
+  }
+  return chargeKindLabel(c.kind);
+}
+
+/**
+ * N7 — o DIA em que o aluguel foi criado, em Brasília: o piso de "Recebida em" (a regra do
+ * servidor). O JSON traz `createdDate`; `createdAt` nunca chegava e o campo ficava sem mínimo.
+ */
+export function rentalCreatedDay(
+  rental: Pick<RentalResponseDto, 'createdDate' | 'createdAt'> | null,
+): string | null {
+  const created = rental?.createdDate ?? rental?.createdAt;
+  if (!created) return null;
+  // Só a data: já é o dia de negócio.
+  if (isIsoDay(created)) return created;
+  // Data e hora sem fuso: é a hora do servidor, que roda em UTC (o servidor converte do fuso
+  // dele para Brasília em `isBeforeRentalCreated`). Lida como Brasília, depois das 21h o dia
+  // virava o seguinte e a data de hoje era recusada.
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(created);
+  return businessDayOf(hasZone ? created : `${created}Z`);
 }
 
 /** Fontes aceitas num acordo (G7). */

@@ -23,7 +23,7 @@ import {
   totals,
   weekdayOf,
 } from './driver-finance.calc';
-import { NO_CAR_COST, profitHint } from './home/driver-home.model';
+import { NO_CAR_COST, profitCompares, profitHint } from './home/driver-home.model';
 import {
   DriverCalendarData,
   DriverDashboardData,
@@ -259,11 +259,10 @@ export function periodModel(dash: DriverDashboardData) {
     tile('Média por corrida', eff.avgPerRideCents, prev?.avgPerRideCents ?? null, 'quanto cada corrida rende em média', true),
     tile('Ganho por hora', eff.perHourCents, prev?.perHourCents ?? null, 'só as horas online'),
     tile('Ganho por km', eff.perKmCents, prev?.perKmCents ?? null, 'antes das despesas'),
-    tile('Lucro por km', eff.profitPerKmCents, car ? null : (prev?.profitPerKmCents ?? null), lowerFirst(profitHint(b))),
+    tile('Lucro por km', eff.profitPerKmCents, prev?.profitPerKmCents ?? null, lowerFirst(profitHint(b))),
   ];
 
-  // The day before comes without the car: there is nothing equal to compare with.
-  if (car) tiles[3].delta = { text: 'sem comparação', good: null };
+  if (!profitCompares(dash)) tiles[3].delta = { text: 'sem comparação', good: null };
 
   const otherExpenses = b.expenseCents;
   const rent = b.rentAccruedCents;

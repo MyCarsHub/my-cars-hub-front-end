@@ -73,6 +73,8 @@ const STATUSES: readonly ChargeStatus[] = [
   'DISPUTED',
   // FEAT-0573 — sem isto a cobrança renegociada viraria PENDING (dívida aberta sem botão).
   'RENEGOTIATED',
+  // LOSS fica fora de propósito: para o motorista a perda da locadora é uma cobrança em aberto,
+  // combinada com ela, que é como um status desconhecido aparece aqui.
 ];
 
 /** Keeps only what the screen reads; a row without id or amount is dropped, not guessed. */
@@ -93,6 +95,7 @@ function toCharge(raw: unknown): DriverCharge | null {
     ...(typeof r['instalmentIndex'] === 'number' ? { instalmentIndex: r['instalmentIndex'] } : {}),
     ...(typeof r['instalmentCount'] === 'number' ? { instalmentCount: r['instalmentCount'] } : {}),
     ...(typeof r['agreementSeq'] === 'number' ? { agreementSeq: r['agreementSeq'] } : {}),
+    ...(typeof r['periodDays'] === 'number' ? { periodDays: r['periodDays'] } : {}),
     // A status this build does not know is an OPEN charge with no button: it stays on the
     // screen (the driver still owes it) but nothing here can say how to pay it.
     checkoutUrl: knownStatus ? httpsLink(r['checkoutUrl']) : null,

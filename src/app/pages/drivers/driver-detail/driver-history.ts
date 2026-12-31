@@ -16,6 +16,7 @@ import { AdjustmentsService } from '../../../services/adjustments.service';
 import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { FinesService } from '../../../services/fines.service';
 import { InspectionsService } from '../../../services/inspections.service';
+import type { DriverDebtDto } from '../../../types/charge-resolution.types';
 import type { Adjustment } from '../../../types/adjustment.types';
 import type { RentalListItemDto, RentalResponseDto } from '../../../types/rental.types';
 import { adjustmentStatusMeta } from '../../../utils/adjustments-view';
@@ -24,9 +25,10 @@ import { rentalStatusMeta } from '../../../utils/status-maps';
 import { periodWord, periodWordPlural } from '../../rentals/charges-flex/charges-flex';
 import { progressUnits } from '../../rentals/components/rental-charges-card/rental-charge-rows';
 import { type Answer, answer } from './answer';
+import { DriverDebtSheet, debtDetail } from './driver-debt';
 import { rentalCar } from './rental-car';
 
-type Sheet = 'rentals' | 'fines' | 'adjustments';
+type Sheet = 'rentals' | 'debt' | 'fines' | 'adjustments';
 
 interface Row {
   readonly key: string;
@@ -35,6 +37,8 @@ interface Row {
   readonly detail: string;
   readonly cents?: number;
   readonly late?: boolean;
+  /** O valor na cor do texto, como o que está atrasado. */
+  readonly strong?: boolean;
   readonly link?: readonly unknown[];
   /** Abre a folha com a lista, em vez de outra página. */
   readonly sheet?: Sheet;
@@ -60,7 +64,7 @@ const LAST = 5;
   selector: 'app-driver-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BottomSheet, BrlPipe, Button, Icon, LinkedFinesCard, ListChevron, ListGroup, ListRow, RouterLink, StatusChip,
+    BottomSheet, BrlPipe, Button, DriverDebtSheet, Icon, LinkedFinesCard, ListChevron, ListGroup, ListRow, RouterLink, StatusChip,
   ],
   // Sem permissão em nada, não sobra um cartão só com o título.
   host: { '[class]': "rows().length ? 'block' : 'hidden'" },
@@ -94,7 +98,7 @@ const LAST = 5;
               <span class="v add">Tentar de novo</span>
             } @else {
               @if (row.cents !== undefined) {
-                <span class="v flex flex-col items-end gap-1" [class.text-fg!]="row.late"
+                <span class="v flex flex-col items-end gap-1" [class.text-fg!]="row.late || row.strong"
                   >{{ row.cents | brl }}
                   @if (row.late) { <app-status-chip size="sm" tone="red">Atrasada</app-status-chip> }
                 </span>
@@ -130,6 +134,8 @@ const LAST = 5;
             data-all-rentals>Ver todos</a>
         </div>
       </app-bottom-sheet>
+    } @else if (sheet() === 'debt' && openDebt()) {
+      <app-driver-debt-sheet [debt]="openDebt()!" [driverName]="driverName()" (closed)="sheet.set(null)" />
     } @else if (sheet() === 'fines') {
       <app-bottom-sheet title="Multas" (closed)="sheet.set(null)">
         <app-linked-fines-card [driverId]="driverId()" inSheet />
@@ -167,7 +173,11 @@ export class DriverHistory {
   /** O mesmo aluguel com as cobranças. */
   readonly detail = input<Answer<RentalResponseDto>>(null);
   readonly today = input.required<string>();
+  /** O que ele deve de cobranças; `null` sem acesso, sem a leitura no servidor ou sem dívida. */
+  readonly debt = input<Answer<DriverDebtDto>>(null);
+  readonly driverName = input('');
   readonly retryRentals = output<void>();
+  readonly retryDebt = output<void>();
 
   protected readonly sheet = signal<Sheet | null>(null);
   protected readonly day = shortDate;
@@ -205,7 +215,7 @@ export class DriverHistory {
   });
 
   protected readonly rows = computed<Row[]>(() =>
-    [this.rentalsRow(), this.paymentsRow(), this.adjustmentsRow(), this.finesRow(), this.inspectionsRow()].filter(
+    [this.rentalsRow(), this.debtRow(), this.paymentsRow(), this.adjustmentsRow(), this.finesRow(), this.inspectionsRow()].filter(
       (row): row is Row => row !== null,
     ),
   );
@@ -230,6 +240,20 @@ export class DriverHistory {
       detail: parts.join(', '),
       sheet: 'rentals',
     };
+  }
+
+  protected readonly openDebt = computed(() => {
+    const debt = this.debt();
+    return debt && debt !== 'failed' && debt.totalCents > 0 ? debt : null;
+  });
+
+  private debtRow(): Row | null {
+    const base = { key: 'debt', icon: 'receipt', title: 'Dívida em aberto' } as const;
+    if (this.debt() === 'failed') {
+      return { ...base, detail: 'Não foi possível carregar.', retry: () => this.retryDebt.emit() };
+    }
+    const debt = this.openDebt();
+    return debt && { ...base, detail: debtDetail(debt), cents: debt.totalCents, strong: true, sheet: 'debt' };
   }
 
   private paymentsRow(): Row | null {

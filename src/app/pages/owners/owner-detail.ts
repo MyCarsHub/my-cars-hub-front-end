@@ -127,21 +127,21 @@ export class OwnerDetail implements OnInit {
     return noun === 'mês' ? 'Repasse deste mês' : `Repasse desta ${noun}`;
   });
   /** Cartões do topo (canvas de 14/12): o período corrente, os carros, o último repasse e a taxa. */
-  protected readonly monthValue = computed(() => this.money(this.current()?.totalCents));
+  protected readonly monthValue = computed(() => this.money(this.current()?.paidAmountCents ?? this.current()?.totalCents));
   protected readonly monthDetail = computed(() => {
     const p = this.current();
     if (!p) return 'nenhum período ainda';
     const label = breakdownChip(p, this.today).label;
     return `${label.charAt(0).toLowerCase()}${label.slice(1)} · ${periodRange(p)}`;
   });
-  /** O último período repassado (o total gravado na marca), com o dia do Pix. */
+  /** O último período repassado (o valor do Pix), com o dia do Pix. */
   protected readonly lastPaid = computed(() => {
     const paid = this.history()
       .flatMap((r) => r.periods ?? [])
       .filter((p) => p.status === 'PAID' && !p.paidInStart && !!p.paidOn)
       .sort((a, b) => b.end.localeCompare(a.end))[0];
     return paid
-      ? { value: this.money(paid.totalCents), detail: `Pix em ${fullDate(paid.paidOn)}` }
+      ? { value: this.money(paid.paidAmountCents ?? paid.totalCents), detail: `Pix em ${fullDate(paid.paidOn)}` }
       : { value: '—', detail: 'nenhum repasse realizado' };
   });
   protected readonly rentedNow = computed(() =>

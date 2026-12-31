@@ -70,6 +70,12 @@ describe('owner-area-mapping (DTO -> tela)', () => {
     expect(isOpenFine({ status: 'PAID' })).toBe(false);
   });
 
+  it('período pago em parte continua sendo em parte, nunca "a repassar"', () => {
+    const period = { key: 'w1', start: '2026-12-28', end: '2027-01-03', totalCents: 53000, paidOn: '2026-12-29', carriedCents: 0, ownCents: 53000, paidInStart: null, paidInEnd: null };
+    const month = toOwnerPayoutMonth({ month: '2027-01', status: 'PARTIAL', totalCents: 53000, paidAt: null, cars: [], periods: [{ ...period, status: 'PARTIAL' }, { ...period, status: 'OUTRO' }] });
+    expect(month.periods.map((p) => p.status)).toEqual(['PARTIAL', 'PENDING']);
+  });
+
   it('repasse: status desconhecido é A repassar, carros ausentes viram lista vazia', () => {
     const month = toOwnerPayoutMonth({ month: '2026-12', status: null, totalCents: 120000, paidAt: null, cars: null });
     expect(month.status).toBe('PENDING');

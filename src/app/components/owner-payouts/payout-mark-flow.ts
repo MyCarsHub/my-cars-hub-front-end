@@ -8,6 +8,7 @@ import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.s
 import { PayoutToMark, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { cannotMark } from '../../utils/payout-edit-view';
+import { ComplementSheet } from './complement-sheet';
 import { ChangePayoutDatesSheet } from './change-payout-dates-sheet';
 import { MarkPayoutSheet } from './mark-payout-sheet';
 
@@ -28,7 +29,7 @@ export type PayoutToOpen = Omit<PayoutToMark, 'totalCents'> & { totalCents: numb
 @Component({
   selector: 'app-payout-mark-flow',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChangePayoutDatesSheet, MarkPayoutSheet],
+  imports: [ChangePayoutDatesSheet, ComplementSheet, MarkPayoutSheet],
   host: { class: 'contents' },
   template: `
     @if (marking(); as row) {
@@ -44,6 +45,10 @@ export type PayoutToOpen = Omit<PayoutToMark, 'totalCents'> & { totalCents: numb
         (stale)="rereadMark(row)"
         (closed)="closeMark()"
       />
+    }
+
+    @if (settling(); as s) {
+      <app-complement-sheet [statement]="s" (done)="changed.emit()" (stale)="rereadSettle(s)" (closed)="settling.set(null)" />
     }
 
     @if (changing(); as row) {
@@ -72,6 +77,8 @@ export class PayoutMarkFlow {
   /** O repasse cujo extrato está sendo lido para abrir a folha. */
   readonly opening = signal<PayoutToOpen | null>(null);
   protected readonly marking = signal<PayoutToMark | null>(null);
+  /** O repassado antes de terminar, com diferença a repassar. */
+  protected readonly settling = signal<PeriodStatement | null>(null);
   /** Marcar foi recusado e o repasse está sendo lido de novo. */
   protected readonly reloading = signal(false);
   protected readonly changing = signal<PayoutToOpen | null>(null);
@@ -139,12 +146,30 @@ export class PayoutMarkFlow {
       });
   }
 
-  /** Mostra o repasse na folha de marcar; se não dá mais para marcar, fecha e diz o motivo. */
+  /** A folha da diferença vale para o repassado antes do fim; o resto é o marcar. Se não dá mais para marcar, fecha e diz o motivo. */
   private present(s: PeriodStatement): boolean {
-    const blocked = cannotMark(s, this.today);
-    this.marking.set(blocked ? null : s);
+    const settle = s.complement?.canSettle ? s : null;
+    this.settling.set(settle);
+    const blocked = settle ? null : cannotMark(s, this.today);
+    this.marking.set(blocked || settle ? null : s);
     if (blocked) this.notifications.warning(blocked);
     return !blocked;
+  }
+
+  /** A diferença mudou: a folha recebe a de agora, ou sai e diz por quê. */
+  protected rereadSettle(s: PeriodStatement): void {
+    this.changed.emit();
+    this.periods
+      .statement(s.ownerId, s.period.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (now) => {
+          if (this.settling() !== s) return;
+          this.settling.set(now.complement?.canSettle ? now : null);
+          if (!now.complement?.canSettle) this.notifications.warning('Não há mais diferença a repassar neste período.');
+        },
+        error: (err: unknown) => this.apiErrors.claim(err),
+      });
   }
 
   protected closeMark(): void {

@@ -30,6 +30,32 @@ export interface PeriodOwnerRow {
   markedAt: string | null;
   /** Quanto veio de períodos anteriores sem repasse (já incluso em `amountDueCents`). */
   carriedFromEarlierCents: number;
+  /** Ver `PeriodBreakdown.differenceCents`: a mesma diferença, na linha do período. */
+  differenceCents?: number | null;
+  /** Ver `PeriodBreakdown.paidAmountCents`. */
+  paidAmountCents?: number | null;
+  /** O dia do primeiro aluguel ainda não repassado; nulo quando não falta nada. */
+  waitingSince?: string | null;
+  /** O dia do lembrete deste repasse; nulo com o lembrete desligado. */
+  dueOn?: string | null;
+}
+
+/** Lembrete de repasse da empresa. `daysAfterRent` é nulo enquanto ela nunca escolheu. */
+export interface PayoutReminderSettings {
+  enabled: boolean;
+  daysAfterRent: number | null;
+}
+
+/** Um repasse cujo dia de lembrete já chegou, de qualquer frequência e período. */
+export interface PayoutDue {
+  ownerId: string;
+  ownerName: string;
+  period: PayoutPeriodRef;
+  /** Falta o complemento de um período repassado antes de terminar, e não o repasse dele. */
+  complement: boolean;
+  receivedOn: string;
+  dueOn: string;
+  amountCents: number;
 }
 
 export interface PeriodSummary {
@@ -40,6 +66,15 @@ export interface PeriodSummary {
   paidCount: number;
   ownerCount: number;
   owners: PeriodOwnerRow[];
+  /** O que foi pago de verdade, o que falta pagar com as diferenças e a quantos. Ausentes num back anterior. */
+  paidAmountCents?: number;
+  toPayCents?: number;
+  toPayCount?: number;
+  /** Quanto falta, e a quantos, em períodos repassados antes de terminar; fora de `pending*`. */
+  complementDueCents?: number;
+  complementDueCount?: number;
+  /** Os dias de lembrete que já chegaram, do mais antigo; vazio com o lembrete desligado. */
+  due?: PayoutDue[];
 }
 
 /** Aluguel recebido: vencimento, dia do pagamento, valor (estorno negativo) e a semana do aluguel. */
@@ -158,6 +193,28 @@ export interface PeriodStatement {
   markedAt: string | null;
   markedByName: string | null;
   cars: StatementCar[];
+  /** Só no repassado antes de terminar. Ausente num back anterior, que recusa marcar antes do fim. */
+  complement?: PeriodComplement | null;
+}
+
+/** O que o período vale hoje contra o que já foi repassado nele. */
+export interface PeriodComplement {
+  /** Positivo: falta repassar. Negativo: só se mostra, nunca é descontado do período seguinte. */
+  differenceCents: number;
+  canSettle: boolean;
+  /** Só o que chegou depois do último repasse, por carro. */
+  cars: StatementCar[];
+  /** Os repasses complementares já feitos, do primeiro ao último. */
+  payments: ComplementPayment[];
+}
+
+export interface ComplementPayment {
+  id: string;
+  totalCents: number;
+  paidAmountCents: number;
+  paidOn: string;
+  markedAt: string | null;
+  markedByName: string | null;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { RentalBillingFrequency } from '../../../types/rental.types';
 import { isDay, weekdayIndex } from '../../../components/calendar-field/calendar-math';
 import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
-import { periodCount } from '../rental-wizard/wizard-math';
+import { WizardCharge, periodCount } from '../rental-wizard/wizard-math';
 import {
   PeriodWords,
   brl,
@@ -12,8 +12,9 @@ import {
   plural,
   weekdayLong,
 } from '../rental-wizard/wizard-format';
-import { caucaoNet, partOffsetMax } from './create-plan';
+import { CreatePlanInput, caucaoNet, createPeriodAmounts, partOffsetMax, partsTargetCents, splitPeriodIndices } from './create-plan';
 import { addDaysIso } from '../charges-flex/charges-flex';
+import { PartialPeriod, partialBetween, partialCents, periodsLabel, periodsVerb } from '../last-period';
 
 /**
  * Regras dos cards 1 e 2 do Novo aluguel, as mesmas do passo a passo (`rental-wizard.ts`,
@@ -81,8 +82,10 @@ export interface PeriodSentence {
   range: string;
   /** "terça, 22/12" */
   endLong: string;
-  /** "4 semanas" */
+  /** "4 semanas" ou, pela regra dos dias, "2 semanas e 1 dia" */
   length: string;
+  /** "São" antes do `length`; "É" quando ele é "1 dia" da regra dos dias. */
+  verb: 'É' | 'São';
   /** "24/11" */
   startShort: string;
   /** "22/12" */
@@ -94,15 +97,17 @@ export function periodSentence(
   start: string,
   end: string,
   freq: RentalBillingFrequency,
+  byDays = false,
 ): PeriodSentence | null {
   if (!start || !end || end <= start) return null;
   const n = periodCount(start, end, freq);
   if (!n) return null;
-  const w = periodWords(freq);
+  const partial = partialBetween(start, end, freq, byDays);
   return {
     range: `${dShort(start)} a ${dShort(end)}`,
     endLong: `${weekdayLong(end)}, ${dShort(end)}`,
-    length: plural(n, w.lower, w.lowerMany),
+    length: periodsLabel(n, periodWords(freq), partial),
+    verb: periodsVerb(n, partial),
     startShort: dShort(start),
     endShort: dShort(end),
   };
@@ -210,6 +215,30 @@ export interface ChargesRulesContext {
    * Ausente = o valor cheio do período.
    */
   partsTarget?: number;
+  /** O nome desse valor ({@link partsTargetName}); ausente = o do período cheio ou com desconto. */
+  partsName?: string;
+  /** Pela regra dos dias, quanto custa o último período sem desconto; `null` = o valor cheio. */
+  lastCents?: number | null;
+}
+
+/** "a última semana" / "o último mês". */
+function theLast(w: PeriodWords): string {
+  return w.fem ? `a última ${w.lower}` : `o último ${w.lower}`;
+}
+
+function periodName(w: PeriodWords, discounted: boolean): string {
+  return `o valor d${w.fem ? 'a' : 'o'} ${w.lower}${discounted ? ' com desconto' : ''}`;
+}
+
+/**
+ * O que as partes somam: "o valor da semana", "… com desconto", "o valor da última semana" ou, num
+ * aluguel só de poucos dias, "o valor de 6 dias".
+ */
+export function partsTargetName(input: CreatePlanInput, w: PeriodWords): string {
+  if (!input.lastPartial || splitPeriodIndices(input)[0] !== input.periods - 1) {
+    return periodName(w, partsTargetCents(input) < input.rateCents);
+  }
+  return `o valor d${input.periods > 1 ? theLast(w) : `e ${plural(input.lastPartial.used, 'dia', 'dias')}`}`;
 }
 
 export function chargesErrors(v: ChargesRulesValue, ctx: ChargesRulesContext): Record<string, string> {
@@ -231,6 +260,9 @@ export function chargesErrors(v: ChargesRulesValue, ctx: ChargesRulesContext): R
           : 'Digite o desconto, por exemplo 100,00.';
     } else if (rate - c < ctx.minCents) {
       e['discountValue'] = `Com esse desconto a cobrança ficaria abaixo de ${brl(ctx.minCents)}.`;
+    } else if (ctx.lastCents != null && n === ctx.periods && ctx.lastCents - c < ctx.minCents) {
+      const which = ctx.periods > 1 ? theLast(w) : 'a cobrança';
+      e['discountValue'] = `Com esse desconto ${which}, de ${brl(ctx.lastCents)}, ficaria abaixo de ${brl(ctx.minCents)}.`;
     }
   }
   if (v.parcOn) {
@@ -245,7 +277,7 @@ export function chargesErrors(v: ChargesRulesValue, ctx: ChargesRulesContext): R
     });
     const target = ctx.partsTarget ?? rate;
     if (target > 0 && sum !== target) {
-      const what = target < rate ? `o valor ${of} com desconto` : `o valor ${of}`;
+      const what = ctx.partsName ?? periodName(w, target < rate);
       e['periodPartsSum'] = `As partes somam ${brl(sum)}. Precisam somar ${brl(target)}, ${what}.`;
     } else if (ctx.smallestPart !== null && ctx.smallestPart < ctx.minCents) {
       e['periodPartsSum'] = `Cada parte precisa ser de pelo menos ${brl(ctx.minCents)}. A menor ficou com ${brl(ctx.smallestPart)}.`;
@@ -265,14 +297,58 @@ export function chargesErrors(v: ChargesRulesValue, ctx: ChargesRulesContext): R
   return e;
 }
 
+/**
+ * N1 — períodos parcelados de OUTRO valor (o sem desconto, o último de poucos dias): as partes deles,
+ * por extenso, para nada ser refeito em silêncio. "Nas semanas sem desconto (R$ 600,00), as partes …".
+ */
+export function otherPartsHint(input: CreatePlanInput, charges: readonly WizardCharge[], w: PeriodWords): string {
+  if (!input.split || input.rateCents <= 0) return '';
+  const target = partsTargetCents(input);
+  const amounts = createPeriodAmounts(input);
+  const last = input.lastPartial ? input.periods - 1 : -1;
+  const others = splitPeriodIndices(input).filter((i) => amounts[i] !== target);
+  const say = (index: number | undefined, where: string): string => {
+    const parts = charges.filter((c) => c.kind === 'RENTAL_PERIOD' && c.index === index).map((c) => brl(c.amountCents));
+    if (index === undefined || parts.length < 2) return '';
+    return `${where} (${brl(amounts[index])}), as partes ficam ${parts.join(' + ')}.`;
+  };
+  const whole = others.find((i) => i !== last);
+  const which = whole !== undefined && amounts[whole] > target ? 'sem desconto' : 'com desconto';
+  return [
+    say(whole, `${w.fem ? 'Nas' : 'Nos'} ${w.lowerMany} ${which}`),
+    say(others.find((i) => i === last), `N${theLast(w)}`),
+  ].filter(Boolean).join(' ');
+}
+
 /** "Vence toda terça, a partir de 24/11. São 4 semanas." */
-export function rateHint(freq: RentalBillingFrequency, firstDue: string, periods: number): string {
+export function rateHint(
+  freq: RentalBillingFrequency,
+  firstDue: string,
+  periods: number,
+  lastPartial: PartialPeriod | null = null,
+): string {
   const w = periodWords(freq);
-  const len = periods ? ` São ${plural(periods, w.lower, w.lowerMany)}.` : '';
+  const len = periods ? ` ${periodsVerb(periods, lastPartial)} ${periodsLabel(periods, w, lastPartial)}.` : '';
   if (!firstDue) return `Vence no dia da retirada.${len}`;
+  // Só alguns dias: há uma cobrança, e nada se repete.
+  if (lastPartial && periods === 1) return `Vence ${weekdayLong(firstDue)}, ${dShort(firstDue)}.${len}`;
   if (freq === 'WEEKLY') return `Vence toda ${weekdayLong(firstDue)}, a partir de ${dShort(firstDue)}.${len}`;
   if (freq === 'MONTHLY') return `Vence a cada 30 dias, a partir de ${dShort(firstDue)}.${len}`;
   return `Vence todo dia, a partir de ${dShort(firstDue)}.${len}`;
+}
+
+/** "R$ 600,00 em todas as semanas."; pela regra dos dias, também quanto sai a última. */
+export function fullValueHint(
+  rate: number,
+  periods: number,
+  w: PeriodWords,
+  lastPartial: PartialPeriod | null,
+): string {
+  if (!lastPartial) return `${brl(rate)} em ${w.fem ? 'todas as' : 'todos os'} ${w.lowerMany}.`;
+  const days = plural(lastPartial.used, 'dia', 'dias');
+  const last = brl(partialCents(rate, lastPartial));
+  if (periods === 1) return `${last} por ${days}.`;
+  return `${brl(rate)} por ${w.lower}. ${w.fem ? 'A última' : 'O último'}, de ${days}, ${last}.`;
 }
 
 /** "As 2 primeiras saem por R$ 500,00. As outras, R$ 600,00." */
@@ -282,8 +358,20 @@ export function discountHint(
   periods: number,
   rate: number,
   discount: number,
+  lastPartial: PartialPeriod | null = null,
 ): string {
   const w = periodWords(freq);
+  if (lastPartial && periods > 0) {
+    // O último, de poucos dias, tem valor próprio: a frase de sempre fala só dos inteiros.
+    const whole = periods - 1;
+    const cents = Math.max(0, partialCents(rate, lastPartial) - (n >= periods ? discount : 0));
+    const days = plural(lastPartial.used, 'dia', 'dias');
+    if (whole === 0) return `A cobrança, de ${days}, sai por ${brl(cents)}.`;
+    const own = `${w.fem ? 'A última' : 'O último'}, de ${days}, ${brl(cents)}.`;
+    const usual = discountHint(freq, Math.min(n, whole), 0, rate, discount);
+    // Sem outro período inteiro cheio, "As outras, R$ 750,00" não existe.
+    return `${n < whole ? usual : usual.slice(0, usual.indexOf('. ') + 1)} ${own}`;
+  }
   const low = brl(rate - discount);
   if (periods > 0 && n >= periods) return `${w.fem ? 'Todas' : 'Todos'} saem por ${low}.`;
   const lead =

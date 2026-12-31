@@ -24,6 +24,8 @@ export interface DriverCharge {
   instalmentIndex?: number;
   instalmentCount?: number;
   agreementSeq?: number | null;
+  /** Days this rental period covers, whatever the rule charged for them. Absent = older server. */
+  periodDays?: number | null;
 }
 
 /**

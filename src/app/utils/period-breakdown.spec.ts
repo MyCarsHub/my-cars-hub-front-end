@@ -67,6 +67,21 @@ describe('breakdownView', () => {
     expect(v.chip.label).toBe('Pago');
   });
 
+  it('pago em parte: o que foi pago e o que falta, cada um como veio', () => {
+    // O calculado (530) mais o que falta (90) não fecham com o pago (400): nada é somado na tela.
+    const v = breakdownView({ ...base, status: 'PARTIAL', totalCents: 53000, paidAmountCents: 40000, differenceCents: 9000 }, TODAY);
+    expect(money(v.amount)).toBe('R$ 400,00');
+    expect(money(v.later ?? '')).toBe('falta R$ 90,00');
+  });
+
+  it('servidor sem o valor pago, ou período sem marca própria: como era', () => {
+    const old = breakdownView({ ...base, status: 'PARTIAL', totalCents: 53000, differenceCents: 8000 }, TODAY);
+    expect(money(old.amount)).toBe('R$ 530,00');
+    expect(old.later).toBeNull();
+    const open = breakdownView({ ...base, paidAmountCents: null, differenceCents: null }, TODAY);
+    expect(money(open.amount)).toBe('R$ 650,00');
+  });
+
   it('total negativo segue negativo', () => {
     const v = breakdownView({ ...base, totalCents: -5000, ownCents: -5000 }, TODAY);
     expect(v.negative).toBe(true);

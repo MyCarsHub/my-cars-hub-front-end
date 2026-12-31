@@ -45,6 +45,7 @@ import {
   notesCounter,
 } from '../rental-create/cards/terms-rules';
 import { initialsOf } from '../rental-create/create-rules';
+import { periodsLabel } from '../last-period';
 import { RentalForm } from '../rental-form';
 import { formatBrl } from '../rental-preflight';
 import { dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
@@ -214,13 +215,16 @@ export class RentalFormNext extends RentalForm {
     return `Vence ${every}, ${pickupDay ? 'o dia da retirada' : `a partir de ${dShort(first)}`}.`;
   });
   protected readonly units = computed(() =>
-    plural(this.billingUnits(), this.words().lower, this.words().lowerMany),
+    this.lastUnknown()
+      ? plural(this.totalDays(), 'dia', 'dias')
+      : periodsLabel(this.billingUnits(), this.words(), this.lastPartial()),
   );
   protected readonly length = computed(() => {
     const days = this.totalDays();
     if (!days) return '';
     const count = plural(days, 'dia', 'dias');
-    return this.billingFrequency() === 'DAILY' ? `${count}.` : `${count}, ${this.units()}.`;
+    // Por dia, ou com menos de um período cobrado por dias, as duas contas são a mesma.
+    return this.units() === count ? `${count}.` : `${count}, ${this.units()}.`;
   });
   protected readonly totalCaption = computed(() => {
     if (this.scheduleEmitted()) return 'Total das cobranças, com descontos e acordos';

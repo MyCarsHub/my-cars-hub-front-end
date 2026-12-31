@@ -16,6 +16,7 @@ import { AlertBanner } from '../../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../../services/api-error.service';
 import { AgreementDto, agreementReasonLabel } from '../../../types/agreement.types';
 import { RentalBillingFrequency, RentalResponseDto } from '../../../types/rental.types';
+import { rentalUsedSuffix } from '../last-period';
 import { ChargesFlexService } from './charges-flex.service';
 import { companySafe } from './flex-errors';
 import { agreementName, brDate, businessDayOf, brDayMonth, brl, flexChargeLabel, periodWord, splitEvenly } from './charges-flex';
@@ -194,7 +195,10 @@ export class AgreementSheet implements OnInit {
   protected readonly sourcesText = computed(() => {
     const a = this.agreement();
     if (!a) return '';
+    const rental = this.rental();
     const labels = a.sources.map((s) => {
+      const charge = rental.charges?.find((c) => c.id === s.chargeId);
+      const used = charge ? rentalUsedSuffix(rental, charge) : '';
       const flex = flexChargeLabel(
         {
           kind: s.kind,
@@ -204,10 +208,11 @@ export class AgreementSheet implements OnInit {
           agreementSeq: s.fromAgreementSeq,
         },
         this.frequency,
+        used,
       );
       if (flex) return flex;
       if (s.kind === 'CAUCAO') return 'Caução';
-      if (s.periodIndex != null) return `${periodWord(this.frequency)} ${s.periodIndex + 1}`;
+      if (s.periodIndex != null) return `${periodWord(this.frequency)} ${s.periodIndex + 1}${used}`;
       return 'Aluguel';
     });
     if (labels.length <= 1) return labels.join('');

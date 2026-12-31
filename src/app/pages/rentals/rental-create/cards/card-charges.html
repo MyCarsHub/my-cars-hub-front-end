@@ -54,7 +54,7 @@
       data-testid="charges-full" (click)="check.emit('full')">
       <span class="rc-bx">@if (full()) { <ng-container [ngTemplateOutlet]="tick" /> }</span>
       <span class="pe-ot"><b>Valor cheio</b>
-        <span>{{ rateCents() > 0 ? rateText() : 'O mesmo valor' }} em {{ allMany() }}.</span></span>
+        <span>{{ rateCents() > 0 ? fullHint() : 'O mesmo valor em ' + allMany() + '.' }}</span></span>
     </button>
     @if (canDiscount()) {
     <div class="rc-ckw">
@@ -196,7 +196,7 @@
       <p class="rc-okg" data-testid="period-sum">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
-        As partes somam {{ sumText() }}, {{ sumOf() }}
+        As partes somam {{ sumText() }}, {{ partsName() }}
       </p>
     }
     @if (otherPartsHint()) {

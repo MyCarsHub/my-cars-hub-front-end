@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DriverCharge } from '../../../types/driver-charges.types';
-import { allChargesLabel, chargeGroups, hasHiddenCharges, nextTerms, paidPeriods } from './driver-rental-next.model';
+import { allChargesLabel, chargeGroups, hasHiddenCharges, heroLabel, nextTerms, paidPeriods } from './driver-rental-next.model';
 import type { ChargeRow } from './driver-rental-view';
 
 const charge = (over: Partial<DriverCharge>): DriverCharge =>
@@ -43,6 +43,12 @@ describe('driver-rental-next.model', () => {
     const moved = charge({ status: 'RENEGOTIATED', periodIndex: 2 });
     expect(paidPeriods([paid, moved], 'WEEKLY')).toEqual({ text: '1 de 1 semana paga', percent: 100 });
     expect(paidPeriods([moved], 'WEEKLY')).toBeNull();
+  });
+
+  it('PEND-0156: a última semana de 1 dia ainda é "Semana 3 do aluguel" no destaque', () => {
+    const hero = { tone: 'next', label: 'Próxima cobrança' } as Parameters<typeof heroLabel>[0];
+    expect(heroLabel(hero, 'ACTIVE', 'Semana 3, 1 dia de 7 · Aluguel semanal')).toBe('Semana 3 do aluguel');
+    expect(heroLabel(hero, 'ACTIVE', 'Mês 2, 6 dias de 30 · Aluguel mensal')).toBe('Mês 2 do aluguel');
   });
 
   it('paga é chamada de "Paga", como a semana', () => {

@@ -8,7 +8,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { AdjustmentsService } from '../../services/adjustments.service';
 import { ApiErrorService } from '../../services/api-error.service';
 import { staffNoAccess } from '../../services/api-error.testing';
+import { DriverDebtService } from '../../services/driver-debt.service';
 import { DriverService } from '../../services/driver.service';
+import type { DriverDebtDto } from '../../types/charge-resolution.types';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { FinesService } from '../../services/fines.service';
 import { InspectionsService } from '../../services/inspections.service';
@@ -72,6 +74,7 @@ interface World {
   detail?: (id?: string, context?: HttpContext) => Observable<RentalResponseDto>;
   fines?: (filters: unknown, context?: HttpContext) => Observable<unknown>;
   adjustments?: (query: unknown, context?: HttpContext) => Observable<unknown>;
+  debt?: () => Observable<DriverDebtDto | null>;
   inspections?: (filters: unknown, context?: HttpContext) => Observable<unknown>;
 }
 
@@ -112,6 +115,7 @@ describe('Detalhe do motorista, visual novo', () => {
         { provide: RentalService, useValue: { list, getById: vi.fn(world.detail ?? (() => of(charges()))) } },
         { provide: FinesService, useValue: { query: world.fines ?? (() => of({ content: [], total: 0 })) } },
         { provide: AdjustmentsService, useValue: { list: world.adjustments ?? (() => of({ page: { content: [], total: 0 } })) } },
+        { provide: DriverDebtService, useValue: { ofDriver: world.debt ?? (() => of(null)) } },
         { provide: InspectionsService, useValue: { peek: world.inspections ?? (() => of({ content: [], total: 0 })) } },
         { provide: ApiErrorService, useValue: { claim: vi.fn(), messageFor: (_: unknown, fallback: string) => fallback } },
       ],
@@ -120,6 +124,55 @@ describe('Detalhe do motorista, visual novo', () => {
     await settle();
     return { service, list, go: async (id: string) => { params.next(convertToParamMap({ id })); await settle(); } };
   }
+
+  describe('a dívida de cobranças', () => {
+    const debt = (over: Partial<DriverDebtDto> = {}): DriverDebtDto => ({
+      driverId: 'drv-1', totalCents: 1_000_00, overdueCents: 300_00, overdueCount: 1, lossCents: 700_00, lossCount: 1,
+      charges: [
+        { chargeId: 'c8', rentalId: 'ren-1', kind: 'RENTAL_PERIOD', periodIndex: 7, billingFrequency: 'WEEKLY', status: 'LOSS', amountCents: 700_00, dueDate: '2026-11-23', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' },
+        { chargeId: 'c9', rentalId: 'ren-1', kind: 'RENTAL_PERIOD', periodIndex: 8, billingFrequency: 'WEEKLY', status: 'PAST_DUE', amountCents: 300_00, dueDate: '2026-11-30', plate: 'ABC1D23', brand: 'Fiat', model: 'Argo' },
+      ],
+      ...over,
+    });
+    const ended = () => of({ content: [rental({ status: 'COMPLETED' })] });
+
+    it('diz quanto, de quê, e abre cada parcela no aluguel dela', async () => {
+      await open({ rentals: ended, debt: () => of(debt()) });
+      expect(text('[data-history=debt]')).toContain('Dívida em aberto1 perda e 1 atrasada');
+      expect(text('[data-history=debt]')).toContain('R$ 1.000,00');
+      expect(text('[data-driver-hero]')).toContain('Deve R$ 1.000,00 do último aluguel.');
+      await click('[data-history=debt]');
+      const lines = [...document.querySelectorAll<HTMLAnchorElement>('[data-debt-line]')];
+      expect(lines.map((l) => l.textContent!.replace(/\s+/g, ' '))).toEqual([
+        expect.stringMatching(/Semana 8.*R\$.700,00 Perda/),
+        expect.stringMatching(/Semana 9.*R\$.300,00 Atrasada/),
+      ]);
+      expect(lines[0].getAttribute('href')).toBe('/alugueis/ren-1');
+    });
+
+    it('de mais de um aluguel, não diz que é do último', async () => {
+      const two = debt();
+      await open({ rentals: ended, debt: () => of({ ...two, charges: [two.charges[0], { ...two.charges[1], rentalId: 'old' }] }) });
+      expect(text('[data-driver-hero]')).toContain('Deve R$ 1.000,00.');
+    });
+
+    it.each([
+      ['servidor anterior', () => of(null)],
+      ['sem dívida', () => of(debt({ totalCents: 0, charges: [] }))],
+    ])('%s: a página fica como era', async (_, read) => {
+      await open({ rentals: ended, debt: read });
+      expect(host().querySelector('[data-history=debt]')).toBeNull();
+      expect(text('[data-driver-hero]')).not.toContain('Deve');
+    });
+
+    it('a leitura falhou: a linha diz e tenta de novo', async () => {
+      const read = vi.fn((): Observable<DriverDebtDto | null> => httpError(500));
+      await open({ rentals: ended, debt: read });
+      expect(text('[data-history=debt]')).toContain('Não foi possível carregar.');
+      await click('[data-history=debt]');
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+  });
 
   describe('o cartão do topo', () => {
     const hero = () => text('[data-driver-hero]');

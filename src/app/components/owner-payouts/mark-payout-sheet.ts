@@ -16,11 +16,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
+import { isAnswerLost } from '../../services/record-write';
 import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
+import { lateArrivals } from '../../utils/owner-payout-now';
 import { cannotMark, isOtherMark, payoutTitle } from '../../utils/payout-edit-view';
 import { saveOutcome } from '../../utils/payout-save-outcome';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
@@ -34,6 +36,9 @@ import { DayChoice } from '../day-choice/day-choice';
 import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
 import { PayoutMarkFields } from './payout-mark-fields';
+
+const MARK_LOST =
+  'Não recebemos a confirmação. O repasse pode ter sido marcado. Tente de novo: ele não é marcado duas vezes.';
 
 /**
  * "Marcar como repassado": valor, dia do Pix e o comprovante (opcional). O Pix é feito
@@ -85,6 +90,9 @@ import { PayoutMarkFields } from './payout-mark-fields';
             />
             <p class="px-1 text-sm text-fg-muted text-pretty" data-mark-hint>{{ amountHint() }}</p>
           }
+          @if (runsUntil(); as day) {
+            <p class="px-1 text-sm text-fg-muted text-pretty tabular-nums" data-mark-early>{{ day }}</p>
+          }
         </div>
 
         <app-day-choice
@@ -109,7 +117,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
                 data-mark-change-dates
                 aria-label="Mudar as datas do repasse"
                 [disabled]="busy() || reloading()"
-                (click)="changeDates.emit()"
+                (click)="toDates()"
               >Mudar</button>
             }
           </app-icon-row>
@@ -132,7 +140,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
     <ng-template #confirm>
       <div class="flex flex-col gap-3">
         <p class="px-1 text-sm text-fg-muted text-pretty">
-          Depois de marcar, o período fica fechado. Dá para editar ou desfazer nos 3 pontos.
+          Depois de marcar, {{ runsUntil() ? 'o que você repassou' : 'o período' }} fica fechado. Dá para editar ou desfazer nos 3 pontos.
         </p>
         @if (serverError(); as message) {
           <app-alert-banner variant="error" [message]="message" data-mark-server-error />
@@ -189,12 +197,14 @@ import { PayoutMarkFields } from './payout-mark-fields';
               data-mark-change-dates
               aria-label="Mudar as datas do repasse"
               [disabled]="busy() || reloading()"
-              (click)="changeDates.emit()"
+              (click)="toDates()"
               class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
                      disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >Mudar</button>
           }
         </div>
+
+        @if (runsUntil(); as day) { <p class="text-sm text-fg-muted text-pretty tabular-nums" data-mark-early>{{ day }}</p> }
 
         <app-attachment-picker
           label="Comprovante do Pix (opcional)"
@@ -203,7 +213,7 @@ import { PayoutMarkFields } from './payout-mark-fields';
         />
 
         <p class="text-xs text-fg-subtle text-pretty">
-          Depois de marcado, o período fica fechado: reembolsos dele não mudam mais. Dá para editar ou desfazer nos 3 pontos do extrato.
+          Depois de marcado, {{ runsUntil() ? 'o que você repassou fica fechado.' : 'o período fica fechado: reembolsos dele não mudam mais.' }} Dá para editar ou desfazer nos 3 pontos do extrato.
         </p>
       </form>
 
@@ -298,6 +308,12 @@ export class MarkPayoutSheet {
     if (this.negative()) delete errors.amount;
     return errors;
   });
+  /** O período ainda corre: o que a marca congela é só o que chegou até agora. */
+  protected readonly runsUntil = computed(() =>
+    this.today <= this.period().end
+      ? `Este período ainda corre. ${lateArrivals(this.period().end)}`
+      : null,
+  );
   protected readonly shown = computed(() => (this.submitted() ? this.errors() : {}));
 
   protected onAmount(value: string): void {
@@ -327,6 +343,7 @@ export class MarkPayoutSheet {
       .mark(this.ownerId(), this.period().key, sent)
       .subscribe({
         next: (statement) => {
+          this.readAgain = false;
           // Antes do comprovante: o arquivo daqui não pode trocar o de quem marcou primeiro.
           const notice = isOtherMark(statement, sent) ? cannotMark(statement, this.today) : null;
           if (notice) {
@@ -347,10 +364,13 @@ export class MarkPayoutSheet {
         },
         error: (err: unknown) => {
           this.busy.set(false);
-          this.serverError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar o repasse.'));
+          const message = this.apiErrors.messageFor(err, 'Não foi possível marcar o repasse.');
+          const lost = isAnswerLost(err);
+          this.serverError.set(lost ? MARK_LOST : message);
+          if (lost) this.readAgain = true;
           // O repasse mudou no meio: a folha fica, com o motivo, e recebe o repasse de agora.
           const conflict = err instanceof HttpErrorResponse && err.status === 409;
-          if (conflict || saveOutcome(err) === 'stale') this.stale.emit();
+          if (conflict || saveOutcome(err) === 'stale') this.reread();
         },
       });
   }
@@ -375,7 +395,22 @@ export class MarkPayoutSheet {
   protected onClosed(): void {
     const marked = this.marked();
     if (marked && !this.finished) this.done.emit(marked);
+    if (this.readAgain) this.reread();
     this.closed.emit();
+  }
+
+  /** "Mudar" também tira esta folha da tela. */
+  protected toDates(): void {
+    if (this.readAgain) this.reread();
+    this.changeDates.emit();
+  }
+
+  /** Uma resposta se perdeu: a tela de trás pode estar velha e é lida de novo quando a folha sai. */
+  private readAgain = false;
+
+  private reread(): void {
+    this.readAgain = false;
+    this.stale.emit();
   }
 
   private finished = false;

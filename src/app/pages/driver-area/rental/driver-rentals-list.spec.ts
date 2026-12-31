@@ -313,6 +313,12 @@ describe('DriverRentalsList', () => {
     };
     const kpi = (key: string) => flat(q(`[data-kpi="${key}"]`));
 
+    it('PEND-0156: sob "Valores por semana", o aluguel de 3 dias diz os dias dele', () => {
+      next(ROWS, (id) => of(id === 'r3' ? [ch({ id: 's', amount: 32_143, periodDays: 3, status: 'PAID' })] : (CHARGES[id] ?? [])));
+      expect(flat(root())).toContain('Valores por semana');
+      expect(qa('[data-rate]').map(flat)).toEqual(expect.arrayContaining(['R$ 650,00', 'R$ 321,43 por 3 dias', 'R$ 321,43/3 dias']));
+    });
+
     it('abas com contagem, quatro números sem soma de dinheiro e as linhas de hoje', () => {
       next(ROWS);
       const text = flat(root());

@@ -198,7 +198,7 @@ export class DriverRentalsList {
           period: `${fullDate(r.startDate)} → ${fullDate(r.endDate)}`,
           periodText: `${fullDate(r.startDate)} a ${fullDate(r.endDate)}`,
           carModel: r.vehicleModel ?? null,
-          rate: rateLine(own, r.billingFrequency),
+          rate: rateLine(own, r.billingFrequency, r.totalAmount),
           alert: listAlert(r.status, r.startDate, own, today),
           settled: isSettled(r.status, own),
         };

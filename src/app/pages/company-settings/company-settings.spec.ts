@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { CompanySettings } from './company-settings';
@@ -16,6 +16,7 @@ import type { CompanyFullResponse } from '../../types/company-full-response.type
 import type { UpdateCompanyRequest } from '../../types/company-settings.types';
 import { signal } from '@angular/core';
 import { AsaasIntegrationService } from './integrations/asaas-integration.service';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 import type { AsaasIntegrationStatus } from './integrations/asaas-integration.types';
 
@@ -92,6 +93,7 @@ describe('CompanySettings — edição dos dados da empresa', () => {
           useValue: { status: asaasStatus, loadQuietly: asaasLoadQuietly },
         },
         // A chave da prestação de contas por e-mail tem spec própria; aqui ela só não aparece.
+        { provide: OwnerPayoutPeriodsService, useValue: { reminder: () => NEVER } },
         {
           provide: OwnerStatementEmailService,
           useValue: { settings: () => throwError(() => new Error('off')) },
