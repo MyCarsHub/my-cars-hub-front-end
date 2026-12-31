@@ -44,6 +44,9 @@ export const INDEPENDENT_DRIVER_FEATURE = 'INDEPENDENT_DRIVER';
  */
 export const STAFF_ACCESS_FEATURE = 'STAFF_ACCESS';
 
+/** Aluguel novo cobra o último período incompleto só pelos dias usados. É da empresa do token. */
+export const LAST_PERIOD_BY_DAYS_FEATURE = 'LAST_PERIOD_BY_DAYS';
+
 /**
  * Recursos liberados por conta, lidos do campo aditivo `features` de `GET /auth/me`.
  *
@@ -90,6 +93,14 @@ export class FeatureFlagsService {
   /** Mesma regra: o backend recusa dar ou mudar um acesso na sessão de suporte. */
   readonly staffAccess = computed(
     () => !this.impersonation.active() && this.features().includes(STAFF_ACCESS_FEATURE),
+  );
+
+  /**
+   * `null` = não se sabe: na sessão de suporte a lista é a da empresa do ADMIN, não a da visitada,
+   * e quem diz é a prévia do servidor (`rentals/last-period.ts`).
+   */
+  readonly lastPeriodByDays = computed<boolean | null>(() =>
+    this.impersonation.active() ? null : this.features().includes(LAST_PERIOD_BY_DAYS_FEATURE),
   );
 
   /**

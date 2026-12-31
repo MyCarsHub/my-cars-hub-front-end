@@ -118,6 +118,7 @@ import { RentalKpiCards } from './components/rental-kpi-cards/rental-kpi-cards';
 import { RentalHistoryCard } from './components/rental-history-card/rental-history-card';
 import { isChargeSync, openAsked, revealCharges } from './open-asked';
 import { rentalRights } from './rental-rights';
+import { rentalUsedSuffix } from './last-period';
 import { RentalHeadActions } from './components/rental-head-actions/rental-head-actions';
 import { isAnswerLost } from '../../services/record-write';
 import type { ChargeResolutionOnClose } from '../../types/charge-resolution.types';
@@ -1174,8 +1175,7 @@ export class RentalDetail implements OnInit {
   /**
    * Rótulo da linha do cronograma (tabela do computador e cartões do celular). Período inteiro
    * e período parcelado falam igual: "Semana 2" e "Semana 2, parcela 1 de 2" ("Dia N" / "Mês N"
-   * pela frequência). Caução, acordo e os outros tipos seguem como eram. É o mesmo nome curto
-   * das folhas (`shortChargeName`).
+   * pela frequência; "Semana 3, 1 dia de 7" se cobrada por dias). O resto é o nome das folhas.
    */
   protected rowKindLabel(charge: RentalChargeDto): string {
     return this.shortChargeName(charge);
@@ -2156,7 +2156,7 @@ export class RentalDetail implements OnInit {
 
   /** Nome curto da cobrança para as folhas ("Semana 2", "Caução", "Acordo, parcela 1 de 4"). */
   protected shortChargeName(charge: RentalChargeDto): string {
-    return shortChargeName(charge, this.rental()?.billingFrequency);
+    return shortChargeName(charge, this.rental()?.billingFrequency, rentalUsedSuffix(this.rental(), charge));
   }
 
   private dueSentence(charge: RentalChargeDto): string {

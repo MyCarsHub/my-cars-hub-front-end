@@ -110,6 +110,9 @@ export class CardTerms {
   readonly frequency = input<RentalBillingFrequency>('WEEKLY');
   /** Valor de cada cobrança, em centavos: a base das frases da multa e dos juros. */
   readonly chargeCents = input(0);
+  /** A base das frases "em cada cobrança" quando a menor é só o último período, de poucos dias. */
+  readonly eachCents = input<number | null>(null);
+  private readonly each = computed(() => this.eachCents() ?? this.chargeCents());
   /** Late fees and the price of the extra km as text, for who does not change charges. `null` = the fields. */
   readonly locks = input<{ readonly late: FieldsLock; readonly extraKm: FieldsLock } | null>(null);
   /** A price per extra km only exists with a limit: with it locked, the limit stays on. */
@@ -141,15 +144,15 @@ export class CardTerms {
   protected readonly step = computed(() => dueStep(this.frequency()));
   protected readonly fixed = computed(() => this.value().lateFineType === 'FIXED');
   protected readonly fineText = computed(() =>
-    fineHint(this.value().lateFineType, this.value().lateFineValue, this.chargeCents()),
+    fineHint(this.value().lateFineType, this.value().lateFineValue, this.fixed() ? this.chargeCents() : this.each()),
   );
-  protected readonly interestText = computed(() => interestHint(this.value().lateInterestPercent, this.chargeCents()));
+  protected readonly interestText = computed(() => interestHint(this.value().lateInterestPercent, this.each()));
   /** O exemplo do (i) dos juros, com os números de agora ("1,5% ao mês sobre R$ 600,00…"). */
   protected readonly interestExample = computed(() => {
-    const day = interestPerDayCents(this.value().lateInterestPercent, this.chargeCents());
+    const day = interestPerDayCents(this.value().lateInterestPercent, this.each());
     if (day === null) return null;
     const pct = (ptBrMoneyCents(this.value().lateInterestPercent) ?? 0) / 100;
-    return { pct: pct.toLocaleString('pt-BR'), charge: brl(this.chargeCents()), day: brl(day) };
+    return { pct: pct.toLocaleString('pt-BR'), charge: brl(this.each()), day: brl(day) };
   });
   protected readonly limitText = computed(() =>
     kmLimitHint(this.value().franchiseKm, this.value().extraKmPriceReais),

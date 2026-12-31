@@ -193,6 +193,8 @@ export interface RentalChargeDto {
   /** V29+/#46 — per-period bookkeeping. Null for legacy RENTAL_TOTAL/CAUCAO. */
   dueDate: string | null; // yyyy-MM-dd
   periodIndex: number | null;
+  /** Dias que a cobrança de período cobre, nas duas regras; ausente = backend antigo, `null` nas demais. */
+  periodDays?: number | null;
   /**
    * FIX-0753/0755 — por que a emissão no gateway falhou. Só vem em `FAILED`:
    * código estável + mensagem pt-BR já legível ao locador. Ausente/nulo nas demais.
@@ -378,6 +380,11 @@ export interface RentalResponseDto {
   minimumTermDays?: number | null;
   /** V151 — quantas renovações o aluguel já teve (ausente = backend antigo = 0). */
   renewalCount?: number;
+  /**
+   * V233 — como o último período incompleto é cobrado: `USED_DAYS` só os dias usados,
+   * `FULL_PERIOD` (ou ausente = backend antigo) o período inteiro.
+   */
+  lastPeriodRule?: string | null;
 }
 
 export interface RentalListItemDto {
@@ -549,6 +556,8 @@ export interface RentalChargePreviewItemDto {
   fineFixedCents?: number | null;
   /** `"CAUCAO"` ou `"PERIOD:<index>"`. */
   group?: string;
+  /** Dias que o período cobre, venha a cobrança inteira ou não; ausente = backend antigo ou caução. */
+  periodDays?: number | null;
 }
 
 /** Motivo pelo qual o aluguel NÃO pode ser criado com estes dados. */

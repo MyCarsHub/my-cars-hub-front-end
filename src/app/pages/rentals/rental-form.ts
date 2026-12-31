@@ -76,6 +76,10 @@ import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { ChargePlanChange, ChargePlanEditor } from './charges-flex/charge-plan-editor';
 import { brl } from './charges-flex/charges-flex';
+import { STEP_DAYS } from './rental-wizard/wizard-math';
+import {
+  chargedByDays, lastChargeRows, lastPeriodHint, partialPeriod, previewPartial, rentCents, unitsCaption,
+} from './last-period';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, planBlockerMessage } from './charges-flex/flex-errors';
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
 import { RentalService } from './rental.service';
@@ -590,6 +594,8 @@ export class RentalForm implements OnInit {
         const payload = this.buildCreatePayload();
         return this.rentalService.chargePreview(payload).pipe(
           map((preview) => {
+            const byDays = chargedByDays(preview.charges, payload.periodRate, payload.billingFrequency);
+            if (byDays !== null) this.serverByDays.set(byDays);
             if (this.showChargePlan()) {
               this.previewItems.set(preview.charges);
               this.previewBlocker.set(payload.chargePlan ? preview.blocker : null);
@@ -821,33 +827,26 @@ export class RentalForm implements OnInit {
     }
   });
 
-  protected readonly billingUnits = computed(() => {
-    const days = this.totalDays();
-    if (!days) return 0;
-    switch (this.billingFrequency()) {
-      case 'WEEKLY':
-        return Math.ceil(days / 7);
-      case 'MONTHLY':
-        return Math.ceil(days / 30);
-      default:
-        return days;
-    }
-  });
+  /** Quantos períodos o aluguel tem; o último, incompleto, conta como um. */
+  protected readonly billingUnits = computed(() => Math.ceil(this.totalDays() / STEP_DAYS[this.billingFrequency()]));
+
+  /** A regra que o servidor informou: a do aluguel editado ou a da última prévia. `null` = nenhuma ainda. */
+  private readonly serverByDays = signal<boolean | null>(null);
+  /** `null` = ainda não se sabe ("Ver como empresa", até a prévia responder). */
+  private readonly lastByDays = computed(
+    () => this.serverByDays() ?? (this.isEdit() ? false : this.featureFlags.lastPeriodByDays()),
+  );
+  /** A ajuda da frequência; `null` = a da regra antiga, no template. */
+  protected readonly lastPeriodHint = computed(() => lastPeriodHint(this.lastByDays()));
+  private readonly openPeriod = computed(() => partialPeriod(this.totalDays(), this.billingFrequency(), true));
+  protected readonly lastPartial = computed(() => (this.lastByDays() ? this.openPeriod() : null));
+  /** Ele não fecha e não se sabe quanto custa: nada de total nem de "3 semanas". */
+  protected readonly lastUnknown = computed(() => this.lastByDays() === null && this.openPeriod() !== null);
 
   protected readonly totalAmountCents = computed(() => {
-    const v = this.formValue();
-    const days = this.totalDays();
-    if (!days) return null;
-    const cents = ptBrMoneyCents(v?.periodRateReais);
-    if (cents == null) return null;
-    switch (this.billingFrequency()) {
-      case 'WEEKLY':
-        return cents * Math.ceil(days / 7);
-      case 'MONTHLY':
-        return cents * Math.ceil(days / 30);
-      default:
-        return cents * days;
-    }
+    const cents = ptBrMoneyCents(this.formValue()?.periodRateReais);
+    if (!this.totalDays() || cents == null || this.lastUnknown()) return null;
+    return rentCents(cents, this.billingUnits(), this.lastPartial());
   });
 
   protected readonly totalAmountLabel = computed(() => {
@@ -859,24 +858,20 @@ export class RentalForm implements OnInit {
     if (raw == null) return '--';
     // FEAT-0573 — o desconto do plano baixa o total (0 sem a chave: igual a hoje).
     const t = raw - this.planDiscountCents();
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(t / 100);
+    return brlFromCents(t);
   });
 
   protected readonly totalPreviewCaption = computed(() => {
     if (this.scheduleEmitted() && this.emittedTotalCents() != null) {
       return 'soma das cobranças emitidas, com descontos e acordos';
     }
-    const units = this.billingUnits();
+    if (this.lastUnknown()) return 'o total aparece com as cobranças previstas';
     const freq = this.billingFrequency();
     const unitLabel =
       BILLING_FREQUENCY_OPTIONS.find((o) => o.value === freq)?.perUnitLabel ?? 'diária';
+    const units = unitsCaption(this.billingUnits(), unitLabel, this.lastPartial());
     const discount = this.planDiscountCents();
-    return discount > 0
-      ? `${units} × ${unitLabel} · ${brl(discount)} de desconto`
-      : `${units} × ${unitLabel}`;
+    return discount > 0 ? `${units} · ${brl(discount)} de desconto` : units;
   });
 
   protected readonly automaticChargeOn = computed(
@@ -1137,6 +1132,7 @@ export class RentalForm implements OnInit {
           // ACTIVE forbids swapping vehicle/driver. We restrict UI accordingly
           // instead of disabling the whole form (which used to make PUT unusable).
           this.editingStatus.set(r.status);
+          this.serverByDays.set(r.lastPeriodRule === 'USED_DAYS');
           if (r.status === 'COMPLETED' || r.status === 'CANCELED') {
             this.form.disable();
           } else if (r.status === 'ACTIVE') {
@@ -1661,6 +1657,7 @@ export class RentalForm implements OnInit {
   protected readonly previewing = signal(false);
   protected readonly chargeConfirmOpen = signal(false);
   protected readonly chargePreview = signal<ChargePreviewSummary | null>(null);
+  private readonly lastChargeRows = signal<ReturnType<typeof lastChargeRows>>(null);
 
   /**
    * O corpo congelado quando a prévia foi pedida. O resumo mostra ESTE corpo, então
@@ -1700,13 +1697,13 @@ export class RentalForm implements OnInit {
       rows.push({ label: 'Cobranças no Asaas', value: String(summary.gatewayCount) });
     }
     rows.push({ label: '1º vencimento', value: toBrDate(summary.firstDueDate) ?? '—' });
-    if (summary.periodCount > 0) {
+    const lastRows = this.lastChargeRows();
+    if (lastRows) {
+      rows.push(...lastRows);
+    } else if (summary.periodCount > 0) {
       rows.push({
         label: 'Valor por cobrança',
-        value:
-          summary.uniformPeriodCents === null
-            ? 'Valores variam'
-            : brlFromCents(summary.uniformPeriodCents),
+        value: summary.uniformPeriodCents === null ? 'Valores variam' : brlFromCents(summary.uniformPeriodCents),
       });
     }
     const plan = this.pendingCreate?.chargePlan ?? null;
@@ -1774,6 +1771,8 @@ export class RentalForm implements OnInit {
         this.previewing.set(false);
         this.pendingCreate = payload;
         this.chargePreview.set(summarizeChargePreview(preview));
+        const partial = previewPartial(preview, payload.periodRate, payload.billingFrequency);
+        this.lastChargeRows.set(lastChargeRows(preview.charges, partial));
         this.chargeConfirmOpen.set(true);
       },
       error: (err: HttpErrorResponse) => {

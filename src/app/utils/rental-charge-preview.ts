@@ -48,6 +48,7 @@ function asItem(raw: unknown): RentalChargePreviewItemDto | null {
   if (typeof r.originalAmountCents === 'number') item.originalAmountCents = r.originalAmountCents;
   if (typeof r.fineFixedCents === 'number') item.fineFixedCents = r.fineFixedCents;
   if (typeof r.group === 'string') item.group = r.group;
+  if (typeof r.periodDays === 'number') item.periodDays = r.periodDays;
   return item;
 }
 

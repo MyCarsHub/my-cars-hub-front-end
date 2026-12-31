@@ -210,7 +210,7 @@
           <app-form-field
             label="Frequência de cobrança"
             controlId="rental-billing-frequency"
-            hint="Semanal cobra por semana cheia; mensal, por mês cheio (30 dias)."
+            [hint]="lastPeriodHint() ?? 'Semanal cobra por semana cheia; mensal, por mês cheio (30 dias).'"
             [required]="true"
             [control]="form.controls.billingFrequency"
             [messages]="billingFrequencyMessages"

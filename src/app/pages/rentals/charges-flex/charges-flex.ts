@@ -308,11 +308,13 @@ export function agreementName(seq: number | null | undefined): string {
 
 /**
  * Rótulo FEAT-0573 da linha, ou `null` quando a cobrança é inteira (1 de 1, sem acordo) — o
- * chamador então usa o rótulo de sempre, e a tela sem plano fica exatamente como hoje.
+ * chamador então usa o rótulo de sempre, e a tela sem plano fica exatamente como hoje. `used` é o
+ * ", 1 dia de 7" do último período, que vem antes da parcela.
  */
 export function flexChargeLabel(
   c: LabelSource,
   frequency: RentalBillingFrequency | null | undefined,
+  used = '',
 ): string | null {
   const count = c.instalmentCount ?? 1;
   const index = c.instalmentIndex ?? 1;
@@ -322,21 +324,25 @@ export function flexChargeLabel(
   if (count <= 1) return null;
   if (c.kind === 'CAUCAO') return `Caução, parte ${index} de ${count}`;
   if (c.kind === 'RENTAL_PERIOD' && c.periodIndex != null) {
-    return `${periodWord(frequency)} ${c.periodIndex + 1}, parcela ${index} de ${count}`;
+    return `${periodWord(frequency)} ${c.periodIndex + 1}${used}, parcela ${index} de ${count}`;
   }
   return `Parcela ${index} de ${count}`;
 }
 
-/** Nome curto da cobrança ("Semana 2", "Caução", "Acordo, parcela 1 de 4"), o mesmo na lista e nas folhas. */
+/**
+ * Nome curto da cobrança ("Semana 2", "Caução", "Acordo, parcela 1 de 4"), o mesmo na lista e nas
+ * folhas. `used` como em {@link flexChargeLabel}.
+ */
 export function shortChargeName(
   c: LabelSource,
   frequency: RentalBillingFrequency | null | undefined,
+  used = '',
 ): string {
-  const flex = flexChargeLabel(c, frequency);
+  const flex = flexChargeLabel(c, frequency, used);
   if (flex) return flex;
   if (c.kind === 'CAUCAO') return 'Caução';
   if (c.kind === 'RENTAL_PERIOD' && c.periodIndex != null) {
-    return `${periodWord(frequency)} ${c.periodIndex + 1}`;
+    return `${periodWord(frequency)} ${c.periodIndex + 1}${used}`;
   }
   return chargeKindLabel(c.kind);
 }

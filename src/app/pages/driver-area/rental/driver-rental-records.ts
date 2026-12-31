@@ -88,7 +88,7 @@ const RATE_HEADER = { DAILY: 'Dia', WEEKLY: 'Semana', MONTHLY: 'Mês', EACH: 'Va
       <ng-template dataListCell="rate" let-row let-card="card">
         @if (asCard(row).rate; as rate) {
           <span class="whitespace-nowrap" data-rate>{{
-            per() ? rate.split(' por ')[0] : card ? rate.replace(' por ', '/') : rate
+            rateText(rate, card)
           }}</span>
         }
       </ng-template>
@@ -145,6 +145,12 @@ export class DriverRentalRecords {
     heading: formatPlate(c.plate),
     subtitle: c.model,
   });
+  /** The unit leaves when the page already says it; "por 3 dias" is not a unit and always stays. */
+  protected rateText(rate: string, card: boolean): string {
+    const [money, unit] = rate.split(' por ');
+    if (this.per() && !/^\d/.test(unit)) return money;
+    return card ? `${money}/${unit}` : rate;
+  }
   /** The list's templates do not know the type of the row. */
   protected readonly asCard = (row: unknown): DriverRentalCard => row as DriverRentalCard;
 

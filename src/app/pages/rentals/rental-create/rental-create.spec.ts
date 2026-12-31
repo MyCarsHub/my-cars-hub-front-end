@@ -548,6 +548,90 @@ describe('RentalCreate — Novo aluguel em uma página', () => {
     expect(byId('fine-hint')!.textContent).toContain('Menor que R$ 250,00 (valor da menor cobrança, parcelas incluídas).');
   });
 
+  describe('a última semana por dias (PEND-0156)', () => {
+    const DATES = { startDate: '2026-11-24', endDate: '2026-12-09', periodRateReais: '750,00' };
+
+    it('com a chave: 15 dias são 2 semanas e 1 dia, R$ 1.607,14, e as partes da última somam R$ 107,14', async () => {
+      sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]');
+      await mount();
+      patch({ ...DATES, lateFineValue: '2' });
+      await render();
+      expect(byId('period-sentence')!.textContent).toContain('São 2 semanas e 1 dia.');
+      expect(byId('rate-hint')!.textContent).toContain('São 2 semanas e 1 dia.');
+      expect(byId('charges-full')!.textContent).toContain('R$ 750,00 por semana. A última, de 1 dia, R$ 107,14.');
+      expect(cmp()['chargesPreviewModel']().total).toBe('R$ 1.607,14');
+      expect(byId('fine-hint')!.textContent).toContain('R$ 15,00 em cada cobrança atrasada.');
+      await click('charges-split');
+      cmp()['setScope']('SOME');
+      cmp()['toggleWeek'](2);
+      await render();
+      expect(byId('period-sum')!.textContent).toContain('As partes somam R$ 107,14, o valor da última semana');
+      expect(cmp()['body']().chargePlan.overrides[0].instalments.map((i: Any) => i['amountCents'])).toEqual([5_357, 5_357]);
+    });
+
+    it('sem a chave: 3 semanas, R$ 2.250,00, como hoje', async () => {
+      await mount();
+      patch(DATES);
+      await render();
+      expect(byId('period-sentence')!.textContent).toContain('São 3 semanas.');
+      expect(byId('rate-hint')!.textContent).toContain('São 3 semanas.');
+      expect(byId('charges-full')!.textContent).toContain('R$ 750,00 em todas as semanas.');
+      expect(cmp()['chargesPreviewModel']().total).toBe('R$ 2.250,00');
+      expect(cmp()['chargesPreviewModel']().rows.at(-1).sub).toBe('até 08/12');
+    });
+
+    const byDays = (blocker: RentalChargePreviewDto['blocker']): RentalChargePreviewDto => ({
+      ...SERVER_PREVIEW,
+      charges: [75_000, 75_000, 10_714].map((cents, i) => ({ ...item('RENTAL_PERIOD', i, '2026-12-08', cents), periodDays: i < 2 ? 7 : 1 })),
+      blocker,
+    });
+
+    it('a chave ligou com a aba aberta: a prévia com impeditivo ensina a regra, e as partes antigas não saem de novo', async () => {
+      chargePreview.mockReturnValue(of(byDays({ code: 'INSTALMENTS_SUM_MISMATCH', message: 'As parcelas somam R$ 750,00.' })));
+      await mount();
+      await fillAll();
+      patch(DATES);
+      await click('charges-split');
+      cmp()['setScope']('SOME');
+      cmp()['toggleWeek'](2);
+      await render();
+      const sums = (call: number) => chargePreview.mock.calls[call][0].chargePlan.overrides[0].instalments.map((i: Any) => i['amountCents']);
+      await click('create-submit');
+      expect(sums(0)).toEqual([37_500, 37_500]);
+      expect(cmp()['chargesPreviewModel']().total).toBe('R$ 1.607,14');
+      expect(byId('check-stale')).not.toBeNull();
+      expect(byId('confirm-sheet')).toBeNull();
+      chargePreview.mockReturnValue(of(byDays(null)));
+      await click('create-submit');
+      expect(sums(1)).toEqual([5_357, 5_357]);
+      expect(byId('confirm-sheet')!.textContent).toContain('R$ 1.607,14');
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('a chave desligou com a aba aberta: a prévia volta a tela para a semana inteira', async () => {
+      sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]');
+      const full = byDays(null);
+      chargePreview.mockReturnValue(of({ ...full, charges: full.charges.map((c) => ({ ...c, amountCents: 75_000 })) }));
+      await mount();
+      await fillAll();
+      patch(DATES);
+      await render();
+      expect(cmp()['chargesPreviewModel']().total).toBe('R$ 1.607,14');
+      await click('create-submit');
+      expect(cmp()['chargesPreviewModel']().total).toBe('R$ 2.250,00');
+      expect(byId('confirm-sheet')!.textContent).toContain('3 semanas');
+    });
+
+    it('um dia só: "É 1 dia." e "Vence terça"', async () => {
+      sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]');
+      await mount();
+      patch({ ...DATES, endDate: '2026-11-25' });
+      await render();
+      expect(byId('period-sentence')!.textContent).toContain('É 1 dia.');
+      expect(byId('rate-hint')!.textContent).toContain('Vence terça, 24/11. É 1 dia.');
+    });
+  });
+
   it('o corpo do exemplo inteiro e a barra contando os cards 3 e 4', async () => {
     await mount();
     patch({ automaticCharge: true }); // F3: parcelar a caução só com a cobrança pelo Asaas

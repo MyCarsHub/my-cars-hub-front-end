@@ -220,11 +220,34 @@ describe('"Resolver parcela" on an ended rental', () => {
     expect(req.request.body).toEqual({ outcome: 'DAYS_USED', expectedAmount: 70_000, daysUsed: 3, amount: 25_000 });
   });
 
+  it('a last charge already reduced to 3 days: the suggestion divides by those 3, and the name follows the answer', async () => {
+    const last = { amount: 32_143, periodDays: 3, periodEnd: '2026-11-25' };
+    await open(rental({ periodRate: 75_000, lastPeriodRule: 'USED_DAYS', charges: [charge(8, last)] }));
+    await menu('Semana 8, 3 dias de 7');
+    await click('charge-menu-resolve');
+    await pick('DAYS_USED');
+    await type('resolve-days', '1');
+    expect((q('resolve-amount') as HTMLInputElement).value).toBe('107,14');
+    expect(q('resolve-days-line')!.textContent).toContain('1 de 3 dias, a R$ 107,14 por dia');
+    expect(q('resolve-charge-sheet')!.closest('app-bottom-sheet')!.textContent).toContain('Semana 8, 3 dias de 7, de 23/11 a 25/11');
+    await click('resolve-submit');
+    const req = http.expectOne({ method: 'POST', url: RESOLUTION });
+    expect(req.request.body).toEqual({ outcome: 'DAYS_USED', expectedAmount: 32_143, daysUsed: 1, amount: 10_714 });
+    const after = answered({ ...last, status: 'PAST_DUE', amount: 10_714 });
+    after.resolution = { ...after.resolution!, outcome: 'DAYS_USED', originalAmountCents: 32_143, daysUsed: 1, periodDays: 3 };
+    req.flush(after);
+    await settle();
+    const row = document.querySelector('[data-charge=c8]')!.textContent;
+    expect(row).toContain('Semana 8, 1 dia de 7');
+    expect(row).not.toContain('3 dias de 7');
+    expect(row).toContain('Usou 1 de 3 dias');
+  });
+
   it('over the days used only the loss is left: the sheet opens in it, for the current value', async () => {
     const days = answered({ status: 'PAST_DUE', amount: 30_000, canResolve: true, allowedOutcomes: ['LOSS'] });
     days.resolution = { ...days.resolution!, outcome: 'DAYS_USED', daysUsed: 3, periodDays: 7 };
     await open(rental({ charges: [days] }));
-    await menu();
+    await menu('Semana 8, 3 dias de 7');
     expect(q('charge-menu-undo-resolution')!.textContent).toContain('Desfazer dias usados');
     await click('charge-menu-resolve');
     expect(q('resolve-next')).toBeNull();

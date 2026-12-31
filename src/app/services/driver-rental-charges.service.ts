@@ -95,6 +95,7 @@ function toCharge(raw: unknown): DriverCharge | null {
     ...(typeof r['instalmentIndex'] === 'number' ? { instalmentIndex: r['instalmentIndex'] } : {}),
     ...(typeof r['instalmentCount'] === 'number' ? { instalmentCount: r['instalmentCount'] } : {}),
     ...(typeof r['agreementSeq'] === 'number' ? { agreementSeq: r['agreementSeq'] } : {}),
+    ...(typeof r['periodDays'] === 'number' ? { periodDays: r['periodDays'] } : {}),
     // A status this build does not know is an OPEN charge with no button: it stays on the
     // screen (the driver still owes it) but nothing here can say how to pay it.
     checkoutUrl: knownStatus ? httpsLink(r['checkoutUrl']) : null,
