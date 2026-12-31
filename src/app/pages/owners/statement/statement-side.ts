@@ -114,7 +114,7 @@ export class StatementSide {
   protected readonly toPay = computed(() => {
     const state = statementState(this.statement(), this.today);
     if (this.readOnly()) return false;
-    return state === 'open' || state === 'ready';
+    return state === 'open' || state === 'early' || state === 'ready';
   });
   protected readonly note = computed(() => {
     const s = this.statement();

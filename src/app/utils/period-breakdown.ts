@@ -7,7 +7,7 @@ import { dayMonth, periodRange } from './payout-periods';
  * prontos do back (`PeriodBreakdownDto`, `OwnerAreaPayoutPeriodDto`): aqui só se escolhe o que
  * exibir e com que palavras, nunca se soma dinheiro.
  */
-export type BreakdownStatus = 'PENDING' | 'PAID' | 'NOT_RECEIVED';
+export type BreakdownStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'NOT_RECEIVED';
 
 export interface BreakdownLike {
   start: string;
@@ -19,6 +19,9 @@ export interface BreakdownLike {
   ownCents: number;
   paidInStart: string | null;
   paidInEnd: string | null;
+  differenceCents?: number | null;
+  /** O valor marcado como pago; nulo sem marca própria, ausente num back anterior. */
+  paidAmountCents?: number | null;
 }
 
 export interface BreakdownChip {
@@ -29,11 +32,26 @@ export interface BreakdownChip {
 export interface BreakdownView {
   range: string;
   chip: BreakdownChip;
-  /** O valor da linha: o total do período, ou o próprio dele quando outro período o pagou. */
+  /** O valor da linha: o que foi pago, o total do que está em aberto, ou o próprio dele quando outro período o pagou. */
   amount: string;
   negative: boolean;
   carried: string | null;
   paidIn: string | null;
+  /** O que chegou depois do repasse: ainda falta, ou não foi descontado. */
+  later: string | null;
+}
+
+/** Repassado antes de terminar, e o que chegou depois ainda falta. */
+export const PAID_IN_PART: BreakdownChip = { tone: 'blue', label: 'Pago em parte' };
+
+/** "falta R$ 80,00": a diferença do back, ao lado do que já foi pago. */
+export function missingLine(differenceCents: number | null | undefined): string | null {
+  return differenceCents && differenceCents > 0 ? `falta ${formatBRL(differenceCents)}` : null;
+}
+
+/** "Entrou depois: menos R$ 80,00": mostrado à parte, nunca somado nem levado adiante. */
+export function laterLine(differenceCents: number | null | undefined): string | null {
+  return (differenceCents ?? 0) < 0 ? `Entrou depois: menos ${formatBRL(-differenceCents!)}` : null;
 }
 
 /**
@@ -47,6 +65,7 @@ export function breakdownChip(
   if (p.status === 'PAID') {
     return { tone: 'green', label: p.paidOn ? `Pago em ${dayMonth(p.paidOn)}` : 'Pago' };
   }
+  if (p.status === 'PARTIAL') return PAID_IN_PART;
   if (p.status === 'NOT_RECEIVED') return { tone: 'neutral', label: 'Sem aluguel' };
   return p.end >= today.slice(0, 10)
     ? { tone: 'blue', label: 'A receber' }
@@ -66,7 +85,9 @@ export function paidInLine(p: Pick<BreakdownLike, 'paidInStart' | 'paidInEnd'>):
 
 export function breakdownView(p: BreakdownLike, today: string): BreakdownView {
   const paidIn = paidInLine(p);
-  const cents = paidIn ? p.ownCents : p.totalCents;
+  const cents = paidIn ? p.ownCents : (p.paidAmountCents ?? p.totalCents);
+  // Sem o valor pago, "falta" ao lado do total que já a inclui diria outra conta.
+  const missing = p.paidAmountCents == null ? null : missingLine(p.differenceCents);
   return {
     range: periodRange(p),
     chip: breakdownChip(p, today),
@@ -74,6 +95,7 @@ export function breakdownView(p: BreakdownLike, today: string): BreakdownView {
     negative: cents < 0,
     carried: paidIn ? null : carriedLine(p.carriedCents),
     paidIn,
+    later: missing ?? laterLine(p.differenceCents),
   };
 }
 

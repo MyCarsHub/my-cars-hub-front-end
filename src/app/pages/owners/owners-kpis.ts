@@ -84,10 +84,10 @@ export class OwnersKpis {
   readonly incomplete = input.required<number>();
   readonly picked = output<PayoutFilter>();
 
-  protected readonly pendingValue = computed(() => formatBRL(this.summary()?.pendingCents ?? 0));
-  protected readonly paidValue = computed(() => formatBRL(this.summary()?.paidCents ?? 0));
+  protected readonly pendingValue = computed(() => formatBRL(this.summary()?.toPayCents ?? this.summary()?.pendingCents ?? 0));
+  protected readonly paidValue = computed(() => formatBRL(this.summary()?.paidAmountCents ?? this.summary()?.paidCents ?? 0));
   protected readonly pendingDetail = computed(() => {
-    const n = this.summary()?.pendingCount ?? 0;
+    const n = this.summary()?.toPayCount ?? this.summary()?.pendingCount ?? 0;
     return n === 1 ? 'para 1 proprietário' : `para ${n} proprietários`;
   });
   protected readonly carsDetail = computed(() =>

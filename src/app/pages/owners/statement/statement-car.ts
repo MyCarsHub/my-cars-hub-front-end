@@ -95,7 +95,7 @@ function fineRow(f: PayoutFine): DeductionRow {
             </dl>
           }
           @if (c.nextDueDate) {
-            <p class="text-sm text-fg-soft" [class.next:hidden]="c.rentals.length > 0"><span class="next:hidden">Próximo vencimento</span><span class="hidden next:inline">Próxima semana vence em</span> <span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
+            <p class="text-sm text-fg-soft" [class.next:hidden]="c.rentals.length > 0"><span class="next:hidden">Próximo vencimento</span><span class="hidden next:inline">Próxima semana vence em</span>&ngsp;<span class="font-medium text-fg tabular-nums">{{ date(c.nextDueDate) }}</span></p>
           }
         </div>
       }

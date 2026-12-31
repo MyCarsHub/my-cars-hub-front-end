@@ -285,6 +285,7 @@ export class OwnerPayouts implements OnInit {
 
 function periodDetail(p: OwnerPayoutPeriod): string {
   if (p.status === 'PAID') return 'Repasse enviado';
+  if (p.status === 'PARTIAL') return 'Parte já foi repassada; o resto ainda vai.';
   if (p.status === 'NOT_RECEIVED') return 'Nada recebido neste período';
   return 'A locadora ainda vai enviar';
 }

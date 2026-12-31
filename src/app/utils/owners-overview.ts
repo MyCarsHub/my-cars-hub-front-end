@@ -15,11 +15,12 @@ import {
   carCountLabel,
   filterOwners,
   mergeOwners,
+  monthCents,
   monthWord,
   openLine,
   payoutChip,
 } from './owners-view';
-import { payoutState, periodWord } from './owner-payout-now';
+import { type PayoutState, isDue, payoutState, periodWord } from './owner-payout-now';
 import {
   dayMonth,
   ownerFrequency,
@@ -27,7 +28,7 @@ import {
   periodShort,
   shiftPeriod,
 } from './payout-periods';
-import { carriedLine } from './period-breakdown';
+import { carriedLine, laterLine, missingLine } from './period-breakdown';
 
 /**
  * Proprietários no visual novo: uma lista só, do mês de todos ou, pelo filtro "Repasses por", do
@@ -67,6 +68,8 @@ export interface ReadyPayout {
   readonly period: PayoutPeriodRef;
   /** O valor para mostrar na linha; `null`: o back não o mandou. */
   readonly totalCents: number | null;
+  /** O que falta é a diferença de um período repassado antes de terminar. */
+  readonly partial?: boolean;
 }
 
 interface PageRow {
@@ -76,6 +79,10 @@ interface PageRow {
   readonly status: OwnerMonthStatus;
   /** Texto miúdo ao lado do chip. */
   readonly note: string;
+  /** "falta R$ 80,00", na linha de um período pago em parte: `cents` é o que já foi pago. */
+  readonly missing?: string | null;
+  /** A mesma frase na linha do mês, com o valor dela: toma o lugar de `note` se a linha de baixo não a disser. */
+  readonly monthMissing?: { readonly text: string | null; readonly cents: number };
   /** O período que o extrato abre. */
   readonly periodKey: string | null;
   readonly ready: readonly ReadyPayout[];
@@ -100,10 +107,19 @@ export function monthPage(summary: OwnerPayoutSummary, owners: readonly Owner[],
   return pageOf(summary, summary.owners.map((r) => monthRow(r, byId.get(r.ownerId), today)));
 }
 
-/** O dinheiro é o do back. Quantos faltam sai das linhas: o back conta também o mês fechado em R$ 0,00. */
-function pageOf(summary: Omit<OwnersPage, 'rows'>, rows: readonly PageRow[]): OwnersPage {
+/** Os totais do back. Num anterior a eles, quantos faltam sai das linhas: ele conta também o mês fechado em R$ 0,00. */
+function pageOf(
+  summary: Omit<OwnersPage, 'rows'> & Pick<PeriodSummary, 'paidAmountCents' | 'toPayCents' | 'toPayCount'>,
+  rows: readonly PageRow[],
+): OwnersPage {
   const pending = rows.filter((r) => r.status === 'PENDING' || r.status === 'PARTIAL');
-  return { ...summary, pendingCount: new Set(pending.map((r) => r.ownerId)).size, rows };
+  return {
+    pendingCents: summary.toPayCents ?? summary.pendingCents,
+    pendingCount: summary.toPayCount ?? new Set(pending.map((r) => r.ownerId)).size,
+    paidCents: summary.paidAmountCents ?? summary.paidCents,
+    paidCount: summary.paidCount,
+    rows,
+  };
 }
 
 /** Fechado e sem nada a repassar: "Sem repasse", como o período em que nada foi recebido. */
@@ -123,22 +139,35 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
   return {
     id: r.ownerId,
     ownerId: r.ownerId,
-    cents: r.totalCents,
+    cents: monthCents(r),
     status: statusOf(r.status, r.periods ?? [], today),
-    note: openLine(r) ?? base,
+    note: base,
+    monthMissing: { text: openLine(r), cents: r.toPayCents ?? r.openCents },
     periodKey: [...(r.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start))[0]?.key ?? null,
     ready: (r.periods ?? [])
-      .filter((p) => payoutState(p, today) === 'ready')
+      .filter((p) => isDue(payoutState(p, today)))
       .sort((a, b) => a.start.localeCompare(b.start))
       .map((p) => ({
         period: { key: p.key, frequency, start: p.start, end: p.end },
-        totalCents: p.totalCents,
+        ...duePart(p, payoutState(p, today)),
       })),
   };
 }
 
 export function periodPage(summary: PeriodSummary, today: string): OwnersPage {
-  return pageOf(summary, summary.owners.map((r) => periodRow(r, today)));
+  // Só para o back sem `toPayCents`, em que a diferença vem à parte do que falta marcar.
+  const pendingCents = summary.pendingCents + (summary.complementDueCents ?? 0);
+  return pageOf({ ...summary, pendingCents }, summary.owners.map((r) => periodRow(r, today)));
+}
+
+/** O valor a pagar agora: o período inteiro, ou só a diferença. */
+function duePart(
+  p: { readonly totalCents: number | null; readonly differenceCents?: number | null },
+  state: PayoutState,
+): Pick<ReadyPayout, 'totalCents' | 'partial'> {
+  return state === 'partial'
+    ? { totalCents: p.differenceCents ?? null, partial: true }
+    : { totalCents: p.totalCents };
 }
 
 function periodRow(r: PeriodOwnerRow, today: string): PageRow {
@@ -147,18 +176,23 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
   const carried = knowsAll ? carriedLine(r.carriedFromEarlierCents ?? 0) : null;
   const paid = r.paidOn ? `Pix em ${dayMonth(r.paidOn)}` : null;
   const marked = !paid && r.markedAt ? `Marcado em ${dayMonth(r.markedAt)}` : null;
-  const due = { status: r.status, end: r.period.end, totalCents: r.amountDueCents ?? null };
+  const due = { status: r.status, end: r.period.end, totalCents: r.amountDueCents ?? null, differenceCents: r.differenceCents };
+  const state = payoutState(due, today);
+  const partial = state === 'partial';
   return {
     id: `${r.ownerId}|${r.period.key}`,
     ownerId: r.ownerId,
-    cents: r.amountDueCents ?? r.totalCents,
-    status: statusOf(r.status, [due], today),
-    note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried]
+    cents: r.paidAmountCents ?? r.amountDueCents ?? r.totalCents,
+    status: partial ? 'PARTIAL' : statusOf(r.status, [due], today),
+    ...(partial && { missing: missingLine(r.differenceCents) }),
+    note: [
+      [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried].filter(Boolean).join(', '),
+      laterLine(r.differenceCents),
+    ]
       .filter(Boolean)
-      .join(', '),
+      .join('. '),
     periodKey: r.period.key,
-    ready:
-      payoutState(due, today) === 'ready' ? [{ period: r.period, totalCents: due.totalCents }] : [],
+    ready: isDue(state) ? [{ period: r.period, ...duePart(due, state) }] : [],
   };
 }
 
@@ -197,7 +231,9 @@ function overviewRow(
   const all = [...older, ...own];
   const ready = all[0] ?? null;
   // A linha já é o próprio repasse: o valor e o período estão nela.
-  const same = all.length === 1 && own.length === 1 && ready.totalCents === r?.cents;
+  const only = all.length === 1 && own.length === 1;
+  const same = only && r?.status !== 'PARTIAL' && ready.totalCents === r?.cents;
+  const missing = r?.missing ?? null;
   const amount = ready && ready.totalCents !== null ? `, ${formatBRL(ready.totalCents)}` : '';
   const more = all.length > 1 ? `, e mais ${all.length - 1} para marcar` : '';
   return {
@@ -206,11 +242,22 @@ function overviewRow(
     cents: r?.cents ?? null,
     status: r?.status ?? null,
     chip: r ? payoutChip(r.status) : null,
-    note: r?.note ?? null,
+    note: r && noteOf(r, only ? ready : null),
     ready,
-    readyText: ready && !same ? `Falta marcar ${periodWord(ready.period)}${amount}${more}` : null,
+    readyText: only && missing
+      ? missing.charAt(0).toUpperCase() + missing.slice(1)
+      : ready && !same
+        ? `${ready.partial ? 'Falta a diferença de' : 'Falta marcar'} ${periodWord(ready.period)}${amount}${more}`
+        : null,
     statement: r?.periodKey ? { periodo: r.periodKey } : { mes: month },
   };
+}
+
+/** O que falta aparece uma vez: aqui, ou na linha de baixo quando ela é deste mesmo repasse (`below`). */
+function noteOf(r: PageRow, below: ReadyPayout | null): string {
+  if (r.missing) return below ? r.note : `${r.note}, ${r.missing}`;
+  const month = r.monthMissing;
+  return month?.text && below?.totalCents !== month.cents ? month.text : r.note;
 }
 
 function groupByOwner(page: OwnersPage | null): Map<string, PageRow[]> {
@@ -306,11 +353,10 @@ export function periodOptions(shown: PayoutPeriodRef, today: string): PeriodOpti
     list.push(p);
     p = shiftPeriod(p, -1);
   }
-  if (!list.some((o) => o.key === shown.key)) {
-    list.push(shown);
-    list.sort((a, b) => b.start.localeCompare(a.start));
-  }
-  return list.map((o) => ({ value: o.key, label: periodShort(o) }));
+  // O ano do réveillon não cabe num celular, e nas recentes não faz falta.
+  const options = list.map((o) => ({ value: o.key, label: o.frequency === 'MONTHLY' ? periodShort(o) : `${dayMonth(o.start)} a ${dayMonth(o.end)}` }));
+  // Mais antigo que as 12: vem no fim, com o ano.
+  return options.some((o) => o.value === shown.key) ? options : [...options, { value: shown.key, label: periodShort(shown) }];
 }
 
 /** O que a folha de marcar recebe de uma linha; o total ela lê do extrato na hora. */

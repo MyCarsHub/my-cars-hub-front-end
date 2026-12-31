@@ -127,6 +127,25 @@ describe('reports-export — Ajustes em aberto fecham o Total', () => {
     for (const k of Object.keys(captured.sheets)) delete captured.sheets[k];
   });
 
+  it('Perda: a linha do total e a coluna só existem quando há perda', () => {
+    const losses = { totalCents: 70000, drivers: [{ driverId: 'd1', name: 'carlos mendes', chargesCount: 1, lossCents: 70000 }] };
+    const [first, second] = report.driverRanking.topProblematic;
+    const topProblematic = [{ ...first, lossCents: 70000, totalProblematicCents: 118000 }, second];
+    const withLoss = { ...report, losses, driverRanking: { ...report.driverRanking, topProblematic } };
+
+    const md = reportToMarkdown(withLoss);
+    expect(md).toContain('| Nome | Multas abertas | Charges abertas | Ajustes em aberto | Perda | Total |');
+    expect(md).toMatch(/\*\*Perda \(não pagos no período.*R\$\s700,00/);
+    const parts = md.split('\n').find((l) => l.startsWith('| Carlos'))!.split('|').slice(2, 7).map(cents);
+    expect(parts.slice(0, 4).reduce((a, b) => a + b, 0)).toBe(parts[4]);
+
+    exportReportPdf(withLoss);
+    const table = captured.pdfTables.find((t) => t.head[0][0].includes('problemáticos'))!;
+    expect(table.head[0]).toHaveLength(6);
+    expect(table.body.every((row) => row.length === 6)).toBe(true);
+    expect(reportToMarkdown({ ...report, losses: { totalCents: 0, drivers: [] } })).not.toContain('Perda');
+  });
+
   it('Markdown: coluna Ajustes em aberto e as partes somam o Total', () => {
     const md = reportToMarkdown(report);
     expect(md).toContain('| Nome | Multas abertas | Charges abertas | Ajustes em aberto | Total |');

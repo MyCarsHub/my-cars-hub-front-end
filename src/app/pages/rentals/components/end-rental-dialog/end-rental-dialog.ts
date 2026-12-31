@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -35,8 +36,10 @@ import {
   RentalResponseDto,
   SINISTRO_NOTE_MAX,
 } from '../../../../types/rental.types';
+import { formatCurrency as formatBRL } from '../../rental-format';
 import { nowHhMmInBusinessTz, todayInBusinessTz } from '../../../../utils/business-clock';
 import { EndRentalChoice, EndRentalChoices } from './end-rental-choices';
+import type { EndRentalSlot } from './end-rental-late-charges';
 import { EndRentalLateNotice } from './end-rental-late-notice';
 
 /**
@@ -194,6 +197,9 @@ export class EndRentalDialog {
   allowRemoveOverdue = input<boolean>(true);
   /** `false` for who does not change charges: the rental ends and the deposit stays undecided. */
   readonly decidesDeposit = input(true);
+
+  /** The overdue charges to resolve, drawn by the page, which also keeps the answers. */
+  readonly lateCharges = input<TemplateRef<EndRentalSlot> | null>(null);
 
   confirmed = output<EndRentalDialogPayload>();
   cancelled = output<void>();
@@ -738,11 +744,4 @@ export class EndRentalDialog {
     if (max && clamped > max) clamped = max;
     return clamped;
   }
-}
-
-function formatBRL(cents: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format((cents ?? 0) / 100);
 }

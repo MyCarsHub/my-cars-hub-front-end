@@ -71,6 +71,8 @@ export class DriverHero {
   /** O mesmo aluguel com as cobranças; `'failed'` = não deu para ler, `null` = sem acesso. */
   readonly detail = input<Answer<RentalResponseDto>>(null);
   readonly cnhExpired = input(false);
+  /** "Deve R$ 1.000,00 do último aluguel.", ou vazio. */
+  readonly debtLine = input('');
   /** "Reativar" pede confirmação, que é da página. */
   readonly reactivate = output<void>();
 
@@ -99,7 +101,7 @@ export class DriverHero {
     const missing = this.missing();
     return missing.length
       ? { tone: 'white', label: 'Sem aluguel agora', big: 'Falta para alugar', line: `${sentence(missing)}.` }
-      : { tone: 'white', label: 'Sem aluguel agora', big: 'Pronto para alugar', line: 'O cadastro está completo.' };
+      : { tone: 'white', label: 'Sem aluguel agora', big: 'Pronto para alugar', line: ['O cadastro está completo.', this.debtLine()].filter(Boolean).join(' ') };
   });
 
   /** Preto em toda cor, menos no cartão escuro, onde sumiria. */

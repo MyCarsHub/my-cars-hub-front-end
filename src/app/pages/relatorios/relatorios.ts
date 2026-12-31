@@ -181,7 +181,8 @@ export class Relatorios implements OnInit {
       // V141: o total já inclui os ajustes; a dica os mostra como terceira parte para fechar a conta.
       hint:
         `Multas ${this.formatBRL(d.unpaidFinesCents)} · Cobranças ${this.formatBRL(d.unpaidChargesCents)}` +
-        ((d.unpaidAdjustmentsCents ?? 0) > 0 ? ` · Ajustes ${this.formatBRL(d.unpaidAdjustmentsCents ?? 0)}` : ''),
+        ((d.unpaidAdjustmentsCents ?? 0) > 0 ? ` · Ajustes ${this.formatBRL(d.unpaidAdjustmentsCents ?? 0)}` : '') +
+        ((d.lossCents ?? 0) > 0 ? ` · Perda ${this.formatBRL(d.lossCents ?? 0)}` : ''),
     }));
   });
 

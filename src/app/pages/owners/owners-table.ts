@@ -6,7 +6,7 @@ import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { recordRights } from '../../services/record-rights';
 import { formatBRL } from '../../types/dashboard.types';
 import { Owner } from '../../types/owner.types';
-import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../utils/owners-view';
+import { OwnerRow, carCountLabel, initials, monthCents, openLine, payoutChip } from '../../utils/owners-view';
 
 /**
  * A lista no computador (lg+), como a tabela do canvas: Nome, Carros, Repasse do mês,
@@ -50,7 +50,7 @@ import { OwnerRow, carCountLabel, initials, openLine, payoutChip } from '../../u
             </td>
             <td class="px-3 py-1.5 text-fg-soft whitespace-nowrap">{{ carCountLabel(r.owner.vehicleCount) }}</td>
             <td class="px-3 py-1.5 font-semibold text-fg tabular-nums whitespace-nowrap">
-              {{ money(r.payout?.totalCents) }}
+              {{ value(r) }}
               @if (openLine(r.payout); as o) {
                 <span class="block text-xs font-normal text-fg-subtle" data-owner-open-cents>{{ o }}</span>
               }
@@ -103,8 +103,8 @@ export class OwnersTable {
   protected readonly payoutChip = payoutChip;
   protected readonly openLine = openLine;
 
-  protected money(cents: number | null | undefined): string {
-    return formatBRL(cents ?? 0);
+  protected value(r: OwnerRow): string {
+    return formatBRL(r.payout ? monthCents(r.payout) : 0);
   }
 
   protected open(o: Owner): void {

@@ -42,7 +42,17 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** "Perda" só existe quando há: sem ela a planilha, o PDF e o texto ficam com as colunas de antes. */
+function lossColumns(report: ReportsOverviewResponse): readonly 'Perda'[] {
+  return (report.losses?.totalCents ?? 0) > 0 ? ['Perda'] : [];
+}
+
+const LOSS_LABEL = 'Perda (não pagos no período, fora da receita e do a receber)';
+
+const row = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
+
 export function exportReportPdf(report: ReportsOverviewResponse): void {
+  const lossHead = lossColumns(report);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const period = `${fmtDate(report.from)} — ${fmtDate(report.to)}`;
 
@@ -64,6 +74,7 @@ export function exportReportPdf(report: ReportsOverviewResponse): void {
       [`${REPORT_LABELS.receivable} (${REPORT_LABELS.receivableHint})`, centsToBRL(report.financial.accruedRevenueCents)],
       ['Custo operacional', centsToBRL(report.financial.operatingCostCents)],
       ['Lucro líquido', centsToBRL(report.financial.netProfitCents)],
+      ...lossHead.map(() => [LOSS_LABEL, centsToBRL(report.losses?.totalCents ?? 0)]),
     ],
     theme: 'grid',
     margin: { top: PDF_TABLE_TOP_MARGIN },
@@ -148,12 +159,13 @@ export function exportReportPdf(report: ReportsOverviewResponse): void {
   if (report.driverRanking.topProblematic.length > 0) {
     autoTable(doc, {
       // V141: Multas + Charges + Ajustes em aberto fecham com o Total (que já inclui os ajustes).
-      head: [['Top 5 motoristas problemáticos', 'Multas em aberto', 'Charges em aberto', 'Ajustes em aberto', 'Total']],
+      head: [['Top 5 motoristas problemáticos', 'Multas em aberto', 'Charges em aberto', 'Ajustes em aberto', ...lossHead, 'Total']],
       body: report.driverRanking.topProblematic.map((d) => [
         formatPersonName(d.name),
         centsToBRL(d.unpaidFinesCents),
         centsToBRL(d.unpaidChargesCents),
         centsToBRL(d.unpaidAdjustmentsCents ?? 0),
+        ...lossHead.map(() => centsToBRL(d.lossCents ?? 0)),
         centsToBRL(d.totalProblematicCents),
       ]),
       theme: 'grid',
@@ -185,6 +197,7 @@ export function exportReportPdf(report: ReportsOverviewResponse): void {
 
 export function exportReportExcel(report: ReportsOverviewResponse): void {
   const wb = XLSX.utils.book_new();
+  const lossHead = lossColumns(report);
 
   const financialRows = [
     ['Período', `${fmtDate(report.from)} — ${fmtDate(report.to)}`],
@@ -194,6 +207,7 @@ export function exportReportExcel(report: ReportsOverviewResponse): void {
     [`${REPORT_LABELS.receivable} (${REPORT_LABELS.receivableHint})`, (report.financial.accruedRevenueCents ?? 0) / 100],
     ['Custo operacional', (report.financial.operatingCostCents ?? 0) / 100],
     ['Lucro líquido', (report.financial.netProfitCents ?? 0) / 100],
+    ...lossHead.map(() => [LOSS_LABEL, (report.losses?.totalCents ?? 0) / 100]),
     [],
     ['Gateway', 'Receita (R$)'],
     ...report.financial.revenueByGateway.map((g) => [g.provider, g.amountCents / 100]),
@@ -231,13 +245,14 @@ export function exportReportExcel(report: ReportsOverviewResponse): void {
     }
     rows.push([]);
     rows.push(['Top motoristas problemáticos']);
-    rows.push(['Nome', 'Multas em aberto (R$)', 'Charges em aberto (R$)', 'Ajustes em aberto (R$)', 'Total (R$)']);
+    rows.push(['Nome', 'Multas em aberto (R$)', 'Charges em aberto (R$)', 'Ajustes em aberto (R$)', ...lossHead.map((h) => `${h} (R$)`), 'Total (R$)']);
     for (const d of report.driverRanking.topProblematic) {
       rows.push([
         formatPersonName(d.name),
         d.unpaidFinesCents / 100,
         d.unpaidChargesCents / 100,
         (d.unpaidAdjustmentsCents ?? 0) / 100,
+        ...lossHead.map(() => (d.lossCents ?? 0) / 100),
         d.totalProblematicCents / 100,
       ]);
     }
@@ -258,6 +273,7 @@ export function exportReportExcel(report: ReportsOverviewResponse): void {
 }
 
 export function reportToMarkdown(report: ReportsOverviewResponse): string {
+  const lossHead = lossColumns(report);
   const lines: string[] = [];
   lines.push(`# Relatório MyCarsHub`);
   lines.push('');
@@ -269,6 +285,7 @@ export function reportToMarkdown(report: ReportsOverviewResponse): string {
   lines.push(`- **${REPORT_LABELS.receivable}:** ${centsToBRL(report.financial.accruedRevenueCents)} (${REPORT_LABELS.receivableHint})`);
   lines.push(`- **Custo operacional:** ${centsToBRL(report.financial.operatingCostCents)}`);
   lines.push(`- **Lucro líquido:** ${centsToBRL(report.financial.netProfitCents)}`);
+  if (lossHead.length) lines.push(`- **${LOSS_LABEL}:** ${centsToBRL(report.losses?.totalCents ?? 0)}`);
   lines.push('');
 
   if (report.financial.revenueByGateway.length > 0) {
@@ -326,10 +343,19 @@ export function reportToMarkdown(report: ReportsOverviewResponse): string {
   if (report.driverRanking.topProblematic.length > 0) {
     lines.push(`## Top motoristas problemáticos`);
     lines.push('');
-    lines.push('| Nome | Multas abertas | Charges abertas | Ajustes em aberto | Total |');
-    lines.push('|---|---|---|---|---|');
+    lines.push(row(['Nome', 'Multas abertas', 'Charges abertas', 'Ajustes em aberto', ...lossHead, 'Total']));
+    lines.push(`|${'---|'.repeat(5 + lossHead.length)}`);
     for (const d of report.driverRanking.topProblematic) {
-      lines.push(`| ${formatPersonName(d.name)} | ${centsToBRL(d.unpaidFinesCents)} | ${centsToBRL(d.unpaidChargesCents)} | ${centsToBRL(d.unpaidAdjustmentsCents ?? 0)} | ${centsToBRL(d.totalProblematicCents)} |`);
+      lines.push(
+        row([
+          formatPersonName(d.name),
+          centsToBRL(d.unpaidFinesCents),
+          centsToBRL(d.unpaidChargesCents),
+          centsToBRL(d.unpaidAdjustmentsCents ?? 0),
+          ...lossHead.map(() => centsToBRL(d.lossCents ?? 0)),
+          centsToBRL(d.totalProblematicCents),
+        ]),
+      );
     }
     lines.push('');
   }

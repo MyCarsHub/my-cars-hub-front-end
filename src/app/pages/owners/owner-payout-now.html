@@ -80,6 +80,15 @@
             <dt>Total</dt>
             <dd class="whitespace-nowrap tabular-nums">{{ t.value }}</dd>
           </div>
+          @if (t.missing) {
+            <div class="flex items-baseline justify-between gap-4 text-fg" data-owner-why-missing>
+              <dt class="text-fg-muted">Chegou depois do repasse</dt>
+              <dd class="whitespace-nowrap tabular-nums">{{ t.missing }}</dd>
+            </div>
+          }
+          @if (t.later) {
+            <p class="text-fg-muted text-pretty first-letter:uppercase" data-owner-why-later>{{ t.later }}. Não é descontado do próximo repasse.</p>
+          }
           @if (t.paid) {
             <div class="flex items-baseline justify-between gap-4 text-fg" data-owner-why-paid>
               <dt class="text-fg-muted">Valor do Pix</dt>
@@ -94,7 +103,7 @@
           }
         </div>
       }
-      @if ((state() === 'ready' && can.change()) || state() === 'paid') {
+      @if (linksStatement()) {
         <a
           [routerLink]="['/proprietarios', owner().id, 'repasse']"
           [queryParams]="statementQuery()"

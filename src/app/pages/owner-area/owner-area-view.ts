@@ -52,7 +52,7 @@ export function whoPaysLabel(who: OwnerAreaWhoPays): string {
 
 const PAYOUT_CHIP: Readonly<Record<OwnerPayoutStatus, Chip>> = {
   PENDING: { tone: 'amber', label: 'A repassar' },
-  PARTIAL: { tone: 'blue', label: 'Parcial' },
+  PARTIAL: { tone: 'blue', label: 'Pago em parte' },
   PAID: { tone: 'green', label: 'Repassado' },
   NOT_RECEIVED: { tone: 'neutral', label: 'Sem repasse' },
 };

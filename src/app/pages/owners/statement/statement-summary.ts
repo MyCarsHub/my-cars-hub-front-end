@@ -3,8 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { PaintedCard, PaintedStats } from '../../../components/core/painted-card/painted-card';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodStatement } from '../../../types/owner-period.types';
-import { READER_READY } from '../../../utils/owner-payout-now';
+import { READER_OPEN, READER_READY } from '../../../utils/owner-payout-now';
 import { fullDate } from '../../../utils/owners-view';
+import { PAID_IN_PART } from '../../../utils/period-breakdown';
+import { pixDaysText } from '../../../utils/pix-days';
 import { nextDueDate, statementSummary } from '../../../utils/payout-periods';
 
 export interface ReceiptView {
@@ -69,22 +71,22 @@ export interface ReceiptView {
       }
 
       @if (s.status === 'PAID') {
-        <div class="flex flex-col items-start gap-x-5 gap-y-4 sm:flex-row sm:items-center">
+        <div class="flex break-inside-avoid flex-col items-start gap-x-5 gap-y-4 sm:flex-row sm:items-center">
           <div
-            class="seal inline-flex items-center gap-2 rounded-xl border-2 border-emerald-600 dark:border-emerald-400 px-3.5 py-2
-                   text-emerald-700 dark:text-emerald-300"
+            class="seal inline-flex items-center gap-2 rounded-xl border-2 px-3.5 py-2"
+            [class]="owed() ? 'border-brand-blue-strong text-brand-blue-strong' : 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300'"
             data-paid-seal
             role="img"
-            [attr.aria-label]="'Repasse realizado em ' + date(s.paidOn)"
+            [attr.aria-label]="stamp() + ' em ' + paidDays()"
           >
             <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
             <span class="flex flex-col leading-tight">
-              <span class="text-sm font-extrabold uppercase tracking-[0.12em]">Repasse realizado</span>
-              <span class="text-xs font-semibold tabular-nums">{{ date(s.paidOn) }}</span>
+              <span class="text-sm font-extrabold uppercase tracking-[0.12em]">{{ stamp() }}</span>
+              <span class="text-xs font-semibold tabular-nums">{{ paidDays() }}</span>
             </span>
           </div>
           <p class="text-sm text-fg-muted text-pretty min-w-0 sm:flex-1">
-            Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.
+            Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. {{ closing() }}
           </p>
         </div>
       } @else if (s.status === 'NOT_RECEIVED') {
@@ -106,11 +108,12 @@ export interface ReceiptView {
         }
       } @else if (!markable()) {
         <p class="text-sm text-fg-muted text-pretty" data-mark-later>
-          O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
+          {{ markFrom() ? 'O período ainda está aberto. Dá para marcar o repasse a partir de ' + date(markFrom()) + '.' : 'O período ainda está aberto e nada foi recebido. Quando entrar um aluguel, já dá para marcar o repasse.' }}
         </p>
       } @else if (readOnly()) {
-        <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ readerReady }}</p>
+        <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ early() ? readerOpen : readerReady }}</p>
       } @else {
+        @if (early(); as after) { <p class="text-sm text-fg-muted text-pretty" data-mark-early>{{ readerOpen }} <span class="no-print">{{ after }}</span></p> }
         <button
           type="button"
           data-statement-mark
@@ -155,12 +158,16 @@ export class StatementSummary {
   readonly statement = input.required<PeriodStatement>();
   readonly receipt = input<ReceiptView | null>(null);
   readonly receiptLoading = input(false);
-  /** O período já terminou: o repasse pode ser marcado. */
+  /** O repasse pode ser marcado: o período terminou, ou corre e já tem valor. */
   readonly markable = input(true);
+  /** O primeiro dia para marcar, num back que só marca depois do fim; `null` nos outros. */
   readonly markFrom = input<string | null>(null);
+  /** O período ainda corre: o que acontece com o que chegar depois. */
+  readonly early = input<string | null>(null);
   /** Quem só vê repasses: sem botão nenhum. */
   readonly readOnly = input(false);
   protected readonly readerReady = READER_READY;
+  protected readonly readerOpen = READER_OPEN;
   readonly mark = output<void>();
   readonly changeDates = output<void>();
 
@@ -188,7 +195,22 @@ export class StatementSummary {
     if (s.status === 'PAID' && s.paidAmountCents != null && s.paidAmountCents !== s.totalCents) {
       out.push({ label: 'calculado no período', value: formatBRL(s.totalCents) });
     }
+    const later = s.complement?.differenceCents ?? 0;
+    if (later > 0) out.push({ label: 'falta repassar', value: formatBRL(later) });
+    if (later < 0) out.push({ label: 'Entrou depois', value: `menos ${formatBRL(-later)}` });
     return out;
+  });
+
+  /** Ainda falta sair a diferença: o repasse não está completo. */
+  protected readonly owed = computed(() => Math.max(0, this.statement().complement?.differenceCents ?? 0));
+  protected readonly stamp = computed(() => (this.owed() ? PAID_IN_PART.label : 'Repasse realizado'));
+  protected readonly paidDays = computed(() => pixDaysText(this.statement()));
+  protected readonly closing = computed(() => {
+    const { complement } = this.statement();
+    if (!complement) return 'O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.';
+    if (this.owed()) return `O Pix foi feito fora do MyCarsHub. Ainda falta repassar ${formatBRL(this.owed())}.`;
+    const after = complement.differenceCents < 0 ? ' O que entrou depois não foi descontado.' : '';
+    return `O Pix foi feito fora do MyCarsHub; o que já foi repassado ficou congelado.${after}`;
   });
 
   protected money(cents: number): string {

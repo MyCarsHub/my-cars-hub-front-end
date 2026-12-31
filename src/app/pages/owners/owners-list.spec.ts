@@ -59,15 +59,15 @@ describe('OwnersList', () => {
     expect(antonio.querySelector('[data-owner-open-cents]')?.textContent?.replace(/\s/g, ' ')).toContain(
       'falta R$ 1.200,00',
     );
-    expect(antonio.textContent).toContain('Parcial');
+    expect(antonio.textContent).toContain('Pago em parte');
   });
 
   let summary: ReturnType<typeof vi.fn>;
   let navigate: MockInstance<Router['navigate']>;
 
-  function setup(opts: { mobile?: boolean; query?: Record<string, string>; uiNext?: Pick<UiNext, 'on' | 'enterShell'> } = {}) {
+  function setup(opts: { over?: Partial<OwnerPayoutSummary>; mobile?: boolean; query?: Record<string, string>; uiNext?: Pick<UiNext, 'on' | 'enterShell'> } = {}) {
     TestBed.resetTestingModule();
-    summary = vi.fn().mockReturnValue(of(SUMMARY));
+    summary = vi.fn().mockReturnValue(of({ ...SUMMARY, ...opts.over }));
     TestBed.configureTestingModule({
       imports: [OwnersList],
       providers: [
@@ -92,7 +92,7 @@ describe('OwnersList', () => {
             remove: vi.fn().mockReturnValue(of(void 0)),
           },
         },
-        { provide: OwnerPayoutPeriodsService, useValue: { month: summary } },
+        { provide: OwnerPayoutPeriodsService, useValue: { month: summary, due: () => of([]) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });
@@ -116,6 +116,13 @@ describe('OwnersList', () => {
     expect(summary).toHaveBeenCalledTimes(1);
   });
 
+  it('com os totais novos do back, o topo mostra o que falta com a diferença e o que foi pago de verdade', () => {
+    const { el } = setup({ over: { toPayCents: 128000, toPayCount: 2, paidAmountCents: 290000 } });
+    expect(text(kpi(el, 'pending'))).toContain('R$ 1.280,00');
+    expect(text(kpi(el, 'pending'))).toContain('para 2 proprietários');
+    expect(text(kpi(el, 'paid'))).toContain('R$ 2.900,00');
+  });
+
   it('os quatro números: falta, já repassado, proprietários com carros e cadastros incompletos', () => {
     const { el } = setup();
     expect(text(kpi(el, 'pending'))).toContain('R$ 4.865,77');
@@ -136,7 +143,7 @@ describe('OwnersList', () => {
     const antonio = Array.from(cards).find((c) => text(c).includes('Antônio'))!;
     expect(text(antonio)).toContain('3 carros');
     expect(text(antonio)).toContain('R$ 4.865,77');
-    expect(text(antonio)).toContain('Parcial');
+    expect(text(antonio)).toContain('Pago em parte');
     expect(antonio.querySelector('[data-incomplete-chip]')).toBeNull();
     const sergio = Array.from(cards).find((c) => text(c).includes('Sérgio'))!;
     expect(sergio.querySelector('[data-incomplete-chip]')).not.toBeNull();

@@ -847,7 +847,6 @@
   }
 </ng-template>
 
-<!-- UM menu de três pontos por cobrança; sem nenhum item ele não aparece. `name` completa o nome acessível. -->
 <!-- N13/N21 — "Marcar" e "Desmarcar" da caução sem linha de cobrança moram no menu ⋮. -->
 <ng-template #caucaoPlaceholderMenu>
   <app-actions-menu label="Ações: Caução" [menuWidth]="256">
@@ -870,9 +869,9 @@
   </app-actions-menu>
 </ng-template>
 
+<!-- UM menu de três pontos por cobrança; sem nenhum item ele não aparece. `name` completa o nome acessível. -->
 <ng-template #chargeMenu let-charge let-name="name">
   @if (hasChargeActions(charge)) {
-    <!-- N5 — o nome da linha como na tabela ("Semana 1, parcela 1 de 2", "Acordo 1…", "Caução"). -->
     <app-actions-menu [label]="'Ações: ' + name" [menuWidth]="256">
       @if (canPayCharge(charge)) {
         <button type="button" role="menuitem" (click)="payCharge(charge)"
@@ -920,6 +919,9 @@
           Marcar como paga
         </button>
       }
+      @if (canAnswer(charge)) {
+        <app-charge-resolution-items [charge]="charge" (resolve)="resolutions()?.ask(charge)" (undone)="resolutions()?.askUndo(charge)" />
+      }
       @if (canUnmarkAsPaid(charge)) {
         <button type="button" role="menuitem" (click)="askUnmarkPaid(charge)"
           data-testid="charge-menu-unmark"
@@ -928,7 +930,6 @@
           Desmarcar como paga
         </button>
       }
-      <!-- FEAT-0573 — Cobranças flexíveis (só com a chave ligada para a conta). -->
       @if (canRenegotiate(charge)) {
         <button type="button" role="menuitem" (click)="askRenegotiate(charge)"
           data-testid="charge-menu-renegotiate"
@@ -988,6 +989,7 @@
   "Recebida por fora" ao lado do pago e quem registrou. Sem esses dados, nada aparece.
 -->
 <ng-template #flexRowNotes let-charge>
+  <app-charge-resolution-note [charge]="charge" [today]="flexToday()" />
   <!-- No visual novo a própria linha diz "Recebido por fora". -->
   @if (receivedOutsideTag(charge) && !next()) {
     <span data-testid="charge-received-outside-tag"
@@ -1007,30 +1009,28 @@
   }
 </ng-template>
 
-<!-- Resultado da última consulta, na linha da cobrança (erro = alert, resto = status). -->
 <ng-template #reconcileNoteTpl let-charge>
-  @if (reconcileNote(); as note) {
-    @if (note.chargeId === charge.id) {
-      <p
-        class="mt-1 text-xs leading-relaxed"
-        [attr.role]="note.tone === 'error' ? 'alert' : 'status'"
-        [class.text-rose-700]="note.tone === 'error'" [class.dark:text-rose-300]="note.tone === 'error'"
-        [class.text-emerald-700]="note.tone === 'success'" [class.dark:text-emerald-300]="note.tone === 'success'"
-        [class.text-fg-muted]="note.tone === 'info'"
-      >
-        {{ note.message }}
-      </p>
-    }
-  }
+  <app-charge-reconcile-note [chargeId]="charge.id" [note]="reconcileNote()" />
 </ng-template>
 
 @if (rental(); as r) {
+  <app-charge-resolutions
+    [rental]="r" [today]="flexToday()" [nameOf]="chargeName" [driverName]="driverNameSig()"
+    (changed)="replaceCharge($event)" (stale)="onFlexStale()" (failed)="actionError.set($event)"
+  />
+  <ng-template #lateCharges let-closedOn let-busy="busy">
+    <app-end-rental-late-charges
+      [rental]="r" [charges]="scheduleCharges()" [closedOn]="closedOn" [today]="flexToday()" [busy]="busy"
+      [intent]="cancelOpen() ? 'cancel' : 'complete'" [driverName]="driverNameSig()" [nameOf]="chargeName"
+      [canAgree]="mayAgree" [(answers)]="closingAnswers" (agreement)="agreeInstead($event)"
+    />
+  </ng-template>
   <app-end-rental-dialog
     [open]="cancelOpen()"
     [rental]="r"
     [busy]="cancelBusy()"
     intent="cancel" [decidesDeposit]="can.charge()"
-    [allowRemoveOverdue]="!supportSession() && can.forgive()"
+    [allowRemoveOverdue]="!supportSession() && can.forgive()" [lateCharges]="supportSession() ? null : lateCharges"
     (confirmed)="confirmCancel($event)"
     (cancelled)="cancelCancel()"
   />
@@ -1041,7 +1041,7 @@
     [busy]="completeBusy()"
     intent="complete" [decidesDeposit]="can.charge()"
     [allowAutomaticRefund]="!editSession()"
-    [allowRemoveOverdue]="!supportSession() && can.forgive()"
+    [allowRemoveOverdue]="!supportSession() && can.forgive()" [lateCharges]="supportSession() ? null : lateCharges"
     [overduePreview]="overduePreview()"
     [overduePreviewLoading]="overduePreviewLoading()"
     [overduePreviewError]="overduePreviewError()"
