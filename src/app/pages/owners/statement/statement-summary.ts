@@ -106,11 +106,12 @@ export interface ReceiptView {
         }
       } @else if (!markable()) {
         <p class="text-sm text-fg-muted text-pretty" data-mark-later>
-          O período ainda está aberto. Dá para marcar o repasse a partir de {{ date(markFrom()) }}, quando ele termina.
+          {{ markFrom() ? 'O período ainda está aberto. Dá para marcar o repasse a partir de ' + date(markFrom()) + '.' : 'O período ainda está aberto e nada foi recebido. Quando entrar um aluguel, já dá para marcar o repasse.' }}
         </p>
       } @else if (readOnly()) {
         <p class="text-sm text-fg-muted text-pretty" data-statement-ready>{{ readerReady }}</p>
       } @else {
+        @if (early()) { <p class="text-sm text-fg-muted text-pretty no-print" data-mark-early>{{ early() }}</p> }
         <button
           type="button"
           data-statement-mark
@@ -155,9 +156,12 @@ export class StatementSummary {
   readonly statement = input.required<PeriodStatement>();
   readonly receipt = input<ReceiptView | null>(null);
   readonly receiptLoading = input(false);
-  /** O período já terminou: o repasse pode ser marcado. */
+  /** O repasse pode ser marcado: o período terminou, ou corre e já tem valor. */
   readonly markable = input(true);
+  /** O primeiro dia para marcar, num back que só marca depois do fim; `null` nos outros. */
   readonly markFrom = input<string | null>(null);
+  /** O período ainda corre: o que acontece com o que chegar depois. */
+  readonly early = input<string | null>(null);
   /** Quem só vê repasses: sem botão nenhum. */
   readonly readOnly = input(false);
   protected readonly readerReady = READER_READY;
@@ -188,6 +192,9 @@ export class StatementSummary {
     if (s.status === 'PAID' && s.paidAmountCents != null && s.paidAmountCents !== s.totalCents) {
       out.push({ label: 'calculado no período', value: formatBRL(s.totalCents) });
     }
+    const later = s.complement?.differenceCents ?? 0;
+    if (later > 0) out.push({ label: 'falta repassar', value: formatBRL(later) });
+    if (later < 0) out.push({ label: 'entrou depois, não descontado', value: `menos ${formatBRL(-later)}` });
     return out;
   });
 

@@ -41,6 +41,7 @@ import {
   stateLine,
 } from '../../utils/owner-payout-now';
 import { ownerFrequency, statementSummary } from '../../utils/payout-periods';
+import { laterLine } from '../../utils/period-breakdown';
 
 interface MainAction {
   readonly label: string;
@@ -96,11 +97,15 @@ export class OwnerPayoutNow {
   protected readonly look = computed(() => heroLook(this.state()));
   protected readonly title = computed(() => {
     const p = this.period();
+    if (p && this.state() === 'partial') return `Falta repassar de ${periodWord(p)}`;
     return p ? `Repasse de ${periodWord(p)}` : 'Repasse';
   });
   /** Repassado: o valor que saiu no Pix. Enquanto o extrato não chega, o do histórico. */
   protected readonly cents = computed(() => {
     const s = this.statement();
+    if (this.state() === 'partial') {
+      return s?.complement?.differenceCents ?? this.period()?.differenceCents ?? 0;
+    }
     return s ? (s.paidAmountCents ?? s.totalCents) : (this.period()?.totalCents ?? 0);
   });
   protected readonly line = computed(() => {
@@ -138,6 +143,8 @@ export class OwnerPayoutNow {
     return {
       value: formatBRL(s.totalCents),
       paid: paid !== null && paid !== s.totalCents ? formatBRL(paid) : null,
+      missing: this.state() === 'partial' ? formatBRL(s.complement?.differenceCents ?? 0) : null,
+      later: laterLine(s.complement?.differenceCents),
     };
   });
   /** Outro período fechado sem marca, além do que está na tela. */
@@ -149,7 +156,11 @@ export class OwnerPayoutNow {
 
   protected readonly main = computed<MainAction | null>(() => {
     const state = this.state();
-    switch (state === 'ready' && !this.can.change() ? 'open' : state) {
+    const acts = state === 'ready' || state === 'early' || state === 'partial';
+    switch (acts && !this.can.change() ? 'open' : state) {
+      case 'partial':
+        return { label: 'Repassar a diferença', icon: 'check', quiet: false, run: () => this.mark() };
+      case 'early':
       case 'ready':
         return {
           label: 'Marcar como repassado',
@@ -175,8 +186,13 @@ export class OwnerPayoutNow {
         };
     }
   });
+  /** Ao lado da ação de marcar ou de pagar, o caminho para o documento. */
+  protected readonly linksStatement = computed(() => {
+    const state = this.state();
+    return state === 'paid' || (this.can.change() && state !== null && state !== 'open' && state !== 'none');
+  });
   /** Dá para mudar as datas do período em foco (o repassado se corrige na prestação de contas). */
-  readonly datesEditable = computed(() => this.state() !== null && this.state() !== 'paid');
+  readonly datesEditable = computed(() => !['paid', 'partial', null].includes(this.state()));
   readonly statementQuery = computed(() => {
     const p = this.period();
     return p ? { periodo: p.key } : {};

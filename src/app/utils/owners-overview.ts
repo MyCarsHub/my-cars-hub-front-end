@@ -19,7 +19,7 @@ import {
   openLine,
   payoutChip,
 } from './owners-view';
-import { payoutState, periodWord } from './owner-payout-now';
+import { type PayoutState, isDue, payoutState, periodWord } from './owner-payout-now';
 import {
   dayMonth,
   ownerFrequency,
@@ -27,7 +27,7 @@ import {
   periodShort,
   shiftPeriod,
 } from './payout-periods';
-import { carriedLine } from './period-breakdown';
+import { PAID_IN_PART, carriedLine, laterLine } from './period-breakdown';
 
 /**
  * Proprietários no visual novo: uma lista só, do mês de todos ou, pelo filtro "Repasses por", do
@@ -67,6 +67,8 @@ export interface ReadyPayout {
   readonly period: PayoutPeriodRef;
   /** O valor para mostrar na linha; `null`: o back não o mandou. */
   readonly totalCents: number | null;
+  /** O que falta é a diferença de um período repassado antes de terminar. */
+  readonly partial?: boolean;
 }
 
 interface PageRow {
@@ -76,6 +78,8 @@ interface PageRow {
   readonly status: OwnerMonthStatus;
   /** Texto miúdo ao lado do chip. */
   readonly note: string;
+  /** O rótulo do chip, quando o do mês ("Parcial") não diz o certo de um período só. */
+  readonly chipLabel?: string;
   /** O período que o extrato abre. */
   readonly periodKey: string | null;
   readonly ready: readonly ReadyPayout[];
@@ -128,17 +132,29 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
     note: openLine(r) ?? base,
     periodKey: [...(r.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start))[0]?.key ?? null,
     ready: (r.periods ?? [])
-      .filter((p) => payoutState(p, today) === 'ready')
+      .filter((p) => isDue(payoutState(p, today)))
       .sort((a, b) => a.start.localeCompare(b.start))
       .map((p) => ({
         period: { key: p.key, frequency, start: p.start, end: p.end },
-        totalCents: p.totalCents,
+        ...duePart(p, payoutState(p, today)),
       })),
   };
 }
 
 export function periodPage(summary: PeriodSummary, today: string): OwnersPage {
-  return pageOf(summary, summary.owners.map((r) => periodRow(r, today)));
+  // A diferença dos repassados antes do fim vem à parte do que falta marcar: na tela tudo falta.
+  const pendingCents = summary.pendingCents + (summary.complementDueCents ?? 0);
+  return pageOf({ ...summary, pendingCents }, summary.owners.map((r) => periodRow(r, today)));
+}
+
+/** O valor a pagar agora: o período inteiro, ou só a diferença. */
+function duePart(
+  p: { readonly totalCents: number | null; readonly differenceCents?: number | null },
+  state: PayoutState,
+): Pick<ReadyPayout, 'totalCents' | 'partial'> {
+  return state === 'partial'
+    ? { totalCents: p.differenceCents ?? null, partial: true }
+    : { totalCents: p.totalCents };
 }
 
 function periodRow(r: PeriodOwnerRow, today: string): PageRow {
@@ -147,18 +163,20 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
   const carried = knowsAll ? carriedLine(r.carriedFromEarlierCents ?? 0) : null;
   const paid = r.paidOn ? `Pix em ${dayMonth(r.paidOn)}` : null;
   const marked = !paid && r.markedAt ? `Marcado em ${dayMonth(r.markedAt)}` : null;
-  const due = { status: r.status, end: r.period.end, totalCents: r.amountDueCents ?? null };
+  const due = { status: r.status, end: r.period.end, totalCents: r.amountDueCents ?? null, differenceCents: r.differenceCents };
+  const state = payoutState(due, today);
+  const partial = state === 'partial';
   return {
     id: `${r.ownerId}|${r.period.key}`,
     ownerId: r.ownerId,
     cents: r.amountDueCents ?? r.totalCents,
-    status: statusOf(r.status, [due], today),
-    note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried]
+    status: partial ? 'PARTIAL' : statusOf(r.status, [due], today),
+    ...(partial && { chipLabel: PAID_IN_PART.label }),
+    note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried, laterLine(r.differenceCents)]
       .filter(Boolean)
       .join(', '),
     periodKey: r.period.key,
-    ready:
-      payoutState(due, today) === 'ready' ? [{ period: r.period, totalCents: due.totalCents }] : [],
+    ready: isDue(state) ? [{ period: r.period, ...duePart(due, state) }] : [],
   };
 }
 
@@ -205,10 +223,13 @@ function overviewRow(
     owner,
     cents: r?.cents ?? null,
     status: r?.status ?? null,
-    chip: r ? payoutChip(r.status) : null,
+    chip: r ? { ...payoutChip(r.status), ...(r.chipLabel && { label: r.chipLabel }) } : null,
     note: r?.note ?? null,
     ready,
-    readyText: ready && !same ? `Falta marcar ${periodWord(ready.period)}${amount}${more}` : null,
+    readyText:
+      ready && !same
+        ? `${ready.partial ? 'Falta a diferença de' : 'Falta marcar'} ${periodWord(ready.period)}${amount}${more}`
+        : null,
     statement: r?.periodKey ? { periodo: r.periodKey } : { mes: month },
   };
 }

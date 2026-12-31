@@ -69,7 +69,7 @@ describe('OwnerDetail no visual novo', () => {
     TestBed.resetTestingModule();
     // Objetos novos a cada leitura, como os do servidor.
     history = vi.fn(() => of(rows.map((p) => row({ ...p }))));
-    read = vi.fn((_: string, key: string) => of(statement(key, rows.find((r) => r.key === key)?.status ?? 'PENDING')));
+    read = vi.fn((_: string, key: string) => of(statement(key, (rows.find((r) => r.key === key)?.status ?? 'PENDING') as PeriodStatement['status'])));
     TestBed.configureTestingModule({
       providers: [
         provideUiNextOn(),

@@ -27,7 +27,7 @@
         <button type="button" role="menuitem" data-menu-share (click)="share()"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="upload" [size]="24" /> }Compartilhar</button>
       }
-      @if (next() && emptyMarkable() && can.change()) {
+      @if (next() && (emptyMarkable() || early()) && can.change()) {
         <button type="button" role="menuitem" data-menu-mark (click)="marking.set(true)"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="check" [size]="24" /> }Marcar como repassado</button>
       }
@@ -36,6 +36,14 @@
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="calendar" [size]="24" /> }Mudar datas</button>
         <button type="button" role="menuitem" data-menu-add-reimbursement (click)="addReimbursement(null)"
           class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="plus" [size]="24" /> }Adicionar reembolso</button>
+      }
+      @if (statement()?.complement?.canSettle && can.change()) {
+        <button type="button" role="menuitem" data-menu-settle (click)="settle()"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="check" [size]="24" /> }Repassar a diferença</button>
+      }
+      @if (statement()?.complement?.payments?.length && can.change()) {
+        <button type="button" role="menuitem" data-menu-undo-settle (click)="askUndoSettle()"
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="undo" [size]="24" /> }Desfazer a diferença repassada</button>
       }
       @if (locked() && can.change()) {
         <button type="button" role="menuitem" data-menu-edit-paid (click)="edit.sheet.set({ kind: 'paid' })"
@@ -106,9 +114,11 @@
               [today]="today"
               [readOnly]="!can.change()"
               (mark)="marking.set(true)"
+              (settle)="settle()"
               (share)="share()"
               (changeDates)="changeDates()"
             />
+            <ng-container [ngTemplateOutlet]="complement" [ngTemplateOutletContext]="{ $implicit: s }" />
             <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ $implicit: s }" />
             <ng-container [ngTemplateOutlet]="undoRefused" />
             <ng-container [ngTemplateOutlet]="cars" [ngTemplateOutletContext]="{ $implicit: s, paper: false }" />
@@ -123,6 +133,7 @@
           />
         </div>
       } @else {
+        <ng-container [ngTemplateOutlet]="complement" [ngTemplateOutletContext]="{ $implicit: s }" />
         <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ $implicit: s }" />
       }
       @if (paper()) {
@@ -164,8 +175,9 @@
           [statement]="s"
           [receipt]="receipt()"
           [receiptLoading]="receiptLoading()"
-          [markable]="markable()"
+          [markable]="markable() || !!early()"
           [markFrom]="markFrom()"
+          [early]="early()"
           [readOnly]="!can.change()"
           (mark)="marking.set(true)"
           (changeDates)="changeDates()"
@@ -195,6 +207,11 @@
     [readOnly]="!can.change()"
     (include)="edit.sheet.set({ kind: 'since', vehicleId: $event })"
   />
+</ng-template>
+
+<ng-template #complement let-s>
+  <app-statement-complement class="no-print" [statement]="s"
+    (saved)="onMarked($event)" (stale)="open(s.period.key, true)" (failed)="undoError.set($event)" />
 </ng-template>
 
 <ng-template #undoRefused>

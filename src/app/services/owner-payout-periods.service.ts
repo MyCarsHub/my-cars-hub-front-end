@@ -62,6 +62,16 @@ export class OwnerPayoutPeriodsService {
     );
   }
 
+  /** O que chegou num período repassado antes de terminar; `expectedTotalCents` é a diferença vista. */
+  settle(ownerId: string, period: string, body: MarkPeriodRequest): Observable<PeriodStatement> {
+    return this.http.post<PeriodStatement>(this.complementUrl(ownerId, period), body);
+  }
+
+  /** Desfaz o último complemento; o repasse do período continua marcado. */
+  undoComplement(ownerId: string, period: string): Observable<PeriodStatement> {
+    return this.http.delete<PeriodStatement>(this.complementUrl(ownerId, period));
+  }
+
   unmark(ownerId: string, period: string): Observable<void> {
     return this.http
       .delete(`${API}/owners/${ownerId}/payout-periods/${period}/mark`, { responseType: 'text' })
@@ -76,6 +86,10 @@ export class OwnerPayoutPeriodsService {
       `${API}/owners/${ownerId}/payout-periods/${period}/receipt`,
       form,
     );
+  }
+
+  private complementUrl(ownerId: string, period: string): string {
+    return `${API}/owners/${ownerId}/payout-periods/${period}/complement`;
   }
 
   receiptUrl(ownerId: string, period: string): Observable<AttachmentUrl> {

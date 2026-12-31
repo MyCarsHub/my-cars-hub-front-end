@@ -63,7 +63,7 @@ interface MonthItem {
               >
                 <span class="min-w-0">
                   <span class="block text-base text-fg tabular-nums first-letter:uppercase">{{ p.name }}</span>
-                  @if (p.view.paidIn ?? p.view.carried; as line) {
+                  @if (p.view.paidIn ?? p.view.later ?? p.view.carried; as line) {
                     <span class="mt-0.5 block text-sm text-fg-muted tabular-nums">{{ line }}</span>
                   }
                 </span>
@@ -100,6 +100,7 @@ interface MonthItem {
             <span class="t">
               <b class="tabular-nums">{{ p.view.range }}</b>
               @if (p.view.paidIn; as line) { <small data-period-paid-in>{{ line }}</small> }
+              @if (p.view.later; as line) { <small class="tabular-nums">{{ line }}</small> }
               @if (p.view.carried; as line) { <small class="tabular-nums" data-period-carried>{{ line }}</small> }
             </span>
             <span class="v tabular-nums" data-period-amount>{{ p.view.amount }}</span>

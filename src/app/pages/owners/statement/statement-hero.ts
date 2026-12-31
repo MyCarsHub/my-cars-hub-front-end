@@ -9,8 +9,10 @@ import type { PeriodStatement } from '../../../types/owner-period.types';
 import { fullDate } from '../../../utils/owners-view';
 import {
   READER_OPEN,
+  READER_PARTIAL,
   READER_READY,
   heroLook,
+  lateArrivals,
   nothingDueLine,
   periodWord,
   statementState,
@@ -58,9 +60,14 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
       >
         <p class="mt-3 text-base text-pretty whitespace-pre-line" data-statement-hero-line>{{ line() }}</p>
         <div class="mt-4 flex flex-wrap gap-2 max-lg:hidden">
-          @if (state() === 'ready' && !readOnly()) {
+          @if ((state() === 'ready' || state() === 'early') && !readOnly()) {
             <button type="button" appButton="black" data-statement-hero-mark (click)="mark.emit()">
               <app-icon name="check" [size]="20" />Marcar como repassado
+            </button>
+          }
+          @if (state() === 'partial' && !readOnly()) {
+            <button type="button" appButton="black" data-statement-hero-settle (click)="settle.emit()">
+              <app-icon name="check" [size]="20" />Repassar a diferença
             </button>
           }
           <button type="button" appButton="black" data-statement-share (click)="share.emit()">
@@ -82,7 +89,7 @@ import { addDays, periodRange } from '../../../utils/payout-periods';
       @if (statement().status === 'PAID') {
         <p class="flex items-start gap-2.5 px-2 text-sm text-fg-muted text-pretty" data-statement-closed>
           <app-icon class="mt-0.5 flex-none" name="lock" [size]="16" />
-          Os valores e as datas deste período estão fechados.{{ readOnly() ? '' : ' Para corrigir o dia do Pix, o valor ou o comprovante, use Editar repasse nos 3 pontos.' }}
+          {{ running() ? 'O que já foi repassado está fechado. ' + running() : 'Os valores e as datas deste período estão fechados.' }}{{ readOnly() ? '' : ' Para corrigir o dia do Pix, o valor ou o comprovante, use Editar repasse nos 3 pontos.' }}
         </p>
       }
     }
@@ -94,6 +101,7 @@ export class StatementHero {
   /** Quem só vê repasses: a linha diz o que falta e nenhum botão muda o período. */
   readonly readOnly = input(false);
   readonly mark = output<void>();
+  readonly settle = output<void>();
   readonly share = output<void>();
   readonly changeDates = output<void>();
 
@@ -109,9 +117,19 @@ export class StatementHero {
     if (s.settledLater) return 'Repassado em outro período';
     const name = s.ownerName.trim().split(/\s+/)[0];
     if (this.state() === 'none') return `Nada a repassar para ${name}`;
+    if (this.state() === 'partial') return `Falta repassar para ${name}`;
     return this.state() === 'paid' ? `Repassado para ${name}` : `A repassar para ${name}`;
   });
-  protected readonly cents = computed(() => this.statement().paidAmountCents ?? this.statement().totalCents);
+  protected readonly cents = computed(() => {
+    const s = this.statement();
+    if (this.state() === 'partial') return s.complement?.differenceCents ?? 0;
+    return s.paidAmountCents ?? s.totalCents;
+  });
+  /** Repassado e ainda correndo: o que chegar até o fim continua entrando neste período. */
+  protected readonly running = computed(() => {
+    const { end } = this.statement().period;
+    return this.today() <= end ? lateArrivals(end) : null;
+  });
   /** O Pix que saiu diferente do que o período soma. */
   protected readonly difference = computed(() => {
     const s = this.statement();
@@ -134,9 +152,17 @@ export class StatementHero {
           : 'O período fechou. Faça o Pix pelo seu banco e marque como repassado.';
       case 'none':
         return nothingDueLine(s);
+      case 'partial':
+        return (
+          `Pago ${formatBRL(s.paidAmountCents ?? s.totalCents)}, com Pix em ${fullDate(s.paidOn)}.\n` +
+          (this.readOnly() ? READER_PARTIAL : 'O resto chegou depois do repasse.')
+        );
+      case 'early':
+        return this.readOnly() ? READER_OPEN : `Você já pode marcar como repassado. ${lateArrivals(s.period.end)}`;
       default: {
         if (this.readOnly()) return READER_OPEN;
         const word = periodWord(s.period);
+        if (s.complement !== undefined) return `${READER_OPEN} Quando entrar um aluguel, você já pode marcar.`;
         const subject = word.includes('/') ? 'O período' : word[0].toUpperCase() + word.slice(1);
         return (
           `${subject} ainda está aberto e o valor pode mudar. ` +

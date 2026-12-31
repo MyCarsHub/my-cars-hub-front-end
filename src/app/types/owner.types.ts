@@ -132,7 +132,8 @@ export interface PeriodBreakdown {
   key: string;
   start: string;
   end: string;
-  status: 'PENDING' | 'PAID' | 'NOT_RECEIVED';
+  /** PARTIAL: repassado antes de terminar, e o que chegou depois ainda falta. */
+  status: 'PENDING' | 'PARTIAL' | 'PAID' | 'NOT_RECEIVED';
   totalCents: number;
   paidOn: string | null;
   carriedCents: number;
@@ -140,6 +141,11 @@ export interface PeriodBreakdown {
   paidInKey: string | null;
   paidInStart: string | null;
   paidInEnd: string | null;
+  /**
+   * Só no repassado antes de terminar: o que chegou depois. Negativo = não foi descontado do que se
+   * pagou. Nulo nos outros; ausente num back anterior, que só marca depois que o período termina.
+   */
+  differenceCents?: number | null;
 }
 
 /** O mês da lista de Proprietários (`OwnerPayoutSummaryDto`), os que faltam primeiro. */

@@ -36,6 +36,7 @@ import {
   PeriodSummary,
 } from '../../../types/owner-period.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { payoutState } from '../../../utils/owner-payout-now';
 import {
   canMarkPeriod,
   defaultFrequency,
@@ -288,7 +289,8 @@ export class PayoutPeriods implements OnInit {
   }
 
   protected canMark(row: PeriodOwnerRow): boolean {
-    return this.can.change() && canMarkPeriod(row.period, this.today);
+    const due = { ...row, end: row.period.end, totalCents: row.amountDueCents ?? row.totalCents };
+    return this.can.change() && payoutState(due, this.today) !== 'open';
   }
 
   protected money(cents: number): string {

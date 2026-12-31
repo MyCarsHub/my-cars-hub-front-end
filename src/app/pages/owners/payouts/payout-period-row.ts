@@ -6,7 +6,7 @@ import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodOwnerRow } from '../../../types/owner-period.types';
 import { carCountLabel, initials } from '../../../utils/owners-view';
 import { dayMonth, periodRange } from '../../../utils/payout-periods';
-import { breakdownChip, carriedLine } from '../../../utils/period-breakdown';
+import { breakdownChip, carriedLine, laterLine } from '../../../utils/period-breakdown';
 
 /**
  * Um proprietário no período: iniciais, nome, carros, total e situação (cor só no chip). O
@@ -73,7 +73,7 @@ export class PayoutPeriodRowItem {
   /** O período da página: o do proprietário pode ser outro (datas escolhidas, troca de frequência). */
   readonly pageStart = input.required<string>();
   readonly pageEnd = input.required<string>();
-  /** O período do proprietário já terminou (antes disso o back não deixa marcar). */
+  /** Já dá para marcar (num back anterior, só depois que o período termina). */
   readonly markable = input(true);
   /** "Marcar" foi tocado e o extrato do proprietário está sendo lido. */
   readonly opening = input(false);
@@ -83,7 +83,14 @@ export class PayoutPeriodRowItem {
 
   protected readonly avatar = computed(() => initials(this.row().ownerName));
   protected readonly chip = computed(() =>
-    breakdownChip({ ...this.row(), end: this.row().period.end }, this.today()),
+    breakdownChip(
+      {
+        ...this.row(),
+        status: (this.row().differenceCents ?? 0) > 0 ? 'PARTIAL' : this.row().status,
+        end: this.row().period.end,
+      },
+      this.today(),
+    ),
   );
   /** O valor a repassar, igual ao do extrato e ao da folha de marcar. */
   protected readonly total = computed(() => formatBRL(this.row().amountDueCents ?? this.row().totalCents));
@@ -102,6 +109,8 @@ export class PayoutPeriodRowItem {
     const { start, end } = r.period;
     // O back não diz na lista por que o período difere do da página: só o intervalo, que é fato.
     if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(periodRange(r.period));
+    const later = laterLine(r.differenceCents);
+    if (later) parts.push(later);
     if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');
   });
