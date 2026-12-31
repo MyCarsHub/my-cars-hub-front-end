@@ -118,6 +118,7 @@ import { RentalKpiCards } from './components/rental-kpi-cards/rental-kpi-cards';
 import { RentalHistoryCard } from './components/rental-history-card/rental-history-card';
 import { openAsked, revealCharges } from './open-asked';
 import { rentalRights } from './rental-rights';
+import { rentalUsedSuffix } from './last-period';
 import { RentalHeadActions } from './components/rental-head-actions/rental-head-actions';
 import { DepositPlan, RentalChargesCard } from './components/rental-charges-card/rental-charges-card';
 import { chargeBadge, progressUnits } from './components/rental-charges-card/rental-charge-rows';
@@ -396,7 +397,7 @@ export class RentalDetail implements OnInit {
   protected readonly checklist = viewChild(RentalProgressChecklist);
   protected readonly notesPanel = viewChild(NotesPanel);
   /** O nome e o valor cheio de uma cobrança, para o cartão que desenha a lista. */
-  protected readonly chargeName = (charge: RentalChargeDto): string => this.shortChargeName(charge);
+  protected readonly chargeName = (c: RentalChargeDto) => this.shortChargeName(c) + rentalUsedSuffix(this.rental(), c);
   protected readonly chargeOriginal = (charge: RentalChargeDto): number | null =>
     this.originalAmount(charge);
 
@@ -1130,11 +1131,10 @@ export class RentalDetail implements OnInit {
   /**
    * Rótulo da linha do cronograma (tabela do computador e cartões do celular). Período inteiro
    * e período parcelado falam igual: "Semana 2" e "Semana 2, parcela 1 de 2" ("Dia N" / "Mês N"
-   * pela frequência). Caução, acordo e os outros tipos seguem como eram. É o mesmo nome curto
-   * das folhas (`shortChargeName`).
+   * pela frequência; "Semana 3, 1 dia de 7" se cobrada por dias). O resto é o nome das folhas.
    */
   protected rowKindLabel(charge: RentalChargeDto): string {
-    return this.shortChargeName(charge);
+    return this.chargeName(charge);
   }
 
   /** O número do período na linha do cronograma, ou a letra do que não é período. */

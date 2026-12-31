@@ -1,6 +1,7 @@
 import { ChargePlanInstalment, RentalBillingFrequency } from '../../../types/rental.types';
 import { WizardCharge } from '../rental-wizard/wizard-math';
 import { brl, dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
+import { PartialPeriod, periodsLabel, usedLabel } from '../last-period';
 import { periodLastDay } from './create-plan';
 import { PreviewModel, PreviewRow } from './cards/preview-sheet';
 
@@ -48,6 +49,8 @@ export interface ChargesPreviewInput {
   firstDue: string;
   discount: { valueCents: number; firstPeriods: number } | null;
   charges: readonly WizardCharge[];
+  /** O último período, quando não fecha e é cobrado por dias. */
+  lastPartial?: PartialPeriod | null;
   /** "Fica pelo menos até uma data" (RenCobK5): "Mínimo previsto" e a linha da renovação no fim. */
   minimum?: boolean;
 }
@@ -63,26 +66,27 @@ export function chargesPreview(input: ChargesPreviewInput): PreviewModel | null 
       : input.frequency === 'MONTHLY'
         ? 'a cada 30 dias'
         : 'todo dia';
+  const count = Math.max(...rent.map((c) => c.index)) + 1;
   const rows = rent.map((c) => {
+    const used = input.lastPartial && c.index === count - 1 ? `, ${usedLabel(input.lastPartial)}` : '';
     const part = c.instalmentCount > 1 ? ` · parte ${c.instalmentIndex} de ${c.instalmentCount}` : '';
     const discounted = !!d && d.valueCents > 0 && c.index < d.firstPeriods && c.instalmentIndex === 1;
     return row(
       `p${c.index}-${c.instalmentIndex}`,
       c.dueDate,
       `${w.one} ${c.index + 1}${part}`,
-      `até ${dShort(periodLastDay(input.startDate, input.endDate, c.index, input.frequency))}`,
+      `até ${dShort(periodLastDay(input.startDate, input.endDate, c.index, input.frequency))}${used}`,
       c.amountCents,
       discounted && d ? `− ${brl(d.valueCents)}` : null,
     );
   });
   const total = brl(rent.reduce((a, c) => a + c.amountCents, 0));
   if (input.minimum) {
-    const periods = new Set(rent.map((c) => c.index)).size;
     return {
       tone: 'orange',
       label: 'Mínimo previsto',
       total,
-      caption: `${plural(periods, w.lower, w.lowerMany)} até ${dShort(input.endDate)}. Sem a caução. Depois você renova.`,
+      caption: `${periodsLabel(count, w, input.lastPartial)} até ${dShort(input.endDate)}. Sem a caução. Depois você renova.`,
       rows: [
         ...rows,
         {

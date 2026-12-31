@@ -94,6 +94,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
   let http: HttpTestingController;
   let sent: Sent[];
   let rental: Record<string, unknown>;
+  let preview: Record<string, unknown>;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
@@ -110,6 +111,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     signInOwner();
     sent = [];
     rental = RENTAL;
+    preview = PREVIEW;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -156,7 +158,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     if (path === '/drivers') return page([DRIVER, OTHER]);
     if (path === '/vehicles') return page([CAR, OTHER_CAR]);
     if (path === '/rentals/preflight') return req.flush({ ok: true, issues: [], warnings: [], limits: null });
-    if (path === '/rentals/charge-preview') return req.flush(PREVIEW);
+    if (path === '/rentals/charge-preview') return req.flush(preview);
     if (path === '/rentals/r-1') return req.flush(rental);
     if (path === '/rentals') return req.flush({ id: 'novo', chargeSync: null });
     if (path.includes('contact-readiness')) return req.flush({ complete: true, missing: [], fillPath: '/x' });
@@ -364,6 +366,40 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     expect(last('POST /rentals')).toEqual(body);
     expect(sent.filter((s) => s.call === 'POST /rentals')).toHaveLength(1);
     keep('create');
+  });
+
+  // PEND-0156 — a chave pode faltar aqui (sessão de suporte) ou ter mudado: manda o que o servidor cobrou.
+  it.each([
+    { features: '[]', last: 8_571, total: '685,71', row: 'R$ 85,71, 1 dia de 7' },
+    { features: '["LAST_PERIOD_BY_DAYS"]', last: 60_000, total: '1.200,00', row: null },
+  ])('a prévia do servidor manda no total e no diálogo ($features)', async ({ features, last: cents, total, row }) => {
+    sessionStorage.setItem('features', features);
+    preview = {
+      ...PREVIEW,
+      charges: [
+        { ...PREVIEW.charges[0], periodDays: 7 },
+        { ...PREVIEW.charges[0], index: 1, dueDate: '2027-01-11', amountCents: cents, periodDays: 1 },
+      ],
+      totalCents: 60_000 + cents,
+      gatewayCount: 2,
+    };
+    await open(null);
+    await pick('driver', 'drv-1');
+    await pick('vehicle', 'veh-1');
+    await type('rental-start', '2027-01-04');
+    await type('rental-end', '2027-01-12');
+    await pickup('2027-01-04', '09:00');
+    await frequency('WEEKLY', 'Por semana');
+    await type('rental-daily', '600,00');
+    await type('rental-late-fine-value', '2');
+    await type('rental-initial-km', '61300');
+    await rest();
+    expect(el().textContent).toContain(total);
+    await save();
+    const summary = document.querySelector('[data-testid="charge-confirm-summary"]')!.textContent!.replace(/\u00a0/g, ' ');
+    expect(summary).toContain('R$ 600,00');
+    if (row) expect(summary).toContain(row);
+    else expect(summary).not.toContain('Última cobrança');
   });
 
   it('os dois visuais gravaram o mesmo texto', () => {

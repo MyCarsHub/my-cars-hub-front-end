@@ -12,6 +12,7 @@ import {
 import { formatPtBrMoney, formatPtBrNumber } from '../../utils/ptbr-number';
 import { OPEN_BLOCK_PARAM } from '../../types/fleet-finance.types';
 import { DOCUMENT_BLOCK } from '../drivers/driver-block-rules';
+import { previewPartial, usedSuffix } from './last-period';
 
 /**
  * FIX-0754 — a ponte entre o preflight do backend (FIX-0752) e o formulário.
@@ -369,8 +370,10 @@ function toBrDay(day: string): string {
  */
 export function buildChargeSchedule(
   preview: RentalChargePreviewDto,
-  payload: Pick<CreateRentalRequest, 'lateFineType' | 'lateFineValue' | 'lateInterestPercentPerMonth'>,
+  payload: Pick<CreateRentalRequest, 'lateFineType' | 'lateFineValue' | 'lateInterestPercentPerMonth'> &
+    Partial<Pick<CreateRentalRequest, 'periodRate' | 'billingFrequency'>>,
 ): ChargeScheduleRow[] {
+  const lastPartial = previewPartial(preview, payload.periodRate, payload.billingFrequency);
   const fine =
     payload.lateFineType === 'FIXED'
       ? `Multa ${formatBrl(payload.lateFineValue ?? 0)}`
@@ -395,7 +398,7 @@ export function buildChargeSchedule(
     const part = count > 1 ? `, ${isPeriod ? 'parcela' : 'parte'} ${c.instalmentIndex ?? 1} de ${count}` : '';
     const row: ChargeScheduleRow = {
       key: `${c.kind}-${c.index}-${i}`,
-      title: (isPeriod ? `Cobrança ${c.index + 1}` : 'Caução') + part,
+      title: (isPeriod ? `Cobrança ${c.index + 1}` : 'Caução') + usedSuffix(c, lastPartial) + part,
       due: toBrDay(c.dueDate),
       dueIso: c.dueDate,
       amount: formatBrl(c.amountCents),

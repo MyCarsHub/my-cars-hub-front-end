@@ -1,5 +1,6 @@
 import { CreateRentalRequest, RentalBillingFrequency, RentalChargePreviewDto, RentalChargeSyncDto } from '../../../types/rental.types';
 import { brl, dShort, periodWords, plural, weekdayLong } from '../rental-wizard/wizard-format';
+import { PartialPeriod, periodsLabel, previewPartial, usedSuffix } from '../last-period';
 import { CREATE_CARDS } from './create-progress';
 
 /**
@@ -45,6 +46,8 @@ export interface ConfirmInput {
   preview: RentalChargePreviewDto;
   frequency: RentalBillingFrequency;
   periods: number;
+  /** Valor de um período inteiro no corpo conferido: com ele se vê se o último saiu por dias. */
+  rateCents?: number;
   startDate: string;
   endDate: string;
   firstDue: string;
@@ -141,7 +144,11 @@ function cadence(freq: RentalBillingFrequency, firstDue: string): string {
 }
 
 /** As linhas do "Ver as N cobranças" — as do servidor, como o passo a passo as escreve. */
-export function chargeLines(preview: RentalChargePreviewDto, freq: RentalBillingFrequency): ChargeLine[] {
+export function chargeLines(
+  preview: RentalChargePreviewDto,
+  freq: RentalBillingFrequency,
+  lastPartial: PartialPeriod | null = null,
+): ChargeLine[] {
   const w = periodWords(freq);
   return preview.charges.map((c, i) => {
     const count = c.instalmentCount ?? 1;
@@ -149,7 +156,7 @@ export function chargeLines(preview: RentalChargePreviewDto, freq: RentalBilling
     const title =
       c.kind === 'CAUCAO'
         ? count > 1 ? `Caução, parte ${idx} de ${count}` : 'Caução'
-        : count > 1 ? `${w.one} ${c.index + 1}, parcela ${idx} de ${count}` : `${w.one} ${c.index + 1}`;
+        : `${w.one} ${c.index + 1}${usedSuffix(c, lastPartial)}${count > 1 ? `, parcela ${idx} de ${count}` : ''}`;
     return { key: `${i}`, title, date: `${cap(weekdayLong(c.dueDate))}, ${dShort(c.dueDate)}`, value: brl(c.amountCents) };
   });
 }
@@ -162,7 +169,8 @@ export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
   const rent = i.preview.charges.filter((c) => c.kind === 'RENTAL_PERIOD');
   const caucao = i.preview.charges.filter((c) => c.kind === 'CAUCAO');
   const sum = (list: typeof rent): number => list.reduce((a, c) => a + c.amountCents, 0);
-  const periodsText = plural(i.periods, w.lower, w.lowerMany);
+  const lastPartial = previewPartial(i.preview, i.rateCents, i.frequency);
+  const periodsText = periodsLabel(i.periods, w, lastPartial);
 
   let showCaucao = false;
   let caucaoTotal = brl(0);
@@ -177,9 +185,11 @@ export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
     caucaoCaption = caucao.length > 1 ? `Em ${caucao.length} partes. Volta no fim` : 'Volta no fim';
   }
 
-  const rentPart = rent.length === i.periods ? periodsText : `${plural(rent.length, 'parcela', 'parcelas')} d${w.fem ? 'as' : 'os'} ${periodsText}`;
+  const rentPart = rent.length === i.periods ? periodsText : `${plural(rent.length, 'parcela', 'parcelas')} d${w.fem && !(lastPartial && i.periods === 1) ? 'as' : 'os'} ${periodsText}`;
   const caucaoPart = caucao.length > 1 ? `${caucao.length} partes da caução` : caucao.length === 1 ? 'a caução' : '';
   const count = i.preview.charges.length;
+  // "2 semanas e 1 dia, e a caução": a vírgula separa o que já tem um "e" dentro.
+  const detail = [rentPart, caucaoPart].filter(Boolean).join(lastPartial && i.periods > 1 ? ', e ' : ' e ');
   return {
     rentTotal: brl(sum(rent)),
     rentCaption: i.minimum
@@ -202,16 +212,12 @@ export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
       { label: 'Contrato', value: i.useContractTemplate ? 'Gerado pelo seu modelo' : 'Você envia o PDF', card: 5 },
       { label: 'Como cobrar', value: i.automatic ? 'Cobranças automáticas' : 'Eu recebo por fora', card: 6 },
     ],
-    lines: chargeLines(i.preview, i.frequency),
+    lines: chargeLines(i.preview, i.frequency, lastPartial),
     count,
     automatic: i.automatic,
     countText: plural(count, 'cobrança', 'cobranças'),
-    detail: [rentPart, caucaoPart].filter(Boolean).join(' e '),
-    say: confirmSay(
-      i.preview,
-      plural(count, 'cobrança', 'cobranças'),
-      [rentPart, caucaoPart].filter(Boolean).join(' e '),
-    ),
+    detail,
+    say: confirmSay(i.preview, plural(count, 'cobrança', 'cobranças'), detail),
   };
 }
 

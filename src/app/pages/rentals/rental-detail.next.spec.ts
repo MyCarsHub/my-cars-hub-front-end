@@ -113,6 +113,25 @@ describe('RentalDetail in the new look', () => {
     expect(rows[1]).toContain('Semana 1');
   });
 
+  it.each([
+    [true, 'USED_DAYS', 'Semana 2, 1 dia de 7'],
+    [false, 'USED_DAYS', 'Semana 2, 1 dia de 7'],
+    [true, undefined, 'Semana 2'],
+    [false, 'FULL_PERIOD', 'Semana 2'],
+  ])('new look %s, rule %s: the last charge reads "%s"', async (on, lastPeriodRule, name) => {
+    const { fixture, http, host } = await mount(on);
+    const charges = [0, 1].map((periodIndex) => ({
+      id: `c-${periodIndex}`, kind: 'RENTAL_PERIOD', periodIndex, amount: 60_000, status: 'PENDING', dueDate: '2099-01-01',
+    }));
+    http.expectOne(`${BASE}/r-1`).flush(
+      rental('r-1', { endDate: '2026-12-02', lastPeriodRule, charges: charges as RentalResponseDto['charges'] }),
+    );
+    await settle(fixture);
+    expect(host.textContent).toContain(name);
+    expect(host.textContent!.includes('1 dia de 7')).toBe(name !== 'Semana 2');
+    expect(host.textContent).not.toContain('Semana 1, 1 dia');
+  });
+
   it('today: the new card and the new actions are not there', async () => {
     const { fixture, http, host } = await mount(false);
     http.expectOne(`${BASE}/r-1`).flush(rental('r-1'));

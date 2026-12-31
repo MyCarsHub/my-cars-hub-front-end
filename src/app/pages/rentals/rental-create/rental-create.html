@@ -123,6 +123,7 @@
         [partsSum]="periodSum()"
         [partsTargetCents]="partsTarget()"
         [otherPartsHint]="otherPartsHint()"
+        [partsOnLast]="partsLast()"
         [canAddPart]="canAddPeriodPart()"
         [canDrop]="canDropSelection()"
         [weeks]="weekItems()"
@@ -153,6 +154,7 @@
         [errors]="shownErrors()"
         [frequency]="frequency()"
         [chargeCents]="chargeCents()"
+        [eachCents]="eachCents()"
         [locks]="terms.locks()"
         (touched)="markTouched($event)"
       />

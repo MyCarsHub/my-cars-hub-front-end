@@ -1308,6 +1308,35 @@ describe('RentalForm prévia de valor (fim exclusivo, referência do cálculo)',
     expect(doisMeses.totalAmountCents()).toBe(500_000);
   });
 
+  describe('LAST_PERIOD_BY_DAYS (PEND-0156)', () => {
+    type Caption = { totalPreviewCaption: () => string; lastByDays: () => boolean };
+    beforeEach(() => sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]'));
+    afterEach(() => sessionStorage.removeItem('features'));
+
+    it('8 dias a R$ 750 por semana: R$ 857,14, uma semana e um dia', () => {
+      const cmp = preview('2026-08-08', '2026-08-16', 'WEEKLY', '750,00');
+      expect(cmp.billingUnits()).toBe(2);
+      expect(cmp.totalAmountCents()).toBe(85_714);
+      expect((cmp as unknown as Caption).totalPreviewCaption()).toBe('1 × semanal + 1 dia');
+    });
+
+    it('6 e 7 dias, e o mês de 31', () => {
+      expect(preview('2026-08-08', '2026-08-14', 'WEEKLY', '750,00').totalAmountCents()).toBe(64_286);
+      expect(preview('2026-08-08', '2026-08-15', 'WEEKLY', '750,00').totalAmountCents()).toBe(75_000);
+      expect(preview('2026-08-01', '2026-09-01', 'MONTHLY', '3.000,00').totalAmountCents()).toBe(310_000);
+    });
+
+    it('a ajuda da frequência troca com a chave, e só com ela', () => {
+      const hint = () => {
+        const { fixture } = mount();
+        return (fixture.nativeElement as HTMLElement).textContent;
+      };
+      expect(hint()).toContain('Se a última semana ou o último mês não fechar, cobra só os dias usados.');
+      sessionStorage.removeItem('features');
+      expect(hint()).toContain('Semanal cobra por semana cheia; mensal, por mês cheio (30 dias).');
+    });
+  });
+
   // --- entrada inválida: comportamento PRESERVADO (0 dias, prévia "--") ------
 
   it('fim antes do início não vira erro nem 1 dia: zera a prévia', () => {

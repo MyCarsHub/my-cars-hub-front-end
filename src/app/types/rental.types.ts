@@ -360,6 +360,11 @@ export interface RentalResponseDto {
   minimumTermDays?: number | null;
   /** V151 — quantas renovações o aluguel já teve (ausente = backend antigo = 0). */
   renewalCount?: number;
+  /**
+   * V233 — como o último período incompleto é cobrado: `USED_DAYS` só os dias usados,
+   * `FULL_PERIOD` (ou ausente = backend antigo) o período inteiro.
+   */
+  lastPeriodRule?: string | null;
 }
 
 export interface RentalListItemDto {
@@ -531,6 +536,8 @@ export interface RentalChargePreviewItemDto {
   fineFixedCents?: number | null;
   /** `"CAUCAO"` ou `"PERIOD:<index>"`. */
   group?: string;
+  /** Dias que o período cobre, venha a cobrança inteira ou não; ausente = backend antigo ou caução. */
+  periodDays?: number | null;
 }
 
 /** Motivo pelo qual o aluguel NÃO pode ser criado com estes dados. */
