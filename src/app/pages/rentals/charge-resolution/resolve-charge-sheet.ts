@@ -9,8 +9,10 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -218,7 +220,12 @@ export class ResolveChargeSheet implements OnInit {
   protected readonly outcome = signal<ChargeResolutionOutcome | null>(null);
   protected readonly returnedOn = signal('');
   protected readonly daysText = signal('');
-  protected readonly amountText = signal('');
+  /** The person wrote the value: a charge that changes behind the sheet no longer moves it. */
+  private typed = false;
+  protected readonly amountText = linkedSignal<number, string>({
+    source: () => this.charge().amount,
+    computation: (_, previous) => (previous && this.typed ? previous.value : untracked(() => this.suggested())),
+  });
   protected readonly note = signal('');
 
   private readonly period = computed(() => chargePeriod(this.charge(), this.rental()));
@@ -333,6 +340,7 @@ export class ResolveChargeSheet implements OnInit {
     if (before?.daysUsed) {
       this.daysText.set(String(before.daysUsed));
       this.amountText.set(formatPtBrMoney(before.amount));
+      this.typed = this.amountText() !== this.suggested();
     }
   }
 
@@ -355,13 +363,20 @@ export class ResolveChargeSheet implements OnInit {
     const digits = field.value.replace(/\D/g, '');
     field.value = digits;
     this.daysText.set(digits);
-    const days = this.days();
-    const cents = days && daysValueCents(this.charge().amount, this.periodDays(), days);
-    this.amountText.set(cents ? formatPtBrMoney(cents) : '');
+    this.typed = false;
+    this.amountText.set(this.suggested());
     this.edited.emit();
   }
 
+  /** The days used at the value of the charge as it is now. */
+  private suggested(): string {
+    const days = this.days();
+    const cents = days && daysValueCents(this.charge().amount, this.periodDays(), days);
+    return cents ? formatPtBrMoney(cents) : '';
+  }
+
   protected onAmount(event: Event): void {
+    this.typed = true;
     this.amountText.set(applyPtBrMoneyMask(event, this.amountText()).value);
     this.edited.emit();
   }

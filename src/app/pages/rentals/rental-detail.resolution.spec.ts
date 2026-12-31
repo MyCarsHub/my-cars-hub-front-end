@@ -275,6 +275,27 @@ describe('"Resolver parcela" on an ended rental', () => {
     expect(q('resolve-submit')).toBeNull();
   });
 
+  it.each([
+    ['the suggested value follows the new charge', null, '180,00', 18_000],
+    ['the typed one stays', '250,00', '250,00', 25_000],
+  ])('days used on a charge that changed value: %s', async (_, typed, shown, sent) => {
+    await open(rental());
+    await ask('DAYS_USED');
+    await type('resolve-days', '3');
+    if (typed) await type('resolve-amount', typed);
+    await click('resolve-submit');
+    http
+      .expectOne({ method: 'POST', url: RESOLUTION })
+      .flush({ code: 'CHARGE_CHANGED', message: 'x' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne(BASE).flush(rental({ charges: [charge(8, { amount: 42_000 })] }));
+    await settle();
+    expect((q('resolve-amount') as HTMLInputElement).value).toBe(shown);
+    await click('resolve-submit');
+    const again = http.expectOne({ method: 'POST', url: RESOLUTION });
+    expect(again.request.body).toEqual({ outcome: 'DAYS_USED', expectedAmount: 42_000, daysUsed: 3, amount: sent });
+  });
+
   it('undoing from the menu asks first; a refusal speaks on the page', async () => {
     await open(rental({ charges: [answered()] }));
     await menu();
