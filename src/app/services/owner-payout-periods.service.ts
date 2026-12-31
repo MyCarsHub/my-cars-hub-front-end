@@ -63,22 +63,23 @@ export class OwnerPayoutPeriodsService {
     return this.http.post<PeriodStatement>(
       `${API}/owners/${ownerId}/payout-periods/${period}/mark`,
       body,
+      { context: ownedErrors() },
     );
   }
 
   /** O que chegou num período repassado antes de terminar; `expectedTotalCents` é a diferença vista. */
   settle(ownerId: string, period: string, body: MarkPeriodRequest): Observable<PeriodStatement> {
-    return this.http.post<PeriodStatement>(this.complementUrl(ownerId, period), body);
+    return this.http.post<PeriodStatement>(this.complementUrl(ownerId, period), body, { context: ownedErrors() });
   }
 
   /** Desfaz o último complemento; o repasse do período continua marcado. */
   undoComplement(ownerId: string, period: string): Observable<PeriodStatement> {
-    return this.http.delete<PeriodStatement>(this.complementUrl(ownerId, period));
+    return this.http.delete<PeriodStatement>(this.complementUrl(ownerId, period), { context: ownedErrors() });
   }
 
   unmark(ownerId: string, period: string): Observable<void> {
     return this.http
-      .delete(`${API}/owners/${ownerId}/payout-periods/${period}/mark`, { responseType: 'text' })
+      .delete(`${API}/owners/${ownerId}/payout-periods/${period}/mark`, { responseType: 'text', context: ownedErrors() })
       .pipe(map(() => void 0));
   }
 

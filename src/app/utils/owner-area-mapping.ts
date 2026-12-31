@@ -114,7 +114,7 @@ function toMonthStatus(raw: string | null): OwnerPayoutStatus {
 }
 
 function toPeriodStatus(raw: string | null): OwnerPayoutPeriodStatus {
-  return raw === 'PAID' || raw === 'NOT_RECEIVED' ? raw : 'PENDING';
+  return raw === 'PAID' || raw === 'PARTIAL' || raw === 'NOT_RECEIVED' ? raw : 'PENDING';
 }
 
 /** Multa que ainda pede atenção: em aberto (nem paga, nem cancelada, nem recorrida). */

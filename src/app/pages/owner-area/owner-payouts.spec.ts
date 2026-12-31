@@ -92,7 +92,20 @@ describe('OwnerPayouts', () => {
     expect(el.querySelector('[data-owner-payout-summary]')?.textContent).toContain('Repassado');
   });
 
-  it('semanal com parte paga: chip "Parcial" e uma linha por semana com o status de cada uma', () => {
+  it('uma semana repassada antes do fim, com resto a repassar: diz que parte já foi, sem inventar valor', () => {
+    const { fixture, el } = mount();
+    const week = { key: 'w1', totalCents: 53000, paidOn: '2026-11-04', carriedCents: 0, ownCents: 53000, paidInStart: null, paidInEnd: null };
+    resolve(
+      fake.calls.payouts[0].subject,
+      payoutMonth({ month: '2026-11', status: 'PARTIAL', totalCents: 53000, paidAt: null, cars: [], periods: [{ ...week, start: '2026-11-02', end: '2026-11-08', status: 'PARTIAL' }] }),
+    );
+    fixture.detectChanges();
+    const line = (el.querySelector('[data-owner-payout-period]')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(line).toContain('Parte já foi repassada; o resto ainda vai.');
+    expect(line).toContain('Pago em parte');
+  });
+
+  it('semanal com parte paga: chip "Pago em parte" e uma linha por semana com o status de cada uma', () => {
     const { fixture, el } = mount();
     resolve(
       fake.calls.payouts[0].subject,
@@ -142,7 +155,7 @@ describe('OwnerPayouts', () => {
     );
     fixture.detectChanges();
     const summary = el.querySelector('[data-owner-payout-summary]')?.textContent ?? '';
-    expect(summary).toContain('Parcial');
+    expect(summary).toContain('Pago em parte');
     expect(summary).toContain('Parte deste mês já foi repassada');
     expect(el.textContent).toContain('Por semana');
     const rows = [...el.querySelectorAll('[data-owner-payout-period]')].map((r) =>
