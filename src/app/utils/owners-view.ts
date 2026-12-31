@@ -109,6 +109,13 @@ export function payoutChip(status: OwnerMonthStatus): { tone: StatusChipTone; la
   return { tone: 'amber', label: 'A repassar' };
 }
 
+/** O valor do mês: o que foi pago nele, com `openLine` ao lado; sem marca, ou num back anterior, o total. */
+export function monthCents(p: Pick<OwnerPayoutRow, 'totalCents' | 'paidAmountCents' | 'periods'>): number {
+  // O zero do back também quer dizer "sem marca": quem diz que houve uma é o período.
+  const marked = (p.periods ?? []).some((period) => period.paidAmountCents != null);
+  return marked ? (p.paidAmountCents ?? p.totalCents) : p.totalCents;
+}
+
 /** "falta R$ 1.200,00": o `openCents` do back, só quando parte do mês já foi repassada. */
 export function openLine(p: Pick<OwnerPayoutRow, 'status' | 'openCents'> | null): string | null {
   if (!p || p.status !== 'PARTIAL' || !p.openCents) return null;

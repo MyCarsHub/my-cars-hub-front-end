@@ -126,6 +126,16 @@ describe('OwnerDetail no visual novo', () => {
     expect(navigate).toHaveBeenCalledWith(['/proprietarios', 'o1', 'repasse'], { queryParams: { periodo: '2026-12' } });
   });
 
+  it('histórico: o mês pago em parte mostra o que foi pago e o que falta', () => {
+    const paidInPart = { ...part('2026-11', 'PARTIAL', 53000), paidAmountCents: 45000, differenceCents: 8000 };
+    // O mais antigo a pagar fica no cartão; o de novembro, no histórico.
+    const { el } = setup([paidInPart, part('2026-10', 'PENDING', 60000)]);
+    const line = (el.querySelector('[data-owner-month]')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(line).toContain('R$ 450,00');
+    expect(line).toContain('falta R$ 80,00');
+    expect(line).not.toContain('530,00');
+  });
+
   it('Endereço e Administradora só aparecem quando há algo gravado', () => {
     const empty = setup([]).el;
     expect(empty.querySelector('[data-owner-address-line]')).toBeNull();

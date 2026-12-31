@@ -20,6 +20,8 @@ export interface BreakdownLike {
   paidInStart: string | null;
   paidInEnd: string | null;
   differenceCents?: number | null;
+  /** O valor marcado como pago; nulo sem marca própria, ausente num back anterior. */
+  paidAmountCents?: number | null;
 }
 
 export interface BreakdownChip {
@@ -30,12 +32,12 @@ export interface BreakdownChip {
 export interface BreakdownView {
   range: string;
   chip: BreakdownChip;
-  /** O valor da linha: o total do período, ou o próprio dele quando outro período o pagou. */
+  /** O valor da linha: o que foi pago, o total do que está em aberto, ou o próprio dele quando outro período o pagou. */
   amount: string;
   negative: boolean;
   carried: string | null;
   paidIn: string | null;
-  /** O que chegou depois do repasse e não foi descontado. */
+  /** O que chegou depois do repasse: ainda falta, ou não foi descontado. */
   later: string | null;
 }
 
@@ -83,7 +85,9 @@ export function paidInLine(p: Pick<BreakdownLike, 'paidInStart' | 'paidInEnd'>):
 
 export function breakdownView(p: BreakdownLike, today: string): BreakdownView {
   const paidIn = paidInLine(p);
-  const cents = paidIn ? p.ownCents : p.totalCents;
+  const cents = paidIn ? p.ownCents : (p.paidAmountCents ?? p.totalCents);
+  // Sem o valor pago, "falta" ao lado do total que já a inclui diria outra conta.
+  const missing = p.paidAmountCents == null ? null : missingLine(p.differenceCents);
   return {
     range: periodRange(p),
     chip: breakdownChip(p, today),
@@ -91,7 +95,7 @@ export function breakdownView(p: BreakdownLike, today: string): BreakdownView {
     negative: cents < 0,
     carried: paidIn ? null : carriedLine(p.carriedCents),
     paidIn,
-    later: laterLine(p.differenceCents),
+    later: missing ?? laterLine(p.differenceCents),
   };
 }
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Owner, PeriodBreakdown } from '../types/owner.types';
+import type { Owner, OwnerPayoutRow, PeriodBreakdown } from '../types/owner.types';
 import type { PeriodSummary } from '../types/owner-period.types';
 import { payoutState, periodChip, stateLine } from './owner-payout-now';
-import { overviewRows, periodPage } from './owners-overview';
+import { monthPage, overviewRows, periodPage } from './owners-overview';
 import { breakdownView } from './period-breakdown';
 
 const TODAY = '2026-12-30';
@@ -65,7 +65,51 @@ describe('a lista do ritmo', () => {
     expect(both.note).toMatch(/, falta R\$\s80,00$/);
   });
 
+  it('o valor digitado no Pix vence o calculado', () => {
+    const paid = { ...summary({}).owners[0], paidAmountCents: 44000 };
+    expect(periodPage(summary({ owners: [paid] }), TODAY).rows[0].cents).toBe(44000);
+  });
+
   it('back anterior: os números de antes', () => {
     expect(periodPage(summary({ pendingCents: 100 }), TODAY).pendingCents).toBe(100);
+  });
+});
+
+describe('a lista do mês', () => {
+  const owner = { id: 'o1', fullName: 'Olívia', payoutFrequency: 'WEEKLY', vehicleCount: 1 } as Owner;
+  const row = (over: Partial<OwnerPayoutRow>, periods: PeriodBreakdown[]) => {
+    const r: OwnerPayoutRow = {
+      ownerId: 'o1', ownerName: 'Olívia', month: '2026-12', carCount: 1, totalCents: 53000, status: 'PARTIAL', paidAt: null,
+      carriedFromEarlierCents: 0, openCents: 8000, periods, ...over,
+    };
+    const page = monthPage(
+      { month: '2026-12', pendingCents: 0, pendingCount: 0, paidCents: 0, paidCount: 0, ownerCount: 1, owners: [r] },
+      [owner], TODAY,
+    );
+    return overviewRows([owner], '', '2026-12', page, null)[0];
+  };
+  const part = p({ status: 'PARTIAL', totalCents: 53000, differenceCents: 8000, paidAmountCents: 45000 });
+
+  it('pago em parte: o valor pago e "falta R$ 80,00"', () => {
+    const got = row({ paidAmountCents: 45000 }, [part]);
+    expect(got.cents).toBe(45000);
+    expect(got.note).toMatch(/^falta R\$\s80,00$/);
+  });
+
+  it('servidor sem o valor pago: o total de antes', () => {
+    expect(row({}, [{ ...part, paidAmountCents: undefined }]).cents).toBe(53000);
+  });
+
+  it('sem marca no mês o zero do servidor não vira "R$ 0,00"', () => {
+    expect(row({ status: 'PENDING', paidAmountCents: 0 }, [p({ end: '2026-12-29', paidAmountCents: null })]).cents).toBe(53000);
+  });
+
+  it('uma semana paga e outra igual a marcar: a linha ainda diz qual falta', () => {
+    const got = row({ totalCents: 90000, openCents: 45000, paidAmountCents: 45000 }, [
+      p({ key: '2026-12-14', start: '2026-12-14', end: '2026-12-20', status: 'PAID', paidAmountCents: 45000 }),
+      p({ key: '2026-12-21', start: '2026-12-21', end: '2026-12-27', paidAmountCents: null }),
+    ]);
+    expect(got.cents).toBe(45000);
+    expect(got.readyText).toMatch(/^Falta marcar 21\/12 a 27\/12, R\$\s450,00/);
   });
 });

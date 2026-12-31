@@ -92,8 +92,11 @@ export class PayoutPeriodRowItem {
       this.today(),
     ),
   );
-  /** O valor a repassar, igual ao do extrato e ao da folha de marcar. */
-  protected readonly total = computed(() => formatBRL(this.row().amountDueCents ?? this.row().totalCents));
+  /** O que foi pago; em aberto, o valor a repassar, igual ao do extrato e ao da folha de marcar. */
+  protected readonly total = computed(() => {
+    const r = this.row();
+    return formatBRL(r.paidAmountCents ?? r.amountDueCents ?? r.totalCents);
+  });
   /**
    * Só informa: já está dentro do total, nunca é somado de novo. Sem `amountDueCents`, o total
    * de um repasse em aberto não traz o que veio de antes: a linha "inclui" não aparece.

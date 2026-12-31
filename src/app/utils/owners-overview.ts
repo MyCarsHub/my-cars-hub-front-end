@@ -15,6 +15,7 @@ import {
   carCountLabel,
   filterOwners,
   mergeOwners,
+  monthCents,
   monthWord,
   openLine,
   payoutChip,
@@ -129,7 +130,7 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
   return {
     id: r.ownerId,
     ownerId: r.ownerId,
-    cents: r.totalCents,
+    cents: monthCents(r),
     status: statusOf(r.status, r.periods ?? [], today),
     note: openLine(r) ?? base,
     periodKey: [...(r.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start))[0]?.key ?? null,
@@ -171,7 +172,7 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
   return {
     id: `${r.ownerId}|${r.period.key}`,
     ownerId: r.ownerId,
-    cents: r.amountDueCents ?? r.totalCents,
+    cents: r.paidAmountCents ?? r.amountDueCents ?? r.totalCents,
     status: partial ? 'PARTIAL' : statusOf(r.status, [due], today),
     ...(partial && { chipLabel: PAID_IN_PART.label, missing: missingLine(r.differenceCents) }),
     note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried, laterLine(r.differenceCents)]
@@ -218,7 +219,7 @@ function overviewRow(
   const ready = all[0] ?? null;
   // A linha já é o próprio repasse: o valor e o período estão nela.
   const only = all.length === 1 && own.length === 1;
-  const same = only && ready.totalCents === r?.cents;
+  const same = only && r?.status !== 'PARTIAL' && ready.totalCents === r?.cents;
   const missing = r?.missing ?? null;
   const amount = ready && ready.totalCents !== null ? `, ${formatBRL(ready.totalCents)}` : '';
   const more = all.length > 1 ? `, e mais ${all.length - 1} para marcar` : '';

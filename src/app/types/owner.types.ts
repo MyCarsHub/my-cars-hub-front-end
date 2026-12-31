@@ -120,6 +120,8 @@ export interface OwnerPayoutRow {
   /** O trazido de períodos anteriores, já dentro de `totalCents`. */
   carriedFromEarlierCents: number;
   openCents: number;
+  /** A soma do que foi marcado como pago nos períodos do mês; zero sem marca. Ausente num back anterior. */
+  paidAmountCents?: number;
   periods: PeriodBreakdown[];
 }
 
@@ -146,6 +148,8 @@ export interface PeriodBreakdown {
    * pagou. Nulo nos outros; ausente num back anterior, que só marca depois que o período termina.
    */
   differenceCents?: number | null;
+  /** O valor marcado como pago, com os complementos. Nulo sem marca própria; ausente num back anterior. */
+  paidAmountCents?: number | null;
 }
 
 /** O mês da lista de Proprietários (`OwnerPayoutSummaryDto`), os que faltam primeiro. */

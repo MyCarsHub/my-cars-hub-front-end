@@ -32,6 +32,8 @@ export interface PeriodOwnerRow {
   carriedFromEarlierCents: number;
   /** Ver `PeriodBreakdown.differenceCents`: a mesma diferença, na linha do período. */
   differenceCents?: number | null;
+  /** Ver `PeriodBreakdown.paidAmountCents`. */
+  paidAmountCents?: number | null;
   /** O dia do primeiro aluguel ainda não repassado; nulo quando não falta nada. */
   waitingSince?: string | null;
   /** O dia do lembrete deste repasse; nulo com o lembrete desligado. */

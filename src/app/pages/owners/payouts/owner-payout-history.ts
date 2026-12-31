@@ -9,7 +9,7 @@ import { formatBRL } from '../../../types/dashboard.types';
 import { OwnerPayoutRow } from '../../../types/owner.types';
 import { monthTitle } from '../../../utils/expenses-view';
 import { periodChip, periodWord } from '../../../utils/owner-payout-now';
-import { openLine, payoutChip } from '../../../utils/owners-view';
+import { monthCents, openLine, payoutChip } from '../../../utils/owners-view';
 import { BreakdownView, breakdownView } from '../../../utils/period-breakdown';
 
 interface PeriodItem {
@@ -141,7 +141,7 @@ export class OwnerPayoutHistory {
     this.shown().map((r) => ({
       month: r.month,
       heading: monthTitle(r.month),
-      total: formatBRL(r.totalCents),
+      total: formatBRL(monthCents(r)),
       open: openLine(r),
       chip: payoutChip(r.status),
       periods: (r.periods ?? [])

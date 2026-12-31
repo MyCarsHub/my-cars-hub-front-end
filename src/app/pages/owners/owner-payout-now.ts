@@ -106,7 +106,7 @@ export class OwnerPayoutNow {
     if (this.state() === 'partial') {
       return s?.complement?.differenceCents ?? this.period()?.differenceCents ?? 0;
     }
-    return s ? (s.paidAmountCents ?? s.totalCents) : (this.period()?.totalCents ?? 0);
+    return s ? (s.paidAmountCents ?? s.totalCents) : (this.period()?.paidAmountCents ?? this.period()?.totalCents ?? 0);
   });
   protected readonly line = computed(() => {
     const p = this.period();
