@@ -12,7 +12,6 @@ import {
   CalendarItemType,
   DriverCalendarData,
   DriverDashboardData,
-  DriverEfficiency,
   DriverFinanceContext,
   DriverGoals,
   DriverGoalsState,
@@ -25,6 +24,8 @@ import {
   LedgerType,
   RideApp,
 } from './driver-finance.types';
+import { toProfit } from './driver-finance.profit';
+import { cents, int, obj, opt } from './driver-finance.wire';
 import { formatVehicleLabel } from '../../utils/display-format';
 
 /** "Today" of the finance screens, in the business time zone. The demo pins it. */
@@ -303,21 +304,7 @@ function itemOrFail(raw: unknown): LedgerItem {
 
 // ---------------------------------------------------------------- aggregates
 
-type Raw = Record<string, unknown>;
-const obj = (v: unknown): Raw => (v && typeof v === 'object' ? (v as Raw) : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const int = (v: unknown): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
-/**
- * Money. An amount the server did not send is `NaN`, never zero: every sum with it stays unknown
- * and `brl` writes a dash, so the screen cannot say "R$ 0,00" about something nobody told it.
- */
-const cents = (v: unknown): number =>
-  v === null || v === undefined || v === '' ? Number.NaN : Number(v);
-const opt = (v: unknown): number | null =>
-  v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v);
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
 
 function toProgress(raw: unknown): GoalProgress {
@@ -360,32 +347,17 @@ export function toGoalsState(raw: unknown): DriverGoalsState {
   };
 }
 
-function toEfficiency(raw: unknown): DriverEfficiency {
-  const r = obj(raw);
-  return {
-    rides: int(r['rides']),
-    hours: int(r['hours']),
-    km: int(r['km']),
-    avgPerRideCents: opt(r['avgPerRideCents']),
-    perHourCents: opt(r['perHourCents']),
-    perKmCents: opt(r['perKmCents']),
-    profitPerKmCents: opt(r['profitPerKmCents']),
-  };
-}
-
 /** `DriverDashboardResponseDto`, the fields the finance screens read. */
 export function toDashboard(raw: unknown, from: string, to: string): DriverDashboardData {
   const r = obj(raw);
   const totals = obj(r['totals']);
   const today = obj(r['today']);
-  const breakdown = obj(r['breakdown']);
   const weekdays = obj(r['weekdays']);
   const stats = obj(r['expenseStats']);
   const history = toHistory(r['history']);
   const start = str(r['from'], from);
   const end = str(r['to'], to);
-  const day = toDayResult(today, r['breakEven']);
-  const own = toPeriodResult(breakdown, r['efficiency'], day.carCents, onlyDay(str(today['date']), start, end));
+  const profit = toProfit(r, start, end);
   return {
     from: start,
     to: end,
@@ -404,19 +376,16 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       incomeCents: cents(today['incomeCents']),
       expenseCents: cents(today['expenseCents']),
       rentAccruedCents: cents(today['rentAccruedCents']),
-      ...day,
+      ...profit.today,
       rides: int(today['rides']),
       hours: int(today['hours']),
       km: int(today['km']),
       avgPerRideCents: opt(today['avgPerRideCents']),
     },
     goals: r['goals'] ? toGoalsState(r['goals']) : null,
-    efficiency: own.efficiency,
-    previousEfficiency:
-      r['previousEfficiency'] && !hidesPrevious(history, start, end)
-        ? toEfficiency(r['previousEfficiency'])
-        : null,
-    breakdown: own.breakdown,
+    efficiency: profit.efficiency,
+    previousEfficiency: hidesPrevious(history, start, end) ? null : profit.previousEfficiency,
+    breakdown: profit.breakdown,
     incomeByApp: arr(r['incomeByApp']).map((a) => {
       const x = obj(a);
       return {
@@ -441,43 +410,6 @@ export function toDashboard(raw: unknown, from: string, to: string): DriverDashb
       costPerKmCents: opt(stats['costPerKmCents']),
     },
     history,
-  };
-}
-
-/**
- * The server's `profitCents` leaves the own car out; `breakEven` brings its share of the day with the
- * amounts of the same day, so what is left is told from there.
- */
-function toDayResult(today: Raw, breakEven: unknown): { carCents: number; profitCents: number } {
-  const b = obj(breakEven);
-  const carCents = int(b['carCents']);
-  if (carCents <= 0) return { carCents: 0, profitCents: cents(today['profitCents']) };
-  return {
-    carCents,
-    profitCents: cents(b['earnedCents']) - cents(b['costsCents']) - cents(b['rentCents']) - carCents,
-  };
-}
-
-/** No entry is of a day to come: a period that starts today has only today in it. */
-const onlyDay = (today: string, from: string, to: string): boolean =>
-  !!today && from === today && to >= today;
-
-/** The own car is out of the period of today, as it is out of the day; longer ones say it is not in. */
-function toPeriodResult(b: Raw, rates: unknown, carCents: number, isToday: boolean) {
-  const car = isToday ? carCents : 0;
-  const leftCents = cents(b['leftCents']) - car;
-  const efficiency = toEfficiency(rates);
-  if (car && efficiency.km > 0) efficiency.profitPerKmCents = Math.round(leftCents / efficiency.km);
-  return {
-    efficiency,
-    breakdown: {
-      incomeCents: cents(b['incomeCents']),
-      expenseCents: cents(b['expenseCents']),
-      rentAccruedCents: cents(b['rentAccruedCents']),
-      carCents: car,
-      carLeftOut: carCents > 0 && !isToday,
-      leftCents,
-    },
   };
 }
 

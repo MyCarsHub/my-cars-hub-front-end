@@ -161,11 +161,18 @@ export function profitHint(b: DriverDashboardData['breakdown']): string {
   return b.rentAccruedCents > 0 ? 'Depois de despesas, aluguel e carro' : 'Depois de despesas e do carro';
 }
 
-export function homeTiles({
-  efficiency: now,
-  previousEfficiency: before,
-  breakdown,
-}: DriverDashboardData): HomeTile[] {
+/**
+ * Does the profit per km have a percentage against the period before? Not with the own car in either:
+ * it counts from the day it was added, and the answer does not say on how many days it did, so the
+ * same work could read as a fall. Not after a loss either: a percentage of a negative says the opposite.
+ */
+export function profitCompares({ breakdown: b, previousEfficiency }: DriverDashboardData): boolean {
+  if (b.carCents || b.carInPrevious) return false;
+  return (previousEfficiency?.profitPerKmCents ?? 0) >= 0;
+}
+
+export function homeTiles(dash: DriverDashboardData): HomeTile[] {
+  const { efficiency: now, previousEfficiency: before, breakdown } = dash;
   return [
     {
       label: 'Por corrida',
@@ -197,8 +204,9 @@ export function homeTiles({
       variant: 'light',
       value: now.profitPerKmCents,
       hint: profitHint(breakdown),
-      // The day before comes without the car: there is nothing equal to compare with.
-      delta: breakdown.carCents ? null : delta(now.profitPerKmCents, before?.profitPerKmCents ?? null),
+      delta: profitCompares(dash)
+        ? delta(now.profitPerKmCents, before?.profitPerKmCents ?? null)
+        : null,
     },
   ];
 }
