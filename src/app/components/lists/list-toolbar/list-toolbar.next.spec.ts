@@ -155,6 +155,15 @@ describe('ListToolbar no visual novo', () => {
     expect(place.className).toContain('md:visible');
   });
 
+  it('todo select é desenhado por nós: o nativo do iPhone ignora a altura do campo', () => {
+    const { fixture, find, button } = render((h) => h.period.set(true));
+    button().click();
+    fixture.detectChanges();
+    expect(find('[data-kind]')!.className).toContain('next:select-arrow');
+    // O botão que abre um seletor próprio não ganha a seta de um campo nativo.
+    expect(find('[data-period]')!.className).not.toContain('select-arrow');
+  });
+
   it('sem período a busca nunca encolhe', () => {
     expect(render().find('app-list-search-field')!.className).toMatch(/(^| )grow( |$)/);
   });

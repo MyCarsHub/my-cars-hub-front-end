@@ -22,6 +22,14 @@ const BASE = `${environment.apiUrl}/notifications`;
  */
 export const BELL_CATEGORY: NotificationCategory = 'EVENT';
 
+/**
+ * Does the server answer `/v1/notifications` to who is in the session? The driver's list of routes
+ * (`DriverReadScopePolicy`) does not have it, so each call is a 403: he has no bell and nobody asks.
+ */
+export function hasNotifications(session: SessionService): boolean {
+  return session.getCompanyRoleFromToken() !== 'DRIVER';
+}
+
 /** Intervalo do polling do contador de não lidas. */
 const POLL_INTERVAL_MS = 60_000;
 
@@ -250,7 +258,7 @@ export class NotificationFeedService {
 
   private tickUnreadCount(): void {
     if (typeof document !== 'undefined' && document.hidden) return;
-    if (!this.session.getToken()) return;
+    if (!this.session.getToken() || !hasNotifications(this.session)) return;
     this.refreshUnreadCount().subscribe({ error: () => void 0 });
   }
 

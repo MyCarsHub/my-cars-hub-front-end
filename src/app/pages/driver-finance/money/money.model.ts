@@ -3,7 +3,7 @@ import type { RingSlice } from '../../../components/charts/ring-legend-card/ring
 import type { IconName } from '../../../components/core/icon/icon-set';
 import type { KpiParts } from '../../../components/kpi-card/kpi-card';
 import { unbrokenMoney } from '../../../utils/unbroken-money';
-import { bestAppLine, homeSplit } from '../home/driver-home.model';
+import { NO_CAR_COST, bestAppLine, homeSplit } from '../home/driver-home.model';
 import {
   type DashboardPreset,
   EXPENSE_CATEGORIES,
@@ -191,6 +191,13 @@ export function earningKpis(
   ];
 }
 
+/** What is already out of what was left. */
+function takenOut(b: DriverDashboardData['breakdown']): string {
+  if (b.carLeftOut) return NO_CAR_COST;
+  const base = b.rentAccruedCents > 0 ? 'Já sem o aluguel' : 'Já sem os custos';
+  return b.carCents ? `${base} e o carro` : base;
+}
+
 export function costKpis(
   dash: DriverDashboardData | null,
   period: MoneyPeriod,
@@ -211,18 +218,14 @@ export function costKpis(
           label: `Resultado ${place}`,
           icon: 'trend',
           value: left,
-          detail: 'Saiu mais do que entrou',
+          detail: dash?.breakdown.carLeftOut ? NO_CAR_COST : 'Saiu mais do que entrou',
         }
       : {
           key: 'left',
           label: `Sobrou ${place}`,
           icon: 'trend',
           value: left,
-          detail: !dash
-            ? null
-            : dash.breakdown.rentAccruedCents > 0
-              ? 'Já sem o aluguel'
-              : 'Já sem os custos',
+          detail: dash && takenOut(dash.breakdown),
         };
   return [
     {
@@ -318,17 +321,23 @@ export function efficiencyRows(dash: DriverDashboardData): { label: string; valu
 /** The same parts as on the driver's home, with the names and colours drawn for Custos. */
 const COST_SPLIT: Readonly<Record<string, Partial<RingSlice>>> = {
   Aluguel: { color: 'var(--color-amber-500)' },
+  Carro: { color: 'var(--color-primary-500)' },
   Despesas: { label: 'Custos para rodar', color: 'var(--color-rose-500)' },
 };
 
 export function costSplit(
   dash: DriverDashboardData,
 ): { title: string; note: string; slices: RingSlice[] } | null {
-  const { incomeCents, leftCents } = dash.breakdown;
+  const { incomeCents, leftCents, carLeftOut } = dash.breakdown;
   if (!(incomeCents > 0)) return null;
   return {
     title: `De ${money(incomeCents)} que você ganhou`,
-    note: leftCents < 0 ? `Saiu mais do que entrou: ${money(leftCents)}.` : '',
+    note: [
+      leftCents < 0 ? `Saiu mais do que entrou: ${money(leftCents)}.` : '',
+      carLeftOut ? `${NO_CAR_COST}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
     slices: homeSplit(dash).map((s) => ({ ...s, ...COST_SPLIT[s.label] })),
   };
 }

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstAreaOf } from '../components/sidebar/first-area';
 import { TEAM_HOME, homeRouteForRole } from '../utils/home-route';
 import { companyRoleLabel } from '../utils/role-labels';
+import { inOwnSpace } from './own-space';
 import { RouteAccess, TEAM_ROLE, admits } from './route-access';
 import { SessionService } from './session.service';
 import { StaffAccess, accessSessionVersion, readStaffAccess } from './staff-access-session';
@@ -57,6 +58,7 @@ export class AccessService {
   /** Does this page open for the person? The same answer for the route and for the menu. */
   admits(access: RouteAccess): boolean {
     const role = this.role();
+    if (access.rentedCar && inOwnSpace(this.session)) return false;
     return admits(access, role, role === TEAM_ROLE ? this.permissions() : NOTHING);
   }
 

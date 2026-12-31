@@ -13,7 +13,8 @@ import { ImpersonationService } from '../../../services/impersonation.service';
 
 /**
  * O botão de tema mora no header do shell, ao lado do sino, e aparece SEMPRE: para os três
- * papéis, no celular e no desktop, e até no onboarding (quando o sino ainda não monta).
+ * papéis, no celular e no desktop, e até no onboarding (quando o sino ainda não monta). O motorista
+ * não tem sino: o servidor recusa as notificações a ele.
  */
 describe('AppShell — botão de tema ao lado do sino', () => {
   function render(
@@ -66,7 +67,13 @@ describe('AppShell — botão de tema ao lado do sino', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  for (const role of ['OWNER', 'MANAGER', 'DRIVER'] as const) {
+  it.each([375, 1280])('DRIVER a %ipx: o tema fica, e não há sino', (width) => {
+    const host = render('DRIVER', true, width);
+    expect(host.querySelector('[data-theme-toggle]')).not.toBeNull();
+    expect(host.querySelector('app-notification-bell')).toBeNull();
+  });
+
+  for (const role of ['OWNER', 'MANAGER'] as const) {
     for (const width of [375, 1280]) {
       it(`${role} a ${width}px: botão de tema no header, ao lado do sino`, () => {
         const host = render(role, true, width);

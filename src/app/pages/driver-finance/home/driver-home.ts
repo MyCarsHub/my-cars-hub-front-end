@@ -47,6 +47,7 @@ import {
   homeCalendar,
   homeHero,
   homeSplit,
+  homeSplitText,
   homeTiles,
   homeWeek,
   licenseAlert,
@@ -139,14 +140,7 @@ export class DriverHome {
   protected readonly period = computed(() => periodModel(this.view().dash));
   protected readonly tiles = computed(() => homeTiles(this.view().dash));
   protected readonly split = computed(() => homeSplit(this.view().dash));
-  protected readonly splitText = computed(() => {
-    const { incomeCents, leftCents } = this.view().dash.breakdown;
-    return unbrokenMoney(
-      leftCents < 0
-        ? `De ${brl(incomeCents)} ganhos no período. Saiu mais do que entrou: ${brl(leftCents)}.`
-        : `De ${brl(incomeCents)} ganhos no período`,
-    );
-  });
+  protected readonly splitText = computed(() => homeSplitText(this.view().dash));
   protected readonly range = computed(
     () => `${ddmmyyyy(this.view().dash.from)} a ${ddmmyyyy(this.view().dash.to)}`,
   );

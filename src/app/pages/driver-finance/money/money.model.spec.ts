@@ -3,7 +3,7 @@ import { simulateDashboard } from '../driver-finance.simulator';
 import { TODAY, expense, income } from '../driver-finance.testing';
 import type { DriverRentalContext, GoalProgress } from '../driver-finance.types';
 import { homeSplit } from '../home/driver-home.model';
-import { costSplit, earningKpis, rentRow } from './money.model';
+import { costKpis, costSplit, earningKpis, rentRow } from './money.model';
 
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\u00a0/g, ' ');
 const rental: DriverRentalContext = {
@@ -63,6 +63,26 @@ describe('números de Ganhos e Custos', () => {
       'var(--color-primary-500)',
       'var(--color-brand-blue)',
     ]);
+  });
+
+  it('carro próprio: o que sobrou em Custos diz se o custo do carro entrou na conta', () => {
+    const base = dash([income({ amount: 21000 }), expense({ amount: 9600 })]);
+    const own = (b: object) => ({ ...base, breakdown: { ...base.breakdown, rentAccruedCents: 0, ...b } });
+    const left = (d: typeof base) => costKpis(d, 'today', [], TODAY, 'No dia').find((k) => k.key === 'left')!;
+    const today = own({ leftCents: 7400, carCents: 4000 });
+    expect(left(today)).toMatchObject({ value: 7400, detail: 'Já sem os custos e o carro' });
+    expect(costSplit(today)!.slices.map((s) => [s.label, s.value])).toEqual([
+      ['Sobrou para você', 7400],
+      ['Carro', 4000],
+      ['Custos para rodar', 9600],
+    ]);
+    expect(costSplit(today)!.note).toBe('');
+    const longer = own({ leftCents: 11400, carLeftOut: true });
+    expect(left(longer).detail).toBe('Sem contar o custo do carro');
+    expect(costSplit(longer)!.note).toBe('Sem contar o custo do carro.');
+    expect(left(own({ leftCents: -100, carLeftOut: true })).detail).toBe('Sem contar o custo do carro');
+    expect(left(own({ leftCents: 11400 })).detail).toBe('Já sem os custos');
+    expect(left(own({ leftCents: 400, rentAccruedCents: 11000 })).detail).toBe('Já sem o aluguel');
   });
 
   it('a cobrança de ontem já venceu: "hoje" é só o dia dela', () => {

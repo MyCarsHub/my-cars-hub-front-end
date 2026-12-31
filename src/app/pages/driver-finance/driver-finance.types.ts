@@ -149,6 +149,9 @@ export interface DriverDashboardData {
     incomeCents: number;
     expenseCents: number;
     rentAccruedCents: number;
+    /** The day's share of the instalment, insurance and IPVA of his own car. 0 = none registered. */
+    carCents?: number;
+    /** What is left after the costs, the rent and the car. */
     profitCents: number;
     rides: number;
     hours: number;
@@ -159,7 +162,17 @@ export interface DriverDashboardData {
   goals: DriverGoalsState | null;
   efficiency: DriverEfficiency;
   previousEfficiency: DriverEfficiency | null;
-  breakdown: { incomeCents: number; expenseCents: number; rentAccruedCents: number; leftCents: number };
+  breakdown: {
+    incomeCents: number;
+    expenseCents: number;
+    rentAccruedCents: number;
+    /** What the own car cost, only when the period is today: the server has it for no other. */
+    carCents?: number;
+    /** He has an own car with a cost, and this period does not have it in `leftCents`. */
+    carLeftOut?: boolean;
+    /** What is left after the costs, the rent and `carCents`. */
+    leftCents: number;
+  };
   incomeByApp: {
     app: RideApp | null;
     totalCents: number;

@@ -577,9 +577,7 @@ export class InspectionsList implements OnInit {
             : card.status === 'APPROVED'
               ? 'Laudo em PDF disponível'
               : null,
-        noteTone:
-          card.status === 'REJECTED' ? 'rose' : card.status === 'APPROVED' ? 'emerald' : null,
-        photoUrl: this.photoFor(card),
+        picture: card.picture,
         actionLabel: act.label,
         actionLink: act.link,
       };

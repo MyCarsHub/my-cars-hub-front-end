@@ -308,6 +308,86 @@ describe('BillingSuccess', () => {
     c.ngOnDestroy();
   });
 
+  describe('Pix: the bank confirms after the return', () => {
+    const PIX = { pixAutomatic: { available: false, current: false, state: 'OFF' } };
+    const page = () => {
+      store['billingCheckoutPlanCode'] = 'PRO_MONTHLY_STRIPE';
+      const fixture = TestBed.createComponent(BillingSuccess);
+      fixture.detectChanges();
+      const tick = (ms: number): string => {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+        return (fixture.nativeElement as HTMLElement).textContent ?? '';
+      };
+      return { fixture, tick, c: fixture.componentInstance as unknown as Probe };
+    };
+
+    it('keeps reading slowly and only says it is active when the server does', () => {
+      billing.loadSummary = vi.fn(() => of(PIX));
+      subscriptionSignal.set(sub({ status: 'PENDING' }));
+      const { fixture, tick, c } = page();
+      const text = tick(31_000);
+      expect(c.state()).toBe('timeout');
+      expect(text).toContain('Pagou com Pix?');
+      expect(tick(5 * 60_000)).not.toContain('ativada');
+      expect(c.state()).toBe('timeout');
+      subscriptionSignal.set(sub({}));
+      tick(10_000);
+      expect(c.state()).toBe('active');
+      const reads = billing.loadSubscription.mock.calls.length;
+      tick(60_000);
+      expect(billing.loadSubscription).toHaveBeenCalledTimes(reads);
+      fixture.destroy();
+    });
+
+    it('from "could not confirm" too: the verdict stays until the payment lands', () => {
+      billing.loadSummary = vi.fn(() => of(PIX));
+      subscriptionSignal.set(sub({ planCode: 'STARTER_MONTHLY_STRIPE' }));
+      const { fixture, tick, c } = page();
+      expect(tick(20_000)).toContain('confira o extrato do seu banco');
+      expect(c.state()).toBe('unconfirmed');
+      tick(60_000);
+      expect(c.state()).toBe('unconfirmed');
+      subscriptionSignal.set(sub({}));
+      tick(10_000);
+      expect(c.state()).toBe('active');
+      fixture.destroy();
+    });
+
+    it('gives up after the limit, and leaving the page stops it', () => {
+      billing.loadSummary = vi.fn(() => of(PIX));
+      subscriptionSignal.set(sub({ status: 'PENDING' }));
+      const { fixture, tick } = page();
+      tick(31_000);
+      expect(tick(31 * 60_000)).not.toContain('Pagou com Pix?');
+      const reads = billing.loadSubscription.mock.calls.length;
+      tick(60_000);
+      expect(billing.loadSubscription).toHaveBeenCalledTimes(reads);
+      fixture.destroy();
+
+      const other = page();
+      other.tick(41_000);
+      const before = billing.loadSubscription.mock.calls.length;
+      other.fixture.destroy();
+      vi.advanceTimersByTime(60_000);
+      expect(billing.loadSubscription).toHaveBeenCalledTimes(before);
+    });
+
+    it.each([
+      ['no field', () => of({})],
+      ['summary refused', () => throwError(() => new Error('403'))],
+    ])('%s: stops as before, without a word about Pix', (_name, answer) => {
+      billing.loadSummary = vi.fn(answer);
+      subscriptionSignal.set(sub({ status: 'PENDING' }));
+      const { fixture, tick } = page();
+      expect(tick(31_000)).not.toContain('Pix');
+      const reads = billing.loadSubscription.mock.calls.length;
+      tick(60_000);
+      expect(billing.loadSubscription).toHaveBeenCalledTimes(reads);
+      fixture.destroy();
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // R4/H2 — sessionStorage is PER TAB, and mobile Stripe often returns in
   // another tab / an external browser. `?plan=` is what reaches that cohort.

@@ -23,6 +23,7 @@ import { ExternalNavigationService } from '../../../services/external-navigation
 import { UiNext } from '../../../services/ui-next.service';
 import { BillingInvoice } from '../../../types/billing.types';
 import { formatFullDate, parseServerTime } from '../../../utils/server-time';
+import { serviceInvoiceNote } from '../../../utils/service-invoice-note';
 import { BillingChipTonePipe } from '../billing-chip-tone.pipe';
 import { invoiceItemsSummary, quantityOf, signedCents } from '../billing-charges';
 import { brandName, formatCents } from '../billing-format';
@@ -90,6 +91,9 @@ export class BillingInvoices {
       totalLabel: inv.status === 'PAID' ? 'Total pago' : 'Total',
       documents: this.documentsOf(inv),
       canPay: this.canPay(inv),
+      // Só quando o servidor diz qual é; com nota para baixar, o botão já fala por ela.
+      note:
+        inv.serviceInvoiceState && !inv.serviceInvoiceAvailable ? serviceInvoiceNote(inv) : null,
     };
   });
 

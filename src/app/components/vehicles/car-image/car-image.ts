@@ -64,7 +64,7 @@ function carFile({ src, width }: ImageLoaderConfig): string {
       [priority]="priority()"
       width="960"
       height="480"
-      decoding="async"
+      [decoding]="priority() ? 'sync' : 'async'"
       [alt]="alt()"
       class="block w-full h-full object-contain transition-opacity duration-300 ease-out motion-reduce:transition-none"
       [class.opacity-0]="hidden()"
@@ -86,7 +86,10 @@ export class CarImage {
   readonly tone = input<CarTone | null>(null);
   /** Vazio = decorativo, o caso comum: o nome do carro já está escrito ao lado. */
   readonly alt = input('');
-  /** Imagem principal da tela: baixa na hora e aparece sem esmaecer. */
+  /**
+   * Imagem principal da tela: baixa na hora, aparece sem esmaecer e é decodificada inteira. Lida aos
+   * poucos (`async`), o iPhone a guarda no tamanho em que nasceu e só estica se ela crescer.
+   */
   readonly priority = input(false);
   /** Largura do carro na tela. Sem `priority`, o navegador que entende `auto` mede sozinho. */
   readonly sizes = input('240px');

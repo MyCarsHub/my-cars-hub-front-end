@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { COMPANY_IDENTITY, type CompanyIdentity } from './company-identity';
@@ -31,6 +32,14 @@ describe('PublicFooter', () => {
   it('não publica link morto apontando para `#`', () => {
     const dead = render().querySelectorAll('a[href="#"]');
     expect(Array.from(dead, (a) => a.textContent?.trim())).toEqual([]);
+  });
+
+  /** O jsdom não avalia `:not(:where(…))`: aqui fica preso que a regra deixa o rodapé de fora. */
+  it('a cor dos títulos do site não alcança os títulos das colunas, que ficam no escuro', () => {
+    const css = readFileSync('src/styles.css', 'utf8');
+    const rules = css.match(/^\.landing-root :is\(h1.*(?= \{$)/gm);
+    expect(rules).toHaveLength(1);
+    expect(rules![0]).toContain(':not(:where(app-public-footer *))');
   });
 
   it('não anuncia uma página "Sobre" que não existe', () => {

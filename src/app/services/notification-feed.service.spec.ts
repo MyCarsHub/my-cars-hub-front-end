@@ -61,6 +61,7 @@ describe('NotificationFeedService', () => {
   let httpPatch: ReturnType<typeof vi.fn>;
   let getToken: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
+  let role: string | null;
   let sessionStore: Record<string, string>;
   let unreadCountResponse: number;
   let hidden: boolean;
@@ -83,7 +84,7 @@ describe('NotificationFeedService', () => {
         NotificationFeedService,
         { provide: PLATFORM_ID, useValue: platform },
         { provide: HttpClient, useValue: { get: httpGet, patch: httpPatch } },
-        { provide: SessionService, useValue: { getToken, getItem } },
+        { provide: SessionService, useValue: { getToken, getItem, getCompanyRoleFromToken: () => role } },
       ],
     });
     return TestBed.inject(NotificationFeedService);
@@ -96,6 +97,7 @@ describe('NotificationFeedService', () => {
     hidden = false;
     unreadCountResponse = 3;
     getToken = vi.fn(() => 'jwt-token');
+    role = 'OWNER';
     sessionStore = { selectedCompanyId: 'company-a', id: 'user-a' };
     getItem = vi.fn((key: string) => sessionStore[key] ?? null);
     httpPatch = vi.fn(() => of(''));
@@ -337,6 +339,26 @@ describe('NotificationFeedService', () => {
       vi.advanceTimersByTime(120_000);
 
       expect(unreadCountCalls()).toBe(0);
+    });
+
+    // `/v1/notifications` is not in the driver's list of the server: every call is a 403.
+    it('never asks for a driver, and starts to ask when the role of the session changes', () => {
+      const service = create();
+      role = 'DRIVER';
+      service.startPolling();
+      vi.advanceTimersByTime(120_000);
+      expect(unreadCountCalls()).toBe(0);
+
+      role = 'MANAGER';
+      vi.advanceTimersByTime(60_000);
+      expect(unreadCountCalls()).toBe(1);
+    });
+
+    it.each(['OWNER', 'MANAGER', 'STAFF', null])('keeps asking for role %s', (who) => {
+      const service = create();
+      role = who;
+      service.startPolling();
+      expect(unreadCountCalls()).toBe(1);
     });
 
     it('engole falhas do tick sem quebrar o polling', () => {
@@ -589,7 +611,7 @@ describe('NotificationFeedService — o poll diante do errorInterceptor', () => 
         {
           provide: SessionService,
           // Sessão vencida cai por `clearForExpiry` (mantém rascunhos); o "Sair" é `clear`.
-          useValue: { getToken: () => 'token', getItem: () => null, clear: vi.fn(), clearForExpiry: sessionClear },
+          useValue: { getToken: () => 'token', getItem: () => null, getCompanyRoleFromToken: () => 'OWNER', clear: vi.fn(), clearForExpiry: sessionClear },
         },
         { provide: Router, useValue: { navigate: routerNavigate } },
         { provide: ApiErrorService, useValue: { scheduleSafetyNet, claim: vi.fn() } },

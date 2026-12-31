@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LayoutStore } from '../../components/core/layouts/layout.store';
@@ -85,6 +85,30 @@ describe('OwnerAreaShell — troca entre duas empresas de proprietário', () => 
     TestBed.inject(LayoutStore).currentCompanyId.set('company-a');
     harness.detectChanges();
     expect(loads).toBe(1);
+  });
+
+  it('"Outros perfis" diz o nome do acesso da equipe, não "Equipe"', async () => {
+    const companies = [
+      { companyId: 'company-a', companyName: 'Locadora A', role: 'VEHICLE_OWNER' },
+      { companyId: 'company-f', companyName: 'Locadora F', role: 'STAFF' },
+    ];
+    sessionStorage.setItem('userCompanies', JSON.stringify(companies));
+    const harness = await RouterTestingHarness.create('/proprietario');
+    const root = harness.fixture.nativeElement as HTMLElement;
+    TestBed.inject(HttpTestingController)
+      .expectOne((r) => r.url.endsWith('/auth/memberships'))
+      .flush({
+        memberships: companies.map((c) => ({
+          ...c,
+          roleLabel: c.role === 'STAFF' ? 'Financeiro' : 'Proprietário',
+          status: 'ACTIVE',
+        })),
+      });
+    root.querySelector<HTMLButtonElement>('[data-owner-account]')!.click();
+    harness.detectChanges();
+    const other = root.querySelector('[data-owner-switch]')!;
+    expect(other.textContent).toContain('Financeiro');
+    expect(other.textContent).not.toContain('Equipe');
   });
 
   it('menu da conta: abre com o foco dentro, Escape fecha e devolve o foco ao botão', async () => {

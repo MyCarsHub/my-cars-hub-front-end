@@ -23,6 +23,7 @@ import {
   totals,
   weekdayOf,
 } from './driver-finance.calc';
+import { NO_CAR_COST, profitHint } from './home/driver-home.model';
 import {
   DriverCalendarData,
   DriverDashboardData,
@@ -74,6 +75,7 @@ export function heroModel(today: DriverDashboardData['today'], goals: DriverGoal
   const pct = goals?.goal ? Math.min(100, goals.today.percent) : null;
   const parts = [`Ganhou ${brl(today.incomeCents)}`, `gastou ${brl(today.expenseCents)}`];
   if (today.rentAccruedCents > 0) parts.push(`aluguel do dia ${brl(today.rentAccruedCents)}`);
+  if (today.carCents) parts.push(`carro do dia ${brl(today.carCents)}`);
   return {
     net: brl(today.profitCents),
     line: parts.join(' · '),
@@ -230,11 +232,13 @@ function delta(current: number | null, previous: number | null) {
   return { text: `${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}% vs anterior`, good: p >= 0 };
 }
 
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** ISO weekday (1 = segunda … 7 = domingo) → index of `WEEKDAY_*` (0 = domingo). */
 const isoToJs = (iso: number) => iso % 7;
 
 /**
- * «Como estão seus números» from `/v1/driver/dashboard`, read AS SENT. The rent rule (the
+ * «Como estão seus números» from `/v1/driver/dashboard`, read as the source gives it. The rent rule (the
  * estimate versus a rent the driver typed as `RENTAL_FEE`) lives only on the server: its
  * `breakdown` already keeps that cost out of `expenseCents` and puts the larger of the two
  * in `rentAccruedCents`. Correcting it here too would subtract it twice.
@@ -249,18 +253,22 @@ export function periodModel(dash: DriverDashboardData) {
     hint: string,
     accent = false,
   ) => ({ label, value: v !== null ? brl(v) : '—', hint, accent, delta: delta(v, pv) });
+  const b = dash.breakdown;
+  const car = b.carCents ?? 0;
   const tiles = [
     tile('Média por corrida', eff.avgPerRideCents, prev?.avgPerRideCents ?? null, 'quanto cada corrida rende em média', true),
     tile('Ganho por hora', eff.perHourCents, prev?.perHourCents ?? null, 'só as horas online'),
     tile('Ganho por km', eff.perKmCents, prev?.perKmCents ?? null, 'antes das despesas'),
-    tile('Lucro por km', eff.profitPerKmCents, prev?.profitPerKmCents ?? null, 'depois de despesas e aluguel'),
+    tile('Lucro por km', eff.profitPerKmCents, car ? null : (prev?.profitPerKmCents ?? null), lowerFirst(profitHint(b))),
   ];
 
-  const b = dash.breakdown;
+  // The day before comes without the car: there is nothing equal to compare with.
+  if (car) tiles[3].delta = { text: 'sem comparação', good: null };
+
   const otherExpenses = b.expenseCents;
   const rent = b.rentAccruedCents;
   const net = b.leftCents;
-  const base = Math.max(drawn(b.incomeCents), drawn(otherExpenses) + drawn(rent), 1);
+  const base = Math.max(drawn(b.incomeCents), drawn(otherExpenses) + drawn(rent) + car, 1);
   const per100 = (v: number) => (b.incomeCents && Number.isFinite(v) ? `R$ ${Math.round((v / b.incomeCents) * 100)}` : '—');
   const rows = [
     { key: 'net', label: 'Sobrou', per100: per100(Math.max(0, net)), value: brl(net), width: (Math.max(0, drawn(net)) / base) * 100 },
@@ -269,14 +277,19 @@ export function periodModel(dash: DriverDashboardData) {
   if (rent > 0) {
     rows.push({ key: 'rent', label: 'Aluguel', per100: per100(rent), value: brl(rent), width: (rent / base) * 100 });
   }
+  if (car) {
+    rows.push({ key: 'car', label: 'Carro', per100: per100(car), value: brl(car), width: (car / base) * 100 });
+  }
   const split = {
     net: brl(net),
     positive: net >= 0,
+    note: b.carLeftOut ? `${NO_CAR_COST}.` : '',
     gross: brl(b.incomeCents),
     rows,
     aria:
       `De ${brl(b.incomeCents)} ganhos: despesas ${brl(otherExpenses)}` +
       (rent > 0 ? `, aluguel ${brl(rent)}` : '') +
+      (car ? `, carro ${brl(car)}` : '') +
       `, sobrou ${brl(net)}.`,
   };
 

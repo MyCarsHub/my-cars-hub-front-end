@@ -99,7 +99,7 @@ describe('what the plan page says in each state', () => {
   it('active: the next charge in the day of here, with what will be charged', () => {
     const view = planView(ACTIVE_PLAN, TODAY);
     expect(view.chip).toBe('Ativo');
-    expect(view.text).toMatch(/^Próxima cobrança em 20\/01\/2027, R\$\s30,26\.$/);
+    expect(view.text).toMatch(/^Próxima cobrança em 20\/01\/2027, R\$\s35,26\.$/);
     expect(view.main).toBeNull();
   });
 
@@ -111,7 +111,7 @@ describe('what the plan page says in each state', () => {
 
   it('payment failed: the reason, how much, and two ways out', () => {
     const view = planView(FAILED_PLAN, TODAY);
-    expect(view.text).toMatch(/O cartão não tinha limite\. Falta pagar R\$\s24,90\./);
+    expect(view.text).toMatch(/O cartão não tinha limite\. Falta pagar R\$\s29,90\./);
     expect(view.main?.act).toBe('pay');
     expect(view.other?.act).toBe('card');
     expect(planView({ ...FAILED_PLAN, openInvoice: null }, TODAY).main?.act).toBe('card');

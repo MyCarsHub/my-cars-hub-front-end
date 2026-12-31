@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ArticleBody } from '../../../components/article-body/article-body';
 import { BackLink } from '../../../components/core/back-link/back-link';
 import { DefaultPageLayout } from '../../../components/layout/default-page-layout/default-page-layout';
 import { PageCard } from '../../../components/core/page-card/page-card';
@@ -32,6 +33,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   imports: [
+    ArticleBody,
     BackLink,
     ReactiveFormsModule,
     RouterModule,
@@ -43,7 +45,6 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
     StatusChip,
   ],
   templateUrl: './admin-blog-form.html',
-  styleUrl: './admin-blog-form.css',
 })
 export class AdminBlogForm implements OnInit {
   private readonly service = inject(BlogService);

@@ -12,9 +12,10 @@ import type { DriverPlan } from '../../../types/driver-plan.types';
 import type { DriverLookup } from '../../../types/driver-fine.types';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { typeIn } from '../car/own-car.testing';
-import { CONFIRM_EVERY_MS, CONFIRM_TRIES } from './plan-desk';
+import { DocumentPreviewService } from '../../../components/document-preview/document-preview.service';
+import { CONFIRM_EVERY_MS, CONFIRM_TRIES, PlanDesk } from './plan-desk';
 import { PlanPage } from './plan-page';
-import { ACTIVE_PLAN, FAILED_PLAN, driverPlan, lookup, lookupStatus } from './plan.testing';
+import { ACTIVE_PLAN, ADDRESS, FAILED_PLAN, driverPlan, lookup, lookupStatus } from './plan.testing';
 
 const PLAN = `${environment.apiUrl}/driver/plan`;
 const LOOKUP = `${environment.apiUrl}/driver/fine-lookup`;
@@ -24,6 +25,7 @@ describe('plan of the driver', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<PlanPage>;
   let leave: ReturnType<typeof vi.fn>;
+  let preview: ReturnType<typeof vi.fn>;
   const host = () => fixture.nativeElement as HTMLElement;
   const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
   const q = <T extends HTMLElement>(sel: string) => document.body.querySelector<T>(sel);
@@ -40,6 +42,7 @@ describe('plan of the driver', () => {
 
   function open(plan: DriverPlan, query: Record<string, string> = {}, history: DriverLookup[] = []): void {
     leave = vi.fn(() => true);
+    preview = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -48,6 +51,7 @@ describe('plan of the driver', () => {
         provideHttpClientTesting(),
         provideUiNextOn(),
         { provide: LEAVE_TO, useValue: leave },
+        { provide: DocumentPreviewService, useValue: { open: preview } },
         { provide: DRIVER_FINANCE_TODAY, useValue: () => '2026-12-21' },
         {
           provide: ActivatedRoute,
@@ -334,14 +338,188 @@ describe('plan of the driver', () => {
     expect(leave).toHaveBeenCalledWith('https://pay.example.test/inv-2');
   });
 
+  it('an address that is not https is not offered as "Pagar agora", and opens nothing', () => {
+    open({ ...FAILED_PLAN, openInvoice: { ...FAILED_PLAN.openInvoice!, payUrl: 'http://pay.example.test/inv-2' } });
+    expect(q('[data-plan-main]')!.textContent).toContain('Trocar cartão');
+    fixture.debugElement.injector.get(PlanDesk).payOpenInvoice();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
   it('lists the invoices and every paid lookup with date and amount, never the free ones', () => {
     open(ACTIVE_PLAN, {}, [
       lookup(),
       lookup({ id: 'l-2', date: '2026-12-01', free: true, priceCents: 0 }),
     ]);
-    expect(q('[data-plan-invoices]')!.textContent).toMatch(/21\/12\/2026.*Paga.*R\$\s24,90/s);
+    expect(q('[data-plan-invoices]')!.textContent).toMatch(/21\/12\/2026.*Paga.*R\$\s29,90/s);
     const paid = q('[data-plan-lookups]')!.textContent!;
     expect(paid).toMatch(/10\/12\/2026.*R\$\s5,36/s);
     expect(paid).not.toContain('01/12/2026');
+  });
+
+  describe('the address of the service invoice', () => {
+    const URL = `${PLAN}/address`;
+    const NONE = Object.fromEntries(Object.keys(ADDRESS).map((key) => [key, null]));
+    const readsAddress = (body: object = ADDRESS) => {
+      http.expectOne({ method: 'GET', url: URL }).flush(body);
+      fixture.detectChanges();
+    };
+    const block = () => q('[data-plan-address]')!.textContent!.replace(/\s+/g, ' ');
+
+    it('shows what is saved, and that it is worth from the next note on', () => {
+      open(ACTIVE_PLAN);
+      readsAddress();
+      expect(block()).toContain('Rua Exemplo, 100 · Centro · São Paulo/SP');
+      expect(block()).toContain('Editar');
+      expect(text()).toContain('Vale a partir da próxima nota fiscal. As já emitidas não mudam.');
+    });
+
+    it('changes it from what is saved, and shows what the server saved', () => {
+      open(ACTIVE_PLAN);
+      readsAddress();
+      press('[data-address-edit]');
+      expect(q<HTMLInputElement>('#plan-cep')!.value).toBe('01001-000');
+      expect(q('[data-address-send]')!.textContent).toContain('Salvar endereço');
+      typeIn(document.body, 'plan-number', '200');
+      press('[data-address-send]');
+      const req = http.expectOne({ method: 'PUT', url: URL });
+      expect(req.request.body).toEqual({ ...ADDRESS, number: '200' });
+      req.flush({ ...ADDRESS, number: '200' });
+      fixture.detectChanges();
+      expect(block()).toContain('Rua Exemplo, 200');
+      expect(q('[data-address-notice]')!.textContent).toContain('Endereço salvo.');
+      http.expectNone({ method: 'POST', url: `${PLAN}/checkout` });
+    });
+
+    it('a read that failed never opens an empty form over what is saved', () => {
+      open(ACTIVE_PLAN);
+      http.expectOne({ method: 'GET', url: URL }).flush(null, { status: 500, statusText: 'x' });
+      fixture.detectChanges();
+      expect(q('[data-address-edit]')).toBeNull();
+      expect(block()).toContain('Não foi possível carregar agora.');
+      press('[data-address-retry]');
+      readsAddress();
+      expect(block()).toContain('Rua Exemplo');
+    });
+
+    it('a refusal stays in the sheet, with what he typed', () => {
+      open(ACTIVE_PLAN);
+      readsAddress();
+      press('[data-address-edit]');
+      press('[data-address-send]');
+      http
+        .expectOne({ method: 'PUT', url: URL })
+        .flush({ message: 'CEP inválido' }, { status: 400, statusText: 'x' });
+      fixture.detectChanges();
+      expect(q('#plan-address-form')!.textContent).toContain('CEP inválido');
+      expect(q<HTMLInputElement>('#plan-street')!.value).toBe('Rua Exemplo');
+    });
+
+    it('a lost answer is unknown: reads again and says where to look', () => {
+      open(ACTIVE_PLAN);
+      readsAddress();
+      press('[data-address-edit]');
+      press('[data-address-send]');
+      http.expectOne({ method: 'PUT', url: URL }).error(new ProgressEvent('error'), { status: 0 });
+      fixture.detectChanges();
+      expect(q('[data-address-notice]')!.textContent).toContain('não sabemos se o endereço foi salvo');
+      expect(q('[data-address-notice]')!.textContent).not.toContain('Confira');
+      readsAddress();
+      expect(q('[data-address-notice]')!.textContent).toContain('Confira o que aparece acima.');
+    });
+
+    it('given here, the checkout does not ask for it again', () => {
+      open(driverPlan({ addressMissing: true, trial: undefined }));
+      readsAddress(NONE);
+      expect(block()).toContain('Você ainda não informou');
+      press('[data-address-edit]');
+      for (const [key, value] of Object.entries(ADDRESS)) {
+        if (value && key !== 'cep') typeIn(document.body, `plan-${key}`, value);
+      }
+      typeIn(document.body, 'plan-cep', '01001000');
+      press('[data-address-send]');
+      http.expectOne({ method: 'PUT', url: URL }).flush(ADDRESS);
+      fixture.detectChanges();
+      http.expectNone({ method: 'GET', url: URL });
+      press('[data-plan-main]');
+      http.expectOne({ method: 'POST', url: `${PLAN}/checkout` });
+    });
+  });
+
+  describe('the service invoice of each payment', () => {
+    const [PAID] = ACTIVE_PLAN.invoices;
+    const rows = () => [...document.body.querySelectorAll<HTMLElement>('[data-bill]')];
+    const menu = (row: HTMLElement) => {
+      row.querySelector<HTMLButtonElement>('app-actions-menu button')!.click();
+      fixture.detectChanges();
+    };
+    it('downloads the one that is ready; each one that is not says so, with nothing to press', () => {
+      open({
+        ...ACTIVE_PLAN,
+        invoices: [
+          { ...PAID, serviceInvoiceAvailable: true },
+          { ...PAID, ref: 'inv-0', serviceInvoiceAvailable: false, hostedUrl: null },
+          { ...PAID, ref: 'inv-v', status: 'VOID', serviceInvoiceAvailable: false },
+        ],
+      });
+      const [ready, none, cancelled] = rows();
+      expect(ready.textContent).toContain('Nota fiscal pronta');
+      expect(none.textContent).toContain('Nota fiscal cancelada ou ainda não emitida');
+      expect(none.querySelector('button, a')).toBeNull();
+      expect(cancelled.textContent).toContain('Cancelada');
+      expect(cancelled.querySelector('[data-bill-note]')).toBeNull();
+      menu(cancelled);
+      expect(q('[data-bill-open-note]')).toBeNull();
+      expect(q('[data-bill-open]')).not.toBeNull();
+    });
+
+    it('says which it is when the server does, and nothing for an invoice of zero', () => {
+      open({
+        ...ACTIVE_PLAN,
+        invoices: [
+          { ...PAID, serviceInvoiceState: 'NOT_ISSUED' },
+          { ...PAID, ref: 'inv-c', serviceInvoiceState: 'CANCELLED' },
+          { ...PAID, ref: 'inv-z', amountCents: 0, serviceInvoiceState: 'NOT_ISSUED' },
+        ],
+      });
+      expect(
+        rows().map((row) => row.querySelector('[data-bill-note]')?.textContent ?? null),
+      ).toEqual(['Nota fiscal ainda não emitida', 'Nota fiscal cancelada', null]);
+    });
+
+    it('an open invoice is to be paid; an address that is not https never opens', () => {
+      const pdfUrl = 'https://pay.example.test/inv.pdf';
+      open({
+        ...ACTIVE_PLAN,
+        invoices: [
+          { ...PAID, status: 'OPEN' },
+          { ...PAID, ref: 'inv-p', status: 'OPEN', hostedUrl: null, pdfUrl },
+          { ...PAID, ref: 'inv-x', hostedUrl: 'http://pay.example.test/inv-x' },
+        ],
+      });
+      const [toPay, onlyPdf, unsafe] = rows();
+      menu(toPay);
+      expect(q('[data-bill-open]')!.textContent!.trim()).toBe('Pagar fatura');
+      menu(toPay);
+      menu(onlyPdf);
+      expect([...document.querySelectorAll('[data-bill-open]')].at(-1)!.textContent!.trim()).toBe(
+        'Ver fatura',
+      );
+      expect(unsafe.querySelector('button, a')).toBeNull();
+    });
+
+    it('asks the note of that payment, and one cancelled meanwhile loses the button', () => {
+      open({ ...ACTIVE_PLAN, invoices: [{ ...PAID, serviceInvoiceAvailable: true }] });
+      menu(rows()[0]);
+      press('[data-bill-open-note]');
+      expect(preview).toHaveBeenCalledTimes(1);
+      const asked = preview.mock.calls[0][0];
+      expect(asked).toMatchObject({ fileName: 'nota-fiscal-21-12-2026.pdf', title: 'Nota fiscal' });
+      asked.source().subscribe({ error: () => undefined });
+      http
+        .expectOne(`${environment.apiUrl}/billing/invoices/inv-1/service-invoice`)
+        .flush({ message: 'Nota fiscal não encontrada.' }, { status: 404, statusText: 'x' });
+      fixture.detectChanges();
+      expect(rows()[0].textContent).toContain('Nota fiscal cancelada ou ainda não emitida');
+    });
   });
 });

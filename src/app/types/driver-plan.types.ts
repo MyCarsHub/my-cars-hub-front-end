@@ -50,3 +50,6 @@ export interface DriverPlanAddress {
   city: string;
   uf: string;
 }
+
+/** `GET /v1/driver/plan/address`: each field is null until he gives it. */
+export type SavedPlanAddress = { [K in keyof DriverPlanAddress]: string | null };

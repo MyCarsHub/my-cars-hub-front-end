@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { TermsOfUseComponent } from './terms-of-use.component';
 
 /** Os únicos preços do documento: a mensalidade e a consulta extra do motorista com carro próprio. */
-const DRIVER_PRICES = ['R$ 24,90', 'R$ 5,36'];
+const DRIVER_PRICES = ['R$ 29,90', 'R$ 5,36'];
 
 const prices = (text: string): string[] => text.match(/R\$ ?[\d.,]*\d/g) ?? [];
 
@@ -58,7 +58,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   });
 
   it('data de última atualização reflete a revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-28');
+    expect(await visit('pt')).toContain('Última atualização: 2026-12-30');
   });
 
   it('PT: vistoria sem contagem vencida, busca de multas e dados de terceiros', async () => {
@@ -141,7 +141,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
 
   it('EN: the same fines, owner and notice clauses', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-28');
+    expect(text).toContain('Last updated: 2026-12-30');
     expect(text).toContain('It is paid per vehicle');
     expect(text).toContain('not included in the trial');
     expect(text).toContain('the cost of the sources that answered plus a margin');
@@ -181,7 +181,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   it('PT: plano do motorista com carro próprio, só com o que o sistema faz', async () => {
     const text = await visit('pt');
     for (const rule of [
-      'R$ 24,90 por mês, no cartão, pelo Stripe.',
+      'R$ 29,90 por mês, no cartão, pelo Stripe.',
       'São 7 dias, sem cartão, uma única vez por CPF.',
       'não inclui a busca de multas',
       'Quem assina tem 1 consulta grátis por mês. Cada consulta a mais no mesmo mês custa R$ 5,36 e vem na próxima fatura do plano.',
@@ -203,7 +203,7 @@ describe('TermsOfUseComponent — canais de aviso', () => {
   it('EN: the same rules for the plan of drivers with their own car', async () => {
     const text = await visit('en');
     for (const rule of [
-      'R$ 24,90 a month, by card, through Stripe.',
+      'R$ 29,90 a month, by card, through Stripe.',
       '7 days, with no card, only once per CPF.',
       'does not include the traffic-fine lookup',
       'Subscribers get 1 free lookup a month. Each further lookup in the same month costs R$ 5,36 and comes on the next plan invoice.',

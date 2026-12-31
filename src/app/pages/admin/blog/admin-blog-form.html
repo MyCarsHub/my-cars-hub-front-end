@@ -154,9 +154,9 @@
 
         @if (editing() && bodyHtmlPreview()) {
           <app-page-card title="Preview do último salvo" class="block enter-up" style="--stagger-i: 2">
-            <!-- Ilha clara: o .prose do preview tem cores fixas de papel (admin-blog-form.css). -->
+            <!-- Ilha clara: o artigo sai no papel branco, como no site. -->
             <div class="theme-paper bg-surface p-4 sm:p-6">
-              <div class="prose max-w-none" [innerHTML]="bodyHtmlPreview()"></div>
+              <app-article-body [html]="bodyHtmlPreview()" />
               <p class="text-xs text-fg-subtle mt-4">
                 Salve pra regenerar o preview com as últimas alterações do markdown.
               </p>

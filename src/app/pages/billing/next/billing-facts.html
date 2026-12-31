@@ -26,23 +26,35 @@
     (click)="updateCard.emit()"
     data-testid="row-card"
   >
-    <span class="name">Cartão</span>
-    <i class="icon"><app-icon name="card" [size]="24" /></i>
-    @if (card(); as c) {
-      <span class="value digits"><span class="sr-only">final </span>{{ c.last4 }}</span>
+    @if (pix(); as p) {
+      <span class="name">Pix Automático</span>
+      <i class="icon"><app-pix-mark [size]="24" /></i>
+      <span class="value words">{{ p.value }}</span>
+      <span class="line pix-line" data-testid="pix-method">
+        {{ p.line }}
+        @if (canUpdateCard()) {
+          &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : 'Trocar para cartão' }}</b>
+        }
+      </span>
     } @else {
-      <span class="value words">{{ noCard().value }}</span>
-    }
-    <span class="line">
-      @if (failure(); as why) {
-        <span data-testid="billing-failure">{{ why }}</span>
+      <span class="name">Cartão</span>
+      <i class="icon"><app-icon name="card" [size]="24" /></i>
+      @if (card(); as c) {
+        <span class="value digits"><span class="sr-only">final </span>{{ c.last4 }}</span>
       } @else {
-        {{ card()?.text ?? noCard().text }}
+        <span class="value words">{{ noCard().value }}</span>
       }
-      @if (canUpdateCard()) {
-        &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : card() ? 'Trocar' : noCard().act }}</b>
-      }
-    </span>
+      <span class="line">
+        @if (failure(); as why) {
+          <span data-testid="billing-failure">{{ why }}</span>
+        } @else {
+          {{ card()?.text ?? noCard().text }}
+        }
+        @if (canUpdateCard()) {
+          &ngsp;<b>{{ cardBusy() ? 'Abrindo…' : card() ? 'Trocar' : noCard().act }}</b>
+        }
+      </span>
+    }
   </button>
 
   @if (fines(); as f) {

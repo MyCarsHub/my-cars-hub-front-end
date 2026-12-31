@@ -20,6 +20,7 @@ import { DriverFinesService } from '../../../services/driver-fines.service';
 import { ddmmyyyy } from '../../driver-finance/driver-finance.calc';
 import { DRIVER_FINANCE_TODAY } from '../../driver-finance/driver-finance.source';
 import { DRIVER_PLAN } from '../../landing/landing-plans';
+import { PlanAddress } from './plan-address';
 import { PlanAddressSheet } from './plan-address-sheet';
 import { PlanCharges } from './plan-charges';
 import { PlanDesk } from './plan-desk';
@@ -61,6 +62,7 @@ const PAYING = [
     LoadFailed,
     PageCard,
     PaintedCard,
+    PlanAddress,
     PlanAddressSheet,
     PlanCharges,
     StatusChip,

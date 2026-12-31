@@ -1,5 +1,6 @@
 import type { DriverPlan, DriverPlanSaleState, DriverPlanTrial } from '../../../types/driver-plan.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { httpsLink } from '../../../utils/https-link';
 import { brl, daysBetween, ddmmyyyy, plural } from '../../driver-finance/driver-finance.calc';
 
 export type PlanAct = 'trial' | 'subscribe' | 'reactivate' | 'pay' | 'card';
@@ -85,12 +86,13 @@ export function planView(plan: DriverPlan, today: string): PlanView {
   if (plan.status === 'PAYMENT_FAILED') {
     const due = plan.openInvoice ? ` Falta pagar ${brl(plan.openInvoice.amountCents)}.` : '';
     const card: PlanButton = { act: 'card', label: 'Trocar cartão' };
+    const payable = httpsLink(plan.openInvoice?.payUrl) !== null;
     return {
       ...base,
       chip: 'Pagamento recusado',
       text: `${plan.failureMessage ?? 'O cartão não passou.'}${due} Até lá, você fica no grátis.`,
-      main: plan.openInvoice?.payUrl ? { act: 'pay', label: 'Pagar agora', short: 'Pagar' } : card,
-      other: plan.openInvoice?.payUrl ? card : null,
+      main: payable ? { act: 'pay', label: 'Pagar agora', short: 'Pagar' } : card,
+      other: payable ? card : null,
       bar: 'Pagamento recusado',
     };
   }

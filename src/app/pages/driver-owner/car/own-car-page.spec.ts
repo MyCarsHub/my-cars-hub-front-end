@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { provideUiNextOn } from '../../../services/ui-next.testing';
 import type { OwnCar } from '../../../types/own-car.types';
-import { DRIVER_FINANCE_TODAY, DriverFinanceSource } from '../../driver-finance/driver-finance.source';
+import { DRIVER_FINANCE_TODAY, DriverFinanceSource, toDashboard } from '../../driver-finance/driver-finance.source';
 import { FakeFinanceSource } from '../../driver-finance/driver-finance.testing';
 import { OwnCarPage } from './own-car-page';
 import { carTiles, dueRows } from './own-car-page.model';
@@ -130,6 +130,28 @@ describe('Meu carro', () => {
     open(OWN_CAR, 'error');
     expect(text()).toContain('TST-5M55');
     expect(carTiles(OWN_CAR, null, TODAY).slice(0, 3).map((t) => t.value)).toEqual([null, null, null]);
+  });
+
+  it('what was left says if the cost of the car is in it', () => {
+    const left = (from: string, carCents: number) =>
+      carTiles(
+        OWN_CAR,
+        toDashboard(
+          {
+            totals: { incomeCents: 21000, expenseCents: 9600, netCents: 11400 },
+            today: { date: TODAY, profitCents: 11400 },
+            breakdown: { incomeCents: 21000, expenseCents: 9600, rentAccruedCents: 0, leftCents: 11400 },
+            breakEven: { costsCents: 9600, rentCents: 0, carCents, earnedCents: 21000 },
+          },
+          from,
+          TODAY,
+        ),
+        TODAY,
+      ).find((t) => t.label === 'Sobrou')!;
+    const said = (t: { value: number | null; hint: string }) => [t.value, t.hint.replace(/\s/g, ' ')];
+    expect(said(left(TODAY, 4000))).toEqual([7400, 'De R$ 210,00, já sem o carro']);
+    expect(said(left('2026-12-01', 4000))).toEqual([11400, 'De R$ 210,00, sem contar o custo do carro']);
+    expect(said(left('2026-12-01', 0))).toEqual([11400, 'De R$ 210,00']);
   });
 
   it('updates only the km, and the rest of the car goes back as it was', () => {

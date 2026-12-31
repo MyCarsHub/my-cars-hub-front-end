@@ -62,7 +62,7 @@ export const FINE_LOOKUP_PRICE_CENTS = 536;
  * Este plano não aceita cupom. `freeHistoryMonths` são os meses ANTES do atual que quem não tem o
  * plano vê (`app.driver-plan.free-history-months`).
  */
-export const DRIVER_PLAN = { monthlyCents: 2490, trialDays: 7, freeHistoryMonths: 3 } as const;
+export const DRIVER_PLAN = { monthlyCents: 2990, trialDays: 7, freeHistoryMonths: 3 } as const;
 
 /**
  * Cupom da primeira assinatura: vale no primeiro mês dos planos mensais. O código é criado no

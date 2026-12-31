@@ -1,4 +1,4 @@
-import type { DriverPlan } from '../../../types/driver-plan.types';
+import type { DriverPlan, SavedPlanAddress } from '../../../types/driver-plan.types';
 import type { DriverLookup, DriverLookupStatus } from '../../../types/driver-fine.types';
 
 export function driverPlan(over: Partial<DriverPlan> = {}): DriverPlan {
@@ -8,7 +8,7 @@ export function driverPlan(over: Partial<DriverPlan> = {}): DriverPlan {
     onSale: true,
     saleState: 'OPEN',
     trial: { state: 'AVAILABLE', days: 7, endsAt: null, cardRequired: false },
-    priceCents: 2490,
+    priceCents: 2990,
     nextChargeCents: null,
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
@@ -23,6 +23,16 @@ export function driverPlan(over: Partial<DriverPlan> = {}): DriverPlan {
   };
 }
 
+export const ADDRESS: SavedPlanAddress = {
+  cep: '01001000',
+  street: 'Rua Exemplo',
+  number: '100',
+  complement: null,
+  district: 'Centro',
+  city: 'São Paulo',
+  uf: 'SP',
+};
+
 const USED = { state: 'UNAVAILABLE', days: 7, endsAt: null, cardRequired: false } as const;
 const CARD = { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2029 };
 
@@ -30,7 +40,7 @@ export const ACTIVE_PLAN = driverPlan({
   status: 'ACTIVE',
   active: true,
   trial: USED,
-  nextChargeCents: 3026,
+  nextChargeCents: 3526,
   currentPeriodEnd: '2027-01-21T02:30:00',
   paymentMethod: CARD,
   invoices: [
@@ -38,7 +48,7 @@ export const ACTIVE_PLAN = driverPlan({
       ref: 'inv-1',
       number: 'M-1',
       createdAt: '2026-12-21T13:00:00',
-      amountCents: 2490,
+      amountCents: 2990,
       status: 'PAID',
       cardBrand: 'visa',
       cardLast4: '4242',
@@ -55,7 +65,7 @@ export const FAILED_PLAN = driverPlan({
   paymentMethod: CARD,
   openInvoice: {
     ref: 'inv-2',
-    amountCents: 2490,
+    amountCents: 2990,
     createdAt: '2026-12-21T13:00:00',
     payUrl: 'https://pay.example.test/inv-2',
   },

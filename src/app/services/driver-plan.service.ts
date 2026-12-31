@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import type { DriverPlan, DriverPlanAddress } from '../types/driver-plan.types';
+import type { DriverPlan, DriverPlanAddress, SavedPlanAddress } from '../types/driver-plan.types';
 import { ownedErrors } from './http-errors.context';
 
 const PLAN = `${environment.apiUrl}/driver/plan`;
@@ -29,6 +29,16 @@ export class DriverPlanService {
         context: ownedErrors(),
       })
       .pipe(map(({ redirectUrl }) => redirectUrl));
+  }
+
+  /** The address of the service invoice. Every field is null while he has not given one. */
+  address(): Observable<SavedPlanAddress> {
+    return this.http.get<SavedPlanAddress>(`${PLAN}/address`, { context: ownedErrors() });
+  }
+
+  /** The whole address, always: what comes null is erased. Answers with what was saved. */
+  changeAddress(address: DriverPlanAddress): Observable<SavedPlanAddress> {
+    return this.http.put<SavedPlanAddress>(`${PLAN}/address`, address, { context: ownedErrors() });
   }
 
   cancel(): Observable<DriverPlan> {

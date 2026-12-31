@@ -363,8 +363,10 @@ describe('BlogDetail — body sanitization', () => {
       ],
     });
     const harness = await RouterTestingHarness.create(`/blog/${POST.slug}`);
-    const prose = (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('.prose');
-    if (!prose) throw new Error('post body (.prose) was not rendered');
+    const prose = (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.article-body',
+    );
+    if (!prose) throw new Error('post body (.article-body) was not rendered');
     return prose;
   }
 

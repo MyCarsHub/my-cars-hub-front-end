@@ -7,6 +7,8 @@ import { formatDayMonth, formatMonthShort } from '../../../utils/server-time';
 import { finesFact, heroBreakdown, listAddsToCards } from '../billing-charges';
 import { brandName, formatCents } from '../billing-format';
 import { BillingChargeList } from './billing-charge-list';
+import { PixMark } from '../pix-automatic/pix-mark';
+import { pixMethod } from '../pix-automatic/pix-automatic-view';
 import type { StageMoney } from './stage-view';
 
 /** "R$ 1.234,56" repartido para o número grande. */
@@ -21,7 +23,7 @@ function money(cents: number): StageMoney {
  */
 @Component({
   selector: 'app-billing-facts',
-  imports: [RouterLink, Icon, BillingChargeList],
+  imports: [RouterLink, Icon, PixMark, BillingChargeList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './billing-facts.html',
   styleUrl: './billing-facts.css',
@@ -60,6 +62,9 @@ export class BillingFacts {
         : (heroBreakdown(this.summary())?.replace(/R\$ /g, 'R$\u00A0') ?? null),
     };
   });
+
+  /** Quem paga é o Pix Automático: o bloco é dele, nunca um cartão vazio. */
+  protected readonly pix = computed(() => pixMethod(this.summary()));
 
   protected readonly card = computed(() => {
     const pm = this.summary()?.paymentMethod;
