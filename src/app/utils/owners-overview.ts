@@ -353,11 +353,10 @@ export function periodOptions(shown: PayoutPeriodRef, today: string): PeriodOpti
     list.push(p);
     p = shiftPeriod(p, -1);
   }
-  if (!list.some((o) => o.key === shown.key)) {
-    list.push(shown);
-    list.sort((a, b) => b.start.localeCompare(a.start));
-  }
-  return list.map((o) => ({ value: o.key, label: periodShort(o) }));
+  // O ano do réveillon não cabe num celular, e nas recentes não faz falta.
+  const options = list.map((o) => ({ value: o.key, label: o.frequency === 'MONTHLY' ? periodShort(o) : `${dayMonth(o.start)} a ${dayMonth(o.end)}` }));
+  // Mais antigo que as 12: vem no fim, com o ano.
+  return options.some((o) => o.value === shown.key) ? options : [...options, { value: shown.key, label: periodShort(shown) }];
 }
 
 /** O que a folha de marcar recebe de uma linha; o total ela lê do extrato na hora. */

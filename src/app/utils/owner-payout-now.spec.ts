@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Owner, OwnerPayoutRow, PeriodBreakdown } from '../types/owner.types';
 import type { PeriodSummary } from '../types/owner-period.types';
 import { payoutState, periodChip, stateLine } from './owner-payout-now';
-import { monthPage, overviewKpis, overviewRows, periodPage } from './owners-overview';
+import { monthPage, overviewKpis, overviewRows, periodOptions, periodPage } from './owners-overview';
 import { breakdownView } from './period-breakdown';
 
 const TODAY = '2026-12-30';
@@ -145,4 +145,12 @@ describe('os totais do topo', () => {
     expect(top(week({}))).toEqual([8100, 'Ninguém a pagar', 45000]);
     expect(top(month({}))).toEqual([100, 'Ninguém a pagar', 45000]);
   });
+});
+
+it('o seletor de semanas cabe no celular: sem o ano nas recentes, com ele na mais antiga', () => {
+  const week = (start: string, end: string) => ({ key: start, frequency: 'WEEKLY' as const, start, end });
+  const recent = periodOptions(week('2026-12-28', '2027-01-03'), TODAY);
+  expect(recent[0].label).toBe('28/12 a 03/01');
+  const old = periodOptions(week('2025-12-29', '2026-01-04'), TODAY);
+  expect(old[old.length - 1].label).toBe('29/12/2025 a 04/01/2026');
 });

@@ -149,7 +149,7 @@ export class PeriodStepper {
   /** On the narrowest phones the month takes the empty edge of the arrows instead of losing its end. */
   protected readonly plainPill = computed(() => this.pill() && !this.options() && !this.titleAction());
   /** Na pílula o período nunca é cortado: num celular estreito desce para a segunda linha. */
-  protected readonly titleFit = computed(() => (this.pill() ? 'text-balance leading-5' : 'truncate'));
+  protected readonly titleFit = computed(() => (this.pill() ? 'text-balance leading-5 pt-1' : 'truncate'));
   protected readonly arrow = computed(() =>
     this.pill() ? 'h-12 w-11 rounded-full' : 'size-11 rounded-xl',
   );
