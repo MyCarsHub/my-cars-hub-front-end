@@ -72,6 +72,7 @@ const STATUS_TEXT: Record<string, string> = {
   CANCELED: 'Cancelada',
   REFUNDED: 'Estornada',
   RENEGOTIATED: 'Renegociada',
+  LOSS: 'Perda',
   OVERDUE: 'Vencida',
   RECEIVED: 'Recebida',
   CONFIRMED: 'Confirmada',

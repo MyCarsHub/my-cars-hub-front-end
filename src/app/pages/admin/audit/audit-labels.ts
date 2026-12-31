@@ -82,6 +82,8 @@ export const AUDIT_ACTIONS: Readonly<Record<string, AuditActionMeta>> = {
   RENTAL_CHARGES_RENEGOTIATED: { label: 'Cobranças renegociadas (acordo)', tone: 'amber' },
   RENTAL_CHARGE_RECEIVED_OUTSIDE: { label: 'Recebida por fora (locadora)', tone: 'green' },
   RENTAL_CHARGE_AGREEMENT_NEEDS_ATTENTION: { label: 'Acordo precisa de atenção', tone: 'amber' },
+  CHARGE_RESOLVED: { label: 'Parcela atrasada resolvida', tone: 'amber' },
+  CHARGE_RESOLUTION_UNDONE: { label: 'Resposta da parcela desfeita', tone: 'amber' },
   BILLING_REMINDER: { label: 'Lembrete de assinatura enviado', tone: 'neutral' },
 
   // Motoristas

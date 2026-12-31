@@ -83,14 +83,15 @@ describe('CHARGE_STATUS_META (via chargeStatusInfo)', () => {
     RELEASED: true,
     DISPUTED: true,
     RENEGOTIATED: true,
+    LOSS: true,
   };
 
   /** `dueDate` nulo nunca deriva atraso, então cada status se mapeia em si mesmo. */
   const TODAY = '2026-08-25';
 
-  it('cobre os 9 status do enum do backend, sem nenhum undefined', () => {
+  it('cobre os 10 status do enum do backend, sem nenhum undefined', () => {
     const statuses = Object.keys(ALL_CHARGE_STATUSES) as ChargeStatus[];
-    expect(statuses).toHaveLength(9);
+    expect(statuses).toHaveLength(10);
 
     for (const status of statuses) {
       const info = chargeStatusInfo({ status, dueDate: null }, TODAY);
@@ -112,6 +113,18 @@ describe('CHARGE_STATUS_META (via chargeStatusInfo)', () => {
       label: 'Renegociada',
       chip: 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-200',
     });
+  });
+
+  it('dá a LOSS "Perda" em chip neutro, e nunca a chama de atrasada', () => {
+    expect(chargeStatusInfo({ status: 'LOSS', dueDate: '2020-01-05' }, TODAY)).toEqual({
+      label: 'Perda',
+      chip: 'bg-chip-neutral text-fg-muted',
+    });
+  });
+
+  it('um status que esta versão não conhece ganha um rótulo neutro em vez de quebrar a tela', () => {
+    const status = 'SOMETHING_NEW' as ChargeStatus;
+    expect(chargeStatusInfo({ status, dueDate: '2020-01-05' }, TODAY).label).toBe('Outra situação');
   });
 
   it('não confunde DISPUTED com atraso, por mais vencida que esteja a data', () => {

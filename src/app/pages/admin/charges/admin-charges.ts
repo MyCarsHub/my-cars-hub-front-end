@@ -61,7 +61,7 @@ const STATUS_LABELS: Record<string, string> = {
   FAILED: 'Falhou',
   PAST_DUE: 'Atrasada',
   PENDING: 'Pendente',
-  RENEGOTIATED: 'Renegociada',
+  RENEGOTIATED: 'Renegociada', LOSS: 'Perda',
 };
 
 /** Situação = cor do chip (decisão D1): falha vermelho, atrasada âmbar, renegociada azul. */

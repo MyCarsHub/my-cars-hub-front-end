@@ -73,6 +73,8 @@ const STATUSES: readonly ChargeStatus[] = [
   'DISPUTED',
   // FEAT-0573 — sem isto a cobrança renegociada viraria PENDING (dívida aberta sem botão).
   'RENEGOTIATED',
+  // LOSS fica fora de propósito: para o motorista a perda da locadora é uma cobrança em aberto,
+  // combinada com ela, que é como um status desconhecido aparece aqui.
 ];
 
 /** Keeps only what the screen reads; a row without id or amount is dropped, not guessed. */

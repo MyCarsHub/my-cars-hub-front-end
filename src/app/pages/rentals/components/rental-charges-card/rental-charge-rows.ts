@@ -64,6 +64,9 @@ export function chargeOrigin(charge: RentalChargeDto): ChargeOrigin {
   return 'asaas';
 }
 
+/** Out of the list of what is owed on that day: it "was due", it is not late. */
+const CLOSED_UNPAID: ReadonlySet<string> = new Set(['CANCELED', 'RENEGOTIATED', 'LOSS']);
+
 function dateLine(charge: RentalChargeDto, today: string): string {
   if (charge.status === 'PAID') {
     return charge.paidAt ? `Paga em ${paidLabel(charge.paidAt, today)}` : 'Paga';
@@ -73,7 +76,7 @@ function dateLine(charge: RentalChargeDto, today: string): string {
   }
   if (!charge.dueDate) return 'Sem vencimento';
   const day = dayLabel(charge.dueDate, today);
-  if (charge.status === 'CANCELED' || charge.status === 'RENEGOTIATED') return `Vencia em ${day}`;
+  if (CLOSED_UNPAID.has(charge.status)) return `Vencia em ${day}`;
   return `${charge.dueDate < today ? 'Venceu' : 'Vence'} em ${day}`;
 }
 
@@ -88,7 +91,9 @@ export function chargeRow(charge: RentalChargeDto, today: string): ChargeRow {
     if (status === 'PAST_DUE' || status === 'FAILED') {
       return { label: info.label, tone: 'red', color: null };
     }
-    return { label: info.label, tone: 'neutral', color: info.chip };
+    // An answer of "Resolver parcela" closed it: quiet, as the drawing has it.
+    const quiet = status === 'LOSS' || !!charge.resolution;
+    return { label: info.label, tone: 'neutral', color: quiet ? null : info.chip };
   };
   const mark: TrackState =
     status === 'PAID' ? 'done' : status === 'PAST_DUE' || status === 'FAILED' ? 'late' : 'todo';

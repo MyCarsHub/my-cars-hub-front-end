@@ -137,6 +137,8 @@ export const ACTION_LABEL: Record<string, string> = {
   RENTAL_CHARGES_RENEGOTIATED: 'Renegociou cobranças num acordo',
   RENTAL_CHARGE_RECEIVED_OUTSIDE: 'Recebeu uma cobrança por fora',
   RENTAL_CHARGE_AGREEMENT_NEEDS_ATTENTION: 'Acordo de cobranças precisa de atenção',
+  CHARGE_RESOLVED: 'Resolveu uma parcela atrasada',
+  CHARGE_RESOLUTION_UNDONE: 'Desfez a resposta de uma parcela',
   DRIVER_NAME_CORRECTED: 'Corrigiu o nome de um motorista',
   DRIVER_ASAAS_CUSTOMER_SYNCED: 'Atualizou o cliente no Asaas',
   BILLING_REMINDER: 'Lembrete de assinatura atrasada',
