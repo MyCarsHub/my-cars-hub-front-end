@@ -71,6 +71,32 @@ describe('driver-rental-view', () => {
     });
   });
 
+  describe('PEND-0156: o último período por dias', () => {
+    const last = c({ periodIndex: 2, periodDays: 1, amount: 10_714 });
+
+    it('"1 dia de 7" vem antes da parcela, e só no aluguel da regra dos dias', () => {
+      const byDays = rental({ lastPeriodRule: 'USED_DAYS', renewalCount: 1 });
+      expect(chargeTitle(last, 'WEEKLY', byDays)).toBe('Semana 3, 1 dia de 7 · Aluguel semanal');
+      expect(chargeTitle({ ...last, instalmentIndex: 1, instalmentCount: 2 }, 'WEEKLY', byDays)).toBe(
+        'Semana 3, 1 dia de 7 · Aluguel semanal · parcela 1 de 2',
+      );
+      expect(chargeTitle({ ...last, periodDays: 7 }, 'WEEKLY', byDays)).toBe('Semana 3 · Aluguel semanal');
+      expect(chargeTitle(last, 'WEEKLY', rental({ lastPeriodRule: 'FULL_PERIOD' }))).toBe('Semana 3 · Aluguel semanal');
+      expect(chargeTitle(last, 'WEEKLY')).toBe('Semana 3 · Aluguel semanal');
+      expect(buildChargeList([last], TODAY, 'WEEKLY', byDays).rows[0].title).toContain('1 dia de 7');
+    });
+
+    it('a lista: poucos dias não são "por semana", e a última curta não ganha nem empatada', () => {
+      const three = c({ periodIndex: 0, periodDays: 3, amount: 32_143 });
+      const flat = (text: string) => text.replace(/\u00a0/g, ' ');
+      expect(flat(rateLine([three], 'WEEKLY'))).toBe('R$ 321,43 por 3 dias');
+      expect(flat(rateLine([{ ...three, amount: 16_071 }, { ...three, id: 'b', amount: 16_072 }], 'WEEKLY'))).toBe('R$ 321,43 por 3 dias');
+      expect(flat(rateLine([last, c({ periodIndex: 0, periodDays: 7, amount: 75_000 })], 'WEEKLY'))).toBe('R$ 750,00 por semana');
+      // Servidor de antes: sem os dias, como hoje.
+      expect(flat(rateLine([{ ...three, periodDays: undefined }], 'WEEKLY'))).toBe('R$ 321,43 por semana');
+    });
+  });
+
   describe('chargeTitle', () => {
     it('nomeia pelo tipo e pela frequência, com o período a partir de 1', () => {
       expect(chargeTitle(c({ periodIndex: 9 }), 'WEEKLY')).toBe('Semana 10 · Aluguel semanal');

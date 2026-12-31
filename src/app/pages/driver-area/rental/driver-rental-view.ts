@@ -9,6 +9,7 @@ import {
 } from '../../../types/rental.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { groupDriverCharges, paidDayOf } from '../../../utils/driver-charges';
+import { UsedDaysRental, daysOnlyPeriod, rentalUsedSuffix } from '../../rentals/last-period';
 
 /**
  * The ONE clock of the driver's rental screens: list, detail and the pay sheet read "today"
@@ -77,8 +78,12 @@ const PERIOD_WORDS: Record<RentalBillingFrequency, { adjective: string; unit: st
 
 /** "Semana 10 · Aluguel semanal", "Caução", "Multa por atraso". The number comes FIRST: it
  * is what tells two rows apart on a narrow screen. */
-export function chargeTitle(charge: DriverCharge, frequency: RentalBillingFrequency | null): string {
-  const base = baseChargeTitle(charge, frequency);
+export function chargeTitle(
+  charge: DriverCharge,
+  frequency: RentalBillingFrequency | null,
+  rental: UsedDaysRental | null = null,
+): string {
+  const base = baseChargeTitle(charge, frequency, rentalUsedSuffix(rental, charge));
   // FEAT-0573 — parcela de acordo ou parte de uma cobrança dividida. Inteira (1 de 1): igual a hoje.
   const count = charge.instalmentCount ?? 1;
   const index = charge.instalmentIndex ?? 1;
@@ -87,7 +92,8 @@ export function chargeTitle(charge: DriverCharge, frequency: RentalBillingFreque
   return base;
 }
 
-function baseChargeTitle(charge: DriverCharge, frequency: RentalBillingFrequency | null): string {
+/** `used`: ", 1 dia de 7" on the last period of a rental charged by the days used. */
+function baseChargeTitle(charge: DriverCharge, frequency: RentalBillingFrequency | null, used: string): string {
   switch (charge.kind) {
     case 'AGREEMENT':
       return charge.agreementSeq && charge.agreementSeq > 1 ? `Acordo ${charge.agreementSeq}` : 'Acordo';
@@ -103,7 +109,7 @@ function baseChargeTitle(charge: DriverCharge, frequency: RentalBillingFrequency
       // `periodIndex` is 0-based on the wire; the operator's schedule shows it +1 too.
       const unit = words.unit.charAt(0).toUpperCase() + words.unit.slice(1);
       return charge.periodIndex != null
-        ? `${unit} ${charge.periodIndex + 1} · Aluguel ${words.adjective}`
+        ? `${unit} ${charge.periodIndex + 1}${used} · Aluguel ${words.adjective}`
         : `Aluguel ${words.adjective}`;
     }
     default:
@@ -178,6 +184,7 @@ export function buildChargeList(
   charges: readonly DriverCharge[],
   today: string,
   frequency: RentalBillingFrequency | null,
+  rental: UsedDaysRental | null = null,
 ): ChargeList {
   const groups = groupDriverCharges([...charges], today);
   const open = [...groups.overdue, ...(groups.next ? [groups.next] : []), ...groups.upcoming];
@@ -185,7 +192,7 @@ export function buildChargeList(
     const chip = chargeStatusInfo(charge, today);
     return {
       charge,
-      title: chargeTitle(charge, frequency),
+      title: chargeTitle(charge, frequency, rental),
       sub: rowSub(charge, today),
       overdue: isOverdue(charge, today),
       amount: money(charge.amount),
@@ -495,15 +502,20 @@ export function isSettled(status: RentalStatus, charges: readonly DriverCharge[]
 /**
  * "R$ 650,00 por semana". The list row carries no `periodRate`, so the rate is read from
  * the rental charges themselves: the amount most of them have (a prorated last week does
- * not win). No rental charge, no line.
+ * not win, not even a tie). No rental charge, no line. A rental shorter than one period says for
+ * how many days that money is, never "por semana": the row does not say which rule charged it.
  */
 export function rateLine(
   charges: readonly DriverCharge[] | null,
   frequency: RentalBillingFrequency,
 ): string {
+  const rent = (charges ?? []).filter((c) => c.kind === 'RENTAL_PERIOD');
+  const short = daysOnlyPeriod(rent, frequency);
+  if (short) return `${money(short.cents)} por ${plural(short.days, 'dia', 'dias')}`;
   const counts = new Map<number, number>();
-  for (const c of charges ?? []) {
-    if (c.kind === 'RENTAL_PERIOD') counts.set(c.amount, (counts.get(c.amount) ?? 0) + 1);
+  // Whole periods first: on a tie the first amount seen wins.
+  for (const c of [...rent].sort((a, b) => (b.periodDays ?? 0) - (a.periodDays ?? 0))) {
+    counts.set(c.amount, (counts.get(c.amount) ?? 0) + 1);
   }
   let best: number | null = null;
   let bestCount = 0;

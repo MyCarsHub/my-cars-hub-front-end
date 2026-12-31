@@ -78,7 +78,7 @@ import { ChargePlanChange, ChargePlanEditor } from './charges-flex/charge-plan-e
 import { brl } from './charges-flex/charges-flex';
 import { STEP_DAYS } from './rental-wizard/wizard-math';
 import {
-  LAST_PERIOD_HINT, chargedByDays, lastChargeRows, partialPeriod, previewPartial, rentCents, unitsCaption,
+  chargedByDays, lastChargeRows, lastPeriodHint, partialPeriod, previewPartial, rentCents, unitsCaption,
 } from './last-period';
 import { PLAN_ERROR_MESSAGES, apiErrorCode, planBlockerMessage } from './charges-flex/flex-errors';
 import { ptBrMoneyCents, ptBrMoneyValidator } from '../../utils/validators/ptbr-money.validator';
@@ -832,17 +832,20 @@ export class RentalForm implements OnInit {
 
   /** A regra que o servidor informou: a do aluguel editado ou a da última prévia. `null` = nenhuma ainda. */
   private readonly serverByDays = signal<boolean | null>(null);
-  protected readonly lastByDays = computed(
-    () => this.serverByDays() ?? (!this.isEdit() && this.featureFlags.lastPeriodByDays()),
+  /** `null` = ainda não se sabe ("Ver como empresa", até a prévia responder). */
+  private readonly lastByDays = computed(
+    () => this.serverByDays() ?? (this.isEdit() ? false : this.featureFlags.lastPeriodByDays()),
   );
-  protected readonly lastPeriodHint = LAST_PERIOD_HINT;
-  protected readonly lastPartial = computed(() =>
-    partialPeriod(this.totalDays(), this.billingFrequency(), this.lastByDays()),
-  );
+  /** A ajuda da frequência; `null` = a da regra antiga, no template. */
+  protected readonly lastPeriodHint = computed(() => lastPeriodHint(this.lastByDays()));
+  private readonly openPeriod = computed(() => partialPeriod(this.totalDays(), this.billingFrequency(), true));
+  protected readonly lastPartial = computed(() => (this.lastByDays() ? this.openPeriod() : null));
+  /** Ele não fecha e não se sabe quanto custa: nada de total nem de "3 semanas". */
+  protected readonly lastUnknown = computed(() => this.lastByDays() === null && this.openPeriod() !== null);
 
   protected readonly totalAmountCents = computed(() => {
     const cents = ptBrMoneyCents(this.formValue()?.periodRateReais);
-    if (!this.totalDays() || cents == null) return null;
+    if (!this.totalDays() || cents == null || this.lastUnknown()) return null;
     return rentCents(cents, this.billingUnits(), this.lastPartial());
   });
 
@@ -862,6 +865,7 @@ export class RentalForm implements OnInit {
     if (this.scheduleEmitted() && this.emittedTotalCents() != null) {
       return 'soma das cobranças emitidas, com descontos e acordos';
     }
+    if (this.lastUnknown()) return 'o total aparece com as cobranças previstas';
     const freq = this.billingFrequency();
     const unitLabel =
       BILLING_FREQUENCY_OPTIONS.find((o) => o.value === freq)?.perUnitLabel ?? 'diária';

@@ -214,7 +214,11 @@ export class RentalFormNext extends RentalForm {
     const pickupDay = this.billingFrequency() === 'WEEKLY' && weekdayLong(startDate) === day;
     return `Vence ${every}, ${pickupDay ? 'o dia da retirada' : `a partir de ${dShort(first)}`}.`;
   });
-  protected readonly units = computed(() => periodsLabel(this.billingUnits(), this.words(), this.lastPartial()));
+  protected readonly units = computed(() =>
+    this.lastUnknown()
+      ? plural(this.totalDays(), 'dia', 'dias')
+      : periodsLabel(this.billingUnits(), this.words(), this.lastPartial()),
+  );
   protected readonly length = computed(() => {
     const days = this.totalDays();
     if (!days) return '';

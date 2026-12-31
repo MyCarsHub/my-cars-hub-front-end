@@ -159,7 +159,7 @@ import { PeriodSentence, PeriodValue, onWeekday } from '../create-rules';
           (closed)="touched.emit('endDate')"
         >
           @if (sentence(); as s) {
-            De {{ startShort() }} a <b>{{ s.endLong }}</b>. São {{ s.length }}.
+            De {{ startShort() }} a <b>{{ s.endLong }}</b>. {{ s.verb }} {{ s.length }}.
           } @else if (endDay(); as d) {
             {{ minimum() ? 'Fica até' : 'Devolve' }} {{ d.article }} <b>{{ d.day }}</b>
           }
@@ -172,7 +172,7 @@ import { PeriodSentence, PeriodValue, onWeekday } from '../create-rules';
             avisa para renovar.
           </p>
         } @else {
-          <p class="pe-say" data-testid="period-sentence">De <b>{{ s.range }}</b>. São <b>{{ s.length }}</b>.</p>
+          <p class="pe-say" data-testid="period-sentence">De <b>{{ s.range }}</b>. {{ s.verb }} <b>{{ s.length }}</b>.</p>
         }
       }
     </div>

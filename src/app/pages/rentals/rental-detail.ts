@@ -397,7 +397,7 @@ export class RentalDetail implements OnInit {
   protected readonly checklist = viewChild(RentalProgressChecklist);
   protected readonly notesPanel = viewChild(NotesPanel);
   /** O nome e o valor cheio de uma cobrança, para o cartão que desenha a lista. */
-  protected readonly chargeName = (c: RentalChargeDto) => this.shortChargeName(c) + rentalUsedSuffix(this.rental(), c);
+  protected readonly chargeName = (charge: RentalChargeDto): string => this.shortChargeName(charge);
   protected readonly chargeOriginal = (charge: RentalChargeDto): number | null =>
     this.originalAmount(charge);
 
@@ -1134,7 +1134,7 @@ export class RentalDetail implements OnInit {
    * pela frequência; "Semana 3, 1 dia de 7" se cobrada por dias). O resto é o nome das folhas.
    */
   protected rowKindLabel(charge: RentalChargeDto): string {
-    return this.chargeName(charge);
+    return this.shortChargeName(charge);
   }
 
   /** O número do período na linha do cronograma, ou a letra do que não é período. */
@@ -2125,11 +2125,11 @@ export class RentalDetail implements OnInit {
 
   /** Nome curto da cobrança para as folhas ("Semana 2", "Caução", "Acordo, parcela 1 de 4"). */
   protected shortChargeName(charge: RentalChargeDto): string {
-    const flex = flexChargeLabel(charge, this.rental()?.billingFrequency);
-    if (flex) return flex;
-    if (charge.kind === 'CAUCAO') return 'Caução';
+    const used = rentalUsedSuffix(this.rental(), charge);
+    const flex = flexChargeLabel(charge, this.rental()?.billingFrequency, used);
+    if (flex || charge.kind === 'CAUCAO') return flex ?? 'Caução';
     if (charge.kind === 'RENTAL_PERIOD' && charge.periodIndex != null) {
-      return `${periodWord(this.rental()?.billingFrequency)} ${charge.periodIndex + 1}`;
+      return `${periodWord(this.rental()?.billingFrequency)} ${charge.periodIndex + 1}${used}`;
     }
     return chargeKindLabel(charge.kind);
   }

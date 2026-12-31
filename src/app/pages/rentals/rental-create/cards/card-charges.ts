@@ -20,7 +20,6 @@ import { RentalBillingFrequency } from '../../../../types/rental.types';
 import { applyPtBrMoneyMaskToControl } from '../../../../utils/ptbr-money-mask';
 import { PeriodWords, brl } from '../../rental-wizard/wizard-format';
 import { CreateRentalForm, PeriodParts } from '../create-form';
-import { partsTargetName } from '../create-rules';
 import { PreviewModel, PreviewSheet } from './preview-sheet';
 
 /** Opção marcada: laranja sólido com texto branco (pranchas CobK/CobD). */
@@ -56,6 +55,8 @@ export class CardCharges {
   readonly words = input.required<PeriodWords>();
   readonly rateCents = input(0);
   readonly rateHint = input('');
+  /** O que "Valor cheio" cobra, por extenso. */
+  readonly fullHint = input('');
   readonly descOn = input(false);
   readonly splitOn = input(false);
   readonly scope = input<'ALL' | 'SOME'>('ALL');
@@ -69,8 +70,8 @@ export class CardCharges {
   readonly partsTargetCents = input(0);
   /** N1 — as partes dos períodos de outro valor, por extenso ('' = não há). */
   readonly otherPartsHint = input('');
-  /** As partes somam o último período, o de poucos dias. */
-  readonly partsOnLast = input(false);
+  /** O nome do valor que as partes somam: "o valor da semana", "o valor da última semana". */
+  readonly partsName = input('');
   readonly canAddPart = input(true);
   /** Há escolha a tirar (deixou de existir ou já venceu). */
   readonly canDrop = input(false);
@@ -108,12 +109,8 @@ export class CardCharges {
 
   protected readonly previewOpen = signal(false);
   protected readonly full = computed(() => !this.descOn() && !this.splitOn());
-  protected readonly rateText = computed(() => brl(this.rateCents()));
   private readonly target = computed(() => this.partsTargetCents() || this.rateCents());
   protected readonly sumOk = computed(() => this.target() > 0 && this.partsSum() === this.target());
-  protected readonly sumOf = computed(() =>
-    partsTargetName(this.words(), this.target() < this.rateCents(), this.partsOnLast()),
-  );
   protected readonly sumText = computed(() => brl(this.partsSum()));
   /** "semanas" / "dias" / "meses" com o artigo: "as semanas", "os dias". */
   protected readonly theMany = computed(() => `${this.words().fem ? 'as' : 'os'} ${this.words().lowerMany}`);

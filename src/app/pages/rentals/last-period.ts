@@ -24,9 +24,14 @@ export interface PartialPeriod {
   of: number;
 }
 
-/** Ajuda da frequência pela regra dos dias. */
-export const LAST_PERIOD_HINT =
-  'Se a última semana ou o último mês não fechar, cobra só os dias usados. O mês conta 30 dias.';
+/**
+ * Ajuda da frequência no formulário. `byDays` `null` = ainda não se sabe a regra da empresa ("Ver
+ * como", antes da prévia do servidor): não se afirma nenhuma. Regra antiga = `null`, a frase de hoje.
+ */
+export function lastPeriodHint(byDays: boolean | null): string | null {
+  if (byDays === null) return 'A semana tem 7 dias e o mês, 30. O valor da última aparece em Cobranças previstas.';
+  return byDays ? 'Se a última semana ou o último mês não fechar, cobra só os dias usados. O mês conta 30 dias.' : null;
+}
 
 /** O último período incompleto cobrado por dias; `null` = todos valem o valor cheio. */
 export function partialPeriod(days: number, freq: RentalBillingFrequency, byDays: boolean): PartialPeriod | null {
@@ -63,6 +68,11 @@ export function periodsLabel(count: number, w: PeriodWords, partial: PartialPeri
   return count > 1 ? `${plural(count - 1, w.lower, w.lowerMany)} e ${days}` : days;
 }
 
+/** "São 3 semanas", "São 2 semanas e 1 dia" e, só pela regra dos dias, "É 1 dia". */
+export function periodsVerb(count: number, partial: PartialPeriod | null | undefined): 'É' | 'São' {
+  return partial && count === 1 && partial.used === 1 ? 'É' : 'São';
+}
+
 /** "3 × semanal", "2 × semanal + 1 dia". */
 export function unitsCaption(count: number, unit: string, partial: PartialPeriod | null): string {
   if (!partial) return `${count} × ${unit}`;
@@ -84,8 +94,8 @@ function lastPeriod(charges: readonly RentalChargePreviewItemDto[]): RentalCharg
 
 /**
  * A regra que o SERVIDOR usou nesta prévia, lida do valor que ele cobrou no último período. O
- * `periodDays` sozinho não diz: ele vem também quando o período é cobrado inteiro. `null` = não dá
- * para saber (o período fecha, ou o backend é antigo).
+ * `periodDays` sozinho não diz: ele vem também quando o período é cobrado inteiro. Sem ele, o
+ * backend é o de antes da regra. `null` = não dá para saber: o último período fecha.
  */
 export function chargedByDays(
   charges: readonly RentalChargePreviewItemDto[],
@@ -93,8 +103,10 @@ export function chargedByDays(
   freq: RentalBillingFrequency,
 ): boolean | null {
   const last = lastPeriod(charges);
-  const days = last[0]?.periodDays;
-  if (!days || days >= STEP_DAYS[freq]) return null;
+  if (!last.length) return null;
+  const days = last[0].periodDays;
+  if (!days) return false;
+  if (days >= STEP_DAYS[freq]) return null;
   return last.reduce((sum, c) => sum + c.amountCents + (c.discountCents ?? 0), 0) < rateCents;
 }
 
@@ -131,28 +143,52 @@ export function lastChargeRows(
   const others = charges.filter((c) => c.kind === 'RENTAL_PERIOD' && !last.includes(c));
   const amounts = new Set(others.map((c) => c.amountCents));
   if (last.length !== 1 || amounts.size > 1) return null;
+  const own = `${brl(last[0].amountCents)}, ${usedLabel(partial)}`;
+  // Uma cobrança só: ela é "cada cobrança", e não a última de outras.
+  if (!amounts.size) return [{ label: 'Valor por cobrança', value: own }];
   return [
-    ...[...amounts].map((cents) => ({ label: 'Valor por cobrança', value: brl(cents) })),
-    { label: 'Última cobrança', value: `${brl(last[0].amountCents)}, ${usedLabel(partial)}` },
+    { label: 'Valor por cobrança', value: brl([...amounts][0]) },
+    { label: 'Última cobrança', value: own },
   ];
 }
 
 // ------------------------------------------------------------------ aluguel que já existe
+/** O que um aluguel precisa dizer para se saber qual cobrança dele saiu por dias. */
+export type UsedDaysRental = Pick<
+  RentalResponseDto,
+  'startDate' | 'endDate' | 'billingFrequency' | 'lastPeriodRule' | 'renewalCount'
+>;
+
 /**
- * ", 1 dia de 7" na última cobrança de um aluguel nascido na regra dos dias. A resposta do aluguel
- * não diz os dias de cada cobrança; saem das datas, e só enquanto ele nunca foi renovado (a
- * renovação põe períodos inteiros DEPOIS do incompleto, e as datas já não dizem qual ele é).
+ * ", 1 dia de 7" no período incompleto de um aluguel nascido na regra dos dias, também depois de
+ * renovado. Os dias vêm da própria cobrança (`periodDays`, que o servidor manda nas duas regras: por
+ * isso a do aluguel decide). Sem eles saem das datas, e só enquanto ele nunca foi renovado: a
+ * renovação põe períodos inteiros DEPOIS do incompleto, e as datas já não dizem qual ele é.
  */
 export function rentalUsedSuffix(
-  rental: Pick<
-    RentalResponseDto,
-    'startDate' | 'endDate' | 'billingFrequency' | 'lastPeriodRule' | 'renewalCount'
-  > | null,
-  charge: Pick<RentalChargeDto, 'kind' | 'periodIndex'>,
+  rental: UsedDaysRental | null,
+  charge: Pick<RentalChargeDto, 'kind' | 'periodIndex' | 'periodDays'>,
 ): string {
-  if (!rental || rental.lastPeriodRule !== 'USED_DAYS' || rental.renewalCount) return '';
+  if (!rental || rental.lastPeriodRule !== 'USED_DAYS' || charge.kind !== 'RENTAL_PERIOD') return '';
   const { startDate, endDate, billingFrequency } = rental;
-  const partial = partialBetween(startDate, endDate, billingFrequency, true);
   const last = periodCount(startDate, endDate, billingFrequency) - 1;
-  return partial && charge.kind === 'RENTAL_PERIOD' && charge.periodIndex === last ? `, ${usedLabel(partial)}` : '';
+  let partial: PartialPeriod | null = null;
+  if (charge.periodDays) partial = partialPeriod(charge.periodDays, billingFrequency, true);
+  else if (!rental.renewalCount && charge.periodIndex === last) {
+    partial = partialBetween(startDate, endDate, billingFrequency, true);
+  }
+  return partial ? `, ${usedLabel(partial)}` : '';
+}
+
+/** Aluguel mais curto que um período: quantos dias e quanto custam. `null` = há período inteiro, ou não se sabe. */
+export function daysOnlyPeriod(
+  rent: readonly Pick<RentalChargeDto, 'amount' | 'periodDays' | 'status'>[],
+  freq: RentalBillingFrequency,
+): { days: number; cents: number } | null {
+  if (!rent.length || rent.some((c) => !c.periodDays || c.periodDays >= STEP_DAYS[freq])) return null;
+  const live = rent.filter((c) => c.status !== 'CANCELED');
+  return {
+    days: rent[0].periodDays ?? 0,
+    cents: (live.length ? live : rent).reduce((sum, c) => sum + c.amount, 0),
+  };
 }

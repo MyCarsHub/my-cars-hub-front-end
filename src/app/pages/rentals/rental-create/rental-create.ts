@@ -103,14 +103,13 @@ import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefi
 import { standardPatch } from './standard-patch';
 import { rentalRights } from '../rental-rights';
 import { standardTerms } from '../standard-terms';
-import { partialBetween, partialCents, periodsLabel } from '../last-period';
+import { chargedByDays, partialBetween, partialCents, periodsLabel } from '../last-period';
 import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import {
   CreatePlanInput,
   PERIOD_PARTS_MAX,
   buildCreatePlan,
   createCharges,
-  partsOnLast,
   partsTargetCents,
   smallestCharge,
   partOffsetMax,
@@ -127,8 +126,10 @@ import {
   discountHint,
   driverVehicleErrors,
   firstNOptions,
+  fullValueHint,
   otherPartsHint,
   partDueOptions,
+  partsTargetName,
   periodErrors,
   periodSentence,
   rateHint,
@@ -192,7 +193,10 @@ export class RentalCreate implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly next = inject(UiNext).on;
-  private readonly byDays = inject(FeatureFlagsService).lastPeriodByDays;
+  private readonly flags = inject(FeatureFlagsService);
+  /** A regra da última prévia: vale mais que a chave, que pode ter mudado com a aba aberta. */
+  private readonly serverByDays = signal<boolean | null>(null);
+  private readonly byDays = computed(() => this.serverByDays() ?? this.flags.lastPeriodByDays() ?? false);
   private readonly draft = new CreateDraftStore(this.session);
 
   protected readonly cardNames = CREATE_CARDS;
@@ -327,7 +331,7 @@ export class RentalCreate implements OnInit {
     this.v().parcOn && this.rateCents() > 0 ? partsTargetCents(this.planInput()) : this.rateCents(),
   );
 
-  protected readonly partsLast = computed(() => partsOnLast(this.planInput()));
+  protected readonly partsName = computed(() => partsTargetName(this.planInput(), this.words()));
   protected readonly otherPartsHint = computed(() => otherPartsHint(this.planInput(), this.charges(), this.words()));
 
   protected readonly charges = computed(() =>
@@ -350,6 +354,7 @@ export class RentalCreate implements OnInit {
   });
 
   protected readonly rateHintText = computed(() => rateHint(this.frequency(), this.firstDue(), this.periods(), this.lastPartial()));
+  protected readonly fullHintText = computed(() => fullValueHint(this.rateCents(), this.periods(), this.words(), this.lastPartial()));
   protected readonly discountOptions = computed(() => firstNOptions(this.frequency(), this.periods()));
   protected readonly discountHintText = computed(() => {
     const d = ptBrMoneyCents(this.v().discountValue);
@@ -410,7 +415,7 @@ export class RentalCreate implements OnInit {
         past: this.pastSelected(),
         smallestPart: this.smallestPart(),
         partsTarget: this.partsTarget(),
-        partsOnLast: this.partsLast(),
+        partsName: this.partsName(),
         lastCents: this.lastPartial() && partialCents(this.rateCents(), this.lastPartial()),
       },
     ),
@@ -1323,6 +1328,9 @@ export class RentalCreate implements OnInit {
         this.checking.set(false);
         this.requestedKey = null;
         if (!preview) return;
+        // Antes de tudo: com um impeditivo a prévia também diz a regra, e ela pode mudar as somas daqui.
+        const byDays = chargedByDays(preview.charges, body.periodRate, body.billingFrequency);
+        if (byDays !== null) this.serverByDays.set(byDays);
         // O corpo mudou enquanto o servidor respondia: esta resposta não é do que está na tela.
         if (this.bodyKey() !== key) {
           this.checkStale.set(true);

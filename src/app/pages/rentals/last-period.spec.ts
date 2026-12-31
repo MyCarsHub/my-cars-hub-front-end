@@ -14,9 +14,10 @@ import {
   rentalUsedSuffix,
   unitsCaption,
 } from './last-period';
-import { buildCreatePlan, createCharges, CreatePlanInput, partsOnLast, partsTargetCents, smallestCharge } from './rental-create/create-plan';
+import { flexChargeLabel } from './charges-flex/charges-flex';
+import { buildCreatePlan, createCharges, CreatePlanInput, partsTargetCents, smallestCharge } from './rental-create/create-plan';
 import { chargesPreview } from './rental-create/create-preview';
-import { ChargesRulesContext, chargesErrors, discountHint, otherPartsHint, periodSentence, rateHint } from './rental-create/create-rules';
+import { ChargesRulesContext, chargesErrors, discountHint, fullValueHint, otherPartsHint, partsTargetName, periodSentence, rateHint } from './rental-create/create-rules';
 import { confirmModel } from './rental-create/create-summary';
 import { sendingView } from './rental-create/end/sending-view';
 import { buildChargeSchedule, summarizeChargeSchedule } from './rental-preflight';
@@ -119,7 +120,7 @@ describe('as cobranças do Novo aluguel', () => {
   it('partes digitadas na última semana somam o valor dela, e é isso que vai no corpo', () => {
     const input = plan(6, { split: { scope: 'SOME', selected: [2], parts: [part(40_000, 0), part(24_286, 2)] } });
     expect(partsTargetCents(input)).toBe(64_286);
-    expect(partsOnLast(input)).toBe(true);
+    expect(partsTargetName(input, W)).toBe('o valor da última semana');
     expect(buildCreatePlan(input)?.overrides).toEqual([
       { target: 'PERIOD', periodIndex: 2, instalments: [{ dueDate: '2027-01-18', amountCents: 40_000 }, { dueDate: '2027-01-20', amountCents: 24_286 }] },
     ]);
@@ -151,7 +152,7 @@ describe('as cobranças do Novo aluguel', () => {
 
   it('partes que não somam a última dizem de qual valor se fala', () => {
     const parts = [{ amount: '375,00', offset: 0 }, { amount: '375,00', offset: 2 }];
-    expect(chargesErrors({ ...RULES, parcOn: true, parts }, { ...CTX, partsTarget: 64_286, partsOnLast: true })['periodPartsSum']).toBe(
+    expect(chargesErrors({ ...RULES, parcOn: true, parts }, { ...CTX, partsTarget: 64_286, partsName: 'o valor da última semana' })['periodPartsSum']).toBe(
       'As partes somam R$ 750,00. Precisam somar R$ 642,86, o valor da última semana.',
     );
   });
@@ -164,6 +165,35 @@ describe('as cobranças do Novo aluguel', () => {
     expect(discountHint('WEEKLY', 1, 3, 75_000, 10_000, one)).toBe('A primeira sai por R$ 650,00. As outras, R$ 750,00. A última, de 1 dia, R$ 107,14.');
     expect(discountHint('WEEKLY', 2, 3, 75_000, 10_000, one)).toBe('As 2 primeiras saem por R$ 650,00. A última, de 1 dia, R$ 107,14.');
     expect(discountHint('WEEKLY', 3, 3, 75_000, 10_000, one)).toBe('As 2 primeiras saem por R$ 650,00. A última, de 1 dia, R$ 7,14.');
+  });
+
+  it('"Valor cheio" não promete a semana inteira em todas', () => {
+    expect(fullValueHint(75_000, 3, W, { used: 1, of: 7 })).toBe('R$ 750,00 por semana. A última, de 1 dia, R$ 107,14.');
+    expect(fullValueHint(75_000, 2, periodWords('MONTHLY'), { used: 6, of: 30 })).toBe('R$ 750,00 por mês. O último, de 6 dias, R$ 150,00.');
+    expect(fullValueHint(75_000, 1, W, { used: 6, of: 7 })).toBe('R$ 642,86 por 6 dias.');
+    expect(fullValueHint(75_000, 3, W, null)).toBe('R$ 750,00 em todas as semanas.');
+    expect(fullValueHint(75_000, 2, periodWords('MONTHLY'), null)).toBe('R$ 750,00 em todos os meses.');
+  });
+
+  it('só alguns dias, uma cobrança: nada se repete e nada é "a última"', () => {
+    const six = { used: 6, of: 7 };
+    const one = { used: 1, of: 7 };
+    expect(periodSentence(START, plus(START, 1), 'WEEKLY', true)).toMatchObject({ verb: 'É', length: '1 dia' });
+    expect(periodSentence(START, plus(START, 6), 'WEEKLY', true)).toMatchObject({ verb: 'São', length: '6 dias' });
+    expect(rateHint('WEEKLY', START, 1, one)).toBe('Vence segunda, 04/01. É 1 dia.');
+    expect(rateHint('WEEKLY', START, 1, null)).toBe('Vence toda segunda, a partir de 04/01. São 1 semana.');
+    expect(discountHint('WEEKLY', 1, 1, 75_000, 10_000, six)).toBe('A cobrança, de 6 dias, sai por R$ 542,86.');
+    const input = plan(0, { periods: 1, lastPartial: six, split: { scope: 'ALL', selected: [], parts: [part(1, 0), part(1, 2)] } });
+    expect(partsTargetName(input, W)).toBe('o valor de 6 dias');
+    expect(partsTargetName({ ...input, lastPartial: null }, W)).toBe('o valor da semana');
+    expect(chargesErrors({ ...RULES, descOn: true, discountN: '1' }, { ...CTX, periods: 1 })['discountValue']).toBe(
+      'Com esse desconto a cobrança, de R$ 107,14, ficaria abaixo de R$ 5,00.',
+    );
+    const only = plan(0, { periods: 1, lastPartial: one });
+    const caption = (lastPartial: CreatePlanInput['lastPartial']) =>
+      chargesPreview({ frequency: 'WEEKLY', startDate: START, endDate: plus(START, 1), firstDue: START, discount: null, charges: createCharges(only), lastPartial })!.caption;
+    expect(caption(one)).toBe('1 cobrança. Sem a caução.');
+    expect(caption(null)).toBe('1 cobrança, toda segunda. Sem a caução.');
   });
 
   it('a prévia na hora marca só a última', () => {
@@ -199,7 +229,10 @@ describe('a prévia do servidor', () => {
   it('a regra sai do valor cobrado, não dos dias', () => {
     expect(chargedByDays(BY_DAYS.charges, 75_000, 'WEEKLY')).toBe(true);
     expect(chargedByDays(OFF.charges, 75_000, 'WEEKLY')).toBe(false);
-    expect(chargedByDays(OLD.charges, 75_000, 'WEEKLY')).toBeNull();
+    // Sem os dias, é o backend de antes da regra; com o último período inteiro, não dá para saber.
+    expect(chargedByDays(OLD.charges, 75_000, 'WEEKLY')).toBe(false);
+    expect(chargedByDays([charge(0, 75_000, 7)], 75_000, 'WEEKLY')).toBeNull();
+    expect(chargedByDays([], 75_000, 'WEEKLY')).toBeNull();
     expect(previewPartial(BY_DAYS, 75_000, 'WEEKLY')).toEqual({ used: 1, of: 7 });
     expect(previewPartial(OFF, 75_000, 'WEEKLY')).toBeNull();
     expect(previewPartial(null, 75_000, 'WEEKLY')).toBeNull();
@@ -222,6 +255,21 @@ describe('a prévia do servidor', () => {
     expect(m.rentCaption).toBe('2 semanas e 1 dia, toda segunda');
     expect(m.detail).toBe('2 semanas e 1 dia, e a caução');
     expect(m.lines.map((l) => l.title)).toEqual(['Semana 1', 'Semana 2', 'Semana 3, 1 dia de 7', 'Caução']);
+  });
+
+  it('Confira de poucos dias, inteira e em parcelas; e parcelas de um aluguel com última semana curta', () => {
+    const model = (charges: RentalChargePreviewItemDto[], periods: number) =>
+      confirmModel({
+        preview: normalizeChargePreview({ automaticCharge: true, charges }), frequency: 'WEEKLY', periods, rateCents: 75_000, startDate: START,
+        endDate: plus(START, 1), firstDue: START, driverName: 'Joana', plate: 'TST-0K20', automatic: true, caucaoPaid: false, caucaoGrossCents: 0, useContractTemplate: true,
+      }, true);
+    const half = (index: number, amount: number, days: number, k: number) => charge(index, amount, days, { instalmentIndex: k, instalmentCount: 2 });
+    expect(model([charge(0, 10_714, 1)], 1).rentCaption).toBe('1 dia, 1 cobrança');
+    const split = model([half(0, 5_357, 1, 1), half(0, 5_357, 1, 2)], 1);
+    expect(split.rentCaption).toBe('1 dia, 2 cobranças');
+    expect(split.detail).toBe('2 parcelas de 1 dia');
+    expect(split.lines[1].title).toBe('Semana 1, 1 dia de 7, parcela 2 de 2');
+    expect(model([charge(0, 75_000, 7), half(1, 5_357, 1, 1), half(1, 5_357, 1, 2)], 2).detail).toBe('3 parcelas de 1 semana e 1 dia');
   });
 
   it('Confira: chave desligada e servidor antigo escrevem o mesmo de hoje', () => {
@@ -254,6 +302,7 @@ describe('a prévia do servidor', () => {
       { label: 'Valor por cobrança', value: 'R$ 750,00' },
       { label: 'Última cobrança', value: 'R$ 107,14, 1 dia de 7' },
     ]);
+    expect(lastChargeRows([charge(0, 10_714, 1)], partial)).toEqual([{ label: 'Valor por cobrança', value: 'R$ 107,14, 1 dia de 7' }]);
     expect(lastChargeRows(OFF.charges, null)).toBeNull();
     expect(lastChargeRows([...BY_DAYS.charges, charge(2, 5_000, 1)], partial)).toBeNull();
   });
@@ -271,7 +320,21 @@ describe('o aluguel que já existe', () => {
     expect(rentalUsedSuffix({ ...R, lastPeriodRule: undefined }, C)).toBe('');
   });
 
-  it('renovado: as datas já não dizem qual é o incompleto, então nada é dito', () => {
-    expect(rentalUsedSuffix({ ...R, renewalCount: 1 }, C)).toBe('');
+  it('renovado: vale o `periodDays` da cobrança; sem ele, nada é dito', () => {
+    const renewed = { ...R, renewalCount: 1, endDate: '2027-02-02' };
+    expect(rentalUsedSuffix(renewed, C)).toBe('');
+    expect(rentalUsedSuffix(renewed, { ...C, periodDays: 1 })).toBe(', 1 dia de 7');
+    expect(rentalUsedSuffix(renewed, { ...C, periodIndex: 4, periodDays: 7 })).toBe('');
+  });
+
+  it('o servidor manda os dias nas duas regras: na antiga, a cobrança foi inteira e nada é dito', () => {
+    expect(rentalUsedSuffix({ ...R, lastPeriodRule: 'FULL_PERIOD' }, { ...C, periodDays: 1 })).toBe('');
+    expect(rentalUsedSuffix({ ...R, lastPeriodRule: undefined }, { ...C, periodDays: 1 })).toBe('');
+  });
+
+  it('os dias vêm antes da parcela', () => {
+    const half = { kind: 'RENTAL_PERIOD' as const, periodIndex: 2, instalmentIndex: 1, instalmentCount: 2, agreementSeq: null };
+    expect(flexChargeLabel(half, 'WEEKLY', ', 1 dia de 7')).toBe('Semana 3, 1 dia de 7, parcela 1 de 2');
+    expect(flexChargeLabel(half, 'WEEKLY')).toBe('Semana 3, parcela 1 de 2');
   });
 });

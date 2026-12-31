@@ -84,6 +84,7 @@ describe('Card 2 · Período — a frase', () => {
       range: '24/11 a 22/12',
       endLong: 'terça, 22/12',
       length: '4 semanas',
+      verb: 'São',
       startShort: '24/11',
       endShort: '22/12',
     });

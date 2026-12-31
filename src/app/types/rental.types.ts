@@ -186,6 +186,8 @@ export interface RentalChargeDto {
   /** V29+/#46 — per-period bookkeeping. Null for legacy RENTAL_TOTAL/CAUCAO. */
   dueDate: string | null; // yyyy-MM-dd
   periodIndex: number | null;
+  /** Dias que a cobrança de período cobre, nas duas regras; ausente = backend antigo, `null` nas demais. */
+  periodDays?: number | null;
   /**
    * FIX-0753/0755 — por que a emissão no gateway falhou. Só vem em `FAILED`:
    * código estável + mensagem pt-BR já legível ao locador. Ausente/nulo nas demais.

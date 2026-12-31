@@ -54,7 +54,7 @@ export function paidPeriods(
 
 /** "Semana 12 do aluguel" for the next period; every other case keeps its own label. */
 export function heroLabel(hero: Hero, status: RentalStatus, title: string): string {
-  const period = /^(\S+ \d+) · Aluguel/.exec(title);
+  const period = /^(\S+ \d+)(?:, \d+ dias? de \d+)? · Aluguel/.exec(title);
   return hero.tone === 'next' && status === 'ACTIVE' && period
     ? `${period[1]} do aluguel`
     : hero.label;

@@ -140,11 +140,6 @@ export function partsTargetCents(input: CreatePlanInput): number {
   return createPeriodAmounts(input)[first];
 }
 
-/** As partes são digitadas sobre o último período, o de poucos dias (só ele foi escolhido)? */
-export function partsOnLast(input: CreatePlanInput): boolean {
-  return !!input.lastPartial && splitPeriodIndices(input)[0] === input.periods - 1;
-}
-
 /**
  * A menor cobrança do aluguel, partes incluídas. `wholeOnly` deixa de fora o último período de
  * poucos dias: as frases "em cada cobrança" falam das outras.

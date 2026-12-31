@@ -60,13 +60,13 @@ describe('FeatureFlagsService (CHARGES_FLEX)', () => {
     expect(flags.chargesFlex()).toBe(false);
   });
 
-  it('LAST_PERIOD_BY_DAYS: só com a chave, e nunca na sessão de suporte (a lista é a do admin)', () => {
+  it('LAST_PERIOD_BY_DAYS: só com a chave; na sessão de suporte não se sabe (a lista é a do admin)', () => {
     const flags = TestBed.inject(FeatureFlagsService);
     expect(flags.lastPeriodByDays()).toBe(false);
     flags.setFromMe(['LAST_PERIOD_BY_DAYS']);
     expect(flags.lastPeriodByDays()).toBe(true);
     impersonating.set(true);
-    expect(flags.lastPeriodByDays()).toBe(false);
+    expect(flags.lastPeriodByDays()).toBeNull();
   });
 
   it('STAFF_ACCESS: só com a chave, e nunca na sessão de suporte', () => {

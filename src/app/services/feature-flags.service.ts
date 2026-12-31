@@ -96,11 +96,11 @@ export class FeatureFlagsService {
   );
 
   /**
-   * Mesma regra. Na sessão de suporte a lista é a da empresa do ADMIN, não a da visitada: ali quem
-   * diz é a prévia do servidor (`rentals/last-period.ts`).
+   * `null` = não se sabe: na sessão de suporte a lista é a da empresa do ADMIN, não a da visitada,
+   * e quem diz é a prévia do servidor (`rentals/last-period.ts`).
    */
-  readonly lastPeriodByDays = computed(
-    () => !this.impersonation.active() && this.features().includes(LAST_PERIOD_BY_DAYS_FEATURE),
+  readonly lastPeriodByDays = computed<boolean | null>(() =>
+    this.impersonation.active() ? null : this.features().includes(LAST_PERIOD_BY_DAYS_FEATURE),
   );
 
   /**

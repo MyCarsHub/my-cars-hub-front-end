@@ -106,7 +106,8 @@ export function chargesPreview(input: ChargesPreviewInput): PreviewModel | null 
     tone: 'orange',
     label: 'Total previsto',
     total,
-    caption: `${plural(rent.length, 'cobrança', 'cobranças')}, ${cadence}. Sem a caução.`,
+    // Só alguns dias: nada se repete, então não há "toda segunda".
+    caption: `${plural(rent.length, 'cobrança', 'cobranças')}${input.lastPartial && count === 1 ? '' : `, ${cadence}`}. Sem a caução.`,
     rows,
     note: `O aluguel acaba em ${dShort(input.endDate)}. Nenhuma cobrança depois disso.`,
   };

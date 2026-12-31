@@ -132,6 +132,21 @@ describe('RentalDetail in the new look', () => {
     expect(host.textContent).not.toContain('Semana 1, 1 dia');
   });
 
+  it.each([true, false])('renewed and split (new look %s): the days of the charge, before the part', async (on) => {
+    const { fixture, http, host } = await mount(on);
+    const part = (instalmentIndex: number) => ({
+      id: `p-${instalmentIndex}`, kind: 'RENTAL_PERIOD', periodIndex: 1, periodDays: 1, instalmentIndex, instalmentCount: 2, amount: 4_286, status: 'PENDING', dueDate: '2099-01-01',
+    });
+    const whole = { ...part(1), id: 'w', periodIndex: 2, periodDays: 7, instalmentCount: 1 };
+    http.expectOne(`${BASE}/r-1`).flush(
+      rental('r-1', { endDate: '2026-12-09', renewalCount: 1, lastPeriodRule: 'USED_DAYS', charges: [part(1), part(2), whole] as RentalResponseDto['charges'] }),
+    );
+    await settle(fixture);
+    expect(host.textContent).toContain('Semana 2, 1 dia de 7, parcela 1 de 2');
+    expect(host.textContent).not.toContain('parcela 1 de 2, 1 dia de 7');
+    expect(host.textContent).not.toContain('Semana 3, ');
+  });
+
   it('today: the new card and the new actions are not there', async () => {
     const { fixture, http, host } = await mount(false);
     http.expectOne(`${BASE}/r-1`).flush(rental('r-1'));

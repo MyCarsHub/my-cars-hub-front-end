@@ -1309,7 +1309,7 @@ describe('RentalForm prévia de valor (fim exclusivo, referência do cálculo)',
   });
 
   describe('LAST_PERIOD_BY_DAYS (PEND-0156)', () => {
-    type Caption = { totalPreviewCaption: () => string; lastByDays: () => boolean };
+    type Caption = { totalPreviewCaption: () => string };
     beforeEach(() => sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]'));
     afterEach(() => sessionStorage.removeItem('features'));
 

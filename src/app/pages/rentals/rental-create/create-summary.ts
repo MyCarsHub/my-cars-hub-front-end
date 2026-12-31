@@ -185,16 +185,19 @@ export function confirmModel(i: ConfirmInput, commas = false): ConfirmModel {
     caucaoCaption = caucao.length > 1 ? `Em ${caucao.length} partes. Volta no fim` : 'Volta no fim';
   }
 
-  const rentPart = rent.length === i.periods ? periodsText : `${plural(rent.length, 'parcela', 'parcelas')} d${w.fem && !(lastPartial && i.periods === 1) ? 'as' : 'os'} ${periodsText}`;
+  // "3 parcelas de 1 semana e 1 dia": com dias no meio não há artigo que concorde.
+  const ofThem = lastPartial ? 'de' : w.fem ? 'das' : 'dos';
+  const rentPart = rent.length === i.periods ? periodsText : `${plural(rent.length, 'parcela', 'parcelas')} ${ofThem} ${periodsText}`;
+  // Só alguns dias: nada se repete, então não há "toda segunda".
+  const onlyDays = !!lastPartial && i.periods === 1;
+  const how = onlyDays ? plural(rent.length, 'cobrança', 'cobranças') : cadence(i.frequency, i.firstDue);
   const caucaoPart = caucao.length > 1 ? `${caucao.length} partes da caução` : caucao.length === 1 ? 'a caução' : '';
   const count = i.preview.charges.length;
   // "2 semanas e 1 dia, e a caução": a vírgula separa o que já tem um "e" dentro.
   const detail = [rentPart, caucaoPart].filter(Boolean).join(lastPartial && i.periods > 1 ? ', e ' : ' e ');
   return {
     rentTotal: brl(sum(rent)),
-    rentCaption: i.minimum
-      ? `${periodsText}, ${cadence(i.frequency, i.firstDue)}. Depois você renova.`
-      : `${periodsText}, ${cadence(i.frequency, i.firstDue)}`,
+    rentCaption: `${periodsText}, ${how}${i.minimum ? '. Depois você renova.' : ''}`,
     showCaucao,
     caucaoTotal,
     caucaoCaption,
