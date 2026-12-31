@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 
-import { ComplementSheet, COMPLEMENT_LOST } from '../../../components/owner-payouts/complement-sheet';
+import { ComplementSheet } from '../../../components/owner-payouts/complement-sheet';
 import { ConfirmDialog } from '../../../components/core/confirm-dialog/confirm-dialog';
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { ListGroup } from '../../../components/core/list-group/list-group';
@@ -12,6 +12,9 @@ import { formatBRL } from '../../../types/dashboard.types';
 import type { PeriodStatement, StatementCar } from '../../../types/owner-period.types';
 import { formatPlate } from '../../../utils/display-format';
 import { fullDate } from '../../../utils/owners-view';
+
+const UNDO_LOST =
+  'Não recebemos a confirmação. A diferença pode ter sido desfeita: confira o repasse antes de tentar de novo.';
 
 /** "Aluguel R$ 100,00, taxa − R$ 20,00": as parcelas do carro, como vieram. */
 function carParts(c: StatementCar): string {
@@ -128,7 +131,7 @@ export class StatementComplement {
         this.leave();
         const message = this.apiErrors.messageFor(err, 'Não foi possível desfazer a diferença.');
         this.stale.emit();
-        this.failed.emit(isAnswerLost(err) ? COMPLEMENT_LOST : message);
+        this.failed.emit(isAnswerLost(err) ? UNDO_LOST : message);
       },
     });
   }

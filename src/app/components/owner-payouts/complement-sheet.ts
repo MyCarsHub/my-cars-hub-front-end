@@ -30,7 +30,7 @@ import { DayChoice } from '../day-choice/day-choice';
 import { AmountBox } from './amount-box';
 import { SheetActions } from './sheet-actions';
 
-export const COMPLEMENT_LOST =
+const COMPLEMENT_LOST =
   'Não recebemos a confirmação. A diferença pode ter sido registrada: confira o repasse antes de tentar de novo.';
 
 /**

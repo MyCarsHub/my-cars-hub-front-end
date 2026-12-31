@@ -151,4 +151,17 @@ describe('repasse antes de o período terminar', () => {
     confirm.click();
     expect(undo).toHaveBeenCalledTimes(1);
   });
+
+  it.each([0, 500])('desfazer sem resposta (%i): pode ter sido desfeita, nunca "registrada"', async (status) => {
+    await open(later({ differenceCents: 0, canSettle: false, payments: [PAYMENT] }));
+    undo.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+    (fixture.componentInstance as unknown as { askUndoSettle(): void }).askUndoSettle();
+    await settled();
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Desfazer')!.click();
+    await settled();
+    const page = document.body.textContent!;
+    expect(page).toContain('Não recebemos a confirmação. A diferença pode ter sido desfeita');
+    expect(page).not.toContain('pode ter sido registrada');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 });
