@@ -278,14 +278,8 @@
               <p class="text-xs next:text-sm text-fg-subtle tabular-nums">{{ caucaoSummaryLabel() }}</p>
             </div>
 
-            <!--
-              A ressalva da caução mora AQUI, dentro da seção que a cumpre.
-              Antes ela era a última frase do aviso de cobranças, prometendo
-              "você decide a devolução abaixo" a partir de um bloco que não
-              sabia se esse "abaixo" existia. Duas condições diferentes para uma
-              promessa e a coisa prometida é o que deixa a promessa aparecer
-              sozinha — agora só há uma.
-            -->
+            <!-- A ressalva da caução mora AQUI, dentro da seção que a cumpre: uma condição só para
+                 a promessa e para a coisa prometida. -->
             @if (next()) {
               @if (hasPaidCaucaoCharge() || refundStateNotice()) {
                 <app-alert-banner variant="info" data-testid="deposit-notice">
@@ -405,6 +399,9 @@
           }
         }
 
+        @if (lateCharges(); as late) {
+          <ng-container [ngTemplateOutlet]="late" [ngTemplateOutletContext]="{ $implicit: effectiveDate(), busy: busy() }" />
+        }
         <p class="text-xs next:text-sm text-fg-subtle next:text-fg-muted border-t next:border-t-0 border-edge-soft pt-3 next:pt-0" data-testid="end-preview">
           {{ previewLabel() }}{{ next() && previewLabel() ? '.' : '' }}
           <b class="font-semibold text-fg-soft">{{ vehicleOutcomePhrase() }}</b>

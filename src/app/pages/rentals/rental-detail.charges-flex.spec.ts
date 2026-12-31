@@ -295,6 +295,16 @@ describe('RentalDetail — Cobranças flexíveis (FEAT-0573)', () => {
       expect(sheet.textContent).toContain('R$ 12,50 em cada parcela');
     });
 
+    it('"Ver acordo" chama a última cobrança pelo mesmo nome da lista', async () => {
+      const ag = agreement();
+      const w3 = { ...OVERDUE_W2, id: 'w3', periodIndex: 2, periodDays: 1, amount: 10_714, status: 'RENEGOTIATED' as const, renegotiatedInAgreementId: 'ag-1' };
+      const { fixture } = await mount({ flex: true, rental: { lastPeriodRule: 'USED_DAYS' }, charges: [w3, ...ag.instalments], agreements: [ag] });
+      expect(fixture.nativeElement.textContent).toContain('Semana 3, 1 dia de 7');
+      byTestId<HTMLButtonElement>(fixture, 'charge-agreement-link')!.click();
+      await settle(fixture);
+      expect(byTestId(fixture, 'agreement-sources')?.textContent).toContain('Semana 2 e Semana 3, 1 dia de 7');
+    });
+
     it('H — acordo que precisa de atenção mostra o aviso', async () => {
       const ag = agreement({ status: 'NEEDS_ATTENTION' });
       const w2 = { ...OVERDUE_W2, status: 'RENEGOTIATED' as const, renegotiatedInAgreementId: 'ag-1' };

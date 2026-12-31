@@ -200,7 +200,7 @@
             <app-rf-choice
               label="Frequência"
               controlId="rental-billing-frequency"
-              tip="Por semana conta semanas cheias. Por mês, meses cheios de 30 dias."
+              [tip]="lastPeriodHint() ?? 'Por semana conta semanas cheias. Por mês, meses cheios de 30 dias.'"
               [required]="true"
               [options]="frequencies"
               [value]="billingFrequency()"

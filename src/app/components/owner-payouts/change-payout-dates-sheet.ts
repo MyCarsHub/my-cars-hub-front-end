@@ -198,7 +198,7 @@ const PREVIEW_DELAY_MS = 250;
           <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums lg:col-start-2">
             @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
             <p data-dates-next>
-              O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado a partir de {{ short(p.markFrom) }}.
+              O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado {{ p.markFrom > today ? 'a partir de ' + short(p.markFrom) : 'desde já' }}.
             </p>
           </div>
         }
@@ -259,6 +259,7 @@ export class ChangePayoutDatesSheet implements OnInit {
   readonly closed = output<void>();
 
   protected readonly sheet = viewChild.required(BottomSheet);
+  protected readonly today = todayInBusinessTz();
   protected readonly start = signal('');
   protected readonly end = signal('');
   protected readonly busy = signal(false);
@@ -291,7 +292,7 @@ export class ChangePayoutDatesSheet implements OnInit {
   protected readonly max = computed(() =>
     [
       this.currentEnd(),
-      periodContaining(this.period().frequency, todayInBusinessTz()).end,
+      periodContaining(this.period().frequency, this.today).end,
       this.period().end,
       this.preview()?.suggested?.end ?? '',
     ].reduce((latest, day) => (day > latest ? day : latest)),

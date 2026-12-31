@@ -102,7 +102,7 @@ export function withPeriod(rows: readonly PeriodOwnerRow[], s: PeriodStatement):
   return [...rows, row].sort((a, b) => b.period.start.localeCompare(a.period.start));
 }
 
-/** Só se marca o repasse depois que o período termina (regra do back). */
+/** O período já terminou. Antes disso o repasse também se marca, num back que conhece a diferença. */
 export function canMarkPeriod(p: Pick<PayoutPeriodRef, 'end'>, today: string): boolean {
   return today > p.end;
 }

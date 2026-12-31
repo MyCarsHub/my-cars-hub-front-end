@@ -66,6 +66,14 @@ export interface DriverProblematicRow {
   totalProblematicCents: number;
   /** V141 — Ajustes em aberto: PARTE de `totalProblematicCents`, nunca somar por cima. Ausente em back-end anterior. */
   unpaidAdjustmentsCents?: number;
+  /** Perda registrada no período e ainda não paga: PARTE de `totalProblematicCents`. Ausente em back-end anterior. */
+  lossCents?: number;
+}
+
+/** "Não vai pagar" registrado no período: fora de Recebido, de A receber e do Lucro. */
+export interface ReportLosses {
+  totalCents: number;
+  drivers: { driverId: string; name: string; chargesCount: number; lossCents: number }[];
 }
 
 export interface DriverRanking {
@@ -87,6 +95,8 @@ export interface ReportsOverviewResponse {
   vehicleRanking: VehicleRanking;
   driverRanking: DriverRanking;
   operations: OperationsSummary;
+  /** Ausente em back-end anterior: a tela fica sem o cartão. */
+  losses?: ReportLosses;
 }
 
 /**

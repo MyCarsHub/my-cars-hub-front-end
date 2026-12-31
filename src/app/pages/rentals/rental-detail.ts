@@ -87,7 +87,6 @@ import {
   RentalChargeSyncDto,
   RentalResponseDto,
   RentalStatusHistoryDto,
-  chargeKindLabel,
   chargeStatusInfo,
   effectiveChargeStatus,
   rentalStatusInfo,
@@ -103,6 +102,7 @@ import { formatPersonName, formatPlate, formatVehicleLabel } from '../../utils/d
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { UiNext } from '../../services/ui-next.service';
 import { Button } from '../../components/core/button/button';
+import { ChargeReconcileNote, ReconcileNote } from './components/charge-failure-note/charge-reconcile-note';
 import { ChargeFailureNote } from './components/charge-failure-note/charge-failure-note';
 import {
   ChargeInvoiceItem,
@@ -116,9 +116,16 @@ import { RentalIdentityCard } from './components/rental-identity-card/rental-ide
 import { RentalValuesCard } from './components/rental-values-card/rental-values-card';
 import { RentalKpiCards } from './components/rental-kpi-cards/rental-kpi-cards';
 import { RentalHistoryCard } from './components/rental-history-card/rental-history-card';
-import { openAsked, revealCharges } from './open-asked';
+import { isChargeSync, openAsked, revealCharges } from './open-asked';
 import { rentalRights } from './rental-rights';
+import { rentalUsedSuffix } from './last-period';
 import { RentalHeadActions } from './components/rental-head-actions/rental-head-actions';
+import { isAnswerLost } from '../../services/record-write';
+import type { ChargeResolutionOnClose } from '../../types/charge-resolution.types';
+import { RESOLUTION_ERROR_MESSAGES, RESOLUTION_STALE_CODES } from './charge-resolution/charge-resolution';
+import { EndRentalLateCharges } from './components/end-rental-dialog/end-rental-late-charges';
+import { ChargeResolutions } from './charge-resolution/charge-resolutions';
+import { ChargeResolutionItems, ChargeResolutionNote } from './charge-resolution/charge-resolution-row';
 import { DepositPlan, RentalChargesCard } from './components/rental-charges-card/rental-charges-card';
 import { chargeBadge, progressUnits } from './components/rental-charges-card/rental-charge-rows';
 import { formatCurrency, formatDate, formatPaidAt } from './rental-format';
@@ -132,11 +139,11 @@ import {
   businessDayOf,
   brDate,
   brDayMonth,
-  flexChargeLabel,
   isReceivableOutsideCharge,
   isRenegotiableCharge,
-  periodWord,
   renegotiatedTotalCents,
+  rentalCreatedDay,
+  shortChargeName,
 } from './charges-flex/charges-flex';
 import { apiErrorCode, flexErrorMessage } from './charges-flex/flex-errors';
 import { RenewSheet, RenewedResult } from './renewal/renew-sheet';
@@ -153,6 +160,9 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
 const UNMARK_RECEIVED_OUTSIDE_COPY =
   'Cobrança registrada como recebida por fora não pode ser desmarcada.';
 
+const CLOSING_LOST =
+  'Não recebemos a confirmação. O aluguel pode ter sido encerrado: veja a situação dele antes de tentar de novo.';
+
 @Component({
   selector: 'app-rental-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,6 +178,7 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     DetailActions,
     RentalProgressChecklist,
     EndRentalDialog,
+    EndRentalLateCharges,
     SupportRentalActions,
     ChargeRemovalList,
     AlertBanner,
@@ -192,6 +203,10 @@ const UNMARK_RECEIVED_OUTSIDE_COPY =
     Button,
     ChargeFailureNote,
     ChargeInvoiceItem,
+    ChargeReconcileNote,
+    ChargeResolutions,
+    ChargeResolutionItems,
+    ChargeResolutionNote,
   ],
   templateUrl: './rental-detail.html',
 })
@@ -244,7 +259,7 @@ export class RentalDetail implements OnInit {
       this.rental, this.loading, this.error, this.loadFailed, this.actionError,
       this.chargeSyncNotice, this.vehicle, this.vehiclePlate, this.vehicleLabel, this.driverNameSig,
       this.history, this.historyLoading, this.historyFailed, this.agreements, this.asaasAccount,
-      this.cancelOpen, this.cancelBusy, this.completeOpen, this.completeBusy, this.activateBusy,
+      this.cancelOpen, this.cancelBusy, this.completeOpen, this.completeBusy, this.activateBusy, this.closingAnswers,
       this.overduePreview, this.overduePreviewLoading, this.overduePreviewError,
       this.deleteOpen, this.deleting, this.deleteRemoveOverdue, this.supportDeleteRemovals,
       this.markCaucaoOpen, this.unmarkCaucaoOpen, this.caucaoBusy, this.generatingCaucao,
@@ -472,7 +487,7 @@ export class RentalDetail implements OnInit {
    */
   protected readonly hasOverdueUnpaidCharges = computed<boolean>(() => {
     const r = this.rental();
-    return !!r && overdueUnpaidGatewayCharges(r.charges, this.todayIso()).length > 0;
+    return !!r && overdueUnpaidGatewayCharges(r.charges, this.today()).length > 0;
   });
 
   /**
@@ -484,7 +499,7 @@ export class RentalDetail implements OnInit {
     const r = this.rental();
     const base = 'Tem certeza que deseja excluir este aluguel?';
     const fim = 'Esta ação não pode ser desfeita.';
-    if (!r || !shouldWarnAboutGatewayCharges(r.charges, this.todayIso())) {
+    if (!r || !shouldWarnAboutGatewayCharges(r.charges, this.today())) {
       return `${base} ${fim}`;
     }
     const vencidas = !this.hasOverdueUnpaidCharges()
@@ -884,7 +899,7 @@ export class RentalDetail implements OnInit {
     };
     if (event.endReason) payload.endReason = event.endReason;
     if (event.caucaoRefund) payload.caucaoRefund = event.caucaoRefund;
-    Object.assign(payload, vehicleOutcomeFields(event));
+    Object.assign(payload, vehicleOutcomeFields(event), this.closingFields());
     this.actionError.set(null);
     this.cancelBusy.set(true);
     this.rentalService.cancel(r.id, payload).pipe(this.visit.ifStillOpen()).subscribe({
@@ -900,7 +915,7 @@ export class RentalDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.cancelBusy.set(false);
         this.cancelOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível cancelar o aluguel.'));
+        this.closingFailed(err, r.id, 'Não foi possível cancelar o aluguel.');
       },
     });
   }
@@ -936,7 +951,7 @@ export class RentalDetail implements OnInit {
     if (event.actualReturnAt) payload.actualReturnAt = event.actualReturnAt;
     if (event.endReason) payload.endReason = event.endReason;
     if (event.caucaoRefund) payload.caucaoRefund = event.caucaoRefund;
-    Object.assign(payload, vehicleOutcomeFields(event));
+    Object.assign(payload, vehicleOutcomeFields(event), this.closingFields());
     this.actionError.set(null);
     this.completeBusy.set(true);
     this.rentalService.complete(r.id, payload).pipe(this.visit.ifStillOpen()).subscribe({
@@ -956,9 +971,33 @@ export class RentalDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.completeBusy.set(false);
         this.completeOpen.set(false);
-        this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível concluir o aluguel.'));
+        this.closingFailed(err, r.id, 'Não foi possível concluir o aluguel.');
       },
     });
+  }
+
+  /** "Resolver parcela" dentro do encerramento: as respostas saem no mesmo corpo. */
+  protected readonly closingAnswers = signal<readonly ChargeResolutionOnClose[]>([]);
+  protected readonly resolutions = viewChild(ChargeResolutions);
+  protected readonly mayAgree = (charge: RentalChargeDto): boolean => this.canRenegotiate(charge);
+
+  private closingFields(): { chargeResolutions?: readonly ChargeResolutionOnClose[] } {
+    return this.closingAnswers().length > 0 ? { chargeResolutions: this.closingAnswers() } : {};
+  }
+
+  /** "Fazer um acordo" no lugar de resolver: o encerramento fecha e o acordo abre com a parcela. */
+  protected agreeInstead(charge: RentalChargeDto): void {
+    this.cancelOpen.set(false);
+    this.completeOpen.set(false);
+    this.askRenegotiate(charge);
+  }
+
+  /** Sem resposta, o encerramento pode ter sido feito: relê e diz para conferir. */
+  private closingFailed(err: HttpErrorResponse, id: string, fallback: string): void {
+    const text = this.apiErrors.messageFor(err, fallback);
+    const code = apiErrorCode(err) ?? '';
+    this.actionError.set(isAnswerLost(err) ? CLOSING_LOST : (RESOLUTION_ERROR_MESSAGES[code] ?? text));
+    if (isAnswerLost(err) || RESOLUTION_STALE_CODES.has(code)) this.reloadRentalAndAgreements(id);
   }
 
   protected activate(): void {
@@ -1104,8 +1143,14 @@ export class RentalDetail implements OnInit {
       this.canUnmarkAsPaid(charge) ||
       this.canCancelCaucaoCharge(charge) ||
       this.canSettleCaucaoRefund(charge) ||
+      this.canAnswer(charge) ||
       this.invoiceLabel(charge) !== null
     );
+  }
+
+  /** "Resolver parcela", ou desfazer a resposta. No suporte o servidor recusa: a vencida é prova. */
+  protected canAnswer(charge: RentalChargeDto): boolean {
+    return !this.supportSession() && (!!charge.canResolve || !!charge.resolution?.canUndo);
   }
 
   /**
@@ -1130,8 +1175,7 @@ export class RentalDetail implements OnInit {
   /**
    * Rótulo da linha do cronograma (tabela do computador e cartões do celular). Período inteiro
    * e período parcelado falam igual: "Semana 2" e "Semana 2, parcela 1 de 2" ("Dia N" / "Mês N"
-   * pela frequência). Caução, acordo e os outros tipos seguem como eram. É o mesmo nome curto
-   * das folhas (`shortChargeName`).
+   * pela frequência; "Semana 3, 1 dia de 7" se cobrada por dias). O resto é o nome das folhas.
    */
   protected rowKindLabel(charge: RentalChargeDto): string {
     return this.shortChargeName(charge);
@@ -1449,7 +1493,7 @@ export class RentalDetail implements OnInit {
   /** Show "Marcar como paga" unless the gateway owns the charge's payment (see above). */
   protected canMarkAsPaid(charge: RentalChargeDto): boolean {
     if (!this.isManuallySettleable(charge)) return false;
-    if (!this.MARK_PAID_STATUSES.includes(charge.status)) return false;
+    if (!this.MARK_PAID_STATUSES.includes(charge.status) && charge.status !== 'LOSS') return false;
     return (
       charge.kind === 'RENTAL_TOTAL' ||
       charge.kind === 'RENTAL_PERIOD' ||
@@ -1492,16 +1536,8 @@ export class RentalDetail implements OnInit {
     () => this.rental()?.startDate,
   );
 
-  private todayIso(): string {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
-  protected readonly markPaidMaxDate = computed<string>(() => this.todayIso());
-  protected readonly markPaidDefaultDate = computed<string>(() => this.todayIso());
+  protected readonly markPaidMaxDate = computed<string>(() => this.today());
+  protected readonly markPaidDefaultDate = computed<string>(() => this.today());
 
   protected confirmMarkPaid(paidAt: string): void {
     const r = this.rental();
@@ -1513,14 +1549,7 @@ export class RentalDetail implements OnInit {
       next: (updated) => {
         this.markPaidBusy.set(false);
         this.markPaidTarget.set(null);
-        // Replace by id in-place to keep the timeline order stable.
-        const current = this.rental();
-        if (current) {
-          this.rental.set({
-            ...current,
-            charges: current.charges.map((c) => (c.id === updated.id ? updated : c)),
-          });
-        }
+        this.replaceCharge(updated);
         this.notifications.push('success', 'Cobrança marcada como paga.');
       },
       error: (err: HttpErrorResponse) => {
@@ -1529,9 +1558,16 @@ export class RentalDetail implements OnInit {
         this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível marcar a cobrança como paga.'));
         // Revisão 23/11 (M2) — "já tinha sido paga pelo link": o servidor baixou com a data real;
         // relê para a linha sair de FAILED (senão uma 2ª tentativa dá "status inelegível").
-        if (apiErrorCode(err) === 'MARK_PAID_ALREADY_PAID') this.reloadRentalAndAgreements(r.id);
+        if (['MARK_PAID_ALREADY_PAID', 'CHARGE_CHANGED'].includes(apiErrorCode(err) ?? '')) this.reloadRentalAndAgreements(r.id);
       },
     });
+  }
+
+  /** By id, in place, to keep the order of the list. */
+  protected replaceCharge(updated: RentalChargeDto): void {
+    this.rental.update(
+      (r) => r && { ...r, charges: r.charges.map((c) => (c.id === updated.id ? updated : c)) },
+    );
   }
 
   // ------- Desmarcar pagamento (manual, apenas quando automaticCharge=false) -------
@@ -1552,6 +1588,7 @@ export class RentalDetail implements OnInit {
     if (!c) return '';
     // N14 — o nome da tabela: "Semana 1", "Caução".
     const period = `a cobrança ${this.shortChargeName(c)}`;
+    if (c.resolution?.outcome === 'LOSS') return `Desmarcar ${period} como paga? Ela volta a ser perda.`;
     // "em aberto" e não "pendente": a cobrança volta pro estado não-pago, mas se
     // já passou do vencimento ela re-renderiza como "Atrasada", não "Pendente".
     return `Desmarcar ${period} como paga? O status voltará para em aberto e a data de pagamento será limpa.`;
@@ -1567,13 +1604,7 @@ export class RentalDetail implements OnInit {
       next: (updated) => {
         this.unmarkPaidBusy.set(false);
         this.unmarkPaidTarget.set(null);
-        const current = this.rental();
-        if (current) {
-          this.rental.set({
-            ...current,
-            charges: current.charges.map((c) => (c.id === updated.id ? updated : c)),
-          });
-        }
+        this.replaceCharge(updated);
         this.notifications.push('success', 'Pagamento desmarcado.');
       },
       error: (err: HttpErrorResponse) => {
@@ -1612,11 +1643,7 @@ export class RentalDetail implements OnInit {
    * o banner de erro mora no topo, então uma recusa ("aguarde alguns segundos")
    * ficaria fora de vista justamente onde o usuário clicou.
    */
-  protected readonly reconcileNote = signal<{
-    chargeId: string;
-    tone: 'error' | 'info' | 'success';
-    message: string;
-  } | null>(null);
+  protected readonly reconcileNote = signal<ReconcileNote | null>(null);
 
   /** Só faz sentido para cobrança que EXISTE no gateway e ainda está em aberto. */
   protected canReconcileCharge(charge: RentalChargeDto): boolean {
@@ -2068,6 +2095,8 @@ export class RentalDetail implements OnInit {
 
   /** O valor cheio riscado ao lado do valor com desconto. */
   protected originalAmount(charge: RentalChargeDto): number | null {
+    const before = charge.resolution?.originalAmountCents ?? 0;
+    if (before > charge.amount) return before;
     // O valor cheio é do PERÍODO inteiro. Numa parcela (N > 1) o backend põe o desconto todo
     // na 1ª, e riscar "R$ 316,66" nela mostraria um preço que nunca existiu.
     if ((charge.instalmentCount ?? 1) > 1) return null;
@@ -2083,6 +2112,8 @@ export class RentalDetail implements OnInit {
   /** Quem registrou o pagamento — só com a chave ligada (sem ela, a linha fica como hoje). */
   protected settledByLine(charge: RentalChargeDto): string | null {
     if (!this.chargesFlex() || charge.status !== 'PAID' || !charge.settledBy?.name) return null;
+    // A perda paga depois diz os dois juntos, em `app-charge-resolution-note`.
+    if (charge.resolution?.outcome === 'LOSS') return null;
     return charge.receivedOutside
       ? `Registrada por ${charge.settledBy.name}`
       : `Marcada como paga por ${charge.settledBy.name}`;
@@ -2125,13 +2156,7 @@ export class RentalDetail implements OnInit {
 
   /** Nome curto da cobrança para as folhas ("Semana 2", "Caução", "Acordo, parcela 1 de 4"). */
   protected shortChargeName(charge: RentalChargeDto): string {
-    const flex = flexChargeLabel(charge, this.rental()?.billingFrequency);
-    if (flex) return flex;
-    if (charge.kind === 'CAUCAO') return 'Caução';
-    if (charge.kind === 'RENTAL_PERIOD' && charge.periodIndex != null) {
-      return `${periodWord(this.rental()?.billingFrequency)} ${charge.periodIndex + 1}`;
-    }
-    return chargeKindLabel(charge.kind);
+    return shortChargeName(charge, this.rental()?.billingFrequency, rentalUsedSuffix(this.rental(), charge));
   }
 
   private dueSentence(charge: RentalChargeDto): string {
@@ -2242,23 +2267,7 @@ export class RentalDetail implements OnInit {
   /** N7 — recusa do servidor que não é da data: aparece dentro da folha, que reabre com o rascunho. */
   protected readonly receivedOutsideServerError = signal<string | null>(null);
 
-  /**
-   * N7 — o piso da data é o DIA em que o aluguel foi criado, em Brasília (a regra do servidor).
-   * O JSON traz `createdDate`; `createdAt` nunca chegava e o campo ficava sem mínimo.
-   */
-  protected readonly receivedOutsideMinDate = computed<string | null>(() => {
-    const r = this.rental();
-    const created = r?.createdDate ?? r?.createdAt;
-    if (!created) return null;
-    // Só a data: já é o dia de negócio.
-    if (/^\d{4}-\d{2}-\d{2}$/.test(created)) return created;
-    // Data e hora sem fuso: é a hora do servidor, que roda em UTC (o servidor converte do fuso
-    // dele para Brasília em `isBeforeRentalCreated`). Lida como Brasília, depois das 21h o dia
-    // virava o seguinte e a data de hoje era recusada.
-    const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(created);
-    const at = new Date(hasZone ? created : `${created}Z`);
-    return Number.isNaN(at.getTime()) ? null : todayInBusinessTz(at);
-  });
+  protected readonly receivedOutsideMinDate = computed(() => rentalCreatedDay(this.rental()));
 
   protected readonly receivedOutsideSubtitle = computed(() => {
     const c = this.receivedOutsideTarget();
@@ -2316,13 +2325,7 @@ export class RentalDetail implements OnInit {
         this.receivedOutsideConfirmOpen.set(false);
         this.receivedOutsideTarget.set(null);
         this.receivedOutsideDraft.set(null);
-        const current = this.rental();
-        if (current) {
-          this.rental.set({
-            ...current,
-            charges: current.charges.map((x) => (x.id === updated.id ? updated : x)),
-          });
-        }
+        this.replaceCharge(updated);
         this.notifications.push('success', `${this.shortChargeName(c)} registrada como recebida por fora.`);
       },
       error: (err: HttpErrorResponse) => {
@@ -2354,11 +2357,4 @@ export class RentalDetail implements OnInit {
       },
     });
   }
-}
-
-/** O que veio no `state` da navegação é `unknown` — só entra se tiver a forma certa. */
-function isChargeSync(value: unknown): value is RentalChargeSyncDto {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return typeof v['failed'] === 'number' && Number.isFinite(v['failed']);
 }

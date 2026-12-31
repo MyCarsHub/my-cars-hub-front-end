@@ -20,7 +20,8 @@ export interface LeftOut {
   cars: LeftOutCar[];
 }
 
-export type PayoutChangeKind = 'MARKED' | 'EDITED' | 'UNMARKED' | 'RECEIPT' | 'DATES' | 'CAR_SINCE';
+export type PayoutChangeKind = 'MARKED' | 'EDITED' | 'UNMARKED' | 'RECEIPT' | 'DATES' | 'CAR_SINCE'
+  | 'COMPLEMENT' | 'COMPLEMENT_UNDONE';
 export type PayoutChangeFieldName = 'amountCents' | 'paidOn' | 'receipt' | 'start' | 'end' | 'since';
 
 /** Valores em texto: centavos, dia `yyyy-MM-dd` ou nome do arquivo. Nulo = não existia. */

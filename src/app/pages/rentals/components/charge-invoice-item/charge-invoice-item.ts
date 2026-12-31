@@ -17,6 +17,7 @@ function isOnThePage({ status, paidAt, externalId }: RentalChargeDto): boolean {
       return false;
     case 'REFUNDED':
     case 'RELEASED':
+    case 'LOSS':
       return !!paidAt;
     case 'FAILED':
       return !!externalId;

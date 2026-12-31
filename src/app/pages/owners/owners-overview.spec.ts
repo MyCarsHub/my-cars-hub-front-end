@@ -102,7 +102,7 @@ const NOVEMBER = {
 } as PeriodStatement;
 
 describe('OwnersOverview (Proprietários no visual novo)', () => {
-  let periods: Record<'month' | 'summary' | 'statement' | 'periods' | 'mark' | 'uploadReceipt', ReturnType<typeof vi.fn>>;
+  let periods: Record<'due' | 'month' | 'summary' | 'statement' | 'periods' | 'mark' | 'uploadReceipt', ReturnType<typeof vi.fn>>;
 
   let toast: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
 
@@ -114,6 +114,7 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
     TestBed.resetTestingModule();
     periods = {
       month: vi.fn((key: string) => of(month(key))),
+      due: vi.fn(() => of([])),
       summary: vi.fn((_f: PayoutFrequency, key: string) => of(week(key))),
       statement: vi.fn(() => NEVER),
       periods: vi.fn(() => NEVER),

@@ -15,6 +15,7 @@ export type RentalInvoiceKind =
 export type RentalInvoiceChargeState =
   | 'CANCELED'
   | 'RENEGOTIATED'
+  | 'LOSS'
   | 'REFUNDED'
   | 'DISPUTED'
   | 'RELEASED'

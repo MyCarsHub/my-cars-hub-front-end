@@ -26,7 +26,7 @@ import { BrlPipe, formatBrl } from '../../../pipes/brl.pipe';
 import { OWNED_HTTP_ERRORS } from '../../../services/http-errors.context';
 import { ReportsService } from '../../../services/reports.service';
 import { VehiclesService } from '../../../services/vehicles.service';
-import { REPORT_LABELS, ReportsOverviewResponse } from '../../../types/reports.types';
+import { DriverProblematicRow, REPORT_LABELS, ReportsOverviewResponse } from '../../../types/reports.types';
 import { MonthlyPointDto } from '../../../types/dashboard.types';
 import { formatPersonName, formatPlate } from '../../../utils/display-format';
 import { MonthlyBillingChart } from '../../dashboard/components/monthly-billing-chart';
@@ -167,6 +167,7 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
         </div>
       </app-page-card>
 
+      <div class="min-w-0 space-y-stack">
       <app-page-card title="Motoristas">
         <div class="min-w-0 space-y-4 p-card">
           <app-pill-tabs [options]="driverTabs" [value]="driverTab()" ariaLabel="Ver motoristas por" (selected)="driverTab.set($event)" />
@@ -182,12 +183,7 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
                 <li class="flex min-w-0 justify-between gap-3">
                   <span class="min-w-0">
                     <span class="block truncate text-base text-fg">{{ personName(d.name) }}</span>
-                    <span class="block text-xs text-fg-muted">
-                      Multas {{ d.unpaidFinesCents | brl }} · Cobranças {{ d.unpaidChargesCents | brl }}
-                      @if ((d.unpaidAdjustmentsCents ?? 0) > 0) {
-                        · Ajustes {{ d.unpaidAdjustmentsCents! | brl }}
-                      }
-                    </span>
+                    <span class="block text-xs text-fg-muted">{{ owed(d) }}</span>
                   </span>
                   <span class="shrink-0 tabular-nums text-fg">{{ d.totalProblematicCents | brl }}</span>
                 </li>
@@ -198,6 +194,23 @@ const DRIVER_TABS: readonly PillTabOption<DriverTab>[] = [
           }
         </div>
       </app-page-card>
+      @if (r.losses && r.losses.totalCents > 0) {
+        <app-page-card title="Perda" data-report-loss>
+          <div class="space-y-3 p-card">
+            <p class="text-figure font-medium tabular-nums text-fg">{{ r.losses.totalCents | brl }}</p>
+            <p class="text-sm text-pretty text-fg-muted">não pagos no período. Não entra em Recebido nem em A receber.</p>
+            <dl class="space-y-2 text-sm">
+              @for (d of r.losses.drivers; track d.driverId) {
+                <div class="flex justify-between gap-2">
+                  <dt class="min-w-0 truncate text-fg-muted">{{ personName(d.name) }}</dt>
+                  <dd class="shrink-0 tabular-nums text-fg">{{ d.lossCents | brl }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        </app-page-card>
+      }
+      </div>
     </div>
 
     <div class="grid min-w-0 grid-cols-1 items-start gap-stack md:grid-cols-3" id="operacao">
@@ -356,6 +369,26 @@ export class ReportsBoard implements OnInit {
       rank: i + 1,
     })),
   );
+
+  /** "Cobranças R$ 300,00, perda R$ 700,00". Um servidor anterior à Perda fica com a frase de antes. */
+  protected owed(d: DriverProblematicRow): string {
+    const parts: [string, number][] = [
+      ['Multas', d.unpaidFinesCents],
+      ['Cobranças', d.unpaidChargesCents],
+      ['Ajustes', d.unpaidAdjustmentsCents ?? 0],
+      ['Perda', d.lossCents ?? 0],
+    ];
+    if (!this.report().losses) {
+      return parts
+        .filter(([, cents], i) => i < 2 || cents > 0)
+        .map(([name, cents]) => `${name} ${formatBrl(cents)}`)
+        .join(' · ');
+    }
+    return parts
+      .filter(([, cents]) => cents > 0)
+      .map(([name, cents], i) => `${i === 0 ? name : name.toLowerCase()} ${formatBrl(cents)}`)
+      .join(', ');
+  }
 
   protected readonly occupancy = computed(() => Math.round(this.report().operations.fleetOccupancyRate * 100));
   protected readonly occupancyBlocks = computed(() => Math.round(this.report().operations.fleetOccupancyRate * 10));

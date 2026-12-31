@@ -222,7 +222,7 @@ export class DriverRentalDetail {
   });
 
   private readonly chargeList = computed(() =>
-    buildChargeList(this.charges(), this.today(), this.rental()?.billingFrequency ?? null),
+    buildChargeList(this.charges(), this.today(), this.rental()?.billingFrequency ?? null, this.rental()),
   );
 
   protected readonly rows = computed<readonly ChargeRow[]>(() => {
@@ -276,7 +276,7 @@ export class DriverRentalDetail {
 
   protected readonly payingTitle = computed(() => {
     const c = this.payingCharge();
-    return c ? chargeTitle(c, this.rental()?.billingFrequency ?? null) : '';
+    return c ? chargeTitle(c, this.rental()?.billingFrequency ?? null, this.rental()) : '';
   });
 
   // ---- new look: the same data, said with commas and in groups
@@ -295,7 +295,7 @@ export class DriverRentalDetail {
     const h = this.hero();
     const r = this.rental();
     if (!h || !r) return '';
-    return heroLabel(h, r.status, h.charge ? chargeTitle(h.charge, r.billingFrequency) : '');
+    return heroLabel(h, r.status, h.charge ? chargeTitle(h.charge, r.billingFrequency, r) : '');
   });
   protected readonly progress = computed(() => {
     const r = this.rental();

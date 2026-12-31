@@ -1,5 +1,6 @@
 import { CreateRentalRequest, RentalChargePreviewDto, RentalChargeSyncDto } from '../../../../types/rental.types';
 import { formatModel } from '../../../../utils/display-format';
+import { periodsLabel, previewPartial } from '../../last-period';
 import { periodCount } from '../../rental-wizard/wizard-math';
 import { periodWords, plural } from '../../rental-wizard/wizard-format';
 import { firstName } from './created-steps';
@@ -35,7 +36,7 @@ export function sendingView(
     const periods = periodCount(body.startDate, body.endDate, body.billingFrequency);
     steps.push({
       title: 'Preparar as cobranças',
-      doing: charges === periods ? plural(periods, words.lower, words.lowerMany) : plural(charges, 'cobrança', 'cobranças'),
+      doing: charges === periods ? periodsLabel(periods, words, previewPartial(preview, body.periodRate, body.billingFrequency)) : plural(charges, 'cobrança', 'cobranças'),
       // O servidor pode criar o aluguel e não conseguir mandar uma cobrança: aí "prontas" mentiria.
       done: sync?.failed ? '' : plural(charges, 'pronta', 'prontas'),
     });

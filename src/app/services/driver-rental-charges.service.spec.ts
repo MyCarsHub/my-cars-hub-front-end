@@ -56,6 +56,15 @@ describe('DriverRentalChargesService', () => {
     ]);
   });
 
+  it('a perda da locadora segue para ele como cobrança em aberto, sem botão de pagar', () => {
+    let result: { status: string; checkoutUrl: string | null }[] = [];
+    service.list('r-1').subscribe((r) => (result = r));
+    http
+      .expectOne(`${environment.apiUrl}/rentals/r-1/charges`)
+      .flush([{ id: 'c-1', kind: 'RENTAL_PERIOD', amount: 70000, status: 'LOSS', dueDate: '2026-11-23' }]);
+    expect(result[0]).toMatchObject({ status: 'PENDING', checkoutUrl: null });
+  });
+
   describe('pix()', () => {
     const url = `${environment.apiUrl}/rentals/r%201/charges/c%2F1/pix`;
 

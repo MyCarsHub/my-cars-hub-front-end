@@ -112,6 +112,7 @@
         [words]="words()"
         [rateCents]="rateCents()"
         [rateHint]="rateHintText()"
+        [fullHint]="fullHintText()"
         [descOn]="v().descOn"
         [splitOn]="v().parcOn"
         [scope]="v().splitScope"
@@ -123,6 +124,7 @@
         [partsSum]="periodSum()"
         [partsTargetCents]="partsTarget()"
         [otherPartsHint]="otherPartsHint()"
+        [partsName]="partsName()"
         [canAddPart]="canAddPeriodPart()"
         [canDrop]="canDropSelection()"
         [weeks]="weekItems()"
@@ -153,6 +155,7 @@
         [errors]="shownErrors()"
         [frequency]="frequency()"
         [chargeCents]="chargeCents()"
+        [eachCents]="eachCents()"
         [locks]="terms.locks()"
         (touched)="markTouched($event)"
       />

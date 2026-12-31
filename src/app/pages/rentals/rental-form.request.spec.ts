@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ImpersonationService } from '../../services/impersonation.service';
 import { LOOKS, lookProviders } from '../../services/ui-next.testing';
 import { RentalFormPage } from './rental-form-page';
 import { signInOwner } from '../../services/staff-access.testing';
@@ -94,6 +95,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
   let http: HttpTestingController;
   let sent: Sent[];
   let rental: Record<string, unknown>;
+  let preview: Record<string, unknown>;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
@@ -110,6 +112,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     signInOwner();
     sent = [];
     rental = RENTAL;
+    preview = PREVIEW;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -117,7 +120,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     sessionStorage.clear();
   });
 
-  async function open(id: string | null): Promise<void> {
+  async function open(id: string | null, support = false): Promise<void> {
     TestBed.configureTestingModule({
       imports: [RentalFormPage],
       providers: [
@@ -135,6 +138,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
         ...lookProviders(next),
       ],
     });
+    if (support) Object.defineProperty(TestBed.inject(ImpersonationService), 'active', { value: () => true });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RentalFormPage);
     await settle();
@@ -156,7 +160,7 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     if (path === '/drivers') return page([DRIVER, OTHER]);
     if (path === '/vehicles') return page([CAR, OTHER_CAR]);
     if (path === '/rentals/preflight') return req.flush({ ok: true, issues: [], warnings: [], limits: null });
-    if (path === '/rentals/charge-preview') return req.flush(PREVIEW);
+    if (path === '/rentals/charge-preview') return req.flush(preview);
     if (path === '/rentals/r-1') return req.flush(rental);
     if (path === '/rentals') return req.flush({ id: 'novo', chargeSync: null });
     if (path.includes('contact-readiness')) return req.flush({ complete: true, missing: [], fillPath: '/x' });
@@ -364,6 +368,71 @@ describe.each(LOOKS)('Formulário do aluguel: o pedido ao servidor ($look)', ({ 
     expect(last('POST /rentals')).toEqual(body);
     expect(sent.filter((s) => s.call === 'POST /rentals')).toHaveLength(1);
     keep('create');
+  });
+
+  // PEND-0156 — a chave pode faltar aqui (sessão de suporte) ou ter mudado: manda o que o servidor cobrou.
+  it.each([
+    { features: '[]', last: 8_571, total: '685,71', row: 'R$ 85,71, 1 dia de 7' },
+    { features: '["LAST_PERIOD_BY_DAYS"]', last: 60_000, total: '1.200,00', row: null },
+  ])('a prévia do servidor manda no total e no diálogo ($features)', async ({ features, last: cents, total, row }) => {
+    sessionStorage.setItem('features', features);
+    preview = {
+      ...PREVIEW,
+      charges: [
+        { ...PREVIEW.charges[0], periodDays: 7 },
+        { ...PREVIEW.charges[0], index: 1, dueDate: '2027-01-11', amountCents: cents, periodDays: 1 },
+      ],
+      totalCents: 60_000 + cents,
+      gatewayCount: 2,
+    };
+    await open(null);
+    await pick('driver', 'drv-1');
+    await pick('vehicle', 'veh-1');
+    await type('rental-start', '2027-01-04');
+    await type('rental-end', '2027-01-12');
+    await pickup('2027-01-04', '09:00');
+    await frequency('WEEKLY', 'Por semana');
+    await type('rental-daily', '600,00');
+    await type('rental-late-fine-value', '2');
+    await type('rental-initial-km', '61300');
+    await rest();
+    expect(el().textContent).toContain(total);
+    await save();
+    const summary = document.querySelector('[data-testid="charge-confirm-summary"]')!.textContent!.replace(/\u00a0/g, ' ');
+    expect(summary).toContain('R$ 600,00');
+    if (row) expect(summary).toContain(row);
+    else expect(summary).not.toContain('Última cobrança');
+  });
+
+  it('"Ver como empresa": sem a prévia, nem total nem regra são afirmados; ela responde e a tela diz', async () => {
+    sessionStorage.setItem('features', '["LAST_PERIOD_BY_DAYS"]'); // a lista é a da empresa do admin
+    const old = next ? 'Por semana conta semanas cheias.' : 'Semanal cobra por semana cheia';
+    await open(null, true);
+    await type('rental-start', '2027-01-04');
+    await type('rental-end', '2027-01-12');
+    await frequency('WEEKLY', 'Por semana');
+    await type('rental-daily', '600,00');
+    const text = () => el().textContent!.replace(/\u00a0/g, ' ');
+    expect(text()).toContain('--');
+    for (const said of ['1.200,00', '685,71', '2 semanas', '2 × semanal', old, 'cobra só os dias usados']) expect(text()).not.toContain(said);
+    expect(text()).toContain('O valor da última aparece em Cobranças previstas.');
+
+    // Semanas inteiras: o total é o mesmo nas duas regras, e a ajuda continua sem afirmar.
+    await type('rental-end', '2027-01-18');
+    expect(text()).toContain('1.200,00');
+    expect(text()).not.toContain(old);
+
+    // O backend de hoje não manda os dias: a prévia dele confirma a regra antiga.
+    await type('rental-end', '2027-01-12');
+    preview = { ...PREVIEW, charges: [PREVIEW.charges[0], { ...PREVIEW.charges[0], index: 1 }], totalCents: 120_000, gatewayCount: 2 };
+    await pick('driver', 'drv-1');
+    await pick('vehicle', 'veh-1');
+    await pickup('2027-01-04', '09:00');
+    await type('rental-late-fine-value', '2');
+    await type('rental-initial-km', '61300');
+    await rest();
+    expect(text()).toContain('1.200,00');
+    expect(text()).toContain(old);
   });
 
   it('os dois visuais gravaram o mesmo texto', () => {

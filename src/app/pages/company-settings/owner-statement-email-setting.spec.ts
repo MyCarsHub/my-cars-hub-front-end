@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -32,7 +32,7 @@ describe('OwnerStatementEmailSetting', () => {
     const fixture = TestBed.createComponent(OwnerStatementEmailSetting);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const sw = () => el.querySelector('[data-owner-statement-email-switch]') as HTMLButtonElement | null;
+    const sw = () => el.querySelector('app-switch-row [role=switch]') as HTMLButtonElement | null;
     return { fixture, el, sw };
   }
 
@@ -76,11 +76,17 @@ describe('OwnerStatementEmailSetting', () => {
   });
 
   it('falha ao salvar volta a chave para o estado anterior e mostra o erro', () => {
-    update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const saving = new Subject<OwnerStatementEmailSettings>();
+    update.mockReturnValue(saving);
     const { fixture, sw } = mount();
     read.next({ enabled: true });
     fixture.detectChanges();
     sw()!.click();
+    fixture.detectChanges();
+    expect(sw()?.getAttribute('aria-checked')).toBe('false');
+    sw()!.click();
+    expect(update).toHaveBeenCalledTimes(1);
+    saving.error(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
     expect(update).toHaveBeenCalledWith(false);
     expect(sw()?.getAttribute('aria-checked')).toBe('true');

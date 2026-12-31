@@ -2,8 +2,10 @@ import { formatBRL } from '../types/dashboard.types';
 import { LeftOutCar, PayoutChange, PayoutChangeFieldName } from '../types/owner-payout-edit.types';
 import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../types/owner-period.types';
 import { PayoutFrequency } from '../types/owner.types';
+import { statementState } from './owner-payout-now';
 import { fullDate, percentText } from './owners-view';
 import { canMarkPeriod, dayMonth, frequencyNoun, periodContaining, periodRange, periodTitle } from './payout-periods';
+import { pixDaysText } from './pix-days';
 import { companyRoleLabel } from './role-labels';
 import { formatDayMonth, formatFullDate, formatTime, parseServerTime } from './server-time';
 
@@ -18,11 +20,12 @@ export function payoutTitle(p: PayoutPeriodRef): string {
 /** Por que o repasse, lido de novo, não pode mais ser marcado; null = pode. */
 export function cannotMark(s: PeriodStatement, today: string): string | null {
   if (s.status === 'PAID') {
-    const pix = s.paidOn ? `, com Pix em ${dayMonth(s.paidOn)}` : '';
+    const pix = s.paidOn ? `, com Pix em ${pixDaysText(s, dayMonth)}` : '';
     return `Alguém já marcou este repasse como feito${pix}. Nada foi marcado agora.`;
   }
   if (s.status !== 'PENDING') return 'Este repasse não tem mais nada para marcar.';
-  if (canMarkPeriod(s.period, today)) return null;
+  if (canMarkPeriod(s.period, today) || statementState(s, today) === 'early') return null;
+  if (s.complement !== undefined) return 'Ainda não há o que repassar neste período.';
   return `As datas mudaram: este repasse agora vai até ${dayMonth(s.period.end)} e só dá para marcar depois desse dia.`;
 }
 
@@ -127,6 +130,12 @@ function verb(c: PayoutChange): string {
       return 'mudou as datas';
     case 'CAR_SINCE':
       return `mudou desde quando o ${c.plate ?? 'carro'} conta`;
+    case 'COMPLEMENT':
+      return 'repassou a diferença';
+    case 'COMPLEMENT_UNDONE':
+      return 'desfez o repasse da diferença';
+    default:
+      return 'mudou o repasse';
   }
 }
 
@@ -136,7 +145,7 @@ const since = (day: string | null) => (day ? fullDate(day) : 'o início');
 function lines(c: PayoutChange): string[] {
   const amount = field(c, 'amountCents');
   const paidOn = field(c, 'paidOn');
-  if (c.kind === 'MARKED') {
+  if (c.kind === 'MARKED' || c.kind === 'COMPLEMENT') {
     const parts = [
       paidOn?.to ? `Pix em ${dayMonth(paidOn.to)}` : null,
       amount?.to != null ? money(amount.to) : null,
@@ -151,7 +160,7 @@ function lines(c: PayoutChange): string[] {
     const s = field(c, 'since');
     return s ? [`Antes desde ${since(s.from)}, agora desde ${since(s.to)}`] : [];
   }
-  if (c.kind === 'UNMARKED') return [];
+  if (c.kind === 'UNMARKED' || c.kind === 'COMPLEMENT_UNDONE') return [];
   const out: string[] = [];
   if (amount) out.push(`Valor: de ${money(amount.from)} para ${money(amount.to)}`);
   if (paidOn) {

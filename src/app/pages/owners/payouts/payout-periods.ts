@@ -36,6 +36,7 @@ import {
   PeriodSummary,
 } from '../../../types/owner-period.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import { payoutState } from '../../../utils/owner-payout-now';
 import {
   canMarkPeriod,
   defaultFrequency,
@@ -117,14 +118,15 @@ export class PayoutPeriods implements OnInit {
     () => this.summary() === null && this.error() === null && !this.notFound(),
   );
   protected readonly rows = computed(() => this.summary()?.owners ?? []);
-  /** Período aberto: o total ainda cresce e ninguém pode ser marcado. */
+  /** Período aberto: os totais ainda mudam, mesmo de quem já foi repassado. */
   protected readonly openPeriod = computed(() => !canMarkPeriod(this.period(), this.today));
   protected readonly heroStats = computed(() => {
     const s = this.summary();
     if (!s) return [];
+    const toPay = s.toPayCount ?? s.pendingCount;
     return [
-      { label: s.pendingCount === 1 ? 'proprietário a pagar' : 'proprietários a pagar', value: String(s.pendingCount) },
-      { label: `já repassado (${s.paidCount})`, value: formatBRL(s.paidCents) },
+      { label: toPay === 1 ? 'proprietário a pagar' : 'proprietários a pagar', value: String(toPay) },
+      { label: `já repassado (${s.paidCount})`, value: formatBRL(s.paidAmountCents ?? s.paidCents) },
     ];
   });
 
@@ -288,7 +290,8 @@ export class PayoutPeriods implements OnInit {
   }
 
   protected canMark(row: PeriodOwnerRow): boolean {
-    return this.can.change() && canMarkPeriod(row.period, this.today);
+    const due = { ...row, end: row.period.end, totalCents: row.amountDueCents ?? row.totalCents };
+    return this.can.change() && payoutState(due, this.today) !== 'open';
   }
 
   protected money(cents: number): string {

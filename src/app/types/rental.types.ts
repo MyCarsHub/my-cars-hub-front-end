@@ -1,5 +1,6 @@
 import { OverdueFeeSummary } from './overdue.types';
 import { PagedResponse } from './paged.types';
+import type { ChargeResolutionDto, ChargeResolutionOnClose, ChargeResolutionOutcome } from './charge-resolution.types';
 
 export type RentalStatus = 'RESERVED' | 'ACTIVE' | 'COMPLETED' | 'CANCELED';
 /** `ADJUSTMENT` (V141): Ajuste, cobrança avulsa ao motorista. Nunca "Aluguel", nunca gerada de novo. */
@@ -21,7 +22,9 @@ export type ChargeStatus =
   | 'RELEASED'
   | 'DISPUTED'
   /** FEAT-0573 — saiu de cobrança porque entrou num acordo. Terminal, nunca aberta. */
-  | 'RENEGOTIATED';
+  | 'RENEGOTIATED'
+  /** "Não vai pagar": fora de atrasada e de a receber, nunca recebida; segue como dívida do motorista. */
+  | 'LOSS';
 export type RentalBillingFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 /** Método de devolução da caução no fechamento (complete/cancel). */
 export type CaucaoRefundMethod = 'AUTOMATIC' | 'MANUAL' | 'NONE';
@@ -65,6 +68,8 @@ export interface CompleteRentalPayload {
   vehicleOutcome?: EndRentalVehicleOutcome;
   /** Só é lida com `vehicleOutcome: 'SINISTRO'`; até {@link SINISTRO_NOTE_MAX} caracteres. */
   sinistroNote?: string;
+  /** "Resolver parcela": uma resposta por parcela vencida sem Asaas; a que não vier segue em atraso. */
+  chargeResolutions?: readonly ChargeResolutionOnClose[];
 }
 
 /**
@@ -81,6 +86,8 @@ export interface CancelRentalPayload {
   vehicleOutcome?: EndRentalVehicleOutcome;
   /** Ver {@link CompleteRentalPayload.sinistroNote}. */
   sinistroNote?: string;
+  /** Ver {@link CompleteRentalPayload.chargeResolutions}. */
+  chargeResolutions?: readonly ChargeResolutionOnClose[];
 }
 
 /**
@@ -186,6 +193,8 @@ export interface RentalChargeDto {
   /** V29+/#46 — per-period bookkeeping. Null for legacy RENTAL_TOTAL/CAUCAO. */
   dueDate: string | null; // yyyy-MM-dd
   periodIndex: number | null;
+  /** Dias que a cobrança de período cobre, nas duas regras; ausente = backend antigo, `null` nas demais. */
+  periodDays?: number | null;
   /**
    * FIX-0753/0755 — por que a emissão no gateway falhou. Só vem em `FAILED`:
    * código estável + mensagem pt-BR já legível ao locador. Ausente/nulo nas demais.
@@ -225,6 +234,17 @@ export interface RentalChargeDto {
     noteNumber: string | null;
     issuedOn: string | null;
   } | null;
+  /** O período que a cobrança cobre; nulo na cobrança única, na caução e para o motorista. */
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  /** "Resolver parcela": a resposta que vale agora. Ausente em servidor anterior. */
+  resolution?: ChargeResolutionDto | null;
+  /** Aceita uma resposta agora (aluguel encerrado). */
+  canResolve?: boolean;
+  /** Aceita uma resposta dentro do concluir ou do cancelar (aluguel aberto). */
+  canResolveOnClose?: boolean;
+  /** As respostas possíveis agora, para os dois casos acima; vazio quando nenhuma. */
+  allowedOutcomes?: readonly ChargeResolutionOutcome[];
 }
 
 /** V118 — `GET /v1/charges/attention`: uma cobrança FAILED com o aviso à locadora. */
@@ -360,6 +380,11 @@ export interface RentalResponseDto {
   minimumTermDays?: number | null;
   /** V151 — quantas renovações o aluguel já teve (ausente = backend antigo = 0). */
   renewalCount?: number;
+  /**
+   * V233 — como o último período incompleto é cobrado: `USED_DAYS` só os dias usados,
+   * `FULL_PERIOD` (ou ausente = backend antigo) o período inteiro.
+   */
+  lastPeriodRule?: string | null;
 }
 
 export interface RentalListItemDto {
@@ -531,6 +556,8 @@ export interface RentalChargePreviewItemDto {
   fineFixedCents?: number | null;
   /** `"CAUCAO"` ou `"PERIOD:<index>"`. */
   group?: string;
+  /** Dias que o período cobre, venha a cobrança inteira ou não; ausente = backend antigo ou caução. */
+  periodDays?: number | null;
 }
 
 /** Motivo pelo qual o aluguel NÃO pode ser criado com estes dados. */
@@ -630,7 +657,11 @@ const CHARGE_STATUS_META: Record<ChargeStatus, { label: string; chip: string }> 
   RELEASED: { label: 'Liberado', chip: 'bg-surface-strong text-fg-soft' },
   DISPUTED: { label: 'Contestada', chip: 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300' },
   RENEGOTIATED: { label: 'Renegociada', chip: 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-200' },
+  LOSS: { label: 'Perda', chip: 'bg-chip-neutral text-fg-muted' },
 };
+
+/** Um estado que esta versão não conhece: rótulo neutro, nunca a página quebrada. */
+const UNKNOWN_CHARGE_STATUS = { label: 'Outra situação', chip: 'bg-chip-neutral text-fg-muted' };
 
 /** O par (status, vencimento) — o mínimo pra decidir se uma cobrança atrasou. */
 export type ChargeStatusSource = Pick<RentalChargeDto, 'status' | 'dueDate'>;
@@ -681,7 +712,7 @@ export function chargeStatusInfo(
   charge: ChargeStatusSource,
   today: string,
 ): { label: string; chip: string } {
-  return CHARGE_STATUS_META[effectiveChargeStatus(charge, today)];
+  return CHARGE_STATUS_META[effectiveChargeStatus(charge, today)] ?? UNKNOWN_CHARGE_STATUS;
 }
 
 export function chargeKindLabel(kind: ChargeKind): string {

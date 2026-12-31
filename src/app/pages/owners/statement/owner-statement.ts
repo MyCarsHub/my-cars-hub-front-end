@@ -12,6 +12,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -42,16 +43,17 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { NotificationService } from '../../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-periods.service';
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
+import { isAnswerLost } from '../../../services/record-write';
 import { recordRights } from '../../../services/record-rights';
 import { UiNext } from '../../../services/ui-next.service';
 import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { isImageUrl } from '../../../utils/open-signed-url';
-import { fullDate } from '../../../utils/owners-view';
 import { formatPlate } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
+  dayMonth,
   addDays,
   canMarkPeriod,
   periodRange,
@@ -59,10 +61,12 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
-import { periodChip, statementState } from '../../../utils/owner-payout-now';
+import { pixDays, pixDaysText } from '../../../utils/pix-days';
+import { heroLook, lateArrivals, periodChip, statementState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
+import { StatementComplement } from './statement-complement';
 import { StatementEdit } from './statement-edit';
 import { StatementEmail } from './statement-email';
 import { StatementHero, nothingReceived } from './statement-hero';
@@ -73,6 +77,9 @@ import { ReceiptView, StatementSummary } from './statement-summary';
 const HISTORY_LIMIT = 52;
 /** `yyyy-MM` ou `yyyy-MM-dd`. Outro texto em `?periodo=` não vai para o endereço da API. */
 const PERIOD_KEY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+
+const UNDO_LOST =
+  'Não recebemos a confirmação. O repasse pode ter sido desfeito: confira antes de tentar de novo.';
 
 type SheetState =
   | { kind: 'new'; vehicleId: string | null }
@@ -104,6 +111,7 @@ type SheetState =
     StatementSummary,
     StatementHero,
     StatementSide,
+    StatementComplement,
     Icon,
     NgTemplateOutlet,
     MarkPayoutSheet,
@@ -175,17 +183,30 @@ export class OwnerStatement implements OnInit {
   });
   /** Dito pelo back: no lugar do vazio, "Itens incluídos em repasse posterior". */
   protected readonly settledLater = computed(() => !!this.statement()?.settledLater);
+  /** Só num back anterior, que marca depois do fim. */
   protected readonly markFrom = computed(() => {
     const s = this.statement();
-    return s ? addDays(s.period.end, 1) : null;
+    return s && s.complement === undefined ? addDays(s.period.end, 1) : null;
   });
+  /** O período corre e já tem o que repassar: o que acontece com o que chegar depois. */
+  protected readonly early = computed(() => {
+    const s = this.statement();
+    return s && statementState(s, this.today) === 'early' ? lateArrivals(s.period.end) : null;
+  });
+  private readonly later = viewChild(StatementComplement);
   /** O mesmo chip das linhas de período; liquidado por um repasse posterior conta como pago. */
   protected readonly chip = computed(() => {
     const s = this.statement();
     if (!s) return null;
     const status = s.settledLater ? 'PAID' : s.status;
     const chipOf = this.next() ? periodChip : breakdownChip;
-    return chipOf({ status, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents }, this.today);
+    const differenceCents = s.complement?.differenceCents ?? null;
+    const shown = !s.settledLater && (differenceCents ?? 0) > 0 ? 'PARTIAL' : status;
+    const chip = chipOf({ status: shown, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents, differenceCents }, this.today);
+    // Mais de um Pix: os dois dias, ou nenhum quando não cabem.
+    const days = shown === 'PAID' && !s.settledLater ? pixDays(s).length : 0;
+    if (days < 2) return chip;
+    return { ...chip, label: days === 2 ? `Pago em ${pixDaysText(s, dayMonth)}` : 'Pago' };
   });
   /** Fechado em R$ 0,00: marcar não é sugerido, mas segue nos 3 pontos. */
   protected readonly emptyMarkable = computed(() => {
@@ -215,7 +236,7 @@ export class OwnerStatement implements OnInit {
   protected readonly periodDetail = computed(() => {
     const s = this.statement();
     if (!s || !this.next()) return null;
-    if (this.locked()) return 'Período fechado';
+    if (this.locked()) return this.today <= s.period.end ? 'Repassado antes do fim' : 'Período fechado';
     if (this.edit.details()?.datesChosen) return 'Datas escolhidas';
     if (s.period.frequency === 'MONTHLY') return null;
     return s.period.frequency === 'WEEKLY' ? 'Repasse semanal' : 'Repasse quinzenal';
@@ -264,16 +285,17 @@ export class OwnerStatement implements OnInit {
       const s = this.statement();
       if (!this.next() || !s) return;
       const state = statementState(s, this.today);
-      const ready = state === 'ready' && this.can.change();
+      const ready = (state === 'ready' || state === 'early') && this.can.change();
+      const settle = state === 'partial' && this.can.change();
       const dates = nothingReceived(s) && this.can.change();
       onCleanup(
         untracked(() =>
           this.dock.take({
-            label: () => (dates ? 'Mudar datas' : ready ? 'Marcar como repassado' : 'Compartilhar'),
-            icon: () => (dates ? 'calendar' : ready ? 'check' : 'upload'),
+            label: () => (dates ? 'Mudar datas' : settle ? 'Repassar a diferença' : ready ? 'Marcar como repassado' : 'Compartilhar'),
+            icon: () => (dates ? 'calendar' : ready || settle ? 'check' : 'upload'),
             // Embaixo do cartão laranja o botão da barra é o claro.
-            quiet: () => !dates && (state === 'open' || state === 'ready'),
-            run: () => (dates ? this.changeDates() : ready ? this.marking.set(true) : this.share()),
+            quiet: () => !dates && heroLook(state) === 'due',
+            run: () => (dates ? this.changeDates() : settle ? this.settle() : ready ? this.marking.set(true) : this.share()),
           }),
         ),
       );
@@ -369,6 +391,14 @@ export class OwnerStatement implements OnInit {
   protected changeDates(): void {
     this.closeMark();
     this.edit.sheet.set({ kind: 'dates' });
+  }
+
+  protected settle(): void {
+    this.later()?.settling.set(true);
+  }
+
+  protected askUndoSettle(): void {
+    this.later()?.undoing.set(true);
   }
 
   protected closeMark(): void {
@@ -475,7 +505,11 @@ export class OwnerStatement implements OnInit {
       error: (err: unknown) => {
         this.busy.set(false);
         this.undoing.set(false);
-        this.undoError.set(this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.'));
+        const message = this.apiErrors.messageFor(err, 'Não foi possível desfazer o repasse.');
+        const lost = isAnswerLost(err);
+        // A releitura limpa o aviso: ele entra depois dela.
+        if (lost) this.open(key, true);
+        this.undoError.set(lost ? UNDO_LOST : message);
       },
     });
   }
@@ -542,7 +576,5 @@ export class OwnerStatement implements OnInit {
     view.print();
   }
 
-  protected date(iso: string | null): string {
-    return fullDate(iso);
-  }
+  protected readonly pixDaysText = pixDaysText;
 }

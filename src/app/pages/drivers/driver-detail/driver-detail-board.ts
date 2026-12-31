@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { KvList } from '../../../components/core/kv-list/kv-list';
 import { PageCard } from '../../../components/core/page-card/page-card';
@@ -12,7 +13,10 @@ import { formatPhoneDisplay } from '../../../utils/phone-mask';
 import { DriverContactsCard } from '../driver-contacts-card';
 import { DriverDocumentsCard } from '../driver-documents-card';
 import { formatRg } from '../driver-rg-mask';
-import type { Answer } from './answer';
+import { AccessService } from '../../../services/access.service';
+import { DriverDebtService } from '../../../services/driver-debt.service';
+import { type Answer, answer } from './answer';
+import { debtSentence } from './driver-debt';
 import { DriverHero } from './driver-hero';
 import { DriverHistory } from './driver-history';
 
@@ -37,10 +41,10 @@ import { DriverHistory } from './driver-history';
           <div class="h-40 rounded-card bg-placeholder-fill animate-pulse motion-reduce:animate-none" aria-hidden="true"></div>
         } @else if (rentals() && rentals() !== 'failed') {
           <!-- Se os aluguéis falham, quem diz e tenta de novo é a linha deles no Histórico. -->
-          <app-driver-hero [driver]="d" [rental]="rental()" [detail]="detail()" [cnhExpired]="cnh().days < 0" (reactivate)="reactivate.emit()" />
+          <app-driver-hero [driver]="d" [rental]="rental()" [detail]="detail()" [cnhExpired]="cnh().days < 0" [debtLine]="debtLine()" (reactivate)="reactivate.emit()" />
         }
         <app-driver-history [driverId]="d.id" [rentals]="rentals()" [rentalsTotal]="rentalsTotal()" [rental]="rental()" [detail]="detail()"
-          [today]="today()" (retryRentals)="retryRentals.emit()" />
+          [today]="today()" [debt]="debt()" [driverName]="d.name" (retryRentals)="retryRentals.emit()" (retryDebt)="debtRead.reload()" />
         <div class="@container"><app-driver-documents-card [driverId]="d.id" [isAppDriver]="d.isAppDriver" /></div>
         <app-notes-panel linkType="DRIVER" [linkId]="d.id" [linkLabel]="d.name" emptyHint="Registre combinados e reclamações aqui." />
       </div>
@@ -105,6 +109,20 @@ export class DriverDetailBoard {
   readonly retryRentals = output<void>();
   readonly reactivate = output<void>();
   readonly contactsChanged = output<void>();
+
+  private readonly access = inject(AccessService);
+  private readonly debts = inject(DriverDebtService);
+  /** Of the page, not of the rental: what is owed outlives it. Without the area nothing is asked. */
+  protected readonly debtRead = rxResource({
+    params: () => (this.access.canSee('CHARGES') ? this.driver().id : undefined),
+    stream: ({ params }) => answer(this.debts.ofDriver(params)),
+  });
+  protected readonly debt = computed(() => this.debtRead.value() ?? null);
+  protected readonly debtLine = computed(() => {
+    const debt = this.debt();
+    const rentals = this.rentals();
+    return debt === 'failed' ? '' : debtSentence(debt, rentals && rentals !== 'failed' ? rentals : []);
+  });
 
   protected readonly fullDate = fullDate;
   protected readonly phone = formatPhoneDisplay;

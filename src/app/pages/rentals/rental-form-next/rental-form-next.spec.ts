@@ -109,6 +109,18 @@ describe('RentalFormNext', () => {
     expect(test('billing-locked')).not.toBeNull();
   });
 
+  it.each([
+    ['USED_DAYS', '[]', '17.485,71', '204 dias, 29 semanas e 1 dia.', 'cobra só os dias usados'],
+    ['FULL_PERIOD', '["LAST_PERIOD_BY_DAYS"]', '18.000,00', '204 dias, 30 semanas.', 'Por semana conta semanas cheias.'],
+    [undefined, '["LAST_PERIOD_BY_DAYS"]', '18.000,00', '204 dias, 30 semanas.', 'Por semana conta semanas cheias.'],
+  ])('a edição segue a regra do aluguel (%s), nunca a chave da empresa', async (lastPeriodRule, features, total, length, tip) => {
+    sessionStorage.setItem('features', features);
+    await open({ lastPeriodRule } as never);
+    expect(test('rental-total')!.textContent).toContain(total);
+    expect(el().textContent).toContain(length);
+    expect(el().textContent).toContain(tip);
+  });
+
   it('ativo com parcelas: carro, motorista, datas, valor e frequência travados; retirada não', async () => {
     await open({ status: 'ACTIVE', charges: [{ id: 'c', kind: 'RENTAL_PERIOD', status: 'PENDING' }] });
     expect(test('driver-locked')).not.toBeNull();

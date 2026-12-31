@@ -5,6 +5,7 @@ import {
   RentalBillingFrequency,
 } from '../../../types/rental.types';
 import { addDaysIso, splitEvenly } from '../charges-flex/charges-flex';
+import { PartialPeriod, partialCents } from '../last-period';
 import { STEP_DAYS, WizardCharge, caucaoDue, periodDue } from '../rental-wizard/wizard-math';
 
 /**
@@ -35,6 +36,8 @@ export interface CreatePlanInput {
   frequency: RentalBillingFrequency;
   startDate: string;
   periods: number;
+  /** O último período, quando não fecha e é cobrado por dias; ausente = todos inteiros. */
+  lastPartial?: PartialPeriod | null;
   firstDue: string;
   rateCents: number;
   /** Hoje, no fuso do negócio: período vencido fica inteiro. */
@@ -77,12 +80,15 @@ export function caucaoNet(grossCents: number, discountOn: boolean, discountCents
 }
 
 // ------------------------------------------------------------------ períodos
-/** Valor de cada período depois do desconto. */
-export function createPeriodAmounts(input: Pick<CreatePlanInput, 'periods' | 'rateCents' | 'discount'>): number[] {
+/** Valor de cada período depois do desconto (que sai do valor já reduzido do último). */
+export function createPeriodAmounts(
+  input: Pick<CreatePlanInput, 'periods' | 'lastPartial' | 'rateCents' | 'discount'>,
+): number[] {
   const d = input.discount;
-  return Array.from({ length: input.periods }, (_, i) =>
-    d && i < d.firstPeriods ? input.rateCents - Math.min(input.rateCents, d.valueCents) : input.rateCents,
-  );
+  return Array.from({ length: input.periods }, (_, i) => {
+    const full = i === input.periods - 1 ? partialCents(input.rateCents, input.lastPartial) : input.rateCents;
+    return d && i < d.firstPeriods ? full - Math.min(full, d.valueCents) : full;
+  });
 }
 
 /** Os períodos que recebem partes: os escolhidos (ou todos) que ainda não venceram. */
@@ -132,6 +138,18 @@ export function partsTargetCents(input: CreatePlanInput): number {
   const first = splitPeriodIndices(input)[0];
   if (first === undefined) return input.rateCents;
   return createPeriodAmounts(input)[first];
+}
+
+/**
+ * A menor cobrança do aluguel, partes incluídas. `wholeOnly` deixa de fora o último período de
+ * poucos dias: as frases "em cada cobrança" falam das outras.
+ */
+export function smallestCharge(input: CreatePlanInput, charges: readonly WizardCharge[], wholeOnly = false): number {
+  const skip = wholeOnly && input.lastPartial && input.periods > 1 ? input.periods - 1 : -1;
+  const rent = charges.filter((c) => c.kind === 'RENTAL_PERIOD' && c.amountCents > 0 && c.index !== skip);
+  if (rent.length) return Math.min(...rent.map((c) => c.amountCents));
+  const amounts = createPeriodAmounts(input).filter((_, i) => i !== skip);
+  return amounts.length ? Math.min(...amounts) : input.rateCents;
 }
 
 export function scaleParts(parts: readonly PeriodPart[], rateCents: number, amountCents: number): number[] {

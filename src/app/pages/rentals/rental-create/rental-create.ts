@@ -84,7 +84,7 @@ import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
 import { addDaysIso, splitEvenly } from '../charges-flex/charges-flex';
 import { caucaoDue, minChargeCents, periodCount, periodDue } from '../rental-wizard/wizard-math';
 import { RentalCreateRaw, buildCreateBody, buildPreflightBody } from '../rental-wizard/wizard-payload';
-import { FUEL_OTHER, brl, decimalOf, dShort, intOf, periodWords, plural } from '../rental-wizard/wizard-format';
+import { FUEL_OTHER, decimalOf, dShort, intOf, periodWords } from '../rental-wizard/wizard-format';
 import { CardCaucao } from './cards/card-caucao';
 import { CardCharges, WeekItem } from './cards/card-charges';
 import { CardDriverVehicle, PickerWarning } from './cards/card-driver-vehicle';
@@ -103,14 +103,15 @@ import { followVehicleOdometer, queryChoices, soleChoices } from './create-prefi
 import { standardPatch } from './standard-patch';
 import { rentalRights } from '../rental-rights';
 import { standardTerms } from '../standard-terms';
+import { chargedByDays, partialBetween, partialCents, periodsLabel } from '../last-period';
+import { FeatureFlagsService } from '../../../services/feature-flags.service';
 import {
   CreatePlanInput,
   PERIOD_PARTS_MAX,
   buildCreatePlan,
   createCharges,
-  createPeriodAmounts,
   partsTargetCents,
-  splitPeriodIndices,
+  smallestCharge,
   partOffsetMax,
   toggleCheck,
 } from './create-plan';
@@ -125,7 +126,10 @@ import {
   discountHint,
   driverVehicleErrors,
   firstNOptions,
+  fullValueHint,
+  otherPartsHint,
   partDueOptions,
+  partsTargetName,
   periodErrors,
   periodSentence,
   rateHint,
@@ -189,6 +193,10 @@ export class RentalCreate implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly next = inject(UiNext).on;
+  private readonly flags = inject(FeatureFlagsService);
+  /** A regra da última prévia: vale mais que a chave, que pode ter mudado com a aba aberta. */
+  private readonly serverByDays = signal<boolean | null>(null);
+  private readonly byDays = computed(() => this.serverByDays() ?? this.flags.lastPeriodByDays() ?? false);
   private readonly draft = new CreateDraftStore(this.session);
 
   protected readonly cardNames = CREATE_CARDS;
@@ -235,6 +243,10 @@ export class RentalCreate implements OnInit {
     const { startDate, endDate } = this.v();
     return endDate > startDate ? periodCount(startDate, endDate, this.frequency()) : 0;
   });
+  /** Pela regra dos dias, o último período que não fecha (o `periods` acima o conta como um). */
+  private readonly lastPartial = computed(() =>
+    this.periods() ? partialBetween(this.v().startDate, this.v().endDate, this.frequency(), this.byDays()) : null,
+  );
   private readonly firstDue = computed(() => this.v().firstPaymentDate || this.v().startDate);
   protected readonly rateCents = computed(() => ptBrMoneyCents(this.v().periodRateReais) ?? 0);
   private readonly minCents = computed(() => minChargeCents(this.v().automaticCharge === true));
@@ -293,6 +305,7 @@ export class RentalCreate implements OnInit {
       frequency: this.frequency(),
       startDate: v.startDate,
       periods: this.periods(),
+      lastPartial: this.lastPartial(),
       firstDue: this.firstDue(),
       rateCents: this.rateCents(),
       today: this.today,
@@ -318,25 +331,8 @@ export class RentalCreate implements OnInit {
     this.v().parcOn && this.rateCents() > 0 ? partsTargetCents(this.planInput()) : this.rateCents(),
   );
 
-  /**
-   * N1 — períodos parcelados de OUTRO valor (o sem desconto): as partes deles, por extenso, para
-   * nada ser refeito em silêncio. "Nas semanas sem desconto (R$ 600,00), as partes ficam …".
-   */
-  protected readonly otherPartsHint = computed<string>(() => {
-    const input = this.planInput();
-    if (!this.v().parcOn || this.rateCents() <= 0) return '';
-    const target = this.partsTarget();
-    const amounts = createPeriodAmounts(input);
-    const other = splitPeriodIndices(input).find((i) => amounts[i] !== target);
-    if (other === undefined) return '';
-    const parts = this.charges()
-      .filter((c) => c.kind === 'RENTAL_PERIOD' && c.index === other)
-      .map((c) => brl(c.amountCents));
-    if (parts.length < 2) return '';
-    const w = this.words();
-    const which = amounts[other] > target ? 'sem desconto' : 'com desconto';
-    return `${w.fem ? 'Nas' : 'Nos'} ${w.lowerMany} ${which} (${brl(amounts[other])}), as partes ficam ${parts.join(' + ')}.`;
-  });
+  protected readonly partsName = computed(() => partsTargetName(this.planInput(), this.words()));
+  protected readonly otherPartsHint = computed(() => otherPartsHint(this.planInput(), this.charges(), this.words()));
 
   protected readonly charges = computed(() =>
     this.periods() > 0 && this.rateCents() > 0 ? createCharges(this.planInput()) : [],
@@ -357,13 +353,14 @@ export class RentalCreate implements OnInit {
     });
   });
 
-  protected readonly rateHintText = computed(() => rateHint(this.frequency(), this.firstDue(), this.periods()));
+  protected readonly rateHintText = computed(() => rateHint(this.frequency(), this.firstDue(), this.periods(), this.lastPartial()));
+  protected readonly fullHintText = computed(() => fullValueHint(this.rateCents(), this.periods(), this.words(), this.lastPartial()));
   protected readonly discountOptions = computed(() => firstNOptions(this.frequency(), this.periods()));
   protected readonly discountHintText = computed(() => {
     const d = ptBrMoneyCents(this.v().discountValue);
     const n = intOf(this.v().discountN);
     if (!d || !n || this.rateCents() <= 0 || d >= this.rateCents()) return '';
-    return discountHint(this.frequency(), n, this.periods(), this.rateCents(), d);
+    return discountHint(this.frequency(), n, this.periods(), this.rateCents(), d, this.lastPartial());
   });
   protected readonly partOptions = computed(() => partDueOptions(this.frequency(), this.firstDue()));
   protected readonly canAddPeriodPart = computed(() => this.periodPartsValue().length < PERIOD_PARTS_MAX);
@@ -391,6 +388,7 @@ export class RentalCreate implements OnInit {
       firstDue: this.firstDue(),
       discount: this.discountState(),
       charges: this.charges(),
+      lastPartial: this.lastPartial(),
       minimum: this.v().minimumTerm,
     }),
   );
@@ -417,6 +415,8 @@ export class RentalCreate implements OnInit {
         past: this.pastSelected(),
         smallestPart: this.smallestPart(),
         partsTarget: this.partsTarget(),
+        partsName: this.partsName(),
+        lastCents: this.lastPartial() && partialCents(this.rateCents(), this.lastPartial()),
       },
     ),
   );
@@ -442,12 +442,8 @@ export class RentalCreate implements OnInit {
    * Valor de UMA cobrança para a multa e os juros: a menor (com desconto e, N2, com as partes
    * de um período parcelado), ou o valor cheio.
    */
-  protected readonly chargeCents = computed(() => {
-    const periods = this.charges().filter((c) => c.kind === 'RENTAL_PERIOD' && c.amountCents > 0);
-    if (periods.length) return Math.min(...periods.map((c) => c.amountCents));
-    const amounts = createPeriodAmounts(this.planInput());
-    return amounts.length ? Math.min(...amounts) : this.rateCents();
-  });
+  protected readonly chargeCents = computed(() => smallestCharge(this.planInput(), this.charges()));
+  protected readonly eachCents = computed(() => smallestCharge(this.planInput(), this.charges(), true));
   private readonly card5Errors = computed(() => termsErrors(this.v(), { chargeCents: this.chargeCents() }));
   private readonly billingCtx = computed(() => ({ asaasConnected: this.asaasConnected(), isOwner: this.isOwner }));
   private readonly card7Errors = computed(() => billingErrors(this.v(), this.billingCtx()));
@@ -505,7 +501,7 @@ export class RentalCreate implements OnInit {
   protected readonly missing = computed(() => missingRows(this.cardStatus()));
 
   protected readonly sentence = computed(() =>
-    periodSentence(this.v().startDate, this.v().endDate, this.v().billingFrequency),
+    periodSentence(this.v().startDate, this.v().endDate, this.v().billingFrequency, this.byDays()),
   );
 
   protected markTouched(key: string): void {
@@ -1206,6 +1202,7 @@ export class RentalCreate implements OnInit {
       preview,
       frequency: body.billingFrequency,
       periods: periodCount(body.startDate, body.endDate, body.billingFrequency),
+      rateCents: body.periodRate,
       startDate: body.startDate,
       endDate: body.endDate,
       firstDue: body.firstPaymentDate || body.startDate,
@@ -1237,7 +1234,7 @@ export class RentalCreate implements OnInit {
     sendingView(this.previewedBody(), this.serverPreview(), this.driverOptions(), this.vehicles(), this.created()?.sync),
   );
   protected readonly pickedVehicle = computed(() => this.vehicles().find((c) => c.id === this.v().vehicleId) ?? null);
-  protected readonly periodsText = computed(() => plural(this.periods(), this.words().lower, this.words().lowerMany));
+  protected readonly periodsText = computed(() => periodsLabel(this.periods(), this.words(), this.lastPartial()));
 
   /** Visual novo: a internet caiu ao conferir ou ao criar, e o que já está preenchido. */
   protected readonly offline = signal(false);
@@ -1331,6 +1328,9 @@ export class RentalCreate implements OnInit {
         this.checking.set(false);
         this.requestedKey = null;
         if (!preview) return;
+        // Antes de tudo: com um impeditivo a prévia também diz a regra, e ela pode mudar as somas daqui.
+        const byDays = chargedByDays(preview.charges, body.periodRate, body.billingFrequency);
+        if (byDays !== null) this.serverByDays.set(byDays);
         // O corpo mudou enquanto o servidor respondia: esta resposta não é do que está na tela.
         if (this.bodyKey() !== key) {
           this.checkStale.set(true);
