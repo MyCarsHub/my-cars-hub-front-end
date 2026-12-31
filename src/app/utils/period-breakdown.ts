@@ -42,6 +42,11 @@ export interface BreakdownView {
 /** Repassado antes de terminar, e o que chegou depois ainda falta. */
 export const PAID_IN_PART: BreakdownChip = { tone: 'blue', label: 'Pago em parte' };
 
+/** "falta R$ 80,00": a diferença do back, ao lado do que já foi pago. */
+export function missingLine(differenceCents: number | null | undefined): string | null {
+  return differenceCents && differenceCents > 0 ? `falta ${formatBRL(differenceCents)}` : null;
+}
+
 /** "entrou depois: menos R$ 80,00": mostrado à parte, nunca somado nem levado adiante. */
 export function laterLine(differenceCents: number | null | undefined): string | null {
   return (differenceCents ?? 0) < 0 ? `entrou depois: menos ${formatBRL(-differenceCents!)}` : null;

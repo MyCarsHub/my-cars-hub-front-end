@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PeriodBreakdown } from '../types/owner.types';
+import type { Owner, PeriodBreakdown } from '../types/owner.types';
 import type { PeriodSummary } from '../types/owner-period.types';
 import { payoutState, periodChip, stateLine } from './owner-payout-now';
-import { periodPage } from './owners-overview';
+import { overviewRows, periodPage } from './owners-overview';
 import { breakdownView } from './period-breakdown';
 
 const TODAY = '2026-12-30';
@@ -49,6 +49,20 @@ describe('a lista do ritmo', () => {
     const page = periodPage(summary({ complementDueCents: 8000, complementDueCount: 1 }), TODAY);
     expect(page.pendingCents).toBe(8000);
     expect(page.rows[0]).toMatchObject({ status: 'PARTIAL', chipLabel: 'Pago em parte', ready: [{ totalCents: 8000, partial: true }] });
+  });
+
+  it('pago em parte: o valor pago na linha e "Falta R$ 80,00", uma vez só', () => {
+    const owner = { id: 'o1', fullName: 'Olívia', payoutFrequency: 'WEEKLY', vehicleCount: 1 } as Owner;
+    const [row] = overviewRows([owner], 'WEEKLY', '2026-12', periodPage(summary({}), TODAY), null);
+    expect(row.cents).toBe(45000);
+    expect(row.readyText).toMatch(/^Falta R\$\s80,00$/);
+    expect(row.note).not.toContain('80,00');
+
+    // Com um repasse anterior a marcar, a linha de baixo é dele: o que falta deste não some.
+    const before = { ...summary({}), owners: [{ ...summary({}).owners[0], period: { key: '2026-12-21', frequency: 'WEEKLY' as const, start: '2026-12-21', end: '2026-12-27' }, status: 'PENDING' as const, paidOn: null, differenceCents: null }] };
+    const [both] = overviewRows([owner], 'WEEKLY', '2026-12', periodPage(summary({}), TODAY), periodPage(before, TODAY));
+    expect(both.readyText).toMatch(/^Falta marcar 21\/12 a 27\/12/);
+    expect(both.note).toMatch(/, falta R\$\s80,00$/);
   });
 
   it('back anterior: os números de antes', () => {

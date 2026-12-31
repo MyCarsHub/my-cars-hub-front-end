@@ -108,6 +108,16 @@ describe('PayoutPeriods', () => {
     vi.restoreAllMocks();
   });
 
+  it('pago em parte: o que foi pago no valor e "falta R$ 80,00" na linha', () => {
+    const { el } = setup([owner('o2', 'Maria Lima', 'WEEKLY')], {}, (f, p) => {
+      const s = summaryFor(f, p);
+      return of({ ...s, owners: [{ ...s.owners[1], totalCents: 45000, amountDueCents: 45000, differenceCents: 8000 }] });
+    });
+    const row = el.querySelector('[data-period-row]');
+    expect(text(row!.querySelector('[data-period-total]'))).toMatch(/^R\$\s450,00$/);
+    expect(text(row)).toMatch(/falta R\$\s80,00/);
+  });
+
   it('abas só das frequências em uso; abre na com mais proprietários, no período corrente', () => {
     const { el } = setup([owner('o1', 'A', 'WEEKLY'), owner('o2', 'B', 'WEEKLY'), owner('o3', 'C', 'MONTHLY')]);
     expect(el.querySelector('[data-testid="freq-WEEKLY"]')).not.toBeNull();

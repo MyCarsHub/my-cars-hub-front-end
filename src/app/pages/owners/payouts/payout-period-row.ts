@@ -6,7 +6,7 @@ import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodOwnerRow } from '../../../types/owner-period.types';
 import { carCountLabel, initials } from '../../../utils/owners-view';
 import { dayMonth, periodRange } from '../../../utils/payout-periods';
-import { breakdownChip, carriedLine, laterLine } from '../../../utils/period-breakdown';
+import { breakdownChip, carriedLine, laterLine, missingLine } from '../../../utils/period-breakdown';
 
 /**
  * Um proprietário no período: iniciais, nome, carros, total e situação (cor só no chip). O
@@ -109,7 +109,7 @@ export class PayoutPeriodRowItem {
     const { start, end } = r.period;
     // O back não diz na lista por que o período difere do da página: só o intervalo, que é fato.
     if (start !== this.pageStart() || end !== this.pageEnd()) parts.push(periodRange(r.period));
-    const later = laterLine(r.differenceCents);
+    const later = missingLine(r.differenceCents) ?? laterLine(r.differenceCents);
     if (later) parts.push(later);
     if (r.status === 'PAID' && !r.paidOn && r.markedAt) parts.push(`marcado em ${dayMonth(r.markedAt)}`);
     return parts.join(' · ');

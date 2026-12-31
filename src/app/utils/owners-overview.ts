@@ -27,7 +27,7 @@ import {
   periodShort,
   shiftPeriod,
 } from './payout-periods';
-import { PAID_IN_PART, carriedLine, laterLine } from './period-breakdown';
+import { PAID_IN_PART, carriedLine, laterLine, missingLine } from './period-breakdown';
 
 /**
  * Proprietários no visual novo: uma lista só, do mês de todos ou, pelo filtro "Repasses por", do
@@ -80,6 +80,8 @@ interface PageRow {
   readonly note: string;
   /** O rótulo do chip, quando o do mês ("Parcial") não diz o certo de um período só. */
   readonly chipLabel?: string;
+  /** "falta R$ 80,00", na linha de um período pago em parte: `cents` é o que já foi pago. */
+  readonly missing?: string | null;
   /** O período que o extrato abre. */
   readonly periodKey: string | null;
   readonly ready: readonly ReadyPayout[];
@@ -171,7 +173,7 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
     ownerId: r.ownerId,
     cents: r.amountDueCents ?? r.totalCents,
     status: partial ? 'PARTIAL' : statusOf(r.status, [due], today),
-    ...(partial && { chipLabel: PAID_IN_PART.label }),
+    ...(partial && { chipLabel: PAID_IN_PART.label, missing: missingLine(r.differenceCents) }),
     note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried, laterLine(r.differenceCents)]
       .filter(Boolean)
       .join(', '),
@@ -215,7 +217,9 @@ function overviewRow(
   const all = [...older, ...own];
   const ready = all[0] ?? null;
   // A linha já é o próprio repasse: o valor e o período estão nela.
-  const same = all.length === 1 && own.length === 1 && ready.totalCents === r?.cents;
+  const only = all.length === 1 && own.length === 1;
+  const same = only && ready.totalCents === r?.cents;
+  const missing = r?.missing ?? null;
   const amount = ready && ready.totalCents !== null ? `, ${formatBRL(ready.totalCents)}` : '';
   const more = all.length > 1 ? `, e mais ${all.length - 1} para marcar` : '';
   return {
@@ -224,10 +228,12 @@ function overviewRow(
     cents: r?.cents ?? null,
     status: r?.status ?? null,
     chip: r ? { ...payoutChip(r.status), ...(r.chipLabel && { label: r.chipLabel }) } : null,
-    note: r?.note ?? null,
+    // Com outro repasse na linha de baixo, o que falta deste vai aqui.
+    note: r && missing && !only ? `${r.note}, ${missing}` : (r?.note ?? null),
     ready,
-    readyText:
-      ready && !same
+    readyText: only && missing
+      ? missing.charAt(0).toUpperCase() + missing.slice(1)
+      : ready && !same
         ? `${ready.partial ? 'Falta a diferença de' : 'Falta marcar'} ${periodWord(ready.period)}${amount}${more}`
         : null,
     statement: r?.periodKey ? { periodo: r.periodKey } : { mes: month },
