@@ -166,10 +166,12 @@ export interface DriverDashboardData {
     incomeCents: number;
     expenseCents: number;
     rentAccruedCents: number;
-    /** What the own car cost, only when the period is today: the server has it for no other. */
+    /** What the own car cost in the period. An older server has it only when the period is today. */
     carCents?: number;
     /** He has an own car with a cost, and this period does not have it in `leftCents`. */
     carLeftOut?: boolean;
+    /** The profit per km of the period before has the car out of it too, so the two compare. */
+    carInPrevious?: boolean;
     /** What is left after the costs, the rent and `carCents`. */
     leftCents: number;
   };

@@ -161,11 +161,17 @@ export function profitHint(b: DriverDashboardData['breakdown']): string {
   return b.rentAccruedCents > 0 ? 'Depois de despesas, aluguel e carro' : 'Depois de despesas e do carro';
 }
 
-export function homeTiles({
-  efficiency: now,
-  previousEfficiency: before,
-  breakdown,
-}: DriverDashboardData): HomeTile[] {
+/**
+ * With an own car, the profit per km compares with the period before only when the car is out of both,
+ * and never with a loss: the percentage between two losses says "better" when it got worse.
+ */
+export function profitCompares({ breakdown: b, previousEfficiency }: DriverDashboardData): boolean {
+  if (!b.carCents) return true;
+  return !!b.carInPrevious && (previousEfficiency?.profitPerKmCents ?? 0) >= 0;
+}
+
+export function homeTiles(dash: DriverDashboardData): HomeTile[] {
+  const { efficiency: now, previousEfficiency: before, breakdown } = dash;
   return [
     {
       label: 'Por corrida',
@@ -197,8 +203,9 @@ export function homeTiles({
       variant: 'light',
       value: now.profitPerKmCents,
       hint: profitHint(breakdown),
-      // The day before comes without the car: there is nothing equal to compare with.
-      delta: breakdown.carCents ? null : delta(now.profitPerKmCents, before?.profitPerKmCents ?? null),
+      delta: profitCompares(dash)
+        ? delta(now.profitPerKmCents, before?.profitPerKmCents ?? null)
+        : null,
     },
   ];
 }
