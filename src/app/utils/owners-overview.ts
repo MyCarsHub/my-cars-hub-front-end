@@ -28,7 +28,7 @@ import {
   periodShort,
   shiftPeriod,
 } from './payout-periods';
-import { PAID_IN_PART, carriedLine, laterLine, missingLine } from './period-breakdown';
+import { carriedLine, laterLine, missingLine } from './period-breakdown';
 
 /**
  * Proprietários no visual novo: uma lista só, do mês de todos ou, pelo filtro "Repasses por", do
@@ -79,10 +79,10 @@ interface PageRow {
   readonly status: OwnerMonthStatus;
   /** Texto miúdo ao lado do chip. */
   readonly note: string;
-  /** O rótulo do chip, quando o do mês ("Parcial") não diz o certo de um período só. */
-  readonly chipLabel?: string;
   /** "falta R$ 80,00", na linha de um período pago em parte: `cents` é o que já foi pago. */
   readonly missing?: string | null;
+  /** A mesma frase na linha do mês, com o valor dela: toma o lugar de `note` se a linha de baixo não a disser. */
+  readonly monthMissing?: { readonly text: string | null; readonly cents: number };
   /** O período que o extrato abre. */
   readonly periodKey: string | null;
   readonly ready: readonly ReadyPayout[];
@@ -141,7 +141,8 @@ function monthRow(r: OwnerPayoutRow, owner: Owner | undefined, today: string): P
     ownerId: r.ownerId,
     cents: monthCents(r),
     status: statusOf(r.status, r.periods ?? [], today),
-    note: openLine(r) ?? base,
+    note: base,
+    monthMissing: { text: openLine(r), cents: r.toPayCents ?? r.openCents },
     periodKey: [...(r.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start))[0]?.key ?? null,
     ready: (r.periods ?? [])
       .filter((p) => isDue(payoutState(p, today)))
@@ -183,10 +184,13 @@ function periodRow(r: PeriodOwnerRow, today: string): PageRow {
     ownerId: r.ownerId,
     cents: r.paidAmountCents ?? r.amountDueCents ?? r.totalCents,
     status: partial ? 'PARTIAL' : statusOf(r.status, [due], today),
-    ...(partial && { chipLabel: PAID_IN_PART.label, missing: missingLine(r.differenceCents) }),
-    note: [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried, laterLine(r.differenceCents)]
+    ...(partial && { missing: missingLine(r.differenceCents) }),
+    note: [
+      [r.status === 'PAID' ? (paid ?? marked) : null, periodShort(r.period), carried].filter(Boolean).join(', '),
+      laterLine(r.differenceCents),
+    ]
       .filter(Boolean)
-      .join(', '),
+      .join('. '),
     periodKey: r.period.key,
     ready: isDue(state) ? [{ period: r.period, ...duePart(due, state) }] : [],
   };
@@ -237,9 +241,8 @@ function overviewRow(
     owner,
     cents: r?.cents ?? null,
     status: r?.status ?? null,
-    chip: r ? { ...payoutChip(r.status), ...(r.chipLabel && { label: r.chipLabel }) } : null,
-    // Com outro repasse na linha de baixo, o que falta deste vai aqui.
-    note: r && missing && !only ? `${r.note}, ${missing}` : (r?.note ?? null),
+    chip: r ? payoutChip(r.status) : null,
+    note: r && noteOf(r, only ? ready : null),
     ready,
     readyText: only && missing
       ? missing.charAt(0).toUpperCase() + missing.slice(1)
@@ -248,6 +251,13 @@ function overviewRow(
         : null,
     statement: r?.periodKey ? { periodo: r.periodKey } : { mes: month },
   };
+}
+
+/** O que falta aparece uma vez: aqui, ou na linha de baixo quando ela é deste mesmo repasse (`below`). */
+function noteOf(r: PageRow, below: ReadyPayout | null): string {
+  if (r.missing) return below ? r.note : `${r.note}, ${r.missing}`;
+  const month = r.monthMissing;
+  return month?.text && below?.totalCents !== month.cents ? month.text : r.note;
 }
 
 function groupByOwner(page: OwnersPage | null): Map<string, PageRow[]> {

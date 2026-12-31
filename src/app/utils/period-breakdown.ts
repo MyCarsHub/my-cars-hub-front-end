@@ -49,9 +49,9 @@ export function missingLine(differenceCents: number | null | undefined): string 
   return differenceCents && differenceCents > 0 ? `falta ${formatBRL(differenceCents)}` : null;
 }
 
-/** "entrou depois: menos R$ 80,00": mostrado à parte, nunca somado nem levado adiante. */
+/** "Entrou depois: menos R$ 80,00": mostrado à parte, nunca somado nem levado adiante. */
 export function laterLine(differenceCents: number | null | undefined): string | null {
-  return (differenceCents ?? 0) < 0 ? `entrou depois: menos ${formatBRL(-differenceCents!)}` : null;
+  return (differenceCents ?? 0) < 0 ? `Entrou depois: menos ${formatBRL(-differenceCents!)}` : null;
 }
 
 /**

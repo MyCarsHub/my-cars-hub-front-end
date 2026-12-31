@@ -5,6 +5,8 @@ import { formatBRL } from '../../../types/dashboard.types';
 import { PeriodStatement } from '../../../types/owner-period.types';
 import { READER_OPEN, READER_READY } from '../../../utils/owner-payout-now';
 import { fullDate } from '../../../utils/owners-view';
+import { PAID_IN_PART } from '../../../utils/period-breakdown';
+import { pixDaysText } from '../../../utils/pix-days';
 import { nextDueDate, statementSummary } from '../../../utils/payout-periods';
 
 export interface ReceiptView {
@@ -69,22 +71,22 @@ export interface ReceiptView {
       }
 
       @if (s.status === 'PAID') {
-        <div class="flex flex-col items-start gap-x-5 gap-y-4 sm:flex-row sm:items-center">
+        <div class="flex break-inside-avoid flex-col items-start gap-x-5 gap-y-4 sm:flex-row sm:items-center">
           <div
-            class="seal inline-flex items-center gap-2 rounded-xl border-2 border-emerald-600 dark:border-emerald-400 px-3.5 py-2
-                   text-emerald-700 dark:text-emerald-300"
+            class="seal inline-flex items-center gap-2 rounded-xl border-2 px-3.5 py-2"
+            [class]="owed() ? 'border-brand-blue-strong text-brand-blue-strong' : 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300'"
             data-paid-seal
             role="img"
-            [attr.aria-label]="'Repasse realizado em ' + date(s.paidOn)"
+            [attr.aria-label]="stamp() + ' em ' + paidDays()"
           >
             <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
             <span class="flex flex-col leading-tight">
-              <span class="text-sm font-extrabold uppercase tracking-[0.12em]">Repasse realizado</span>
-              <span class="text-xs font-semibold tabular-nums">{{ date(s.paidOn) }}</span>
+              <span class="text-sm font-extrabold uppercase tracking-[0.12em]">{{ stamp() }}</span>
+              <span class="text-xs font-semibold tabular-nums">{{ paidDays() }}</span>
             </span>
           </div>
           <p class="text-sm text-fg-muted text-pretty min-w-0 sm:flex-1">
-            Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.
+            Marcado {{ s.markedByName ? 'por ' + s.markedByName : 'pela equipe' }}. {{ closing() }}
           </p>
         </div>
       } @else if (s.status === 'NOT_RECEIVED') {
@@ -195,8 +197,20 @@ export class StatementSummary {
     }
     const later = s.complement?.differenceCents ?? 0;
     if (later > 0) out.push({ label: 'falta repassar', value: formatBRL(later) });
-    if (later < 0) out.push({ label: 'entrou depois, não descontado', value: `menos ${formatBRL(-later)}` });
+    if (later < 0) out.push({ label: 'Entrou depois', value: `menos ${formatBRL(-later)}` });
     return out;
+  });
+
+  /** Ainda falta sair a diferença: o repasse não está completo. */
+  protected readonly owed = computed(() => Math.max(0, this.statement().complement?.differenceCents ?? 0));
+  protected readonly stamp = computed(() => (this.owed() ? PAID_IN_PART.label : 'Repasse realizado'));
+  protected readonly paidDays = computed(() => pixDaysText(this.statement()));
+  protected readonly closing = computed(() => {
+    const { complement } = this.statement();
+    if (!complement) return 'O Pix foi feito fora do MyCarsHub; os valores deste período ficaram congelados.';
+    if (this.owed()) return `O Pix foi feito fora do MyCarsHub. Ainda falta repassar ${formatBRL(this.owed())}.`;
+    const after = complement.differenceCents < 0 ? ' O que entrou depois não foi descontado.' : '';
+    return `O Pix foi feito fora do MyCarsHub; o que já foi repassado ficou congelado.${after}`;
   });
 
   protected money(cents: number): string {

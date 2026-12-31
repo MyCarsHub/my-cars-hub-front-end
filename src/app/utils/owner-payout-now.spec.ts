@@ -28,7 +28,7 @@ describe('o estado de um período de repasse', () => {
   it('as palavras', () => {
     expect(periodChip(p({ status: 'PARTIAL', differenceCents: 8000 }), TODAY).label).toBe('Pago em parte');
     expect(stateLine(p({ status: 'PARTIAL', differenceCents: 8000 }), 'partial', null)).toMatch(/Chegou mais R\$\s80,00/);
-    expect(breakdownView(p({ status: 'PAID', differenceCents: -8000 }), TODAY).later).toMatch(/entrou depois: menos R\$\s80,00/);
+    expect(breakdownView(p({ status: 'PAID', differenceCents: -8000 }), TODAY).later).toMatch(/^Entrou depois: menos R\$\s80,00/);
     expect(breakdownView(p({ status: 'PAID' }), TODAY).later).toBeNull();
   });
 });
@@ -48,7 +48,7 @@ describe('a lista do ritmo', () => {
   it('a diferença entra no que falta repassar e a linha paga só ela', () => {
     const page = periodPage(summary({ complementDueCents: 8000, complementDueCount: 1 }), TODAY);
     expect(page.pendingCents).toBe(8000);
-    expect(page.rows[0]).toMatchObject({ status: 'PARTIAL', chipLabel: 'Pago em parte', ready: [{ totalCents: 8000, partial: true }] });
+    expect(page.rows[0]).toMatchObject({ status: 'PARTIAL', ready: [{ totalCents: 8000, partial: true }] });
   });
 
   it('pago em parte: o valor pago na linha e "Falta R$ 80,00", uma vez só', () => {
@@ -90,10 +90,20 @@ describe('a lista do mês', () => {
   };
   const part = p({ status: 'PARTIAL', totalCents: 53000, differenceCents: 8000, paidAmountCents: 45000 });
 
-  it('pago em parte: o valor pago e "falta R$ 80,00"', () => {
-    const got = row({ paidAmountCents: 45000 }, [part]);
+  it('pago em parte: o valor pago e os R$ 80,00 que faltam, ditos uma vez só', () => {
+    const got = row({ paidAmountCents: 45000, toPayCents: 8000 }, [part]);
     expect(got.cents).toBe(45000);
-    expect(got.note).toMatch(/^falta R\$\s80,00$/);
+    expect(got.chip?.label).toBe('Pago em parte');
+    expect(got.readyText).toMatch(/^Falta a diferença de .*, R\$\s80,00$/);
+    expect(got.note).toBe('Período de dezembro');
+  });
+
+  it('a semana que falta ainda corre, ou faltam duas: o total que falta segue na linha', () => {
+    const paid = p({ key: '2026-12-14', start: '2026-12-14', end: '2026-12-20', status: 'PAID', paidAmountCents: 45000 });
+    expect(row({ paidAmountCents: 45000, toPayCents: 45000 }, [paid, p()]).note).toMatch(/^falta R\$\s450,00$/);
+    const due = (start: string, end: string) => p({ key: start, start, end, totalCents: 20000 });
+    const two = row({ paidAmountCents: 45000, toPayCents: 40000 }, [paid, due('2026-12-07', '2026-12-13'), due('2026-12-21', '2026-12-27')]);
+    expect(two.note).toMatch(/^falta R\$\s400,00$/);
   });
 
   it('servidor sem o valor pago: o total de antes', () => {

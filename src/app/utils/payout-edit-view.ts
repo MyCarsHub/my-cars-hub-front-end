@@ -5,6 +5,7 @@ import { PayoutFrequency } from '../types/owner.types';
 import { statementState } from './owner-payout-now';
 import { fullDate, percentText } from './owners-view';
 import { canMarkPeriod, dayMonth, frequencyNoun, periodContaining, periodRange, periodTitle } from './payout-periods';
+import { pixDaysText } from './pix-days';
 import { companyRoleLabel } from './role-labels';
 import { formatDayMonth, formatFullDate, formatTime, parseServerTime } from './server-time';
 
@@ -19,7 +20,7 @@ export function payoutTitle(p: PayoutPeriodRef): string {
 /** Por que o repasse, lido de novo, não pode mais ser marcado; null = pode. */
 export function cannotMark(s: PeriodStatement, today: string): string | null {
   if (s.status === 'PAID') {
-    const pix = s.paidOn ? `, com Pix em ${dayMonth(s.paidOn)}` : '';
+    const pix = s.paidOn ? `, com Pix em ${pixDaysText(s, dayMonth)}` : '';
     return `Alguém já marcou este repasse como feito${pix}. Nada foi marcado agora.`;
   }
   if (s.status !== 'PENDING') return 'Este repasse não tem mais nada para marcar.';

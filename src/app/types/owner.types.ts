@@ -120,6 +120,8 @@ export interface OwnerPayoutRow {
   /** O trazido de períodos anteriores, já dentro de `totalCents`. */
   carriedFromEarlierCents: number;
   openCents: number;
+  /** O que falta repassar no mês, com cada período negativo valendo zero. Ausente num back anterior. */
+  toPayCents?: number;
   /** A soma do que foi marcado como pago nos períodos do mês; zero sem marca. Ausente num back anterior. */
   paidAmountCents?: number;
   periods: PeriodBreakdown[];

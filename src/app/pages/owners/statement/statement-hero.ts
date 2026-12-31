@@ -17,6 +17,7 @@ import {
   periodWord,
   statementState,
 } from '../../../utils/owner-payout-now';
+import { pixDaysText } from '../../../utils/pix-days';
 import { addDays, periodRange } from '../../../utils/payout-periods';
 
 /**
@@ -145,7 +146,7 @@ export class StatementHero {
     if (s.settledLater) return 'Os itens deste período entraram em um repasse posterior.';
     switch (this.state()) {
       case 'paid':
-        return `Pix em ${fullDate(s.paidOn)}\nMarcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}`;
+        return `Pix em ${pixDaysText(s)}\nMarcado ${s.markedByName ? 'por ' + s.markedByName : 'pela equipe'}`;
       case 'ready':
         return this.readOnly()
           ? READER_READY
@@ -154,7 +155,7 @@ export class StatementHero {
         return nothingDueLine(s);
       case 'partial':
         return (
-          `Pago ${formatBRL(s.paidAmountCents ?? s.totalCents)}, com Pix em ${fullDate(s.paidOn)}.\n` +
+          `Pago ${formatBRL(s.paidAmountCents ?? s.totalCents)}, com Pix em ${pixDaysText(s)}.\n` +
           (this.readOnly() ? READER_PARTIAL : 'O resto chegou depois do repasse.')
         );
       case 'early':

@@ -41,6 +41,7 @@ import {
   stateLine,
 } from '../../utils/owner-payout-now';
 import { ownerFrequency, statementSummary } from '../../utils/payout-periods';
+import { pixDays, pixDaysText } from '../../utils/pix-days';
 import { laterLine } from '../../utils/period-breakdown';
 
 interface MainAction {
@@ -112,6 +113,8 @@ export class OwnerPayoutNow {
     const p = this.period();
     const state = this.state();
     if (!p || !state) return '';
+    const s = this.statement();
+    if (state === 'paid' && !p.paidInStart && s && pixDays(s).length > 1) return `Repassado em ${pixDaysText(s)}.`;
     return this.can.change() ? stateLine(p, state, this.owner().pixKeyMasked) : readerStateLine(p, state);
   });
   protected readonly split = computed(() => {

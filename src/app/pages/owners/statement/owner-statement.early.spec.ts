@@ -195,6 +195,64 @@ describe('repasse antes de o período terminar', () => {
     expect(el('app-mark-payout-sheet')).toBeNull();
   });
 
+  const TWICE = { ...later({ differenceCents: 0, canSettle: false, payments: [{ ...PAYMENT, paidOn: '2026-12-31' }] }), paidAmountCents: 53000 };
+
+  it('com a diferença já repassada, os dois dias do Pix, nunca um só', async () => {
+    await open(TWICE);
+    expect(text('[data-statement-hero-line]')).toContain('Pix em 29/12/2026 e 31/12/2026');
+    expect(text('[data-statement-chip]')).toBe('Pago em 29/12 e 31/12');
+  });
+
+  it('três dias: todos no texto, nenhum no chip; o mesmo dia não se repete', async () => {
+    const pay = (id: string, paidOn: string) => ({ ...PAYMENT, id, paidOn });
+    const payments = [pay('a', '2026-12-29'), pay('b', '2026-12-30'), pay('c', '2026-12-31')];
+    await open(later({ differenceCents: 0, canSettle: false, payments }));
+    expect(text('[data-statement-hero-line]')).toContain('Pix em 29/12/2026, 30/12/2026 e 31/12/2026');
+    expect(text('[data-statement-chip]')).toBe('Pago');
+  });
+
+  it('falta mais uma diferença: o cartão e a folha dizem os dias do que já saiu', async () => {
+    await open(later({ payments: [{ ...PAYMENT, paidOn: '2026-12-30' }] }));
+    expect(text('[data-statement-hero-line]')).toContain('com Pix em 29/12/2026 e 30/12/2026.');
+    dock().run();
+    await settled();
+    expect(text('[data-complement-sheet]')).toContain('em 29/12/2026 e 30/12/2026');
+  });
+
+  describe('a folha impressa', () => {
+    beforeEach(() => vi.stubGlobal('print', vi.fn()));
+    afterEach(() => {
+      window.dispatchEvent(new Event('afterprint'));
+      vi.unstubAllGlobals();
+    });
+    const print = async (s: PeriodStatement) => {
+      await open(s);
+      (fixture.componentInstance as unknown as { share(): void }).share();
+      await settled();
+      return text('app-statement-summary');
+    };
+
+    it('repassado em dois dias: o selo diz os dois', async () => {
+      await print(TWICE);
+      expect(text('[data-paid-seal]')).toBe('Repasse realizado29/12/2026 e 31/12/2026');
+    });
+
+    it('ainda falta repassar: o selo não diz que o repasse foi realizado nem que congelou', async () => {
+      const page = await print(later());
+      expect(text('[data-paid-seal]')).toContain('Pago em parte');
+      expect(el('[data-paid-seal]')!.getAttribute('aria-label')).toBe('Pago em parte em 29/12/2026');
+      expect(page).toMatch(/Ainda falta repassar R\$\s80,00/);
+      expect(page).not.toContain('Repasse realizado');
+      expect(page).not.toContain('congelados');
+    });
+
+    it('contra o proprietário: rótulo curto, e a frase que explica fica no papel', async () => {
+      const page = await print(later({ differenceCents: -8000, canSettle: false }));
+      expect([...document.querySelectorAll('app-statement-summary dt')].map((d) => d.textContent?.trim())).toContain('Entrou depois');
+      expect(page).toContain('O que entrou depois não foi descontado');
+    });
+  });
+
   describe('a folha impressa do período que ainda corre', () => {
     beforeEach(() => vi.stubGlobal('print', vi.fn()));
     afterEach(() => {

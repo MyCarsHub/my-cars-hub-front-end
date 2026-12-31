@@ -20,7 +20,7 @@ import { formatBRL } from '../../types/dashboard.types';
 import type { PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { markPayoutErrors } from '../../utils/mark-payout-errors';
-import { fullDate } from '../../utils/owners-view';
+import { pixDaysText } from '../../utils/pix-days';
 import { payoutTitle } from '../../utils/payout-edit-view';
 import { formatPtBrMoney, parsePtBrMoneyCents } from '../../utils/ptbr-number';
 import { AlertBanner } from '../alert-banner/alert-banner';
@@ -88,8 +88,8 @@ export class ComplementSheet {
 
   protected readonly title = computed(() => payoutTitle(this.statement().period));
   protected readonly already = computed(() => {
-    const { paidAmountCents, paidOn } = this.statement();
-    return `Já repassado: ${formatBRL(paidAmountCents ?? 0)}, em ${fullDate(paidOn)}`;
+    const s = this.statement();
+    return `Já repassado: ${formatBRL(s.paidAmountCents ?? 0)}, em ${pixDaysText(s)}`;
   });
   protected readonly hint = computed(() => {
     const pix = this.statement().pixKeyMasked;

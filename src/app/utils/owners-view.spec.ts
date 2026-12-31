@@ -86,9 +86,9 @@ describe('owners-view', () => {
     expect(payoutFrequencyLabel('BIWEEKLY')).toBe('Quinzenal');
   });
 
-  it('payoutChip: âmbar A repassar, azul Parcial, verde Repassado', () => {
+  it('payoutChip: âmbar A repassar, azul Pago em parte, verde Repassado', () => {
     expect(payoutChip('PENDING')).toEqual({ tone: 'amber', label: 'A repassar' });
-    expect(payoutChip('PARTIAL')).toEqual({ tone: 'blue', label: 'Parcial' });
+    expect(payoutChip('PARTIAL')).toEqual({ tone: 'blue', label: 'Pago em parte' });
     expect(payoutChip('PAID')).toEqual({ tone: 'green', label: 'Repassado' });
   });
 
@@ -126,6 +126,10 @@ describe('owners-view', () => {
     expect(openLine({ status: 'PARTIAL', openCents: 120000 })).toBe('falta R$\u00a01.200,00');
     expect(openLine({ status: 'PENDING', openCents: 120000 })).toBeNull();
     expect(openLine(null)).toBeNull();
+    // Um período negativo desconta do saldo, nunca do que falta repassar.
+    expect(openLine({ status: 'PARTIAL', openCents: 30000, toPayCents: 80000 })).toBe('falta R$\u00a0800,00');
+    expect(openLine({ status: 'PARTIAL', openCents: 30000, toPayCents: 0 })).toBeNull();
+    expect(openLine({ status: 'PARTIAL', openCents: -5000 })).toBeNull();
     expect(payoutChip('NOT_RECEIVED')).toEqual({ tone: 'neutral', label: 'Sem repasse' });
     expect(feeKpi('PERCENT', 1500)).toEqual({ value: '15%', detail: 'do aluguel recebido' });
     expect(feeKpi('FIXED_PER_CAR_PER_MONTH', 35000)).toEqual({ value: 'R$\u00a0350,00', detail: 'por carro, por mês' });

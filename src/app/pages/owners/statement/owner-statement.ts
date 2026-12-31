@@ -50,10 +50,10 @@ import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
 import { isImageUrl } from '../../../utils/open-signed-url';
-import { fullDate } from '../../../utils/owners-view';
 import { formatPlate } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import {
+  dayMonth,
   addDays,
   canMarkPeriod,
   periodRange,
@@ -61,6 +61,7 @@ import {
   statementFileName,
   withPeriod,
 } from '../../../utils/payout-periods';
+import { pixDays, pixDaysText } from '../../../utils/pix-days';
 import { heroLook, lateArrivals, periodChip, statementState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
 import { breakdownChip } from '../../../utils/period-breakdown';
@@ -201,7 +202,11 @@ export class OwnerStatement implements OnInit {
     const chipOf = this.next() ? periodChip : breakdownChip;
     const differenceCents = s.complement?.differenceCents ?? null;
     const shown = !s.settledLater && (differenceCents ?? 0) > 0 ? 'PARTIAL' : status;
-    return chipOf({ status: shown, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents, differenceCents }, this.today);
+    const chip = chipOf({ status: shown, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents, differenceCents }, this.today);
+    // Mais de um Pix: os dois dias, ou nenhum quando não cabem.
+    const days = shown === 'PAID' && !s.settledLater ? pixDays(s).length : 0;
+    if (days < 2) return chip;
+    return { ...chip, label: days === 2 ? `Pago em ${pixDaysText(s, dayMonth)}` : 'Pago' };
   });
   /** Fechado em R$ 0,00: marcar não é sugerido, mas segue nos 3 pontos. */
   protected readonly emptyMarkable = computed(() => {
@@ -571,7 +576,5 @@ export class OwnerStatement implements OnInit {
     view.print();
   }
 
-  protected date(iso: string | null): string {
-    return fullDate(iso);
-  }
+  protected readonly pixDaysText = pixDaysText;
 }

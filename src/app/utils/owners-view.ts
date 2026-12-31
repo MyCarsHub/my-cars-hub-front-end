@@ -104,7 +104,7 @@ export function feeTypeForSave(fixed: boolean): OwnerFeeType {
 /** Cor do status só no chip: âmbar falta, azul parte já foi, verde feito (como na área do proprietário). */
 export function payoutChip(status: OwnerMonthStatus): { tone: StatusChipTone; label: string } {
   if (status === 'PAID') return { tone: 'green', label: 'Repassado' };
-  if (status === 'PARTIAL') return { tone: 'blue', label: 'Parcial' };
+  if (status === 'PARTIAL') return { tone: 'blue', label: 'Pago em parte' };
   if (status === 'NOT_RECEIVED') return { tone: 'neutral', label: 'Sem repasse' };
   return { tone: 'amber', label: 'A repassar' };
 }
@@ -116,10 +116,10 @@ export function monthCents(p: Pick<OwnerPayoutRow, 'totalCents' | 'paidAmountCen
   return marked ? (p.paidAmountCents ?? p.totalCents) : p.totalCents;
 }
 
-/** "falta R$ 1.200,00": o `openCents` do back, só quando parte do mês já foi repassada. */
-export function openLine(p: Pick<OwnerPayoutRow, 'status' | 'openCents'> | null): string | null {
-  if (!p || p.status !== 'PARTIAL' || !p.openCents) return null;
-  return `falta ${formatBRL(p.openCents)}`;
+/** "falta R$ 1.200,00": o que falta, como o back diz, só quando parte do mês já foi repassada. */
+export function openLine(p: Pick<OwnerPayoutRow, 'status' | 'openCents' | 'toPayCents'> | null): string | null {
+  const cents = p?.toPayCents ?? p?.openCents ?? 0;
+  return p?.status === 'PARTIAL' && cents > 0 ? `falta ${formatBRL(cents)}` : null;
 }
 
 /** "Falta repassar" inclui o mês parcial: ainda há período a pagar. */

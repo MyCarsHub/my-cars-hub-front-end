@@ -80,13 +80,13 @@ export interface PeriodOption {
               >
                 @if (pill() && detail()) { <app-icon class="mr-1" name="calendar" [size]="20" /> }
                 <span class="min-w-0">
-                  <span class="block text-base font-semibold truncate tabular-nums" data-period-title>{{ title() }}</span>
+                  <span class="block text-base font-semibold tabular-nums" [class]="titleFit()" data-period-title>{{ title() }}</span>
                   @if (pill() && detail()) { <span class="block text-sm text-fg-muted" data-period-detail>{{ detail() }}</span> }
                 </span>
                 <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
             } @else {
-              <p class="text-[15px] font-semibold text-fg truncate tabular-nums" data-period-title>{{ title() }}</p>
+              <p class="text-base font-semibold text-fg tabular-nums" [class]="titleFit()" data-period-title>{{ title() }}</p>
             }
             @if (pill()) {
               @if (detail() && !titleAction() && !options()) { <p class="pb-1 text-sm text-fg-muted" data-period-detail>{{ detail() }}</p> }
@@ -148,6 +148,8 @@ export class PeriodStepper {
 
   /** On the narrowest phones the month takes the empty edge of the arrows instead of losing its end. */
   protected readonly plainPill = computed(() => this.pill() && !this.options() && !this.titleAction());
+  /** Na pílula o período nunca é cortado: num celular estreito desce para a segunda linha. */
+  protected readonly titleFit = computed(() => (this.pill() ? 'text-balance leading-5' : 'truncate'));
   protected readonly arrow = computed(() =>
     this.pill() ? 'h-12 w-11 rounded-full' : 'size-11 rounded-xl',
   );

@@ -59,7 +59,7 @@ describe('OwnersList', () => {
     expect(antonio.querySelector('[data-owner-open-cents]')?.textContent?.replace(/\s/g, ' ')).toContain(
       'falta R$ 1.200,00',
     );
-    expect(antonio.textContent).toContain('Parcial');
+    expect(antonio.textContent).toContain('Pago em parte');
   });
 
   let summary: ReturnType<typeof vi.fn>;
@@ -143,7 +143,7 @@ describe('OwnersList', () => {
     const antonio = Array.from(cards).find((c) => text(c).includes('Antônio'))!;
     expect(text(antonio)).toContain('3 carros');
     expect(text(antonio)).toContain('R$ 4.865,77');
-    expect(text(antonio)).toContain('Parcial');
+    expect(text(antonio)).toContain('Pago em parte');
     expect(antonio.querySelector('[data-incomplete-chip]')).toBeNull();
     const sergio = Array.from(cards).find((c) => text(c).includes('Sérgio'))!;
     expect(sergio.querySelector('[data-incomplete-chip]')).not.toBeNull();
