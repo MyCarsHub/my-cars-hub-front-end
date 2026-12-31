@@ -31,6 +31,7 @@ export function toProfit(r: Raw, from: string, to: string): Profit {
   if (!sent) {
     return { today, ...periodWithoutCar(r, today.carCents, onlyDay(day['date'], from, to)) };
   }
+  const before = obj(r['previousEfficiency']);
   return {
     today,
     efficiency: toEfficiency(r['efficiency'], 'profitPerKmAfterCarCents'),
@@ -41,7 +42,7 @@ export function toProfit(r: Raw, from: string, to: string): Profit {
       ...parts(b),
       carCents: sent.carCents,
       carLeftOut: false,
-      carInPrevious: true,
+      carInPrevious: before['profitPerKmCents'] !== before['profitPerKmAfterCarCents'],
       leftCents: sent.resultCents,
     },
   };

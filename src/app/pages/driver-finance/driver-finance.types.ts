@@ -170,7 +170,7 @@ export interface DriverDashboardData {
     carCents?: number;
     /** He has an own car with a cost, and this period does not have it in `leftCents`. */
     carLeftOut?: boolean;
-    /** The profit per km of the period before has the car out of it too, so the two compare. */
+    /** The car took something from the profit per km of the period before, on some or all of its days. */
     carInPrevious?: boolean;
     /** What is left after the costs, the rent and `carCents`. */
     leftCents: number;

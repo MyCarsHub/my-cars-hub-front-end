@@ -104,20 +104,41 @@ describe('the cost of the own car in the profit of a period', () => {
     expect(perKm(d).value).toBe(-30);
   });
 
-  it('compares the profit per km with the period before when both have the car', () => {
-    const d = week(withCar);
-    expect(perKm(d).delta).toEqual({ text: '50% acima', tone: 'good' });
-    expect(periodModel(d).tiles[3].delta).toEqual({ text: '▲ 50% vs anterior', good: true });
-  });
-
-  it('a loss per km has no percentage: a bigger loss would read as better', () => {
-    const d = week({
+  /** The car of the period, its profit per km, and the one before without and with the car. */
+  const compared = (car: number, now: number, before: number, beforeAfterCar: number) =>
+    week({
       ...withCar,
-      efficiency: { ...old.efficiency, profitPerKmAfterCarCents: -60 },
-      previousEfficiency: { ...old.previousEfficiency, profitPerKmAfterCarCents: -30 },
+      breakdown: { ...old.breakdown, carCents: car, leftAfterCarCents: 70000 - car },
+      efficiency: { ...old.efficiency, profitPerKmAfterCarCents: now },
+      previousEfficiency: { ...old.previousEfficiency, profitPerKmCents: before, profitPerKmAfterCarCents: beforeAfterCar },
     });
+  const noPercentage = (d: DriverDashboardData) => {
     expect(perKm(d).delta).toBeNull();
     expect(periodModel(d).tiles[3].delta).toEqual({ text: 'sem comparação', good: null });
+  };
+
+  it('the car added after the period before: the same work is not "23% abaixo"', () => {
+    noPercentage(compared(16000, 270, 350, 350));
+  });
+
+  it('the car in both: the answer does not say on how many days before, so there is no percentage', () => {
+    noPercentage(compared(16000, 270, 350, 180));
+  });
+
+  it('the car only in the period before is not compared either', () => {
+    noPercentage(compared(0, 350, 350, 270));
+  });
+
+  it('without a car in either period the percentage stays', () => {
+    const d = compared(0, 350, 280, 280);
+    expect(perKm(d).delta).toEqual({ text: '25% acima', tone: 'good' });
+    expect(periodModel(d).tiles[3].delta).toEqual({ text: '▲ 25% vs anterior', good: true });
+  });
+
+  it('after a loss there is no percentage, for who rents and on both servers', () => {
+    noPercentage(compared(0, 350, -30, -30));
+    noPercentage(compared(0, -60, -30, -30));
+    noPercentage(week({ ...old, previousEfficiency: { ...old.previousEfficiency, profitPerKmCents: -30 } }));
   });
 
   it('without km the profit per km is a dash, never the one without the car', () => {

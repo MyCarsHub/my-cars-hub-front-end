@@ -162,12 +162,13 @@ export function profitHint(b: DriverDashboardData['breakdown']): string {
 }
 
 /**
- * With an own car, the profit per km compares with the period before only when the car is out of both,
- * and never with a loss: the percentage between two losses says "better" when it got worse.
+ * Does the profit per km have a percentage against the period before? Not with the own car in either:
+ * it counts from the day it was added, and the answer does not say on how many days it did, so the
+ * same work could read as a fall. Not after a loss either: a percentage of a negative says the opposite.
  */
 export function profitCompares({ breakdown: b, previousEfficiency }: DriverDashboardData): boolean {
-  if (!b.carCents) return true;
-  return !!b.carInPrevious && (previousEfficiency?.profitPerKmCents ?? 0) >= 0;
+  if (b.carCents || b.carInPrevious) return false;
+  return (previousEfficiency?.profitPerKmCents ?? 0) >= 0;
 }
 
 export function homeTiles(dash: DriverDashboardData): HomeTile[] {
