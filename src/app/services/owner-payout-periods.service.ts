@@ -7,12 +7,16 @@ import { OwnerPayoutRow, OwnerPayoutSummary, PayoutFrequency } from '../types/ow
 import {
   AttachmentUrl,
   MarkPeriodRequest,
+  PayoutDue,
+  PayoutReminderSettings,
   PeriodOwnerRow,
   PeriodStatement,
   PeriodSummary,
 } from '../types/owner-period.types';
+import { ownedErrors } from './http-errors.context';
 
 const API = environment.apiUrl;
+const REMINDER = `${API}/companies/current/owner-payout-reminder-settings`;
 
 /**
  * Repasse por período (`/v1/owner-payout-periods`, `/v1/owners/{id}/payout-periods`). O
@@ -86,6 +90,28 @@ export class OwnerPayoutPeriodsService {
       `${API}/owners/${ownerId}/payout-periods/${period}/receipt`,
       form,
     );
+  }
+
+  /**
+   * Os repasses cujo dia de lembrete já chegou, de todos os ritmos (vêm em qualquer um deles). Só um
+   * enfeite da lista: a falha é de quem pede. Num back anterior o campo não existe.
+   */
+  due(): Observable<readonly PayoutDue[]> {
+    return this.http
+      .get<PeriodSummary>(`${API}/owner-payout-periods`, {
+        params: new HttpParams().set('frequency', 'MONTHLY'),
+        context: ownedErrors(),
+      })
+      .pipe(map((s) => s.due ?? []));
+  }
+
+  /** Lembrete de repasse; a tela é dona da falha (num back anterior a rota não existe). */
+  reminder(): Observable<PayoutReminderSettings> {
+    return this.http.get<PayoutReminderSettings>(REMINDER, { context: ownedErrors() });
+  }
+
+  saveReminder(settings: PayoutReminderSettings): Observable<PayoutReminderSettings> {
+    return this.http.put<PayoutReminderSettings>(REMINDER, settings, { context: ownedErrors() });
   }
 
   private complementUrl(ownerId: string, period: string): string {

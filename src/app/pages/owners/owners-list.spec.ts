@@ -92,7 +92,7 @@ describe('OwnersList', () => {
             remove: vi.fn().mockReturnValue(of(void 0)),
           },
         },
-        { provide: OwnerPayoutPeriodsService, useValue: { month: summary } },
+        { provide: OwnerPayoutPeriodsService, useValue: { month: summary, due: () => of([]) } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     });

@@ -203,6 +203,7 @@ export const ACTION_LABEL: Record<string, string> = {
   OWNER_PAYOUT_EDITED: 'Editou um repasse',
   OWNER_PAYOUT_COMPLEMENT_MARKED: 'Pagou a diferença de um repasse',
   OWNER_PAYOUT_COMPLEMENT_UNMARKED: 'Desfez a diferença de um repasse',
+  OWNER_PAYOUT_REMINDER_SETTINGS_UPDATED: 'Mudou o lembrete de repasse',
   OWNER_PAYOUT_DATES_CHANGED: 'Mudou as datas de um repasse',
   OWNER_CAR_SINCE_CHANGED: 'Mudou desde quando um carro conta para o proprietário',
   OWNER_PAYOUT_RECEIPT_ATTACHED: 'Anexou o comprovante de um repasse',

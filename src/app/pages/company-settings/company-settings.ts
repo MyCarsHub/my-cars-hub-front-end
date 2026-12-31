@@ -45,6 +45,7 @@ import { UserCompanies } from '../../types/user-companies';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { CompanySeals } from '../../components/achievements/company-seals';
 import { OwnerStatementEmailSetting } from './owner-statement-email-setting';
+import { PayoutReminderSetting } from './payout-reminder-setting';
 import { injectAchievementsEnabled } from '../../services/achievements-gate';
 
 const SAVE_FALLBACK = 'Não foi possível salvar os dados da empresa.';
@@ -138,6 +139,7 @@ function centre(element: HTMLElement | null): void {
     StatusChip,
     CompanySeals,
     OwnerStatementEmailSetting,
+    PayoutReminderSetting,
     CompanyHubNext,
   ],
   templateUrl: './company-settings.html',

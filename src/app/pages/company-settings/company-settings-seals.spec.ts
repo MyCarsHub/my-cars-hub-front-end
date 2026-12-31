@@ -16,6 +16,7 @@ import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { AsaasIntegrationService } from './integrations/asaas-integration.service';
 import { environment } from '../../../environments/environment';
 import type { CompanyAchievements } from '../../types/achievements.types';
+import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnerStatementEmailService } from '../../services/owner-statement-email.service';
 
 const URL = `${environment.apiUrl}/companies/me/achievements`;
@@ -54,6 +55,7 @@ function pageProviders(listed: boolean) {
       useValue: { status: signal(null), loadQuietly: vi.fn() },
     },
     { provide: FeatureFlagsService, useValue: { companyAchievements: signal(true) } },
+    { provide: OwnerPayoutPeriodsService, useValue: { reminder: () => NEVER } },
     { provide: OwnerStatementEmailService, useValue: { settings: () => NEVER } },
     {
       provide: SessionService,

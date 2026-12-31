@@ -38,6 +38,12 @@ export interface PeriodOwnerRow {
   dueOn?: string | null;
 }
 
+/** Lembrete de repasse da empresa. `daysAfterRent` é nulo enquanto ela nunca escolheu. */
+export interface PayoutReminderSettings {
+  enabled: boolean;
+  daysAfterRent: number | null;
+}
+
 /** Um repasse cujo dia de lembrete já chegou, de qualquer frequência e período. */
 export interface PayoutDue {
   ownerId: string;

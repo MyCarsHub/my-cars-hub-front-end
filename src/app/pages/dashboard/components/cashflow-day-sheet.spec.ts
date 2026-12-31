@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { CASHFLOW_KIND_META, CashflowDaySheet, cashflowKindMeta } from './cashflow-day-sheet';
@@ -75,5 +76,19 @@ describe('CashflowDaySheet — tipos de fluxo de caixa', () => {
     expect(meta.icon).toBe('expense');
     expect(meta.color).toBe(CASHFLOW_KIND_META.FINE_PAID.color);
     expect(CASHFLOW_KIND_META.EXPENSE_PAID).toBe(meta);
+  });
+
+  it('repasse a fazer: o lembrete tem rótulo, ícone e leva ao proprietário', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(CashflowDaySheet);
+    fixture.componentRef.setInput('date', '2026-12-30');
+    fixture.componentRef.setInput('events', [
+      { date: '2026-12-30', kind: 'OWNER_PAYOUT_DUE', direction: 'OUT', amountCents: 45000, ownerId: 'o1', label: 'Helena Exemplo' },
+    ] satisfies CashflowEventDto[]);
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('[data-cashflow-kind=OWNER_PAYOUT_DUE]')!;
+    expect(row.textContent).toContain('Repasse a fazer');
+    expect(row.querySelector('svg path')).not.toBeNull();
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/proprietarios/o1');
   });
 });

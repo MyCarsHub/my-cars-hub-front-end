@@ -43,6 +43,7 @@ import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
 import { recordRights } from '../../services/record-rights';
+import { OwnersPayoutsDue } from './owners-payouts-due';
 import type { PayoutPeriodRef } from '../../types/owner-period.types';
 import type { Owner } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -98,6 +99,7 @@ const PERIOD_KEY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
     ListPeriod,
     ListSummary,
     ListToolbar,
+    OwnersPayoutsDue,
     PayoutMarkFlow,
     PeriodStepper,
     RouterLink,
@@ -211,6 +213,8 @@ export class OwnersOverview implements OnInit {
     subtitle: carCountLabel(r.owner.vehicleCount),
   });
 
+  /** A lista de "Repasses a fazer" acompanha cada releitura da página. */
+  protected readonly version = signal(0);
   protected readonly deleting = signal<Owner | null>(null);
   protected readonly deletingBusy = signal(false);
 
@@ -255,7 +259,8 @@ export class OwnersOverview implements OnInit {
 
   /** `soft`: recarrega sem voltar ao esqueleto (depois de marcar ou excluir). */
   protected load(soft = false): void {
-    if (!soft) this.owners.set(null);
+    if (soft) this.version.update((n) => n + 1);
+    else this.owners.set(null);
     this.pages.unsubscribe();
     this.listing.unsubscribe();
     this.listing = this.ownersService.list().subscribe({
