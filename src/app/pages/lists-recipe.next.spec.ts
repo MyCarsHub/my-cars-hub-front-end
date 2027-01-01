@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardService } from '../services/dashboard.service';
 import { DriverService } from '../services/driver.service';
@@ -385,6 +385,10 @@ describe('Motoristas, new look', () => {
 });
 
 describe('Aluguéis, new look', () => {
+  // The clock is pinned: the words depend on today, and a fixed date must not break when time passes.
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-15T15:00:00Z'), toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   it('the phone row has plate, total, driver, chip and short period; the table has the rest', async () => {
     const { el } = await open(RentalsList, '/lista');
     const card = el.querySelector('[data-card]')!.textContent!;
