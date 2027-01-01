@@ -47,7 +47,7 @@ class Host {
   readonly saved: Reimbursement[] = [];
 }
 
-describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
+describe('ReimbursementSheet', () => {
   let svc: Record<'create' | 'update' | 'attach', ReturnType<typeof vi.fn>>;
 
   function setup(item: EditableReimbursement | null = null) {
@@ -59,7 +59,7 @@ describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
     };
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [ApiErrorService, ...(next ? [provideUiNextOn()] : []), { provide: OwnerReimbursementsService, useValue: svc }],
+      providers: [ApiErrorService, provideUiNextOn(), { provide: OwnerReimbursementsService, useValue: svc }],
     });
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.item.set(item);
@@ -73,7 +73,7 @@ describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
     input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input'));
   };
   const amount = (value: string) => {
-    const input = amountField(next, '[data-rb-amount]');
+    const input = amountField();
     input.value = value;
     input.dispatchEvent(new Event('input'));
   };
@@ -99,30 +99,22 @@ describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
     q<HTMLButtonElement>('[data-rb-save]').click();
     fixture.detectChanges();
     expect(svc.create).not.toHaveBeenCalled();
-    expect(fault(amountField(next, '[data-rb-amount]'))).toBe('Informe o valor.');
+    expect(fault(amountField())).toBe('Informe o valor.');
     const car = q('[data-rb-vehicle]');
     expect(car.getAttribute('aria-invalid')).toBe('true');
-    expect(next ? fault(car) : text(car.parentElement)).toContain('Escolha o carro.');
+    expect(fault(car)).toContain('Escolha o carro.');
   });
 
-  it('data no futuro é recusada', () => {
+  it('data no futuro é recusada: o calendário nem deixa escolher', () => {
     const { fixture } = setup();
-    type('[data-rb-vehicle]', 'v1');
-    amount('12,40');
-    // O calendário do visual novo nem deixa escolher; o campo de hoje aceita e a folha recusa.
-    expect(pickDay(next, '2026-12-20', () => fixture.detectChanges(), '[data-rb-date]')).toBe(!next);
-    if (next) return;
-    q<HTMLButtonElement>('[data-rb-save]').click();
-    fixture.detectChanges();
-    expect(svc.create).not.toHaveBeenCalled();
-    expect(text(q('[data-rb-error="date"]'))).toBe('A data não pode ser no futuro.');
+    expect(pickDay('2026-12-20', () => fixture.detectChanges())).toBe(false);
   });
 
   it('preenchido: cria com o payload do back', () => {
     const { fixture, host } = setup();
     type('[data-rb-vehicle]', 'v2');
     kind('Combustível').click();
-    pickDay(next, '2026-12-09', () => fixture.detectChanges(), '[data-rb-date]');
+    pickDay('2026-12-09', () => fixture.detectChanges());
     type('[data-rb-time]', '14:32');
     amount('180,5');
     type('[data-rb-plaza]', 'Posto Ipiranga');
@@ -146,7 +138,7 @@ describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
   it('edição: preenche, esconde a troca de carro e salva com PUT', () => {
     const { fixture } = setup({ ...SAVED });
     expect(q('[data-rb-vehicle]')).toBeNull();
-    expect(amountField(next, '[data-rb-amount]').value).toBe('12,40');
+    expect(amountField().value).toBe('12,40');
     expect(q<HTMLInputElement>('[data-rb-time]').value).toBe('14:32');
     amount('15,00');
     q<HTMLButtonElement>('[data-rb-save]').click();
@@ -162,7 +154,7 @@ describe.each([false, true])('ReimbursementSheet (visual novo: %s)', (next) => {
     expect(svc.update).not.toHaveBeenCalled();
     const time = q('[data-rb-time]');
     expect(time.getAttribute('aria-invalid')).toBe('true');
-    expect(next ? fault(time) : text(time.parentElement)).toContain('Hora inválida.');
+    expect(fault(time)).toContain('Hora inválida.');
   });
 
   it('dois toques seguidos gravam uma vez só', () => {

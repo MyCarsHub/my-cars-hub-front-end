@@ -187,21 +187,3 @@ export function monthWord(key: string): string {
   ];
   return names[Number(key.split('-')[1]) - 1] ?? key;
 }
-
-/** O número e a legenda do cartão Taxa de administração. */
-export function feeKpi(
-  type: OwnerFeeType | null,
-  value: number | null,
-  freq?: PayoutFrequency | null,
-): { value: string; detail: string } {
-  if (!type || value == null) return { value: '—', detail: 'ainda não informada' };
-  if (type === 'PERCENT') return { value: `${percentText(value)}%`, detail: 'do aluguel recebido' };
-  return { value: formatBRL(value), detail: `por carro, ${fixedPeriod(type, freq)}` };
-}
-
-/** "2 alugados agora" a partir do status de hoje de cada carro. */
-export function rentedNowLabel(statuses: readonly (string | null)[]): string {
-  const n = statuses.filter((s) => s === 'RENTED').length;
-  if (n === 0) return 'nenhum alugado agora';
-  return n === 1 ? '1 alugado agora' : `${n} alugados agora`;
-}

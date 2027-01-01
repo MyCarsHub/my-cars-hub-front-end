@@ -19,7 +19,6 @@ import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dial
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { Icon } from '../../components/core/icon/icon';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
-import { NgTemplateOutlet } from '@angular/common';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { InviteShare } from '../../components/invite-share/invite-share';
 import { AccessService } from '../../services/access.service';
@@ -32,18 +31,13 @@ import { ownedErrors } from '../../services/http-errors.context';
 import { DriverService } from '../../services/driver.service';
 import { InvitesService } from '../../services/invites.service';
 import { SessionService } from '../../services/session.service';
-import { DriverDocumentsCard } from './driver-documents-card';
 import { type Answer, answer } from './driver-detail/answer';
-import { DriverCardsToday } from './driver-detail/driver-cards-today';
 import { DriverDetailBoard } from './driver-detail/driver-detail-board';
 import { DriverDetailLoading } from './driver-detail/driver-detail-loading';
-import { LinkedFinesCard } from '../../components/fines/linked-fines-card';
-import { NotesPanel } from '../../components/notes/notes-panel';
 import { DriverResponse, DriverStatus } from '../../types/driver.types';
-import { driverStatusMeta, rentalStatusMeta } from '../../utils/status-maps';
+import { driverStatusMeta } from '../../utils/status-maps';
 import { RentalService } from '../rentals/rental.service';
 import { RentalVisit } from '../../services/rental-visit';
-import { UiNext } from '../../services/ui-next.service';
 import { todayInBusinessTz } from '../../utils/business-clock';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
@@ -51,7 +45,6 @@ import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { RentalListItemDto, RentalResponseDto } from '../../types/rental.types';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { formatPersonName } from '../../utils/display-format';
-import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
 @Component({
@@ -67,19 +60,13 @@ import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-
     DetailActions,
     DataListMenuItem,
     Icon,
-    NgTemplateOutlet,
     AlertBanner,
     InviteShare,
-    DriverDocumentsCard,
-    DriverCardsToday,
     DriverDetailBoard,
     DriverDetailLoading,
     LoadFailed,
     StatusChip,
-    ActionsMenu,
     OnboardingNextStep,
-    LinkedFinesCard,
-    NotesPanel,
   ],
   templateUrl: './driver-detail.html',
 })
@@ -100,7 +87,6 @@ export class DriverDetail implements OnInit {
     return id && this.can.change() ? ['/motoristas', id, 'editar'] : null;
   });
   protected readonly list = listReturn('/motoristas');
-  protected readonly next = inject(UiNext).on;
   protected readonly today = signal(todayInBusinessTz());
   protected readonly deleteBlocked =
     'Motorista em serviço não pode ser excluído. Encerre o aluguel primeiro.';
@@ -149,19 +135,13 @@ export class DriverDetail implements OnInit {
   /**
    * Por que uma frase e não um botão escondido: um botão que some é
    * indistinguível de uma tela quebrada. Quem olha precisa saber POR QUE não
-   * pode convidar e o que fazer a respeito.
+   * pode convidar e o que fazer a respeito. Quem já usa o aplicativo tem isso dito sob o nome.
    */
-  protected readonly inviteBlockedReason = computed<string | null>(() => {
-    if (!this.mayInvite()) return null;
-    switch (this.inviteState()) {
-      case 'no-email':
-        return 'Este motorista não tem e-mail cadastrado no contato. Edite o cadastro e informe um e-mail para poder convidá-lo.';
-      case 'linked':
-        return 'Este motorista já tem acesso ao aplicativo.';
-      default:
-        return null;
-    }
-  });
+  protected readonly inviteBlockedReason = computed<string | null>(() =>
+    this.mayInvite() && this.inviteState() === 'no-email'
+      ? 'Este motorista não tem e-mail cadastrado no contato. Edite o cadastro e informe um e-mail para poder convidá-lo.'
+      : null,
+  );
 
   /** Inviting belongs to Membros, which no access of the team opens. */
   private readonly mayInvite = computed(() => this.access.admits(ROUTE_ACCESS.settings));
@@ -172,7 +152,7 @@ export class DriverDetail implements OnInit {
   protected readonly rentalsTotal = signal(0);
   /** A leitura dos aluguéis falhou, ou esta pessoa não tem acesso a eles (403). */
   protected readonly rentalsProblem = signal<'failed' | 'forbidden' | null>(null);
-  /** O aluguel em curso com as cobranças; só o visual novo lê. */
+  /** O aluguel em curso com as cobranças. */
   protected readonly rentalDetail = signal<Answer<RentalResponseDto>>(null);
   /** `undefined` = lendo, `'failed'` = não deu, `null` = sem permissão. */
   protected readonly rentalsShown = computed(() => {
@@ -191,38 +171,12 @@ export class DriverDetail implements OnInit {
     );
   });
 
-  protected readonly activeRentalBanner = computed(() => {
-    const rental = this.activeRental();
-    if (!rental) return null;
-    if (rental.status === 'RESERVED') {
-      return {
-        label: 'Aluguel reservado',
-        container: 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
-        eyebrow: 'text-amber-700 dark:text-amber-300',
-        body: 'text-amber-900 dark:text-amber-200',
-        link: 'text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-200',
-        icon: 'clock' as const,
-      };
-    }
-    return {
-      label: 'Aluguel ativo',
-      container: 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30',
-      eyebrow: 'text-blue-700 dark:text-blue-300',
-      body: 'text-blue-900 dark:text-blue-200',
-      link: 'text-blue-700 dark:text-blue-300 hover:text-blue-900 dark:hover:text-blue-200',
-      icon: 'arrow' as const,
-    };
-  });
-  protected readonly recentRentals = computed(() => this.rentals().slice(0, 5));
-
   protected readonly title = computed(() => {
-    if (!this.next()) return 'Detalhes do motorista';
     const d = this.driver();
     return d ? formatPersonName(d.name) : 'Motorista';
   });
 
   protected readonly description = computed(() => {
-    if (!this.next()) return 'Informações completas do motorista cadastrado.';
     const d = this.driver();
     if (!d) return '';
     const phone = d.contact?.phone ? formatPhoneDisplay(d.contact.phone) : '';
@@ -327,7 +281,7 @@ export class DriverDetail implements OnInit {
   protected reload(): void {
     const id = this.driver()?.id;
     if (!id) return;
-    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => this.driver.set(d),
       error: (err: HttpErrorResponse) =>
         this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível atualizar os contatos.')),
@@ -337,7 +291,7 @@ export class DriverDetail implements OnInit {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).pipe(this.visit.whileOpen()).subscribe({
+    this.driverService.getOne(id, ownedErrors()).pipe(this.visit.whileOpen()).subscribe({
       next: (d) => {
         this.driver.set(d);
         this.loading.set(false);
@@ -360,14 +314,14 @@ export class DriverDetail implements OnInit {
     this.rentalsProblem.set(null);
     // A fresh HTTP call: the rentals list signal in RentalService belongs to the rentals page.
     this.rentalService
-      .list({ driverId, size: 20, page: 0 }, ...(this.next() ? [{ apart: true }] : []))
+      .list({ driverId, size: 20, page: 0 }, { apart: true })
       .pipe(
         switchMap((res) => {
           this.rentals.set(res.content ?? []);
           this.rentalsTotal.set(res.total ?? 0);
           const current = this.activeRental();
-          // Só o visual novo mostra as cobranças; a falha delas fica no cartão, com tentar de novo.
-          return this.next() && current
+          // A falha das cobranças fica no cartão, com tentar de novo.
+          return current
             ? answer(this.rentalService.getById(current.id, ownedErrors()))
             : of(null);
         }),
@@ -384,15 +338,6 @@ export class DriverDetail implements OnInit {
           this.rentalsLoading.set(false);
         },
       });
-  }
-
-  protected rentalStatusInfo(status: RentalListItemDto['status']): { label: string; chip: string } {
-    const meta = rentalStatusMeta(status);
-    return { label: meta.label, chip: meta.chip };
-  }
-
-  protected formatMoney(cents: number): string {
-    return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
   protected canToggleStatus(): boolean {
@@ -478,11 +423,5 @@ export class DriverDetail implements OnInit {
         this.actionError.set(this.apiErrors.messageFor(err, 'Não foi possível excluir.'));
       },
     });
-  }
-
-  protected formatDate(iso: string | null | undefined): string {
-    if (!iso) return '—';
-    if (iso.length === 10) return new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
-    return new Date(iso).toLocaleDateString('pt-BR');
   }
 }

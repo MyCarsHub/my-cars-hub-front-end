@@ -112,6 +112,13 @@ describe('IPVA, new look', () => {
     expect(el.querySelector('[data-ipva-open]')!.getAttribute('href')).toBe('/veiculos/v1/ipva?ipva=2026');
   });
 
+  it('a tap on the row, outside the link, opens the IPVA of the vehicle in the year of the row', async () => {
+    const { el, settle, router } = await open('/lista?ano=2025', [row({ year: 2025 })]);
+    el.querySelector<HTMLElement>('[data-card] [data-ipva-note]')!.click();
+    await settle();
+    expect(router.url).toBe('/veiculos/v1/ipva?ipva=2025');
+  });
+
   it('the row menu opens the installments of the same year', async () => {
     expect((await open()).menuOf(0)).toEqual(['Ver parcelas']);
   });

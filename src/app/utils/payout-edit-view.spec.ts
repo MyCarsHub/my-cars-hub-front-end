@@ -7,7 +7,6 @@ import {
   changeWhen,
   datesChangedLine,
   feeLess,
-  leftOutReason,
   payoutTitle,
   sinceLabel,
   suggestionLabel,
@@ -42,9 +41,6 @@ describe('payout-edit-view', () => {
     expect(feeLess('FIXED_PER_CAR_PER_MONTH', 5000, 0)).toBe('');
     expect(sinceLabel(null)).toBe('Conta desde o início');
     expect(sinceLabel('2026-12-22')).toBe('Conta desde 22/12/2026');
-    expect(
-      leftOutReason({ vehicleId: 'v', plate: 'TST1L21', model: null, since: '2026-12-22', payments: 1, totalCents: 1 }, 'Sérgio Exemplo'),
-    ).toBe('O TST1L21 só conta para Sérgio desde 22/12/2026.');
   });
 
   it('quando: hoje, outro dia e outro ano, no fuso de São Paulo', () => {

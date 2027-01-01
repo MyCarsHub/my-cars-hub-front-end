@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { EMPTY, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { DriverService } from '../../services/driver.service';
 import { CepService } from '../../services/cep.service';
@@ -18,7 +18,7 @@ import { PHONES, UNFIT_PHONES, acceptsPaste, putPhone, typePhone } from '../../u
  * "Completar" opens the form on the block with "Voltar para o aluguel depois de salvar", and
  * saving goes back to the rental — only to `/alugueis/novo…`, never anywhere else.
  */
-describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
+describe('DriverForm — trava no aluguel', () => {
   const complete = {
     id: 'drv-9',
     createdDate: '2025-01-01T00:00:00Z',
@@ -64,8 +64,7 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     TestBed.resetTestingModule();
   });
 
-  const cardAfter = (line: Element) =>
-    next ? line.nextElementSibling?.id : line.nextElementSibling?.getAttribute('aria-labelledby');
+  const cardAfter = (line: Element) => line.nextElementSibling?.id;
 
   function setup(driver: DriverResponse, query: Record<string, string> = {}) {
     const saved = { ...driver } as DriverResponse;
@@ -75,7 +74,7 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([{ path: '**', children: [] }]),
         {
           provide: ActivatedRoute,
@@ -104,7 +103,7 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     return { update, navigate, navigateByUrl, fixture, el, c: fixture.componentInstance as unknown as Internals };
   }
 
-  it.runIf(next)('os exemplos dos campos são os do desenho', () => {
+  it('os exemplos dos campos são os do desenho', () => {
     const { el } = setup(incomplete);
     const example = (id: string) => el.querySelector<HTMLInputElement>(id)!.placeholder;
     expect(example('#motorista-rg')).toBe('00.000.000-0');
@@ -112,10 +111,10 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
     expect(example('input[type=email]')).toBe('nome@exemplo.com');
   });
 
-  it('só o visual novo cala o aviso geral da leitura', () => {
+  it('a página é dona da falha da leitura: cala o aviso geral', () => {
     setup(complete);
     const read = TestBed.inject(DriverService).getOne as unknown as { mock: { calls: [string, HttpContext?][] } };
-    expect(read.mock.calls[0][1]?.get(OWNED_HTTP_ERRORS) ?? false).toBe(next);
+    expect(read.mock.calls[0][1]?.get(OWNED_HTTP_ERRORS) ?? false).toBe(true);
   });
 
   // O servidor só aceita DDD + número (10 ou 11 dígitos): o +55 sai, o número nunca é cortado.
@@ -217,7 +216,7 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
       c.form.patchValue({ address: { number: '20' }, licenseCategory: 'AB' });
       c.submit();
       const payload = update.mock.calls[0][1] as UpdateDriverRequest;
-      expect(payload.address).toEqual(expect.objectContaining({ cep: next ? '01001-000' : '01001000', number: '20', uf: 'SP' }));
+      expect(payload.address).toEqual(expect.objectContaining({ cep: '01001-000', number: '20', uf: 'SP' }));
       expect(payload.licenseNumber).toBe('04512378910');
       expect(payload.licenseCategory).toBe('AB');
       expect(payload.licenseExpiry).toBe('2030-01-01');
@@ -366,7 +365,7 @@ describe.each(LOOKS)('DriverForm — trava no aluguel ($look)', ({ next }) => {
       expect('document' in payload).toBe(false);
     });
 
-    it.runIf(next)('aberto pelo link: o Resumo diz que o documento falta para alugar, até ser digitado', () => {
+    it('aberto pelo link: o Resumo diz que o documento falta para alugar, até ser digitado', () => {
       const { el, fixture } = setup(masked('CPF', '***.***.**X-12'), { abrir: 'documento', voltar: '/alugueis/novo' });
       const notes = () => [...el.querySelectorAll('[data-form-note]')].map((n) => [...n.children].map((p) => p.textContent).join(': '));
       expect(notes()).toEqual(['Falta para alugar: Número do documento']);

@@ -8,10 +8,8 @@ import { BackLink } from '../../components/core/back-link/back-link';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { DetailActions } from '../../components/core/detail-actions/detail-actions';
 import { KvList } from '../../components/core/kv-list/kv-list';
-import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
 import { PageCard } from '../../components/core/page-card/page-card';
-import { KpiCard } from '../../components/kpi-card/kpi-card';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { Icon } from '../../components/core/icon/icon';
 import { NotesPanel } from '../../components/notes/notes-panel';
@@ -23,22 +21,10 @@ import { ROUTE_ACCESS } from '../../services/route-access';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { OwnersService } from '../../services/owners.service';
-import { UiNext } from '../../services/ui-next.service';
-import { formatBRL } from '../../types/dashboard.types';
 import type { PeriodStatement } from '../../types/owner-period.types';
 import { Owner, OwnerDetail as Detail, OwnerPayoutRow } from '../../types/owner.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import {
-  carCountLabel,
-  documentLabel,
-  feeKpi,
-  feeLabel,
-  fullDate,
-  payoutFrequencyLabel,
-  rentedNowLabel,
-} from '../../utils/owners-view';
-import { frequencyNoun, ownerFrequency, periodRange } from '../../utils/payout-periods';
-import { breakdownChip } from '../../utils/period-breakdown';
+import { carCountLabel, feeLabel, fullDate, payoutFrequencyLabel } from '../../utils/owners-view';
 import { addressLine } from '../../utils/owner-address';
 import { OWNER_INVITE_PARAM } from '../../utils/owner-access-view';
 import { formatPhoneDisplay } from '../../utils/phone-mask';
@@ -57,9 +43,6 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
     DefaultPageLayout,
     BackLink,
     DetailActions,
-    KpiCard,
-    ListGroup,
-    ListRow,
     KvList,
     AlertBanner,
     ConfirmDialog,
@@ -79,7 +62,6 @@ import { OwnerPayoutHistory } from './payouts/owner-payout-history';
   templateUrl: './owner-detail.html',
 })
 export class OwnerDetail implements OnInit {
-  protected readonly uiNext = inject(UiNext).on;
   private readonly ownersService = inject(OwnersService);
   private readonly periodsService = inject(OwnerPayoutPeriodsService);
   private readonly apiErrors = inject(ApiErrorService);
@@ -101,7 +83,7 @@ export class OwnerDetail implements OnInit {
   /** Os meses do proprietário (`/v1/owners/{id}/payouts`), do mais novo, cada um com os períodos. */
   protected readonly history = signal<OwnerPayoutRow[]>([]);
   protected readonly loading = signal(true);
-  /** O repasse em foco no visual novo: a ação principal e as datas são dele. */
+  /** O repasse em foco: a ação principal e as datas são dele. */
   protected readonly payout = viewChild(OwnerPayoutNow);
   protected readonly removeStored = viewChild(OwnerRemoveStored);
   private readonly statement = signal<PeriodStatement | null>(null);
@@ -113,49 +95,10 @@ export class OwnerDetail implements OnInit {
   protected readonly confirming = signal(false);
   protected readonly deleting = signal(false);
 
-  /** O período de hoje, como o back o mandou (sem conta na tela). */
-  protected readonly current = computed(() => {
-    const rows = this.history();
-    const month = rows.find((r) => r.month === this.today.slice(0, 7)) ?? rows[0];
-    const periods = month?.periods ?? [];
-    return periods.find((p) => p.start <= this.today && this.today <= p.end) ?? periods.at(-1) ?? null;
-  });
-  /** "Repasse desta semana", "desta quinzena" ou "deste mês", pela frequência do proprietário. */
-  protected readonly currentLabel = computed(() => {
-    const o = this.detail()?.owner;
-    const noun = frequencyNoun(o ? ownerFrequency(o) : 'MONTHLY');
-    return noun === 'mês' ? 'Repasse deste mês' : `Repasse desta ${noun}`;
-  });
-  /** Cartões do topo (canvas de 14/12): o período corrente, os carros, o último repasse e a taxa. */
-  protected readonly monthValue = computed(() => this.money(this.current()?.paidAmountCents ?? this.current()?.totalCents));
-  protected readonly monthDetail = computed(() => {
-    const p = this.current();
-    if (!p) return 'nenhum período ainda';
-    const label = breakdownChip(p, this.today).label;
-    return `${label.charAt(0).toLowerCase()}${label.slice(1)} · ${periodRange(p)}`;
-  });
-  /** O último período repassado (o valor do Pix), com o dia do Pix. */
-  protected readonly lastPaid = computed(() => {
-    const paid = this.history()
-      .flatMap((r) => r.periods ?? [])
-      .filter((p) => p.status === 'PAID' && !p.paidInStart && !!p.paidOn)
-      .sort((a, b) => b.end.localeCompare(a.end))[0];
-    return paid
-      ? { value: this.money(paid.paidAmountCents ?? paid.totalCents), detail: `Pix em ${fullDate(paid.paidOn)}` }
-      : { value: '—', detail: 'nenhum repasse realizado' };
-  });
-  protected readonly rentedNow = computed(() =>
-    rentedNowLabel((this.detail()?.vehicles ?? []).map((v) => v.status)),
-  );
-  protected readonly fee = computed(() => {
-    const o = this.detail()?.owner;
-    return feeKpi(o?.feeType ?? null, o?.feeValue ?? null, o?.payoutFrequency);
-  });
   protected readonly subtitle = computed(() => {
     const d = this.detail();
     if (!d) return '';
-    const cars = carCountLabel(d.vehicles.length);
-    return `${cars}${this.uiNext() ? ',' : ' ·'} cadastrado em ${fullDate(d.owner.createdDate)}`;
+    return `${carCountLabel(d.vehicles.length)}, cadastrado em ${fullDate(d.owner.createdDate)}`;
   });
   protected readonly can = recordRights('PAYOUTS');
   protected readonly editLink = computed(() =>
@@ -244,17 +187,11 @@ export class OwnerDetail implements OnInit {
     });
   }
 
-  protected money(cents: number | null | undefined): string {
-    return formatBRL(cents ?? 0);
-  }
-
-  protected readonly documentLabel = documentLabel;
   protected readonly feeLabel = feeLabel;
   protected readonly frequencyLabel = payoutFrequencyLabel;
   protected readonly fullDate = fullDate;
   protected readonly phone = formatPhoneDisplay;
-  protected readonly address = computed(() => {
-    const line = addressLine(this.detail()?.owner.address);
-    return this.uiNext() ? (line?.replaceAll(' · ', ', ') ?? null) : line;
-  });
+  protected readonly address = computed(
+    () => addressLine(this.detail()?.owner.address)?.replaceAll(' · ', ', ') ?? null,
+  );
 }

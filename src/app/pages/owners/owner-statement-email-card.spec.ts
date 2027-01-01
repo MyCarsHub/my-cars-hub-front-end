@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiErrorService } from '../../services/api-error.service';
@@ -10,6 +10,7 @@ import { OwnerStatementEmailService } from '../../services/owner-statement-email
 import { OwnerStatementEmailOwner } from '../../types/owner-statement-email.types';
 import { OwnerStatementEmailCard } from './owner-statement-email-card';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 everyTestAsOwner();
 
@@ -25,6 +26,7 @@ describe('OwnerStatementEmailCard', () => {
     notifications = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
+        provideUiNextOn(),
         provideRouter([]),
         { provide: OwnerStatementEmailService, useValue: { owner: () => read, updateOptOut } },
         { provide: NotificationService, useValue: notifications },
@@ -40,7 +42,7 @@ describe('OwnerStatementEmailCard', () => {
     if (state) read.next(state);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const sw = () => el.querySelector('[data-owner-statement-email-optin]') as HTMLButtonElement | null;
+    const sw = () => el.querySelector('[data-owner-statement-email] [role="switch"]') as HTMLButtonElement | null;
     return { fixture, el, sw };
   }
 
@@ -85,9 +87,13 @@ describe('OwnerStatementEmailCard', () => {
   });
 
   it('falha ao gravar volta a chave', () => {
-    updateOptOut.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const answer = new Subject<OwnerStatementEmailOwner>();
+    updateOptOut.mockReturnValue(answer);
     const { fixture, sw } = mount();
     sw()!.click();
+    fixture.detectChanges();
+    expect(sw()?.getAttribute('aria-checked')).toBe('false');
+    answer.error(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
     expect(sw()?.getAttribute('aria-checked')).toBe('true');
     expect(notifications.error).toHaveBeenCalled();

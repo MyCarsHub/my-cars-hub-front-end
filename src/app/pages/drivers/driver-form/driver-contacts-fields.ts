@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { FieldBox } from '../../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
-import { UiNext } from '../../../services/ui-next.service';
 import { CONTACT_RELATIONSHIP_OPTIONS, MAX_THIRD_PARTY_CONTACTS } from '../../../types/driver.types';
 import { ExtraRow } from '../../vehicles/components/vehicle-extra-blocks/extra-row';
 import { ThirdPartyContactGroup, onlyDigits } from './driver-contact-group';
@@ -17,17 +16,9 @@ import { DRIVER_FORM_MESSAGES } from './driver-form-messages';
   selector: 'app-driver-contacts-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ExtraRow, FieldBox, FieldControl, FormField, ReactiveFormsModule],
-  // `contents`: os blocos são filhos do espaçamento do cartão de quem usa; no visual novo o cartão
-  // não espaça, e o espaço entre as pessoas é daqui.
+  // O cartão de quem usa não espaça: o espaço entre as pessoas é daqui.
   host: { class: 'contents next:block next:space-y-6' },
   template: `
-    @if (!next()) {
-      <p class="text-sm text-fg-muted">
-        Pessoas de referência do motorista — até {{ max }} contatos, exibidos no detalhe na ordem em
-        que forem adicionados.
-      </p>
-    }
-
     @for (group of groups(); track group; let i = $index) {
       <div
         class="rounded-xl border border-edge bg-surface-muted p-4 space-y-4 next:@container next:rounded-none next:border-0 next:bg-transparent next:p-0"
@@ -52,9 +43,9 @@ import { DRIVER_FORM_MESSAGES } from './driver-form-messages';
           </button>
         </div>
 
-        <div [class]="next() ? 'grid gap-5 @lg:grid-cols-2' : 'grid grid-cols-1 md:grid-cols-2 gap-4'">
+        <div class="grid gap-5 @lg:grid-cols-2">
           <app-form-field
-            [class]="next() ? '@lg:col-span-2' : ''"
+            class="@lg:col-span-2"
             label="Nome completo"
             [controlId]="'motorista-contato-terceiro-nome-' + i"
             [required]="true"
@@ -114,30 +105,15 @@ import { DRIVER_FORM_MESSAGES } from './driver-form-messages';
       </div>
     }
 
-    @if (next()) {
-      @if (groups().length < max) {
-        <app-extra-row
-          icon="users"
-          [title]="groups().length ? 'Outra pessoa' : 'Pessoa de referência'"
-          [detail]="'Nome, telefone e parentesco. Até ' + max"
-          label="Adicionar contato"
-          [disabled]="disabled()"
-          (toggled)="added.emit()"
-        />
-      }
-    } @else {
-      <button
-        type="button"
-        (click)="added.emit()"
-        [disabled]="disabled() || groups().length >= max"
-        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5
-               min-h-[44px] rounded-xl border border-edge text-sm font-medium
-               text-fg-soft hover:bg-surface-muted disabled:opacity-60
-               disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2
-               focus-visible:outline-primary-600"
-      >
-        + Adicionar contato
-      </button>
+    @if (groups().length < max) {
+      <app-extra-row
+        icon="users"
+        [title]="groups().length ? 'Outra pessoa' : 'Pessoa de referência'"
+        [detail]="'Nome, telefone e parentesco. Até ' + max"
+        label="Adicionar contato"
+        [disabled]="disabled()"
+        (toggled)="added.emit()"
+      />
     }
     @if (groups().length >= max) {
       <p class="text-xs text-fg-subtle next:text-sm">Limite de {{ max }} contatos atingido.</p>
@@ -155,7 +131,6 @@ export class DriverContactsFields {
   readonly removed = output<number>();
   readonly phoneTyped = output<{ index: number; event: Event }>();
 
-  protected readonly next = inject(UiNext).on;
   protected readonly max = MAX_THIRD_PARTY_CONTACTS;
   protected readonly relationships = CONTACT_RELATIONSHIP_OPTIONS;
   protected readonly messages = DRIVER_FORM_MESSAGES;

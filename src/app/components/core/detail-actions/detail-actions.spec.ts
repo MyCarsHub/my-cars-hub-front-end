@@ -320,7 +320,9 @@ describe('as ações de cada detalhe', () => {
     },
   );
 
-  it.each(PAGES)('$name: sem a chave, os botões de hoje e nenhum menu novo', (spec) => {
+  // Motorista e proprietário já não têm a tela de antes (FEAT-0939).
+  const STILL_BOTH = PAGES.filter((p) => p.page !== DriverDetail && p.page !== OwnerDetail);
+  it.each(STILL_BOTH)('$name: sem a chave, os botões de hoje e nenhum menu novo', (spec) => {
     const { root } = render(spec, false);
     expect(root.querySelector('[data-page-menu]')).toBeNull();
     expect(root.querySelectorAll('[aria-label="Excluir"]').length).toBeGreaterThan(0);

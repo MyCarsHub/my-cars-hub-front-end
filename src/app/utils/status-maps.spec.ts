@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  DRIVER_STATUS_FILTER_OPTIONS,
   DRIVER_STATUS_META,
   FINE_SEVERITY_FILTER_OPTIONS,
   FINE_SEVERITY_META,
@@ -15,6 +14,7 @@ import {
   inspectionStatusMeta,
   licensingBadge,
 } from './status-maps';
+import { DRIVER_TABS } from '../pages/drivers/driver-list-kpis';
 import type { FineSeverity } from '../types/fine.types';
 
 describe('licensingBadge: o dia é o de Brasília, não o do aparelho', () => {
@@ -118,21 +118,9 @@ describe('opcoes de filtro x mapa de status', () => {
   }
 
   describe('motorista', () => {
-    it('todo rotulo do filtro vem do mapa', () => {
-      const linhas = reais(DRIVER_STATUS_FILTER_OPTIONS);
-
-      expect(linhas).toHaveLength(3);
-      for (const o of linhas) {
-        const meta = DRIVER_STATUS_META[o.value as keyof typeof DRIVER_STATUS_META];
-        expect(o.label).toBe(meta.label);
-        expect(o.chip).toBe(meta.chip);
-      }
-    });
-
-    it('cobre TODOS os status do mapa — nenhum fica fora do filtro', () => {
-      expect(reais(DRIVER_STATUS_FILTER_OPTIONS).map((o) => o.value).sort()).toEqual(
-        Object.keys(DRIVER_STATUS_META).sort(),
-      );
+    it('as abas da lista cobrem TODOS os status do mapa, além de "Todos" e "CNH vencendo"', () => {
+      const tabs = reais(DRIVER_TABS).filter((o) => o.value !== 'EXPIRING');
+      expect(tabs.map((o) => o.value).sort()).toEqual(Object.keys(DRIVER_STATUS_META).sort());
     });
   });
 

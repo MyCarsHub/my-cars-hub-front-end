@@ -1,57 +1,41 @@
 <app-default-page-layout title="Prestação de contas" [description]="statement()?.ownerName ?? ''">
-  <app-back-link pageBack placement="top" [link]="next() ? ['/proprietarios', ownerId] : ['/proprietarios', 'repasses']" [label]="next() ? 'Proprietário' : 'Repasses'" />
+  <app-back-link pageBack placement="top" [link]="['/proprietarios', ownerId]" label="Proprietário" />
 
   @if (chip(); as c) {
     <app-status-chip pageBadge size="sm" [tone]="c.tone" data-statement-chip>{{ c.label }}</app-status-chip>
   }
 
   <div pageActions class="flex items-center gap-2 no-print">
-    @if (!next()) {
-    <button
-      type="button"
-      data-statement-share
-      (click)="share()"
-      [disabled]="!statement()"
-      class="press flex-1 md:flex-none min-h-11 px-4 rounded-xl bg-surface text-fg-soft hover:text-fg text-sm font-semibold
-             inline-flex items-center justify-center gap-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:shadow-none disabled:opacity-50
-             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-    >
-      <svg viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" />
-      </svg>
-      Compartilhar
-    </button>
-    }
-    <app-actions-menu [page]="next()" [attr.data-page-menu]="next() ? '' : null" label="Mais ações do extrato" [heading]="statement()?.ownerName ?? null" subtitle="Prestação de contas" [menuWidth]="240" [pop]="true">
-      @if (next() && statement()) {
+    <app-actions-menu [page]="true" data-page-menu label="Mais ações do extrato" [heading]="statement()?.ownerName ?? null" subtitle="Prestação de contas" [menuWidth]="240" [pop]="true">
+      @if (statement()) {
         <button type="button" role="menuitem" data-menu-share (click)="share()"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="upload" [size]="24" /> }Compartilhar</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="upload" [size]="24" />Compartilhar</button>
       }
-      @if (next() && (emptyMarkable() || early()) && can.change()) {
+      @if ((emptyMarkable() || early()) && can.change()) {
         <button type="button" role="menuitem" data-menu-mark (click)="marking.set(true)"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="check" [size]="24" /> }Marcar como repassado</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="check" [size]="24" />Marcar como repassado</button>
       }
       @if (statement() && editable()) {
         <button type="button" role="menuitem" data-menu-dates (click)="changeDates()"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="calendar" [size]="24" /> }Mudar datas</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="calendar" [size]="24" />Mudar datas</button>
         <button type="button" role="menuitem" data-menu-add-reimbursement (click)="addReimbursement(null)"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="plus" [size]="24" /> }Adicionar reembolso</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="plus" [size]="24" />Adicionar reembolso</button>
       }
       @if (statement()?.complement?.canSettle && can.change()) {
         <button type="button" role="menuitem" data-menu-settle (click)="settle()"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="check" [size]="24" /> }Repassar a diferença</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="check" [size]="24" />Repassar a diferença</button>
       }
       @if (statement()?.complement?.payments?.length && can.change()) {
         <button type="button" role="menuitem" data-menu-undo-settle (click)="askUndoSettle()"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="undo" [size]="24" /> }Desfazer a diferença repassada</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="undo" [size]="24" />Desfazer a diferença repassada</button>
       }
       @if (locked() && can.change()) {
         <button type="button" role="menuitem" data-menu-edit-paid (click)="edit.sheet.set({ kind: 'paid' })"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="edit" [size]="24" /> }Editar repasse</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="edit" [size]="24" />Editar repasse</button>
         <button type="button" role="menuitem" data-menu-receipt (click)="receiptInput.click()"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="receipt" [size]="24" /> }{{ statement()?.hasReceipt ? 'Trocar comprovante' : 'Anexar comprovante' }}</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left"><app-icon name="receipt" [size]="24" />{{ statement()?.hasReceipt ? 'Trocar comprovante' : 'Anexar comprovante' }}</button>
         <button type="button" role="menuitem" data-menu-undo (click)="undoing.set(true)"
-          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">@if (next()) { <app-icon name="undo" [size]="24" /> }Desfazer repasse</button>
+          class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left"><app-icon name="undo" [size]="24" />Desfazer repasse</button>
       }
       @if (emailable() && statement(); as s) {
         <button type="button" role="menuitem" data-menu-email
@@ -59,13 +43,13 @@
           [attr.aria-disabled]="email.blocked() || email.sending() ? 'true' : null"
           class="w-full flex next:flex-row next:items-center next:gap-2 flex-col items-start px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left
                  aria-disabled:cursor-not-allowed aria-disabled:opacity-60">
-          @if (next()) { <app-icon name="mail" [size]="24" /> }
+          <app-icon name="mail" [size]="24" />
           <span class="flex flex-col items-start">{{ email.label(s.period.key) }}
           @if (email.blocked(); as why) { <span class="text-xs text-fg-subtle" data-menu-email-blocked>{{ why }}</span> } @else if (email.unsure(s.period.key)) { <span class="text-xs text-fg-subtle" data-menu-email-unsure>O último pode ter chegado</span> } @else if (email.lastSent(s.period.key); as last) { <span class="text-xs text-fg-subtle tabular-nums" data-menu-email-last>{{ last }}</span> }</span>
         </button>
       }
       <a role="menuitem" [routerLink]="['/proprietarios', ownerId]"
-        class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">@if (next()) { <app-icon name="user" [size]="24" /> }Ver proprietário</a>
+        class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]"><app-icon name="user" [size]="24" />Ver proprietário</a>
     </app-actions-menu>
     <input #receiptInput type="file" class="sr-only" tabindex="-1" aria-hidden="true"
       accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif" (change)="onReceiptPicked($event)" />
@@ -74,12 +58,11 @@
   <div class="flex flex-col gap-5 lg:gap-6">
     <app-period-stepper
       class="lg:max-w-[520px] no-print"
-      [pill]="next()"
+      pill
       [detail]="periodDetail()"
       [title]="navTitle()"
       [swapKey]="key()"
       [isCurrent]="isCurrent()"
-      [currentLabel]="currentLabel()"
       [canGoCurrent]="history().length > 0"
       [canPrev]="!!older()"
       [canNext]="!!newer()"
@@ -104,40 +87,42 @@
       <span class="sr-only" role="status">Carregando o extrato</span>
     } @else if (statement(); as s) {
       @if (edit.datesLine(); as line) {
-        <p class="no-print -mt-2 px-1 text-sm text-fg-muted text-pretty tabular-nums next:flex next:items-start next:gap-2.5" data-dates-changed>@if (next()) { <app-icon class="mt-0.5 flex-none" name="clock" [size]="16" /> }<span>{{ line }}</span></p>
+        <p class="no-print -mt-2 px-1 text-sm text-fg-muted text-pretty tabular-nums next:flex next:items-start next:gap-2.5" data-dates-changed><app-icon class="mt-0.5 flex-none" name="clock" [size]="16" /><span>{{ line }}</span></p>
       }
-      @if (next()) {
-        <div class="no-print flex flex-col gap-(--spacing-stack) lg:grid lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:items-start lg:gap-5" data-statement-screen>
-          <div class="flex min-w-0 flex-col gap-(--spacing-stack) lg:gap-5">
-            <app-statement-hero
-              [statement]="s"
-              [today]="today"
-              [readOnly]="!can.change()"
-              (mark)="marking.set(true)"
-              (settle)="settle()"
-              (share)="share()"
-              (changeDates)="changeDates()"
-            />
-            <ng-container [ngTemplateOutlet]="complement" [ngTemplateOutletContext]="{ $implicit: s }" />
-            <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ $implicit: s }" />
-            <ng-container [ngTemplateOutlet]="undoRefused" />
-            <ng-container [ngTemplateOutlet]="cars" [ngTemplateOutletContext]="{ $implicit: s, paper: false }" />
-          </div>
-          <app-statement-side
+      <div class="no-print flex flex-col gap-(--spacing-stack) lg:grid lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:items-start lg:gap-5" data-statement-screen>
+        <div class="flex min-w-0 flex-col gap-(--spacing-stack) lg:gap-5">
+          <app-statement-hero
             [statement]="s"
-            [administrator]="administrator()"
-            [details]="edit.details()"
-            [receipt]="receipt()"
-            [receiptLoading]="receiptLoading()"
+            [today]="today"
             [readOnly]="!can.change()"
+            (mark)="marking.set(true)"
+            (settle)="settle()"
+            (share)="share()"
+            (changeDates)="changeDates()"
           />
+          <app-statement-complement class="no-print" [statement]="s"
+            (saved)="onMarked($event)" (stale)="open(s.period.key, true)" (failed)="undoError.set($event)" />
+          <app-payout-left-out
+            class="no-print empty:hidden"
+            [leftOut]="edit.details()?.leftOut ?? null"
+            [ownerName]="s.ownerName"
+            [readOnly]="!can.change()"
+            (include)="edit.sheet.set({ kind: 'since', vehicleId: $event })"
+          />
+          <ng-container [ngTemplateOutlet]="undoRefused" />
+          <ng-container [ngTemplateOutlet]="cars" [ngTemplateOutletContext]="{ $implicit: s, paper: false }" />
         </div>
-      } @else {
-        <ng-container [ngTemplateOutlet]="complement" [ngTemplateOutletContext]="{ $implicit: s }" />
-        <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ $implicit: s }" />
-      }
+        <app-statement-side
+          [statement]="s"
+          [administrator]="administrator()"
+          [details]="edit.details()"
+          [receipt]="receipt()"
+          [receiptLoading]="receiptLoading()"
+          [readOnly]="!can.change()"
+        />
+      </div>
       @if (paper()) {
-      <article class="mch-statement flex flex-col gap-4 lg:gap-5" [class.hidden]="next() && !printing()" [class.theme-paper]="printing()" aria-labelledby="statement-doc-title">
+      <article class="mch-statement flex flex-col gap-4 lg:gap-5" [class.hidden]="!printing()" [class.theme-paper]="printing()" aria-labelledby="statement-doc-title">
         <header class="statement-block enter-up rounded-2xl bg-surface p-5 lg:p-7 flex flex-col gap-5">
           <div class="flex flex-col gap-1">
             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-fg-subtle" data-statement-admin>{{ administrator() }}</p>
@@ -167,7 +152,7 @@
           </p>
         }
 
-        <ng-container [ngTemplateOutlet]="cars" [ngTemplateOutletContext]="{ $implicit: s, paper: next() }" />
+        <ng-container [ngTemplateOutlet]="cars" [ngTemplateOutletContext]="{ $implicit: s, paper: true }" />
 
         <app-statement-summary
           class="enter-up"
@@ -185,9 +170,6 @@
       </article>
       }
 
-      @if (!next()) {
-        <app-payout-trail class="no-print" [changes]="edit.details()?.changes ?? []" />
-      }
       @if (edit.failed()) {
         <p class="no-print px-1 text-sm text-fg-muted" data-details-error>
           Não deu para ler quem mudou este repasse nem o que ficou de fora.
@@ -198,22 +180,7 @@
   </div>
 </app-default-page-layout>
 
-<!-- Usados pela tela e pela folha impressa, que no visual novo são dois desenhos. -->
-<ng-template #leftOut let-s>
-  <app-payout-left-out
-    class="no-print empty:hidden"
-    [leftOut]="edit.details()?.leftOut ?? null"
-    [ownerName]="s.ownerName"
-    [readOnly]="!can.change()"
-    (include)="edit.sheet.set({ kind: 'since', vehicleId: $event })"
-  />
-</ng-template>
-
-<ng-template #complement let-s>
-  <app-statement-complement class="no-print" [statement]="s"
-    (saved)="onMarked($event)" (stale)="open(s.period.key, true)" (failed)="undoError.set($event)" />
-</ng-template>
-
+<!-- Usados pela tela e pela folha impressa, que são dois desenhos. -->
 <ng-template #undoRefused>
   @if (undoError(); as message) {
     <app-alert-banner class="no-print" variant="error" [message]="message" data-undo-error />

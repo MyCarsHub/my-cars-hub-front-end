@@ -44,7 +44,7 @@ describe('repasse antes de o período terminar', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-30T15:00:00Z'), toFake: ['Date'] }));
   afterEach(() => vi.useRealTimers());
 
-  async function open(s: PeriodStatement, next = true): Promise<void> {
+  async function open(s: PeriodStatement): Promise<void> {
     read = vi.fn((): Observable<PeriodStatement> => of(s));
     settle = vi.fn((): Observable<PeriodStatement> => new Subject());
     undo = vi.fn((): Observable<PeriodStatement> => new Subject());
@@ -52,7 +52,7 @@ describe('repasse antes de o período terminar', () => {
     const failed = () => throwError(() => new Error('x'));
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]), provideNoopAnimations(), ...(next ? [provideUiNextOn()] : []),
+        provideRouter([]), provideNoopAnimations(), provideUiNextOn(),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: 'o1' }), queryParamMap: convertToParamMap({ periodo: WEEK.key }) } },
@@ -279,16 +279,11 @@ describe('repasse antes de o período terminar', () => {
       expect(printed()).not.toContain('O período fechou');
     });
 
-    it('quem só vê, no visual de antes: a tela também', async () => {
-      signInStaff(STAFF_SETS.Administrativo);
-      await open(RUNNING, false);
-      expect(text('[data-statement-ready]')).toBe('O período ainda está aberto e o valor pode mudar.');
-      expect(printed()).not.toContain('O período fechou');
-    });
-
     it('quem só vê, período terminado: fechou e falta marcar', async () => {
       signInStaff(STAFF_SETS.Administrativo);
-      await open({ ...RUNNING, period: { ...WEEK, key: '2026-12-21', start: '2026-12-21', end: '2026-12-27' } }, false);
+      await open({ ...RUNNING, period: { ...WEEK, key: '2026-12-21', start: '2026-12-21', end: '2026-12-27' } });
+      expect(text('[data-statement-hero-line]')).toContain('O período fechou. Falta marcar como repassado.');
+      await share();
       expect(text('[data-statement-ready]')).toBe('O período fechou. Falta marcar como repassado.');
     });
 

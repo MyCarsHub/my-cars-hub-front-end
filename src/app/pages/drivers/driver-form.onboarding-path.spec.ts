@@ -8,26 +8,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CepService } from '../../services/cep.service';
 import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 
 /**
  * Auditoria do caminho até o 1º aluguel (15/12): #1 (a CNH é necessária para alugar) e #9
  * (CEP com máscara e busca aos 8 dígitos; teclado numérico no CPF).
  */
-describe.each(LOOKS)('DriverForm — caminho até o 1º aluguel ($look)', ({ next }) => {
+describe('DriverForm — caminho até o 1º aluguel', () => {
   let harness: RouterTestingHarness;
   let lookup: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     // No computador a data é digitada; no celular ela abre o calendário da folha.
-    if (next) stubMedia('64rem');
+    stubMedia('64rem');
     lookup = vi.fn().mockReturnValue(
       of({ street: 'Praça da Sé', district: 'Sé', city: 'São Paulo', uf: 'SP' }),
     );
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([{ path: 'motoristas/novo', component: DriverForm }]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -62,23 +62,15 @@ describe.each(LOOKS)('DriverForm — caminho até o 1º aluguel ($look)', ({ nex
   }
 
   describe('#1 CNH necessária para alugar', () => {
-    it('o cartão da CNH diz que ela é necessária para alugar, e os três campos apontam para a frase', () => {
+    it('o cartão da CNH diz que ela é necessária para alugar, e o número e a categoria apontam para a frase', () => {
       const hint = dom().querySelector('[data-testid="cnh-required-hint"]');
-      expect(hint?.textContent?.trim()).toBe(
-        next
-          ? 'Pode cadastrar sem. A CNH só é pedida na hora de alugar.'
-          : 'Necessária para alugar: número, categoria e validade.',
-      );
+      expect(hint?.textContent?.trim()).toBe('Pode cadastrar sem. A CNH só é pedida na hora de alugar.');
       expect(hint?.id).toBe('motorista-cnh-required');
-      // A data do visual novo é o campo comum, que só aponta para a própria ajuda.
-      for (const id of ['motorista-cnh', 'motorista-categoria', ...(next ? [] : ['motorista-vencimento'])]) {
+      // A data é o campo comum, que só aponta para a própria ajuda.
+      for (const id of ['motorista-cnh', 'motorista-categoria']) {
         expect(byId(id).getAttribute('aria-describedby')).toContain('motorista-cnh-required');
       }
       expect(dom().textContent).not.toContain('completa a CNH e o endereço no primeiro');
-      if (next) return; // The same sentence, already checked above.
-      expect(dom().querySelector('[data-testid="invite-info"]')?.textContent).toContain(
-        'A CNH é necessária para alugar',
-      );
     });
   });
 

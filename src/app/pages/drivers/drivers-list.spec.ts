@@ -11,12 +11,22 @@ import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import type { DriverListItem } from '../../types/driver.types';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
+import { RentalService } from '../rentals/rental.service';
 
 everyTestAsOwner();
 
+/** A página conta os motoristas e lê o carro de cada um, além da lista. */
+const LIST_PROVIDERS = [
+  provideUiNextOn(),
+  provideRouter([]),
+  provideNoopAnimations(),
+  { provide: RentalService, useValue: { list: () => of({ content: [], total: 0 }) } },
+];
+
 /**
- * Cobre a coluna de ações padronizada (menu de 3 pontos) da listagem de motoristas:
- *  - Editar / Suspender / Excluir presentes no menu, iguais em mobile e desktop;
+ * Cobre as ações (menu de 3 pontos) da listagem de motoristas:
+ *  - Editar / Suspender / Excluir presentes no menu;
  *  - "Excluir" só chama o service depois da confirmação no diálogo;
  *  - erro do servidor mantém o motorista na lista e mostra a mensagem inline.
  */
@@ -44,11 +54,11 @@ describe('DriversList — menu de ações', () => {
     TestBed.configureTestingModule({
       imports: [DriversList],
       providers: [
-        provideRouter([]),
-        provideNoopAnimations(),
+        ...LIST_PROVIDERS,
         {
           provide: DriverService,
           useValue: {
+            count: () => of(1),
             items,
             loading: signal(false),
             error: signal<string | null>(null),
@@ -65,18 +75,12 @@ describe('DriversList — menu de ações', () => {
     });
   }
 
-  /** Abre o menu de ações do escopo informado e devolve seus itens já renderizados. */
-  function openMenuItems(
-    fixture: { nativeElement: unknown; detectChanges: () => void },
-    scope: 'mobile' | 'desktop',
-  ): HTMLElement[] {
+  /** Abre o menu de ações da linha e devolve seus itens já renderizados. */
+  function openMenuItems(fixture: { nativeElement: unknown; detectChanges: () => void }): HTMLElement[] {
     const host = fixture.nativeElement as HTMLElement;
-    const containers = Array.from(host.querySelectorAll('app-actions-menu'));
-    // Os cards mobile vêm antes da tabela desktop no template.
-    const container = scope === 'mobile' ? containers[0] : containers[containers.length - 1];
-    container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.click();
+    host.querySelector<HTMLButtonElement>('app-data-list button[aria-haspopup="menu"]')!.click();
     fixture.detectChanges();
-    return Array.from(container.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
   }
 
   beforeEach(() => {
@@ -84,25 +88,20 @@ describe('DriversList — menu de ações', () => {
     configure();
   });
 
-  it.each(['mobile', 'desktop'] as const)(
-    'expõe Editar, Suspender e Excluir no menu (%s)',
-    (scope) => {
-      const fixture = TestBed.createComponent(DriversList);
-      fixture.detectChanges();
+  it('expõe Editar, Suspender e Excluir no menu', () => {
+    const fixture = TestBed.createComponent(DriversList);
+    fixture.detectChanges();
 
-      const labels = openMenuItems(fixture, scope).map((el) => el.textContent?.trim());
+    const labels = openMenuItems(fixture).map((el) => el.textContent?.trim());
 
-      expect(labels).toContain('Editar');
-      expect(labels).toContain('Suspender');
-      expect(labels).toContain('Excluir');
-    },
-  );
+    expect(labels).toEqual(['Editar', 'Suspender', 'Excluir']);
+  });
 
   it('"Editar" aponta para a rota de edição do motorista', () => {
     const fixture = TestBed.createComponent(DriversList);
     fixture.detectChanges();
 
-    const hrefs = openMenuItems(fixture, 'mobile')
+    const hrefs = openMenuItems(fixture)
       .filter((el): el is HTMLAnchorElement => el.tagName === 'A')
       .map((a) => a.getAttribute('href'));
 
@@ -118,7 +117,7 @@ describe('DriversList — menu de ações', () => {
       confirmDelete: () => void;
     };
 
-    openMenuItems(fixture, 'mobile')
+    openMenuItems(fixture)
       .find((el) => el.textContent?.trim() === 'Excluir')
       ?.click();
     fixture.detectChanges();
@@ -167,11 +166,11 @@ describe('DriversList — lista vazia', () => {
     TestBed.configureTestingModule({
       imports: [DriversList],
       providers: [
-        provideRouter([]),
-        provideNoopAnimations(),
+        ...LIST_PROVIDERS,
         {
           provide: DriverService,
           useValue: {
+            count: () => of(0),
             items: signal<DriverListItem[]>([]),
             loading: signal(false),
             error: signal<string | null>(null),
@@ -190,7 +189,7 @@ describe('DriversList — lista vazia', () => {
   }
 
   const empty = (fixture: { nativeElement: HTMLElement }) =>
-    fixture.nativeElement.querySelector('[data-testid="drivers-empty"]')?.textContent?.trim();
+    fixture.nativeElement.querySelector('[data-empty-text]')?.textContent?.trim();
 
   it('sem filtro: "Nenhum motorista cadastrado." e o atalho para o primeiro', () => {
     const fixture = mount();

@@ -31,7 +31,6 @@ import { ChangePayoutDatesSheet } from '../../../components/owner-payouts/change
 import { EditPayoutSheet } from '../../../components/owner-payouts/edit-payout-sheet';
 import { MarkPayoutSheet } from '../../../components/owner-payouts/mark-payout-sheet';
 import { PayoutLeftOut } from '../../../components/owner-payouts/payout-left-out';
-import { PayoutTrail } from '../../../components/owner-payouts/payout-trail';
 import { PeriodStepper } from '../../../components/owner-payouts/period-stepper';
 import { ReimbursementItem } from '../../../components/owner-payouts/reimbursement-list';
 import {
@@ -45,7 +44,6 @@ import { OwnerPayoutPeriodsService } from '../../../services/owner-payout-period
 import { OwnerReimbursementsService } from '../../../services/owner-reimbursements.service';
 import { isAnswerLost } from '../../../services/record-write';
 import { recordRights } from '../../../services/record-rights';
-import { UiNext } from '../../../services/ui-next.service';
 import { VehiclePictures } from '../../../services/vehicle-pictures';
 import { SessionService } from '../../../services/session.service';
 import { PeriodOwnerRow, PeriodStatement } from '../../../types/owner-period.types';
@@ -64,7 +62,6 @@ import {
 import { pixDays, pixDaysText } from '../../../utils/pix-days';
 import { heroLook, lateArrivals, periodChip, statementState } from '../../../utils/owner-payout-now';
 import { cannotMark, payoutTitle } from '../../../utils/payout-edit-view';
-import { breakdownChip } from '../../../utils/period-breakdown';
 import { StatementCarSection } from './statement-car';
 import { StatementComplement } from './statement-complement';
 import { StatementEdit } from './statement-edit';
@@ -118,7 +115,6 @@ type SheetState =
     ReimbursementSheet,
     PeriodStepper,
     PayoutLeftOut,
-    PayoutTrail,
     ChangePayoutDatesSheet,
     CarSinceSheet,
     EditPayoutSheet,
@@ -137,8 +133,6 @@ export class OwnerStatement implements OnInit {
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dock = inject(DockStore);
-  /** Visual novo: o cartão laranja no topo e a ação na barra de baixo. A folha impressa não muda. */
-  protected readonly next = inject(UiNext).on;
   protected readonly pictures = inject(VehiclePictures);
   protected readonly email = inject(StatementEmail);
   protected readonly edit = inject(StatementEdit);
@@ -199,10 +193,9 @@ export class OwnerStatement implements OnInit {
     const s = this.statement();
     if (!s) return null;
     const status = s.settledLater ? 'PAID' : s.status;
-    const chipOf = this.next() ? periodChip : breakdownChip;
     const differenceCents = s.complement?.differenceCents ?? null;
     const shown = !s.settledLater && (differenceCents ?? 0) > 0 ? 'PARTIAL' : status;
-    const chip = chipOf({ status: shown, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents, differenceCents }, this.today);
+    const chip = periodChip({ status: shown, paidOn: s.paidOn, end: s.period.end, totalCents: s.totalCents, differenceCents }, this.today);
     // Mais de um Pix: os dois dias, ou nenhum quando não cabem.
     const days = shown === 'PAID' && !s.settledLater ? pixDays(s).length : 0;
     if (days < 2) return chip;
@@ -229,23 +222,20 @@ export class OwnerStatement implements OnInit {
     const row = this.history()[this.index()];
     return row ? payoutTitle(row.period) : 'Período';
   });
-  protected readonly currentLabel = computed(() =>
-    this.edit.details()?.datesChosen ? 'Período atual, datas escolhidas' : 'Período atual',
-  );
-  /** Embaixo do título, na pílula do visual novo. */
+  /** Embaixo do título, na pílula do período. */
   protected readonly periodDetail = computed(() => {
     const s = this.statement();
-    if (!s || !this.next()) return null;
+    if (!s) return null;
     if (this.locked()) return this.today <= s.period.end ? 'Repassado antes do fim' : 'Período fechado';
     if (this.edit.details()?.datesChosen) return 'Datas escolhidas';
     if (s.period.frequency === 'MONTHLY') return null;
     return s.period.frequency === 'WEEKLY' ? 'Repasse semanal' : 'Repasse quinzenal';
   });
   /**
-   * A folha: hoje é a própria tela. No visual novo só existe ao imprimir, ou escondida quando há
-   * comprovante em imagem, que precisa ter baixado antes da impressão.
+   * A folha impressa: só existe ao imprimir, ou escondida quando há comprovante em imagem, que
+   * precisa ter baixado antes da impressão.
    */
-  protected readonly paper = computed(() => !this.next() || this.printing() || !!this.receipt()?.image);
+  protected readonly paper = computed(() => this.printing() || !!this.receipt()?.image);
   protected readonly administrator = computed(
     () => this.statement()?.administratorName || this.session.getItem('selectedCompanyName') || 'Administradora',
   );
@@ -266,7 +256,7 @@ export class OwnerStatement implements OnInit {
   protected readonly vehicleOptions = computed<ReimbursementVehicleOption[]>(() =>
     (this.statement()?.cars ?? []).map((c) => ({
       id: c.vehicleId,
-      label: [this.next() ? formatPlate(c.plate) : c.plate, [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
+      label: [formatPlate(c.plate), [c.brand, c.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
     })),
   );
   protected readonly sheetVehicles = computed<ReimbursementVehicleOption[]>(() => {
@@ -283,7 +273,7 @@ export class OwnerStatement implements OnInit {
   constructor() {
     effect((onCleanup) => {
       const s = this.statement();
-      if (!this.next() || !s) return;
+      if (!s) return;
       const state = statementState(s, this.today);
       const ready = (state === 'ready' || state === 'early') && this.can.change();
       const settle = state === 'partial' && this.can.change();
@@ -302,7 +292,7 @@ export class OwnerStatement implements OnInit {
     });
     effect(() => {
       const ids = (this.statement()?.cars ?? []).map((c) => c.vehicleId);
-      if (this.next()) untracked(() => this.pictures.load(ids));
+      untracked(() => this.pictures.load(ids));
     });
   }
 

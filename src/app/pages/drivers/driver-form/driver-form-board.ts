@@ -67,8 +67,8 @@ const BLOCKERS: readonly (readonly [path: string, label: string])[] = [
 ];
 
 /**
- * O cadastro e a edição do motorista no visual novo: os cartões na ordem do desenho, dentro do
- * `app-form-board`. Os campos são os MESMOS do visual de hoje, prontos em `parts`; aqui só se arruma
+ * O cadastro e a edição do motorista: os cartões na ordem do desenho, dentro do `app-form-board`. Os
+ * campos vêm prontos do formulário, em `parts`; aqui só se arruma
  * o lugar deles e se lê o formulário para dizer o que falta para salvar e para alugar.
  */
 @Component({

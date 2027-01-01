@@ -55,7 +55,7 @@ const COMPLEMENT_LOST =
         <app-icon-row icon="calendar" [title]="title()" [detail]="already()" />
       </div>
       <app-sheet-actions sheetFooter label="Marcar diferença como repassada" [busy]="busy()"
-        (confirmed)="save()" (cancelled)="sheet().requestClose()">
+        (confirmed)="save()">
         @if (error(); as message) {
           <app-alert-banner variant="error" [message]="message" data-complement-error />
         }

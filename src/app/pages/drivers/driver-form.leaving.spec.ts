@@ -9,13 +9,13 @@ import { CepService } from '../../services/cep.service';
 import { DriverService } from '../../services/driver.service';
 import { NotificationService } from '../../services/notification.service';
 import { SessionService } from '../../services/session.service';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import type { DriverDocument, DriverResponse } from '../../types/driver.types';
 import { DriverForm } from './driver-form';
 import { savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /** O salvar que termina depois de sair: não envia o resto dos anexos, não avisa e não navega. */
-describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', ({ next }) => {
+describe('DriverForm: o salvar que termina depois de sair', () => {
   beforeEach(() => sessionStorage.clear());
   afterEach(() => sessionStorage.clear());
 
@@ -31,7 +31,7 @@ describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', 
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -91,8 +91,8 @@ describe.each(LOOKS)('DriverForm: o salvar que termina depois de sair ($look)', 
     s.sent(1);
     expect(s.uploadDocument).toHaveBeenCalledTimes(2);
     TestBed.tick();
-    expect(s.toast.success).toHaveBeenCalledTimes(next ? 0 : 1);
-    expect(savedMoment() !== null).toBe(next);
+    expect(s.toast.success).not.toHaveBeenCalled();
+    expect(savedMoment()).not.toBeNull();
   });
 
   it.each(leavings)('%s antes de o cadastro responder: nenhum anexo sobe', (_, leave) => {

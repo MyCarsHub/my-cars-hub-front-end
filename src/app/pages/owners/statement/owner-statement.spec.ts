@@ -146,17 +146,19 @@ describe('OwnerStatement', () => {
   let emailStatus: ReturnType<typeof vi.fn>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
 
-  let next = false;
-  /** A folha de marcar tem dois desenhos e uma regra só: o mesmo caso com a chave desligada e ligada. */
-  const inBoth = (name: string, body: () => void) =>
-    it.each([false, true])(`${name} (visual novo: %s)`, (on) => {
-      next = on;
-      body();
-    });
   const openMark = (el: HTMLElement) =>
-    (el.querySelector(next ? '[data-statement-hero-mark]' : '[data-statement-mark]') as HTMLButtonElement).click();
-  const paidSeal = (el: HTMLElement) => el.querySelector(next ? 'app-statement-hero' : '[data-paid-seal]');
-  const PAID_TITLE = { false: 'Repasse realizado', true: 'Repassado para José' };
+    (el.querySelector('[data-statement-hero-mark]') as HTMLButtonElement).click();
+  const hero = (el: HTMLElement) => text(el.querySelector('app-statement-hero'));
+  const total = (el: HTMLElement) => text(el.querySelector('[data-payout-hero-value]'));
+  const PAID_TITLE = 'Repassado para José';
+
+  /** A folha impressa: o que sai no papel quando a pessoa toca em "Compartilhar". */
+  function paper({ fixture, el }: { fixture: ComponentFixture<OwnerStatement>; el: HTMLElement }): HTMLElement {
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    (fixture.componentInstance as unknown as { share(): void }).share();
+    fixture.detectChanges();
+    return el.querySelector('.mch-statement') as HTMLElement;
+  }
 
   function setup(
     first: PeriodStatement,
@@ -179,7 +181,8 @@ describe('OwnerStatement', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
-        ...(next ? [provideUiNextOn(), { provide: VehiclesService, useValue: { getOne: () => NEVER } }] : []),
+        provideUiNextOn(),
+        { provide: VehiclesService, useValue: { getOne: () => NEVER } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -205,7 +208,6 @@ describe('OwnerStatement', () => {
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
-    next = false;
     TestBed.resetTestingModule();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-16T15:00:00Z'));
@@ -224,12 +226,15 @@ describe('OwnerStatement', () => {
     emailStatus = vi.fn().mockReturnValue(of({ period: WEEK.key, status: 'NONE', sentAt: null, attempts: 0 }));
   });
   afterEach(() => {
+    window.dispatchEvent(new Event('afterprint'));
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('mostra a prestação de contas no molde da administradora, com a conta do resumo', () => {
-    const { el } = setup(PENDING);
+  it('a folha impressa segue o molde da administradora, com a conta do resumo', () => {
+    const page = setup(PENDING);
+    expect(text(page.el.querySelector('[data-statement-chip]'))).toBe('A repassar');
+    const el = paper(page);
     expect(svc.statement).toHaveBeenCalledWith('o1', WEEK.key);
     expect(text(el.querySelector('[data-statement-admin]'))).toBe('Karina Frotas');
     expect(text(el.querySelector('[data-statement-doc-period]'))).toBe('5ª semana · 07/12 a 13/12');
@@ -248,7 +253,6 @@ describe('OwnerStatement', () => {
     expect(text(el.querySelector('[data-carried-net]'))).toContain('+ R$ 30,40');
     expect(el.querySelectorAll('[data-rb-row]').length).toBe(2);
     expect(el.querySelector('[data-paid-seal]')).toBeNull();
-    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pendente');
     expect(el.querySelector('[data-owner-since]')).toBeNull();
   });
 
@@ -266,7 +270,7 @@ describe('OwnerStatement', () => {
     fixture.detectChanges();
     expect(svc.statement).toHaveBeenLastCalledWith('o1', NOW.key);
     expect((el.querySelector('[data-period-next]') as HTMLButtonElement).disabled).toBe(true);
-    expect(text(el.querySelector('[data-period-stepper]'))).toContain('Período atual');
+    expect(el.querySelector('[data-period-today]')).toBeNull();
   });
 
   it('?periodo= fora da lista: pergunta ao extrato; só a recusa dele diz "Período não encontrado"', () => {
@@ -280,7 +284,7 @@ describe('OwnerStatement', () => {
   it('período salvo que a lista não trouxe: abre e as setas continuam vivas', () => {
     const chosen = { ...WEEK, key: '2026-12-08', start: '2026-12-08' };
     const { fixture, el } = setup({ ...PENDING, period: chosen }, { periodo: chosen.key });
-    expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 627,80');
+    expect(total(el)).toBe('R$ 627,80');
     expect((el.querySelector('[data-period-next]') as HTMLButtonElement).disabled).toBe(false);
     (el.querySelector('[data-period-prev]') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -305,7 +309,7 @@ describe('OwnerStatement', () => {
     expect(svc.periods).toHaveBeenCalledTimes(1);
     expect(svc.statement).toHaveBeenLastCalledWith('o1', WEEK.key);
     expect(el.querySelector('app-alert-banner')).toBeNull();
-    expect(text(el.querySelector('[data-statement-chip]'))).toBe('Pendente');
+    expect(text(el.querySelector('[data-statement-chip]'))).toBe('A repassar');
   });
 
   it('sem período na URL abre o corrente; o antigo ?mes= que não é desta frequência também', () => {
@@ -313,25 +317,27 @@ describe('OwnerStatement', () => {
     expect(svc.statement).toHaveBeenCalledWith('o1', NOW.key);
   });
 
-  inBoth('marcar como repassado: valor, dia e o selo de repasse realizado', () => {
+  it('marcar como repassado: valor, dia e o selo de repasse realizado', () => {
     const { fixture, el } = setup(PENDING);
     svc.statement.mockReturnValue(of(PAID));
     openMark(el);
     fixture.detectChanges();
-    const amount = amountField(next);
+    const amount = amountField();
     expect(amount.value).toBe('627,80');
-    pickDay(next, '2026-12-14', () => fixture.detectChanges());
+    pickDay('2026-12-14', () => fixture.detectChanges());
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(svc.mark).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-14', amountCents: 62780, end: WEEK.end, expectedTotalCents: 62780 });
     expect(svc.uploadReceipt).not.toHaveBeenCalled();
     expect(svc.statement).toHaveBeenLastCalledWith('o1', WEEK.key);
     fixture.detectChanges();
-    expect(text(paidSeal(el))).toContain(PAID_TITLE[`${next}`]);
-    expect(text(paidSeal(el))).toContain('14/12/2026');
+    expect(hero(el)).toContain(PAID_TITLE);
+    expect(hero(el)).toContain('14/12/2026');
+    const sheet = paper({ fixture, el });
+    expect(text(sheet.querySelector('[data-paid-seal]'))).toBe('Repasse realizado14/12/2026');
   });
 
-  inBoth('outra pessoa marcou primeiro (o back devolve a marca dela): sem sucesso e sem trocar o comprovante', () => {
+  it('outra pessoa marcou primeiro (o back devolve a marca dela): sem sucesso e sem trocar o comprovante', () => {
     for (const other of [{ paidAmountCents: 60000, paidOn: '2026-12-16' }, { paidOn: '2026-12-15' }]) {
       const { fixture, el } = setup(PENDING);
       const theirs = { ...PAID, ...other };
@@ -349,7 +355,7 @@ describe('OwnerStatement', () => {
       expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Alguém já marcou este repasse como feito, com Pix em'));
       expect(toast.success).not.toHaveBeenCalled();
       expect(svc.uploadReceipt).not.toHaveBeenCalled();
-      expect(text(paidSeal(el))).toContain(PAID_TITLE[`${next}`]);
+      expect(hero(el)).toContain(PAID_TITLE);
     }
   });
 
@@ -366,7 +372,7 @@ describe('OwnerStatement', () => {
     return { ...r, file };
   }
 
-  inBoth('o repasse já veio com comprovante: não troca o que está lá e avisa', () => {
+  it('o repasse já veio com comprovante: não troca o que está lá e avisa', () => {
     const { fixture, el } = openWithReceipt();
     const theirs = { ...PAID, paidOn: '2026-12-16', hasReceipt: true };
     svc.mark.mockReturnValue(of(theirs));
@@ -379,12 +385,12 @@ describe('OwnerStatement', () => {
       'Este repasse já estava marcado e com comprovante. O arquivo que você escolheu não foi enviado: para trocar, use os 3 pontos do extrato.',
     );
     // A folha sai com a animação dela; a página atrás já mostra o repasse feito.
-    expect(text(paidSeal(el))).toContain(PAID_TITLE[`${next}`]);
+    expect(hero(el)).toContain(PAID_TITLE);
   });
 
-  inBoth('o total mudou (409): fica a folha, com o motivo, o total novo, o dia e o comprovante; o segundo toque marca', () => {
+  it('o total mudou (409): fica a folha, com o motivo, o total novo, o dia e o comprovante; o segundo toque marca', () => {
     const { fixture, el, file } = openWithReceipt();
-    pickDay(next, '2026-12-14', () => fixture.detectChanges());
+    pickDay('2026-12-14', () => fixture.detectChanges());
     const message = 'O total deste repasse mudou: agora é R$ 1.170,00. Confira o valor antes de marcar.';
     svc.mark.mockReturnValueOnce(
       throwError(
@@ -397,8 +403,7 @@ describe('OwnerStatement', () => {
     expect(svc.uploadReceipt).not.toHaveBeenCalled();
     expect(text(el.querySelector('[data-mark-server-error]'))).toContain(message);
     expect(text(el.querySelector('[data-mark-total]'))).toBe('R$ 1.170,00');
-    expect(amountField(next).value).toBe('1.170,00');
-    if (!next) expect((el.querySelector('[data-mark-date]') as HTMLInputElement).value).toBe('2026-12-14');
+    expect(amountField().value).toBe('1.170,00');
     svc.mark.mockReturnValue(of({ ...PAID, totalCents: 117000, paidAmountCents: 117000 }));
     (el.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -408,7 +413,7 @@ describe('OwnerStatement', () => {
     expect(svc.uploadReceipt).toHaveBeenCalledWith('o1', WEEK.key, file);
   });
 
-  inBoth('marcar: dois toques seguidos, e o Enter, marcam uma vez só', () => {
+  it('marcar: dois toques seguidos, e o Enter, marcam uma vez só', () => {
     const { fixture, el } = setup(PENDING);
     const reply = new Subject<PeriodStatement>();
     svc.mark.mockReturnValue(reply);
@@ -426,11 +431,11 @@ describe('OwnerStatement', () => {
     expect(toast.success).toHaveBeenCalledTimes(1);
   });
 
-  inBoth('marcar recusa valor vazio sem chamar o back', () => {
+  it('marcar recusa valor vazio sem chamar o back', () => {
     const { fixture, el } = setup(PENDING);
     openMark(el);
     fixture.detectChanges();
-    const amount = amountField(next);
+    const amount = amountField();
     amount.value = '';
     amount.dispatchEvent(new Event('input'));
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
@@ -442,12 +447,15 @@ describe('OwnerStatement', () => {
   });
 
   it('período repassado: reembolsos travados, comprovante à mostra', () => {
-    const { el } = setup({ ...PAID, hasReceipt: true });
+    const page = setup({ ...PAID, hasReceipt: true });
+    const { el } = page;
     expect(el.querySelector('[data-car-add-reimbursement]')).toBeNull();
-    expect(text(el.querySelector('[data-statement-locked]'))).toContain('congelados');
     expect(svc.receiptUrl).toHaveBeenCalledWith('o1', WEEK.key);
-    expect(el.querySelector('[data-receipt] img')?.getAttribute('src')).toBe('https://x/r.png?sig=1');
-    expect(text(el.querySelector('[data-statement-total]'))).toContain('Total repassado');
+    expect(el.querySelector('app-statement-side [data-receipt] a')?.getAttribute('href')).toBe('https://x/r.png?sig=1');
+    const sheet = paper(page);
+    expect(text(sheet.querySelector('[data-statement-locked]'))).toContain('congelados');
+    expect(sheet.querySelector('[data-receipt] img')?.getAttribute('src')).toBe('https://x/r.png?sig=1');
+    expect(text(sheet.querySelector('[data-statement-total]'))).toContain('Total repassado');
   });
 
   it('comprovante de um período que chega depois de trocar de período não aparece no outro', () => {
@@ -467,13 +475,16 @@ describe('OwnerStatement', () => {
   });
 
   it('período ainda aberto: não marca, diz a partir de quando', () => {
-    const { el } = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
-    expect(el.querySelector('[data-statement-mark]')).toBeNull();
-    expect(text(el.querySelector('[data-mark-later]'))).toContain('a partir de 21/12/2026');
+    const page = setup({ ...PENDING, period: NOW }, { periodo: NOW.key });
+    expect(page.el.querySelector('[data-statement-hero-mark]')).toBeNull();
+    expect(text(page.el.querySelector('[data-statement-hero-line]'))).toContain('A partir de 21/12/2026');
+    const sheet = paper(page);
+    expect(sheet.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(sheet.querySelector('[data-mark-later]'))).toContain('a partir de 21/12/2026');
   });
 
   it('contrato como na prestação de contas: locatário, início e aluguel com vencimento', () => {
-    const { el } = setup(PENDING);
+    const el = paper(setup(PENDING));
     expect(text(el.querySelector('[data-rental-driver]'))).toBe('Carlos Souza');
     expect(text(el.querySelector('[data-rental-start]'))).toBe('10/11/2026');
     expect(text(el.querySelector('[data-rental-terms]'))).toBe('R$ 650,00 por semana (vencimento às segundas)');
@@ -482,7 +493,9 @@ describe('OwnerStatement', () => {
   it('aluguel recebido de período anterior aparece em "De períodos anteriores"', () => {
     const car = PENDING.cars[0];
     const carried = { ...car.rentLines[0], dueDate: '2026-12-01', weekNumber: 4, carried: true };
-    const { el } = setup({ ...PENDING, cars: [{ ...car, rentLines: [...car.rentLines, carried] }] });
+    const page = setup({ ...PENDING, cars: [{ ...car, rentLines: [...car.rentLines, carried] }] });
+    expect(text(page.el.querySelector('[data-statement-screen] [data-rent-carried]'))).toContain('Semana 4');
+    const el = paper(page);
     expect(el.querySelectorAll('[data-rent-line]').length).toBe(2);
     expect(text(el.querySelector('[data-rent-carried]'))).toContain('Aluguel da 4ª semana');
   });
@@ -518,7 +531,7 @@ describe('OwnerStatement', () => {
       ],
       adjustmentsCents: -1240,
     };
-    const { el } = setup({ ...PENDING, adjustmentsCents: -1240, totalCents: 61540, cars: [car] });
+    const el = paper(setup({ ...PENDING, adjustmentsCents: -1240, totalCents: 61540, cars: [car] }));
     // `item_type` do back (V206): manutenção é MAINTENANCE, não COST.
     expect(text(el.querySelectorAll('[data-adjustment]')[1])).toContain('Manutenção já repassada');
     expect(text(el.querySelector('[data-fee-rule]'))).toContain('Porcentagem do aluguel recebido');
@@ -529,9 +542,11 @@ describe('OwnerStatement', () => {
   });
 
   it('nada recebido: sem botão de marcar, com a explicação', () => {
-    const { el } = setup({ ...PENDING, status: 'NOT_RECEIVED' });
-    expect(el.querySelector('[data-statement-mark]')).toBeNull();
-    expect(text(el.querySelector('[data-not-received]'))).toContain('não há repasse');
+    const page = setup({ ...PENDING, status: 'NOT_RECEIVED' });
+    expect(page.el.querySelector('[data-statement-hero-mark]')).toBeNull();
+    const sheet = paper(page);
+    expect(sheet.querySelector('[data-statement-mark]')).toBeNull();
+    expect(text(sheet.querySelector('[data-not-received]'))).toContain('não há repasse');
   });
 
   it('carro que mudou de dono no período: a linha do corte', () => {
@@ -570,7 +585,9 @@ describe('OwnerStatement', () => {
       totalCents: -5000,
       cars: [car],
     };
-    const { fixture, el } = setup(fixed);
+    const page = setup(fixed);
+    const { fixture } = page;
+    const el = paper(page);
     expect(text(el.querySelector('[data-car-chip]'))).toBe('Sem aluguel');
     expect(text(el.querySelector('[data-fee-line]'))).toContain('− R$ 50,00');
     expect(text(el.querySelector('[data-fee-no-rent]'))).toContain('cobrada mesmo sem aluguel');
@@ -579,10 +596,10 @@ describe('OwnerStatement', () => {
     expect(text(el.querySelector('[data-statement-total]'))).toContain('Total do período');
     expect(el.querySelector('[data-negative-total]')).not.toBeNull();
     // Marcar abre a folha com o total mostrado; sem campo de valor, o back grava esse total.
-    (el.querySelector('[data-statement-mark]') as HTMLButtonElement).click();
+    openMark(page.el);
     fixture.detectChanges();
     expect(text(document.querySelector('[data-mark-total]'))).toBe('-R$ 50,00');
-    expect(document.querySelector('[data-mark-amount]')).toBeNull();
+    expect(document.querySelector('[data-amount-box]')).toBeNull();
     expect(document.querySelector('[data-mark-negative]')).not.toBeNull();
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -628,7 +645,7 @@ describe('OwnerStatement', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  inBoth('marcar recusado (409): a mensagem fica na folha, o extrato vem de novo e confirma outra vez', () => {
+  it('marcar recusado (409): a mensagem fica na folha, o extrato vem de novo e confirma outra vez', () => {
     const { fixture, el } = setup(PENDING);
     svc.mark.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'As datas deste repasse mudaram.' } })),
@@ -640,7 +657,7 @@ describe('OwnerStatement', () => {
     fixture.detectChanges();
     expect(text(document.querySelector('app-mark-payout-sheet app-alert-banner'))).toContain('As datas deste repasse mudaram.');
     expect(text(document.querySelector('[data-mark-period]'))).toContain('07/12 a 15/12');
-    expect(amountField(next).value).toBe('900,00');
+    expect(amountField().value).toBe('900,00');
     (document.querySelector('[data-mark-confirm]') as HTMLButtonElement).click();
     expect(svc.mark).toHaveBeenLastCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: 90000, end: '2026-12-15', expectedTotalCents: 90000 });
   });
@@ -651,7 +668,7 @@ describe('OwnerStatement', () => {
       openMark(r.el);
       r.fixture.detectChanges();
       if (typed) {
-        const amount = amountField(next);
+        const amount = amountField();
         amount.value = typed;
         amount.dispatchEvent(new Event('input'));
         r.fixture.detectChanges();
@@ -665,7 +682,7 @@ describe('OwnerStatement', () => {
       return r;
     }
 
-    inBoth('valor digitado: fica, com o total novo ao lado, e só confirma depois da leitura', () => {
+    it('valor digitado: fica, com o total novo ao lado, e só confirma depois da leitura', () => {
       const reply = new Subject<PeriodStatement>();
       const { fixture, el } = conflict(reply, '600,00');
       const confirm = el.querySelector('[data-mark-confirm]') as HTMLButtonElement;
@@ -673,23 +690,23 @@ describe('OwnerStatement', () => {
       reply.next({ ...PENDING, period: { ...WEEK, end: '2026-12-15' }, totalCents: 90000 });
       fixture.detectChanges();
       expect(locked(confirm)).toBe(false);
-      expect(amountField(next).value).toBe('600,00');
-      expect(text(el.querySelector(next ? '[data-mark-hint]' : '#mark-amount-hint'))).toContain('O total agora é R$ 900,00.');
+      expect(amountField().value).toBe('600,00');
+      expect(text(el.querySelector('[data-mark-hint]'))).toContain('O total agora é R$ 900,00.');
       confirm.click();
       expect(svc.mark).toHaveBeenLastCalledWith('o1', WEEK.key, { paidOn: '2026-12-16', amountCents: 60000, end: '2026-12-15', expectedTotalCents: 90000 });
     });
 
-    inBoth('já marcado por outra pessoa: fecha a folha e diz isso, sem o aviso de sucesso', () => {
+    it('já marcado por outra pessoa: fecha a folha e diz isso, sem o aviso de sucesso', () => {
       const { el } = conflict(of(PAID));
       expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
       expect(toast.warning).toHaveBeenCalledWith(
         'Alguém já marcou este repasse como feito, com Pix em 14/12. Nada foi marcado agora.',
       );
       expect(toast.success).not.toHaveBeenCalled();
-      expect(text(paidSeal(el))).toContain(PAID_TITLE[`${next}`]);
+      expect(hero(el)).toContain(PAID_TITLE);
     });
 
-    inBoth('não deu para ler: a folha sai e o motivo fica na página', () => {
+    it('não deu para ler: a folha sai e o motivo fica na página', () => {
       const { el } = conflict(throwError(() => new HttpErrorResponse({ status: 404, error: { message: 'Sumiu.' } })));
       expect(el.querySelector('app-mark-payout-sheet')).toBeNull();
       expect(text(el.querySelector('app-alert-banner'))).toContain('Sumiu.');
@@ -709,7 +726,9 @@ describe('OwnerStatement', () => {
   it('Compartilhar imprime a folha clara e volta ao normal depois', () => {
     const { fixture, el } = setup(PENDING);
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    (el.querySelector('[data-statement-share]') as HTMLButtonElement).click();
+    (el.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (document.querySelector('[data-menu-share]') as HTMLButtonElement).click();
     expect(print).toHaveBeenCalled();
     expect(document.body.classList.contains('mch-printing')).toBe(true);
     expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(true);
@@ -717,7 +736,7 @@ describe('OwnerStatement', () => {
     window.dispatchEvent(new Event('afterprint'));
     fixture.detectChanges();
     expect(document.body.classList.contains('mch-printing')).toBe(false);
-    expect(el.querySelector('.mch-statement')?.classList.contains('theme-paper')).toBe(false);
+    expect(el.querySelector('.mch-statement')).toBeNull();
   });
 
   describe('repasse editável', () => {
@@ -742,7 +761,7 @@ describe('OwnerStatement', () => {
       expect(edit.saveDates).toHaveBeenCalledWith('o1', WEEK.key, { start: '2026-12-08', end: '2026-12-13' });
       expect(svc.periods).toHaveBeenCalledTimes(1);
       expect(svc.statement).toHaveBeenLastCalledWith('o1', '2026-12-08');
-      expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 999,00');
+      expect(total(el)).toBe('R$ 999,00');
       expect(TestBed.inject(Router).navigate).toHaveBeenLastCalledWith(
         [],
         expect.objectContaining({ queryParams: { periodo: '2026-12-08', mes: null } }),
@@ -757,15 +776,13 @@ describe('OwnerStatement', () => {
       expect(el.querySelector('app-change-payout-dates-sheet')).not.toBeNull();
 
       const marking = setup(PENDING);
-      tap(marking.fixture, '[data-statement-mark]');
+      tap(marking.fixture, '[data-statement-hero-mark]');
       expect(text(document.querySelector('[data-mark-period]'))).toContain('07/12 a 13/12');
-      tap(marking.fixture, '[data-mark-day="2026-12-15"]');
-      expect((document.querySelector('[data-mark-date]') as HTMLInputElement).value).toBe('2026-12-15');
       tap(marking.fixture, '[data-mark-change-dates]');
       expect(marking.el.querySelector('app-mark-payout-sheet')).toBeNull();
       expect(marking.el.querySelector('app-change-payout-dates-sheet')).not.toBeNull();
 
-      const nothing = setup({ ...PENDING, status: 'NOT_RECEIVED' });
+      const nothing = setup({ ...PENDING, status: 'NOT_RECEIVED', rentCents: 0, totalCents: 0 });
       tap(nothing.fixture, '[data-not-received-dates]');
       expect(nothing.el.querySelector('app-change-payout-dates-sheet')).not.toBeNull();
 
@@ -774,13 +791,14 @@ describe('OwnerStatement', () => {
 
     it('datas escolhidas: o título é o intervalo e a linha diz quem mudou, fora da folha impressa', () => {
       edit.details.mockReturnValue(of(CHOSEN));
-      const { el } = setup({ ...PENDING, period: TWO_WEEKS });
+      const page = setup({ ...PENDING, period: TWO_WEEKS });
+      const { el } = page;
       expect(text(el.querySelector('[data-period-title]'))).toBe('07/12 a 15/12');
       expect(text(el.querySelector('[data-dates-changed]'))).toBe(
         'Marina Exemplo, Dono, mudou as datas hoje às 10h18. Antes: 07/12 a 13/12.',
       );
       expect(text(el.querySelector('[data-trail-row]'))).toContain('Marina Exemplo mudou as datas');
-      expect(el.querySelector('.mch-statement [data-dates-changed], .mch-statement [data-payout-trail]')).toBeNull();
+      expect(paper(page).querySelector('[data-dates-changed], [data-payout-trail]')).toBeNull();
     });
 
     it('ficou de fora: diz quanto e por quê, e "Incluir" abre a data do carro', () => {
@@ -797,9 +815,8 @@ describe('OwnerStatement', () => {
       edit.saveCarSince.mockReturnValue(of({ ...car, since: null }));
       const { fixture, el } = setup(PENDING);
       const notice = text(el.querySelector('[data-left-out]'));
-      expect(notice).toContain('Ficou de fora: R$ 1.950,00 de aluguel');
-      expect(notice).toContain('O TEC0C06 só conta para José desde 22/12/2026.');
-      expect(notice).toContain('São R$ 1.950,00 em 3 pagamentos antes disso.');
+      expect(notice).toContain('R$ 1.950,00 recebidos antes de 22/12 ficaram fora deste repasse');
+      expect(notice).toContain('O TEC-0C06 só conta para José desde 22/12.');
       edit.details.mockReturnValue(of(DETAILS));
       tap(fixture, '[data-left-out-include]');
       tap(fixture, '[data-sheet-save]');
@@ -817,20 +834,17 @@ describe('OwnerStatement', () => {
       expect(el.querySelector('[data-menu-receipt]')).not.toBeNull();
       expect(el.querySelector('[data-menu-undo]')).not.toBeNull();
       tap(fixture, '[data-menu-edit-paid]');
-      const date = document.querySelector('[data-mark-date]') as HTMLInputElement;
-      date.value = '2026-12-15';
-      date.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+      pickDay('2026-12-15', () => fixture.detectChanges());
       tap(fixture, '[data-sheet-save]');
       expect(edit.editPaid).toHaveBeenCalledWith('o1', WEEK.key, { paidOn: '2026-12-15' });
-      expect(text(el.querySelector('[data-paid-seal]'))).toContain('15/12/2026');
+      expect(hero(el)).toContain('15/12/2026');
       expect(svc.unmark).not.toHaveBeenCalled();
     });
 
     it('detalhes fora do ar: o extrato continua inteiro e a tela diz o que faltou', () => {
       edit.details.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
       const { fixture, el } = setup(PENDING);
-      expect(text(el.querySelector('[data-total-value]'))).toBe('R$ 627,80');
+      expect(total(el)).toBe('R$ 627,80');
       expect(text(el.querySelector('[data-details-error]'))).toContain('Não deu para ler');
       edit.details.mockReturnValue(of(CHOSEN));
       tap(fixture, '[data-details-error] button');
@@ -859,7 +873,7 @@ describe('OwnerStatement', () => {
       expect(toast.success).toHaveBeenCalledWith('Prestação de contas enviada por e-mail ao proprietário.');
       const again = openMenu(fixture, el);
       expect(text(again)).toContain('Reenviar por e-mail');
-      expect(text(again!.querySelector('[data-menu-email-last]'))).toBe('Último envio 16/12 · 12:00');
+      expect(text(again!.querySelector('[data-menu-email-last]'))).toBe('Último envio 16/12, 12:00');
     });
 
     it('o back diz que o período já saiu (envio automático): "Reenviar" e o último envio', () => {
@@ -868,7 +882,7 @@ describe('OwnerStatement', () => {
       expect(emailStatus).toHaveBeenCalledWith('o1', WEEK.key);
       const item = openMenu(fixture, el);
       expect(text(item)).toContain('Reenviar por e-mail');
-      expect(text(item!.querySelector('[data-menu-email-last]'))).toBe('Último envio 15/12 · 08:00');
+      expect(text(item!.querySelector('[data-menu-email-last]'))).toBe('Último envio 15/12, 08:00');
     });
 
     it('consulta da situação falha (rota ainda fora do ar): continua "Enviar", sem toast', () => {

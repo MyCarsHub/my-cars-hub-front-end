@@ -46,8 +46,8 @@ export interface OwnerFormParts {
 const EXAMPLE_CENTS = 100_000;
 
 /**
- * O cadastro e a edição do proprietário no visual novo, dentro do `app-form-board`. Os campos são os
- * MESMOS do visual de hoje, prontos em `parts`. Quem valida ao salvar é o formulário; aqui só se lê
+ * O cadastro e a edição do proprietário, dentro do `app-form-board`. Os campos vêm prontos do
+ * formulário, em `parts`. Quem valida ao salvar é o formulário; aqui só se lê
  * o que está escrito para dizer o que falta e dar o exemplo da taxa.
  */
 @Component({

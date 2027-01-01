@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { Router } from '@angular/router';
 
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { DriverService } from '../../services/driver.service';
 import { CepService } from '../../services/cep.service';
@@ -29,7 +29,7 @@ import { openSaved, savedMoment } from '../../components/core/result-sheet/saved
  *  - the form control holds ONLY digits;
  *  - loading an existing driver with digits-only RG re-formats for display.
  */
-describe.each(LOOKS)('DriverForm — RG mask ($look)', ({ next }) => {
+describe('DriverForm — RG mask', () => {
   function configure(driver: DriverResponse | null): {
     createSpy: ReturnType<typeof vi.fn>;
     updateSpy: ReturnType<typeof vi.fn>;
@@ -45,7 +45,7 @@ describe.each(LOOKS)('DriverForm — RG mask ($look)', ({ next }) => {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: activatedRoute },
         { provide: DriverService, useValue: { getOne, create: createSpy, update: updateSpy, listDocuments: () => of([]) } },
@@ -153,7 +153,7 @@ describe.each(LOOKS)('DriverForm — RG mask ($look)', ({ next }) => {
  *    nunca um segundo POST, e reenvia SÓ o que não subiu;
  *  - o bloco é decidido pela ROTA: some na edição, sobrevive à promoção.
  */
-describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({ next }) => {
+describe('DriverForm — anexos no cadastro (FEAT-0054)', () => {
   const savedDriver = { id: 'drv-9' } as DriverResponse;
   const uploadedDoc = { id: 'doc-1' } as DriverDocument;
 
@@ -191,7 +191,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -270,10 +270,10 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     expect(uploadDocument).toHaveBeenCalledTimes(2);
     expect(uploadDocument).toHaveBeenNthCalledWith(1, 'drv-9', 'CNH', cnh);
     expect(uploadDocument).toHaveBeenNthCalledWith(2, 'drv-9', 'ADDRESS_PROOF', proof);
-    // Um único toast cobrindo motorista + anexos, nunca dois seguidos. No visual novo quem diz é a cena.
-    expect(success.mock.calls).toEqual(next ? [] : [['Motorista salvo e documentos enviados.']]);
-    if (next) expect(savedMoment()!.textContent).toContain('Documentos enviados');
-    openSaved(next);
+    // Um aviso só cobrindo motorista + anexos: quem diz é a cena, sem toast por cima.
+    expect(success).not.toHaveBeenCalled();
+    expect(savedMoment()!.textContent).toContain('Documentos enviados');
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -283,7 +283,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(uploadDocument).not.toHaveBeenCalled();
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -327,7 +327,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     // …e o reenvio sobe APENAS o anexo que tinha faltado.
     expect(uploadDocument).toHaveBeenCalledTimes(1);
     expect(uploadDocument).toHaveBeenCalledWith('drv-9', 'ADDRESS_PROOF', proof);
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -413,11 +413,11 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     return ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
   }
 
-  /** FIX-0228: "Documentos (opcional)" (como no vehicle-form) e ANTES do Status. */
-  it('no cadastro o card chama "Documentos (opcional)" e vem antes do Status', () => {
+  /** FIX-0228: "Documentos" ANTES da Situação. */
+  it('no cadastro o card chama "Documentos" e vem antes da Situação', () => {
     const text = pageText();
-    const docs = text.indexOf(next ? 'Documentos' : 'Documentos (opcional)');
-    const status = text.indexOf(next ? 'Situação' : 'Status');
+    const docs = text.indexOf('Documentos');
+    const status = text.indexOf('Situação');
     expect(docs).toBeGreaterThan(-1);
     expect(status).toBeGreaterThan(-1);
     expect(docs).toBeLessThan(status);
@@ -425,12 +425,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
 
   /** FIX-0226: descrição com o texto EXATO da regra de um arquivo por tipo. */
   it('descreve o bloco com o texto exato', () => {
-    expect(pageText()).toContain(
-      next
-        ? 'JPG, PNG ou PDF, até 10 MB cada'
-        : 'Toque em um tipo para anexar os documentos do motorista. ' +
-            'São aceitos PDF, JPG ou PNG até 10 MB cada.',
-    );
+    expect(pageText()).toContain('JPG, PNG ou PDF, até 10 MB cada');
   });
 
   it('a dica da CNH diz exatamente "Frente e verso."', () => {
@@ -445,13 +440,9 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
     pick('CNH', new File(['a'], 'cnh.jpg', { type: 'image/jpeg' }));
     fixture.detectChanges();
 
-    if (next) {
-      expect((fixture.nativeElement as HTMLElement).querySelector('[aria-label^="Substituir CNH"]')).not.toBeNull();
-      return;
-    }
-    expect(pageText()).toContain('Substituir');
-    // Os slots ainda vazios continuam com "Anexar".
-    expect(pageText()).toContain('Anexar');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('[aria-label^="Substituir"]')).toHaveLength(1);
+    expect(el.querySelector('[aria-label^="Substituir CNH"]')).not.toBeNull();
   });
 });
 
@@ -466,7 +457,7 @@ describe.each(LOOKS)('DriverForm — anexos no cadastro (FEAT-0054) ($look)', ({
  *
  * Interações pelo DOM real: cliques nos botões e `input` nos campos.
  */
-describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)', ({ next }) => {
+describe('DriverForm — contatos de terceiros (FEAT-0067)', () => {
   const savedDriver = { id: 'drv-9' } as DriverResponse;
 
   /**
@@ -513,7 +504,7 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -633,7 +624,7 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
     configure();
   });
 
-  it('adiciona até 3 blocos e desabilita o botão no teto', () => {
+  it('adiciona até 3 blocos e tira o botão no teto', () => {
     expect(blocks()).toHaveLength(0);
 
     addContact();
@@ -644,27 +635,22 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
     addContact();
     expect(blocks()).toHaveLength(3);
     expect(el().textContent).toContain('Limite de 3 contatos atingido');
-    if (next) {
-      expect(() => addButton()).toThrow();
-      return;
-    }
-    expect(addButton().disabled).toBe(true);
+    expect(() => addButton()).toThrow();
 
-    // O clique no botão desabilitado não passa do teto (guarda dupla no método).
-    addButton().click();
+    // Sem o botão, o método também não passa do teto (guarda dupla).
+    (fixture.componentInstance as unknown as { addContact(): void }).addContact();
     fixture.detectChanges();
     expect(blocks()).toHaveLength(3);
   });
 
-  it('remove um bloco específico, preservando os demais, e reabilita o botão', () => {
+  it('remove um bloco específico, preservando os demais, e devolve o botão', () => {
     addContact();
     addContact();
     addContact();
     typeInto(nameInput(0), 'Primeiro Contato');
     typeInto(nameInput(1), 'Segundo Contato');
     typeInto(nameInput(2), 'Terceiro Contato');
-    if (next) expect(() => addButton()).toThrow();
-    else expect(addButton().disabled).toBe(true);
+    expect(() => addButton()).toThrow();
 
     blocks()[1]
       .querySelector<HTMLButtonElement>('button[aria-label="Remover contato 2"]')
@@ -696,7 +682,7 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
       { fullName: 'Maria da Silva', phone: '11987654321', relationship: 'MOTHER' },
       { fullName: 'José Souza', phone: '1132654321', relationship: 'MALE_FRIEND' },
     ]);
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/motoristas', 'drv-9'], { state: { onboardingNextStep: true } });
   });
 
@@ -958,7 +944,7 @@ describe.each(LOOKS)('DriverForm — contatos de terceiros (FEAT-0067) ($look)',
  * registered) must render INLINE under the CNH field, must NOT be repeated in the
  * form banner, and must NEVER produce a toast.
  */
-describe.each(LOOKS)('DriverForm — erros de campo vindos do backend ($look)', ({ next }) => {
+describe('DriverForm — erros de campo vindos do backend', () => {
   let create: ReturnType<typeof vi.fn>;
   let notifyError: ReturnType<typeof vi.fn>;
   let fixture: ReturnType<typeof TestBed.createComponent<DriverForm>>;
@@ -1022,7 +1008,7 @@ describe.each(LOOKS)('DriverForm — erros de campo vindos do backend ($look)', 
     await TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
@@ -1173,7 +1159,7 @@ describe.each(LOOKS)('DriverForm — erros de campo vindos do backend ($look)', 
 });
 
 /** Nacionalidade e estado civil (opcionais): no PUT, "" limpa e null preserva — por isso o form manda sempre o que se vê. */
-describe.each(LOOKS)('DriverForm — nacionalidade e estado civil ($look)', ({ next }) => {
+describe('DriverForm — nacionalidade e estado civil', () => {
   const stored = {
     id: 'drv-3',
     createdDate: '2025-01-01T00:00:00Z',
@@ -1213,7 +1199,7 @@ describe.each(LOOKS)('DriverForm — nacionalidade e estado civil ($look)', ({ n
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -1283,7 +1269,7 @@ describe.each(LOOKS)('DriverForm — nacionalidade e estado civil ($look)', ({ n
       'select[formControlName="maritalStatus"]',
     );
     expect(Array.from(select!.options).map((o) => o.textContent?.trim())).toEqual([
-      next ? 'Escolha' : '—', 'Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)',
+      'Escolha', 'Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)',
     ]);
   });
 });
@@ -1293,7 +1279,7 @@ describe.each(LOOKS)('DriverForm — nacionalidade e estado civil ($look)', ({ n
  * Contato, CNH, Endereço, contatos de terceiros, anexos, Status. O card "Associações" saiu: o
  * CPF/CNPJ mora na Identidade. A barra de etapas do Novo aluguel aparece só no cadastro.
  */
-describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)', ({ next }) => {
+describe('DriverForm — ordem dos cards e barra de etapas', () => {
   const stored = {
     id: 'drv-7',
     createdDate: '2025-01-01T00:00:00Z',
@@ -1323,7 +1309,7 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -1349,7 +1335,7 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const titles = (): string[] =>
-    Array.from(host().querySelectorAll(next ? 'app-page-card[id] h2' : 'form .rc-card > h2')).map(
+    Array.from(host().querySelectorAll('app-page-card[id] h2')).map(
       (h) => h.textContent?.trim() ?? '',
     );
   const bar = (): HTMLElement | null => host().querySelector('[data-testid="create-progress"]');
@@ -1360,28 +1346,16 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
 
   it('no cadastro, os cards seguem a ordem aprovada e o card Associações não existe', () => {
     setup(null);
-    expect(titles()).toEqual(
-      next
-        ? ['Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Documentos', 'Situação']
-        : [
-            'Identidade',
-            'Contato',
-            'Carteira de habilitação',
-            'Endereço',
-            'Contatos de terceiros (opcional)',
-            'Documentos (opcional)',
-            'Status',
-          ],
-    );
+    expect(titles()).toEqual([
+      'Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Documentos', 'Situação',
+    ]);
     expect(host().textContent).not.toContain('Associações');
     expect(host().textContent).not.toContain('Informações pessoais');
   });
 
   it('o CPF/CNPJ fica dentro da Identidade, entre o nome e o RG', () => {
     setup(null);
-    const identity = host().querySelector<HTMLElement>(
-      next ? '#motorista-card-identidade' : 'section[aria-labelledby="motorista-card-identidade"]',
-    )!;
+    const identity = host().querySelector<HTMLElement>('#motorista-card-identidade')!;
     expect(identity).not.toBeNull();
     const ids = Array.from(identity.querySelectorAll('[id^="motorista-"]')).map((e) => e.id);
     expect(ids).toContain('motorista-doc-tipo');
@@ -1414,9 +1388,9 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
 
     patch({ contact: { email: 'joao@empresa.com', phone: '11987654321' } });
     expect(bar()!.textContent).toContain('Etapa 3 de 3');
-    // Visual novo: a 3ª etapa é a habilitação, que ainda falta (e não segura o cadastro).
-    expect(bar()!.textContent).toContain(next ? '66% concluído' : '100% concluído');
-    expect(bar()!.getAttribute('aria-valuetext')).toBe(next ? '2 de 3 cards prontos' : '3 de 3 cards prontos');
+    // A 3ª etapa é a habilitação, que ainda falta (e não segura o cadastro).
+    expect(bar()!.textContent).toContain('66% concluído');
+    expect(bar()!.getAttribute('aria-valuetext')).toBe('2 de 3 cards prontos');
   });
 
   it('CPF inválido segura a Identidade, mesmo com o nome preenchido', () => {
@@ -1426,7 +1400,7 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
     expect(bar()!.textContent).toContain('0% concluído');
   });
 
-  it.runIf(next)('o Resumo diz o que falta para cadastrar, na ordem da tela, e o que falta para alugar', () => {
+  it('o Resumo diz o que falta para cadastrar, na ordem da tela, e o que falta para alugar', () => {
     setup(null);
     const notes = () =>
       Array.from(host().querySelectorAll('[data-form-note]')).map((n) =>
@@ -1453,18 +1427,7 @@ describe.each(LOOKS)('DriverForm — ordem dos cards e barra de etapas ($look)',
   it('na edição não há barra de etapas e a ordem é a mesma (sem o card de anexos)', () => {
     setup(stored);
     expect(bar()).toBeNull();
-    expect(titles()).toEqual(
-      next
-        ? ['Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Situação']
-        : [
-            'Identidade',
-            'Contato',
-            'Carteira de habilitação',
-            'Endereço',
-            'Contatos de terceiros (opcional)',
-            'Status',
-          ],
-    );
+    expect(titles()).toEqual(['Identidade', 'Contato', 'Habilitação', 'Endereço', 'Contatos de terceiros', 'Situação']);
     expect(host().textContent).not.toContain('Associações');
   });
 });
