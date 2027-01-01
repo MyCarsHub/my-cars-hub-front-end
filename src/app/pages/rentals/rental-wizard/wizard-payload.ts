@@ -9,8 +9,8 @@ import { ptBrMoneyCents } from '../../../utils/validators/ptbr-money.validator';
 
 /**
  * Os valores crus do Novo aluguel, com os MESMOS nomes e tipos dos controles do formulário de
- * hoje (`rental-form.ts`). O passo a passo monta este objeto e o corpo sai daqui; o spec de
- * paridade prova que, para as mesmas entradas, o corpo é idêntico ao do formulário de hoje.
+ * hoje (`rental-form.ts`). `RentalCreate` monta este objeto e o corpo sai daqui;
+ * `wizard-payload.spec.ts` prova que, para as mesmas entradas, o corpo é igual ao do formulário.
  */
 export interface RentalCreateRaw {
   vehicleId: string;

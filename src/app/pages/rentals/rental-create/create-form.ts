@@ -4,9 +4,8 @@ import { RentalBillingFrequency, RentalLateFineType } from '../../../types/renta
 import { IntervalUnit, splitEvenly } from '../charges-flex/charges-flex';
 
 /**
- * O formulário do Novo aluguel em uma página. Os nomes são os do passo a passo
- * (`rental-wizard.ts`), para o corpo sair de `buildCreateBody`; somam-se o desconto da caução
- * (só da tela) e as partes de cada período (`PeriodPartGroup`).
+ * O formulário do Novo aluguel em uma página. O corpo sai de `buildCreateBody`; o desconto da
+ * caução (só da tela) e as partes de cada período (`PeriodPartGroup`) ficam aqui.
  */
 export function createRentalForm(fb: FormBuilder) {
   return fb.nonNullable.group({

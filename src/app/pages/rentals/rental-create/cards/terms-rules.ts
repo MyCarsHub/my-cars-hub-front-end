@@ -14,8 +14,7 @@ import { CardCompleteness } from '../create-summary';
 
 /**
  * Regras dos cards 5 a 8 do Novo aluguel (Condições de pagamento, Contrato, Cobrança e
- * Observações), as mesmas do passo a passo (`rental-wizard.ts`, `errs`, passos 3, 4 e 7), em
- * funções puras: os cards, a barra de etapas e os specs leem a mesma resposta.
+ * Observações), em funções puras: os cards, a barra de etapas e os specs leem a mesma resposta.
  */
 
 /** O combustível: a lista única de `wizard-format.ts` (o texto vai no corpo). */

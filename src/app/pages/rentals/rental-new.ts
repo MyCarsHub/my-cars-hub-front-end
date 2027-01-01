@@ -9,8 +9,6 @@ import { RentalCreate } from './rental-create/rental-create';
  * para quem tem a chave); sem ela, o formulário de hoje, sem nenhuma mudança. A edição
  * (`/alugueis/:id/editar`) abre a mesma `RentalFormPage`.
  *
- * O passo a passo (`rental-wizard/`) saiu daqui e só é apagado depois da liberação.
- *
  * A chave é lida uma vez: a troca de empresa destrói esta tela.
  */
 @Component({

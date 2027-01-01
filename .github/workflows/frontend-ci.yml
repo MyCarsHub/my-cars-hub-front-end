@@ -30,6 +30,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The merge commit of the PR and its parents: the added lines are read from them.
+          fetch-depth: 2
 
       # MERGE-BACK: is this PR's tree EXACTLY main's?
       #
@@ -59,6 +62,15 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+
+      # Design guard on the lines the PR adds: fixed colours, loose font sizes, hand-made
+      # buttons and windows, easing curves of one page. HEAD is the PR merged into its base,
+      # so HEAD^1 is the base tip and also the merge base. Exit 2 ("could not measure") is
+      # red on purpose. The promotion develop -> main is left out: each line was read in the
+      # PR that brought it. Needs no dependency, so it runs before they are installed.
+      - name: Assert added lines (design rules)
+        if: github.event_name == 'pull_request' && !(github.head_ref == 'develop' && github.base_ref == 'main') && steps.same_tree.outputs.skip != 'true'
+        run: node --test scripts/assert-added-lines.test.mjs && node scripts/assert-added-lines.mjs --base HEAD^1
 
       - name: Install dependencies
         if: steps.same_tree.outputs.skip != 'true'

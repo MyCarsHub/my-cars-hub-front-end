@@ -1,0 +1,50 @@
+{
+  "_doc": "Rules of scripts/assert-added-lines.mjs: only the lines a pull request ADDS are read. 'copied' holds gates of the documentation repository (plugins/mycarshub-engineer/rules/gates.json), which CI cannot read, word for word; gates.json is the source. After a change in either file run `node scripts/assert-added-lines.mjs --compare <path of gates.json>`: it fails while a copied rule is different or gone. 'local' holds the rules that exist only here. 'paths' and 'exclude' are regexes on '/' + the file path, 'pattern' is a regex on one line. 'scope: tag' also asks that the match is in the fixed class of a <button> or <a> without appButton.",
+  "copied": [
+    {
+      "id": "fe-hex-color",
+      "paths": "/src/app/.*\\.(html|ts|css)$",
+      "exclude": "\\.spec\\.ts$|/utils/status-maps\\.ts$",
+      "pattern": "(?:[(,:_\\[]\\s*|\\b(?:solid|dashed|dotted|double|inset)\\s+|\\d(?:px|rem|em|%|deg)?\\s+|['\"]|^\\s*(?=#\\w+\\s*[\\d,)]))#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\\w-])|\\b(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|placeholder)-\\[(?:rgb|hsl)a?\\(|(?:^|[\\s;{\"'`])(?:color|background(?:-color)?|border(?:-[a-z]+)*|fill|stroke|outline(?:-color)?)\\s*:\\s*[^;(]*\\b(?:rgb|hsl)a?\\(",
+      "message": "Fixed hex colour. Use a semantic token from src/styles.css (canvas, surface*, edge*, fg*, primary-*)."
+    },
+    {
+      "id": "fe-banned-palette",
+      "paths": "/src/app/.*\\.(html|ts)$",
+      "exclude": "\\.spec\\.ts$",
+      "pattern": "\\b(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow|placeholder)-(?:red|gray|slate|zinc)-\\d{2,3}\\b",
+      "message": "red-*, gray-*, slate-* and zinc-* are banned. Use the semantic tokens (fg, surface, edge) and the status chip for state colour."
+    },
+    {
+      "id": "fe-loose-font-size",
+      "paths": "/src/app/.*\\.(html|ts|css)$",
+      "exclude": "\\.spec\\.ts$",
+      "pattern": "\\btext-\\[(?:length:)?\\d*\\.?\\d+(?:px|rem|em)\\]|(?<![\\w-])font-size\\s*:\\s*(?:\\d|10)(?:\\.\\d+)?px",
+      "message": "Loose font size. Use the type scale classes; nothing under 11px, inputs at 16px."
+    },
+    {
+      "id": "fe-handmade-overlay",
+      "paths": "/src/app/pages/.*\\.(html|ts)$",
+      "exclude": "\\.spec\\.ts$",
+      "pattern": "\\bfixed\\b[^\"'`<>]*\\binset-0\\b|\\binset-0\\b[^\"'`<>]*\\bfixed\\b",
+      "message": "Hand-made overlay. Use app-confirm-dialog, app-detail-dialog or app-bottom-sheet (src/app/components/core)."
+    }
+  ],
+  "local": [
+    {
+      "id": "fe-handmade-button",
+      "paths": "/src/app/.*\\.(html|ts)$",
+      "exclude": "\\.spec\\.ts$",
+      "scope": "tag",
+      "pattern": "(?<![\\w:/-])(?:(?:next|sm|md|lg|xl):)*bg-primary-500(?![\\w/-])",
+      "message": "Hand-made orange button. Use <button appButton> or <a appButton> (src/app/components/core/button/button.ts)."
+    },
+    {
+      "id": "fe-local-curve",
+      "paths": "/src/app/pages/.*\\.(html|ts|css)$",
+      "exclude": "\\.spec\\.ts$",
+      "pattern": "cubic-bezier\\([^)]*\\)",
+      "message": "Easing curve written in a page. Use ease-ios, var(--ease-ios) or var(--ease-out), from src/styles.css."
+    }
+  ]
+}

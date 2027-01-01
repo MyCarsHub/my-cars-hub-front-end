@@ -6,8 +6,7 @@ import { driverRefusalLink, messageWithAccepted } from '../rental-preflight';
 import { OPEN_RENTAL_FIELD_BY_CODE } from '../open-rental';
 
 /**
- * As recusas do servidor no Novo aluguel em uma página: a mesma leitura do passo a passo
- * (`rental-wizard.ts`), copiada aqui para esta tela não carregar o passo a passo junto.
+ * As recusas do servidor no Novo aluguel em uma página.
  */
 
 /** Campo do corpo (preflight / 400) → controle do formulário. */

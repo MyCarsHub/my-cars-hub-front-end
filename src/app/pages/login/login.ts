@@ -21,6 +21,7 @@ import { homeRouteForRole } from '../../utils/home-route';
 
 const LOGIN_FAILED = 'Não foi possível entrar. Tente novamente.';
 
+// Unrouted on purpose until FIX-0286 (e-mail sign-in): not dead code.
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
