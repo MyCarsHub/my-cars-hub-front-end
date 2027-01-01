@@ -114,7 +114,7 @@ export class BellPanel {
   /** O painel nasce a cada abertura: o "agora" do tempo relativo é o da abertura. */
   private readonly now = Date.now();
 
-  /** "Ver vencimentos" só para quem lê os vencimentos da frota (a declaração da rota `/alertas`). */
+  /** "Ver vencimentos" para quem lê os da frota ou os do aluguel (a declaração da rota `/alertas`). */
   protected readonly canSeeDue = signal(inject(AccessService).admits(ROUTE_ACCESS.dueAlerts));
 
   /** Vista efetiva: sem acesso aos vencimentos, sempre a lista. */

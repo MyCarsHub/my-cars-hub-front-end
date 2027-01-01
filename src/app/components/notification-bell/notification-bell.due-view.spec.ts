@@ -17,9 +17,14 @@ import { BellPanel } from './bell-panel';
 import { ROUTE_ACCESS } from '../../services/route-access';
 import { NotificationBellStore } from './notification-bell.store';
 import { openDueAlertsGuard } from './open-due-alerts.guard';
+import { ChargesDueService } from '../../services/charges-due.service';
+import { chargeDue, chargesDue, dueGroup } from '../../services/charges-due.testing';
+import { UiNext } from '../../services/ui-next.service';
 import { NotificationFeedService } from '../../services/notification-feed.service';
+import { signInStaff } from '../../services/staff-access.testing';
 import { AlertsService } from '../../services/alerts.service';
 import { AlertSettingsService } from '../../services/alert-settings.service';
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { ApiErrorService } from '../../services/api-error.service';
 import { routes } from '../../app.routes';
 import { isRoleGuard } from '../../services/role.guard';
@@ -156,6 +161,50 @@ describe('NotificationBell — "Ver vencimentos"', () => {
 
     expect(seeDue(host)).toBeNull();
     expect(host.textContent).not.toContain('Vencimentos');
+  });
+
+  it('troca de empresa com o sino aberto (pelo teclado): fecha, sem os números da empresa anterior', async () => {
+    signInAs('OWNER');
+    const { fixture, host } = render();
+    await openPanel(fixture);
+    seeDue(host)!.click();
+    await settle(fixture);
+    TestBed.inject(TenantResetRegistry).run();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    const store = TestBed.inject(NotificationBellStore);
+    expect(store.open()).toBe(false);
+    expect(store.view()).toBe('notificacoes');
+  });
+
+  it('o número do sino não muda com aluguel vencendo nem em atraso', async () => {
+    signInAs('OWNER');
+    const late = Array.from({ length: 30 }, (_, i) => chargeDue({ chargeId: `c${i}`, rentalId: `r${i}` }));
+    const read = vi.fn(() => of(chargesDue({ overdue: dueGroup(...late), dueToday: dueGroup(...late) })));
+    TestBed.overrideProvider(ChargesDueService, { useValue: { read } });
+    TestBed.overrideProvider(UiNext, { useValue: { on: signal(true) } });
+    const { fixture, host } = render();
+    const badge = () => host.querySelector('[data-bell-count]')!.textContent!.trim();
+    expect(badge()).toBe('2');
+    await openPanel(fixture);
+    seeDue(host)!.click();
+    await settle(fixture);
+    expect(read).toHaveBeenCalled();
+    expect(host.textContent).toContain('30 aluguéis');
+    expect(badge()).toBe('2');
+    expect(trigger(host).getAttribute('aria-label')).toBe('Notificações, 2 não lidas');
+  });
+
+  it.each([
+    ['cobranças e aluguéis', { CHARGES: 'VIEW', RENTALS: 'VIEW' }, true],
+    ['só veículos', { VEHICLES: 'VIEW' }, true],
+    ['só cobranças, sem abrir os aluguéis', { CHARGES: 'VIEW' }, false],
+    ['só aluguéis', { RENTALS: 'VIEW' }, false],
+  ])('equipe com %s: "Ver vencimentos" %j', async (_n, permissions, sees) => {
+    signInStaff(permissions);
+    const { fixture, host } = render();
+    await openPanel(fixture);
+    expect(seeDue(host) !== null).toBe(sees);
   });
 
   it('"Ver vencimentos" troca a lista pelo painel de vencimentos, e "Voltar" traz a lista', async () => {

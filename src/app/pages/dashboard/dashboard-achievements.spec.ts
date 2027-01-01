@@ -428,6 +428,8 @@ describe('DashboardHome — selos e "Próximo passo" (canvas de 07/12; opção A
     // O aviso "Busca de multas desligada" lê a situação dela, só no visual novo.
     const lookup = http.match((r) => r.url.endsWith('/companies/current/fine-lookup-settings'));
     expect(lookup).toHaveLength(next ? 1 : 0);
+    // "Vencem hoje" também.
+    expect(http.match((r) => r.url.endsWith('/charges/due'))).toHaveLength(next ? 1 : 0);
     http.expectOne(URL).flush(null, { status: 500, statusText: 'erro' });
     fixture.detectChanges();
     expect(held()).toBe(false);

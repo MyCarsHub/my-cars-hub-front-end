@@ -111,7 +111,9 @@ describe('leaving a list', () => {
 
   it('the pickers of Aluguéis never write in the lists of Veículos and Motoristas', async () => {
     const { http, harness } = await start('/alugueis');
-    const pickers = http.match((r) => r.params.get('size') === '100');
+    const pickers = http.match(
+      (r) => r.params.get('size') === '100' && !r.url.endsWith('/charges/due'),
+    );
     expect(pickers).toHaveLength(2);
     expect(TestBed.inject(VehiclesService).loading()).toBe(false);
     pickers[0].flush({ content: [row('x')], page: 0, size: 100, total: 1 });

@@ -11,21 +11,28 @@ import type { DashboardService } from '../../services/dashboard.service';
 import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import type { DashboardSummaryDto } from '../../types/dashboard.types';
 import type { RentalStatus } from '../../types/rental.types';
+import { type DueTab, isDueTab } from './due/rental-due';
 
-/** As abas de Aluguéis: todos (`''`), cada status e os que têm cobrança vencida. */
-export type RentalTab = RentalStatus | 'OVERDUE' | '';
+/** As abas de Aluguéis: todos (`''`), cada status, os que vencem logo e os com cobrança vencida. */
+export type RentalTab = RentalStatus | DueTab | 'OVERDUE' | '';
 
 export const RENTAL_TABS: readonly { readonly value: RentalTab; readonly label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'RESERVED', label: 'Reservados' },
   { value: 'ACTIVE', label: 'Ativos' },
+  { value: 'DUE_TODAY', label: 'Vencem hoje' },
+  { value: 'UPCOMING', label: 'Próximos 7 dias' },
   { value: 'OVERDUE', label: 'Com atraso' },
   { value: 'COMPLETED', label: 'Concluídos' },
   { value: 'CANCELED', label: 'Cancelados' },
 ];
 
+/** Quem não vê cobranças fica sem as duas abas do vencimento. */
+export const rentalTabs = (seesDue: boolean) =>
+  seesDue ? RENTAL_TABS : RENTAL_TABS.filter(({ value }) => !isDueTab(value));
+
 export type RentalTotal =
-  RentalTab | 'received' | 'previousReceived' | 'receivable' | 'overdueCents';
+  Exclude<RentalTab, DueTab> | 'received' | 'previousReceived' | 'receivable' | 'overdueCents';
 
 /**
  * Um pedido só, o resumo do painel no mês corrente: o número daqui e o do painel são o mesmo. Um

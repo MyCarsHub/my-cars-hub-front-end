@@ -62,6 +62,11 @@ export class ListLoad<
     }
   }
 
+  /** The address asks for another page than the one on screen: someone else changed it. */
+  pageMoved(): boolean {
+    return this.url.page() !== this.asked;
+  }
+
   reload(page: number): void {
     this.touched = true;
     if (this.ui.on()) this.url.save(this.options.filters(), page);

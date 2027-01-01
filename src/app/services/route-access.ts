@@ -42,7 +42,8 @@ export const ROUTE_ACCESS = {
   dashboard: rentalCompany(see('REPORTS')),
   reports: rentalCompany(see('REPORTS')),
   driverPanel: { roles: ['DRIVER'], team: null },
-  dueAlerts: rentalCompany(see('VEHICLES')),
+  /** The documents of the fleet, or the rentals with something due: each part shows by its own need. */
+  dueAlerts: rentalCompany(either(see('VEHICLES'), see('CHARGES', 'RENTALS'))),
 
   rentals: rentedCar(see('RENTALS')),
   rentalForm: rentalCompany(change('RENTALS')),

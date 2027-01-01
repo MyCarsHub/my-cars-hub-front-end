@@ -70,6 +70,10 @@ const response = (over: Partial<CouponRedemptions> = {}): CouponRedemptions => (
 });
 
 describe('CouponDetail', () => {
+  // The clock is pinned: the words depend on today, and a fixed date must not break when time passes.
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-11-18T15:00:00Z'), toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   let service: { redemptions: ReturnType<typeof vi.fn> };
   let notify: Record<'success' | 'warning' | 'error', ReturnType<typeof vi.fn>>;
 

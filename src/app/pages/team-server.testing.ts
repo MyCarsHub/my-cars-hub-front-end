@@ -848,6 +848,14 @@ const READS: readonly Answer[] = [
       page: paged(ADJUSTMENT),
     }),
   ],
+  [
+    /^\/charges\/due$/,
+    see('CHARGES'),
+    () => {
+      const none = { count: 0, amountCents: 0, items: [] };
+      return { today: '2026-12-31', upcomingUntil: '2027-01-07', overdue: none, dueToday: none, upcoming: none };
+    },
+  ],
   [/^\/adjustments\/a1$/, see('CHARGES'), () => ADJUSTMENT],
   [/^\/adjustments/, see('CHARGES'), () => ({})],
   [
