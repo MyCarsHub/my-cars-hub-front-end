@@ -157,7 +157,7 @@ async function open(page: Type<unknown>, url: string, options: Options = {}) {
 const PAGES = [
   { name: 'Veículos', page: VehiclesList, own: 'vehicles', create: '/veiculos/novo', tabs: 6 },
   { name: 'Motoristas', page: DriversList, own: 'drivers', create: '/motoristas/novo', tabs: 5 },
-  { name: 'Aluguéis', page: RentalsList, own: 'rentals', create: '/alugueis/novo', tabs: 6 },
+  { name: 'Aluguéis', page: RentalsList, own: 'rentals', create: '/alugueis/novo', tabs: 8 },
 ] as const;
 
 const tabNamed = (el: HTMLElement, name: string) =>

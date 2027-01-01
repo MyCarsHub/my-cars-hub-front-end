@@ -21,6 +21,7 @@ import { ownedErrors } from '../../../services/http-errors.context';
 import { ImpersonationService } from '../../../services/impersonation.service';
 import type { RentalListItemDto } from '../../../types/rental.types';
 import { nationalPhone } from '../../../utils/phone-mask';
+import { whatsAppLink } from '../due/whatsapp-charge';
 import { askedState } from '../open-asked';
 
 /**
@@ -39,7 +40,10 @@ import { askedState } from '../open-asked';
     @if (access.canSee('CHARGES')) {
       <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
     }
-    @if (asking() || whatsApp()) {
+    @if (reminds() && !asking() && digits()) {
+      <!-- Há o que cobrar: a mensagem pronta, conferida antes (prancha ZapMenu). -->
+      <button type="button" menuRound="whatsapp" (click)="remind.emit(digits()!)">WhatsApp</button>
+    } @else if (asking() || whatsApp()) {
       <!-- Apagado até o telefone chegar: guarda o lugar, e as outras não andam. -->
       <a
         menuRound="whatsapp"
@@ -104,7 +108,11 @@ export class RentalRowActions {
    */
   readonly phone = input<string | null | undefined>();
   readonly opened = input(false);
+  /** O aluguel tem cobrança vencendo ou em atraso: o WhatsApp abre com a mensagem pronta. */
+  readonly reminds = input(false);
   readonly act = output<'activate' | 'cancel' | 'delete'>();
+  /** O telefone do cadastro do motorista, só os dígitos. */
+  readonly remind = output<string>();
 
   private readonly drivers = inject(DriverService);
   private readonly flags = inject(FeatureFlagsService);
@@ -150,9 +158,10 @@ export class RentalRowActions {
     return this.phone() === undefined ? this.read() : this.phone();
   });
   protected readonly asking = computed(() => this.known() === undefined);
+  protected readonly digits = computed(() => nationalPhone(this.known()));
   protected readonly whatsApp = computed(() => {
-    const digits = nationalPhone(this.known());
-    return digits ? `https://wa.me/55${digits}` : null;
+    const digits = this.digits();
+    return digits ? whatsAppLink(digits) : null;
   });
 
   constructor() {

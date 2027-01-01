@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
@@ -30,9 +30,12 @@ import {
   billingFrequencyLabel,
   rentalStatusInfo,
 } from '../../../types/rental.types';
+import type { ChargeDue } from '../../../types/charges-due.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { todayInBusinessTz } from '../../../utils/business-clock';
+import type { RentalDue } from '../due/rental-due';
+import { WhatsappChargeSheet } from '../due/whatsapp-charge-sheet';
 import { RentalRowActions } from './rental-row-actions';
 
 export type RentalAction = 'activate' | 'cancel' | 'delete';
@@ -72,6 +75,7 @@ function needsYear(start: string, end: string, days: number): boolean {
     RouterLink,
     StatusChip,
     VehicleThumb,
+    WhatsappChargeSheet,
   ],
   host: { class: 'block' },
   templateUrl: './rental-records.html',
@@ -84,6 +88,8 @@ export class RentalRecords {
   readonly vehicles = input<ReadonlyMap<string, VehicleListItem>>(new Map());
   readonly drivers = input<ReadonlyMap<string, DriverListItem>>(new Map());
 
+  /** O que vence e o que está em atraso; `null` no visual de hoje. */
+  readonly due = input<RentalDue | null>(null);
   /** Excluídos que ainda dá para desfazer (visual novo): fora da vista. */
   readonly gone = input<ReadonlySet<string>>(new Set());
   readonly loading = input(false);
@@ -97,6 +103,8 @@ export class RentalRecords {
   readonly pageChange = output<number>();
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
+  /** Conferida antes do WhatsApp, a cobrança já não era a da lista: ler de novo. */
+  readonly stale = output<void>();
 
   protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
@@ -117,9 +125,26 @@ export class RentalRecords {
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
   /** Total, caução and how the rental is charged: the last one is hidden together with the money. */
   protected readonly showsMoney = rowAmounts('CHARGES');
-  protected readonly columns = computed(() =>
-    this.allColumns.filter(({ key }) => this.showsMoney() || (key !== 'total' && key !== 'deposit')),
-  );
+  protected readonly columns = computed(() => {
+    const header = this.due()?.amountHeader();
+    return this.allColumns
+      .filter(({ key }) => this.showsMoney() || (key !== 'total' && key !== 'deposit'))
+      .map((column) => (header && column.key === 'total' ? { ...column, header } : column));
+  });
+  /** A pergunta que ficou sem resposta; com outro filtro junto, a frase de sempre. */
+  readonly noMatch = input<string | null>(null);
+
+  /** A cobrança aberta em "Cobrar no WhatsApp". */
+  protected readonly reminding = signal<{
+    readonly charge: ChargeDue;
+    readonly phone: string;
+    readonly automatic: boolean;
+  } | null>(null);
+
+  protected remind(rental: RentalListItemDto, phone: string): void {
+    const charge = this.due()?.chargeOf(rental);
+    if (charge) this.reminding.set({ charge, phone, automatic: rental.automaticCharge === true });
+  }
   private readonly allColumns: readonly DataListColumn<RentalListItemDto>[] = [
     { key: 'vehicle', header: 'Veículo', value: (r) => this.vehiclePlate(r), primary: true },
     { key: 'driver', header: 'Motorista', value: (r) => this.driverName(r), card: 'below' },
@@ -143,7 +168,7 @@ export class RentalRecords {
       key: 'total',
       header: 'Total',
       kind: 'money-cents',
-      value: (r) => r.totalAmount,
+      value: (r) => (this.due()?.amountHeader() ? this.due()!.cents(r) : r.totalAmount),
       end: true,
       card: 'end',
     },

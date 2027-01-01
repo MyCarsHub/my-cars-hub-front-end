@@ -108,6 +108,21 @@ describe('RentalRowActions', () => {
     expect(item('WhatsApp').getAttribute('rel')).toContain('noopener');
   });
 
+  it('with a charge due the same button asks for the ready message, with the phone of the driver', () => {
+    const asked = vi.fn();
+    fixture = TestBed.createComponent(RentalRowActions);
+    fixture.componentRef.setInput('rental', RENTAL);
+    fixture.componentRef.setInput('phone', '+55 (11) 98888-7777');
+    fixture.componentRef.setInput('opened', true);
+    fixture.componentRef.setInput('reminds', true);
+    fixture.componentInstance.remind.subscribe(asked);
+    fixture.detectChanges();
+    expect(labels().slice(0, 4)).toEqual(['Cobranças', 'WhatsApp', 'Contrato', 'Vistoria']);
+    expect(item('WhatsApp').tagName).toBe('BUTTON');
+    item('WhatsApp').click();
+    expect(asked).toHaveBeenCalledWith('11988887777');
+  });
+
   it.each([null, '', '123'])('no usable phone (%s): no button, and nothing asked', (phone) => {
     show({}, phone);
     expect(labels()).not.toContain('WhatsApp');

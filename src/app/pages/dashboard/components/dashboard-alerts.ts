@@ -1,10 +1,14 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { CHOICE_SCROLL } from '../../../components/core/selection-marker/selection-marker';
 import { NotificationBellStore } from '../../../components/notification-bell/notification-bell.store';
+import { AccessService } from '../../../services/access.service';
+import { ChargesDueService } from '../../../services/charges-due.service';
 import { UiNext } from '../../../services/ui-next.service';
 import { DashboardSummaryDto, formatBRL } from '../../../types/dashboard.types';
+import { rentalsIn } from '../../../utils/charges-due';
 import { injectTurnOnInvite } from '../../fines/lookup/lookup-turn-on-invite';
 import { AlertChip } from './alert-chip';
 import { FailedChargeNotices } from './failed-charge-notices';
@@ -16,7 +20,7 @@ import { FailedChargeNotices } from './failed-charge-notices';
     imports: [AlertChip, FailedChargeNotices, NgTemplateOutlet],
     templateUrl: './dashboard-alerts.html',
 })
-export class DashboardAlerts {
+export class DashboardAlerts implements OnInit {
     readonly summary = input.required<DashboardSummaryDto | null>();
     readonly isOperator = input.required<boolean>();
     /** Still reading: the new look holds the row's place, so it does not push the cards when it comes. */
@@ -33,6 +37,20 @@ export class DashboardAlerts {
             ? CHOICE_SCROLL + ' [&>app-alert-chip]:shrink-0 [&>app-alert-chip]:max-w-none flex-nowrap! lg:flex-wrap! -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 py-0.5 -my-0.5'
             : '',
     );
+
+    private readonly access = inject(AccessService);
+    private readonly charges = inject(ChargesDueService);
+    private readonly life = inject(DestroyRef);
+    /** How many rentals have something due today (FEAT-0935). No answer = no chip, and the row stays. */
+    protected readonly dueToday = signal(0);
+
+    ngOnInit(): void {
+        if (!this.next() || !this.isOperator() || !this.access.canSee('CHARGES')) return;
+        this.charges.read('dueToday').pipe(takeUntilDestroyed(this.life)).subscribe({
+            next: ({ dueToday }) => this.dueToday.set(rentalsIn(dueToday)),
+            error: () => this.dueToday.set(0),
+        });
+    }
 
     protected readonly showAlerts = computed(() => {
       const a = this.summary()?.alerts;
@@ -60,6 +78,7 @@ export class DashboardAlerts {
       if (!this.isOperator()) return false;
       return (
           this.invited() ||
+          this.dueToday() > 0 ||
           a.openFines.count > 0 ||
           a.openMaintenances.count > 0 ||
           a.expiringCnh30d.count > 0 ||

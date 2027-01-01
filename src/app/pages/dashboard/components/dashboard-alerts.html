@@ -52,6 +52,15 @@
                     />
                 }
             }
+            @if (dueToday() > 0) {
+                <app-alert-chip
+                    data-due-today-alert
+                    variant="warning"
+                    label="vencem hoje" one="vence hoje"
+                    [count]="dueToday()"
+                    (chipClick)="onAlertClick('/alugueis?vencem=hoje')"
+                />
+            }
             @if (isOperator() && s.alerts.failedCharges?.count; as failedCount) {
                 <!-- V118 — irmão do atraso: cobranças que não ficaram prontas no Asaas. -->
                 <app-alert-chip

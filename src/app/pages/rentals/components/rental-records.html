@@ -7,7 +7,7 @@
     [loading]="loading()"
     [error]="error()"
     [filtered]="filtered()"
-    noMatchText="Nenhum aluguel encontrado com esses filtros."
+    [noMatchText]="noMatch() ?? 'Nenhum aluguel encontrado com esses filtros.'"
     emptyText="Nenhum aluguel cadastrado."
     ariaLabel="Aluguéis"
     pictureShape="wide"
@@ -50,7 +50,9 @@
 
     <ng-template dataListCell="period" let-row let-card="card">
       @let r = asRental(row);
-      @if (card && r.status === 'RESERVED') {
+      @if (card && due()?.note(r); as note) {
+        <span data-rental-due class="whitespace-nowrap tabular-nums">{{ note }}</span>
+      } @else if (card && r.status === 'RESERVED') {
         <span data-rental-pickup class="tabular-nums">{{ pickupText(r) }}</span>
       } @else {
         <span class="whitespace-nowrap tabular-nums">{{ periodText(r) }}</span>
@@ -79,17 +81,26 @@
           >Aguardando pagamento</span
         >
       }
+      <!-- Na tabela o cabeçalho já diz "Vence hoje"; os outros dias e a que não foi gerada, aqui. -->
+      @if (!card && due()?.note(r); as note) {
+        @if (note !== due()?.amountHeader()) {
+          <span class="block mt-1 text-xs whitespace-nowrap text-fg-subtle">{{ note }}</span>
+        }
+      }
     </ng-template>
 
     <ng-template dataListActions let-row let-opened="opened">
       @let r = asRental(row);
-      <app-rental-row-actions [rental]="r" [opened]="opened" [phone]="driverPhone(r)" (act)="act.emit({ action: $event, rental: r })" />
+      <app-rental-row-actions [rental]="r" [opened]="opened" [phone]="driverPhone(r)" [reminds]="!!due()?.chargeOf(r)" (remind)="remind(r, $event)" (act)="act.emit({ action: $event, rental: r })" />
     </ng-template>
 
     @if (canChange()) {
       <a dataListEmptyAction appButton="neutral" routerLink="/alugueis/novo">Cadastrar primeiro aluguel</a>
     }
   </app-data-list>
+  @if (reminding(); as r) {
+    <app-whatsapp-charge-sheet [charge]="r.charge" [phone]="r.phone" [automatic]="r.automatic" (changed)="stale.emit()" (closed)="reminding.set(null)" />
+  }
 } @else {
   <!-- Cards (mobile / tablet) -->
   <div class="space-y-3 lg:hidden">

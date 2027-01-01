@@ -42,8 +42,9 @@ import { ListPeriod, ListSummary, ListToolbar } from '../../components/lists/lis
 import { ListLoad } from '../../components/lists/list-load';
 import { ListTotals } from '../../components/lists/list-totals';
 import { type RentalAction, RentalRecords } from './components/rental-records';
+import { RentalDue, isDueTab } from './due/rental-due';
+import { actionLabel, actionMessage, actionVariant } from './rental-action-words';
 import {
-  RENTAL_TABS,
   type RentalPeriodKey,
   type RentalTab,
   type RentalTotal,
@@ -51,6 +52,7 @@ import {
   periodOptions,
   periodRange,
   rentalKpis,
+  rentalTabs,
   rentalTotalSources,
 } from './rental-list-kpis';
 import {
@@ -122,18 +124,24 @@ export class RentalsList implements OnInit {
   protected readonly statusOptions = RENTAL_STATUS_OPTIONS;
   protected readonly statusChips = STATUS_CHIPS;
 
-  protected readonly items = this.rentalService.items;
-  protected readonly loading = this.rentalService.loading;
+  /** «Com atraso», do painel (`?emAtraso=true`) ou da aba: só aluguéis com cobrança vencida. */
+  protected readonly overdueFilter = signal(false);
+  /** As abas «Vencem hoje» e «Próximos 7 dias»: nelas a lista vem daqui, e não do serviço. */
+  protected readonly due = new RentalDue(this.overdueFilter);
+  private readonly source = computed(() => (this.due.tab() ? this.due : this.rentalService));
+
+  protected readonly items = computed(() => this.source().items());
+  protected readonly loading = computed(() => this.source().loading());
   /** Falha ao CARREGAR a lista (owned by RentalService). */
-  protected readonly error = this.rentalService.error;
+  protected readonly error = computed(() => this.source().error());
   /**
    * Falha de uma AÇÃO da lista (iniciar / cancelar / excluir). Banner inline —
    * o interceptor não toasta 4xx e `messageFor()` reivindica o erro.
    */
   protected readonly actionError = signal<string | null>(null);
-  protected readonly page = this.rentalService.page;
-  protected readonly size = this.rentalService.size;
-  protected readonly total = this.rentalService.total;
+  protected readonly page = computed(() => this.source().page());
+  protected readonly size = computed(() => this.source().size());
+  protected readonly total = computed(() => this.source().total());
 
   protected readonly vehicles = signal<VehicleListItem[]>([]);
   protected readonly drivers = signal<DriverListItem[]>([]);
@@ -155,11 +163,6 @@ export class RentalsList implements OnInit {
   protected readonly driverFilter = signal<string>('');
   protected readonly fromFilter = signal<string>('');
   protected readonly toFilter = signal<string>('');
-  /**
-   * «Cobranças em atraso» do dashboard: só aluguéis com cobrança vencida. Vem da URL
-   * (`?emAtraso=true`) e é removível pelo chip acima da lista.
-   */
-  protected readonly overdueFilter = signal(false);
   protected readonly pageSize = signal(20);
 
   /** Draft signals — bound to inputs inside the filters sheet on mobile.
@@ -189,10 +192,14 @@ export class RentalsList implements OnInit {
   protected readonly kpis = computed(() => rentalKpis((key) => this.totals.of(key)));
   protected readonly noun = ['aluguel', 'aluguéis'] as const;
   protected readonly tab = computed<RentalTab>(() =>
-    this.overdueFilter() ? 'OVERDUE' : this.statusFilter(),
+    this.overdueFilter() ? 'OVERDUE' : (this.due.tab() ?? this.statusFilter()),
   );
   protected readonly tabs = computed(() =>
-    tabsWithCounts(RENTAL_TABS, (key) => this.totals.of(key), this.activeFilterCount() === 0),
+    tabsWithCounts(
+      rentalTabs(this.due.enabled()),
+      (key) => (isDueTab(key) ? this.due.count(key) : this.totals.of(key)),
+      this.activeFilterCount() === 0,
+    ),
   );
   protected readonly periodKey = computed(() => periodKeyOf(this.fromFilter(), this.toFilter()));
   protected readonly periods = computed(() => periodOptions(this.fromFilter(), this.toFilter()));
@@ -249,28 +256,8 @@ export class RentalsList implements OnInit {
     }
   });
 
-  protected readonly dialogMessage = computed(() => {
-    switch (this.pendingAction()) {
-      case 'activate':
-        return 'Deseja marcar este aluguel como ativo agora?';
-      case 'cancel':
-        return 'Tem certeza que deseja cancelar este aluguel? As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as vencidas e não pagas permanecem cobráveis; as já pagas permanecem e não são estornadas.';
-      case 'delete':
-        return `${this.ui.on() ? '' : 'Tem certeza que deseja excluir este aluguel? '}As cobranças em aberto que ainda não venceram serão apagadas no Asaas; as vencidas e não pagas permanecem cobráveis; as já pagas permanecem e não são estornadas. ${this.ui.on() ? 'Você tem 5 segundos para desfazer.' : 'Esta ação não pode ser desfeita.'}`;
-      default:
-        return '';
-    }
-  });
-
-  protected readonly dialogVariant = computed<'info' | 'warning' | 'danger'>(() => {
-    switch (this.pendingAction()) {
-      case 'delete':
-      case 'cancel':
-        return 'danger';
-      default:
-        return 'info';
-    }
-  });
+  protected readonly dialogMessage = computed(() => actionMessage(this.pendingAction(), this.ui.on()));
+  protected readonly dialogVariant = computed(() => actionVariant(this.pendingAction()));
 
   /**
    * Label do opt-in de cobranças vencidas. Vazio em `activate` — lá o
@@ -287,43 +274,40 @@ export class RentalsList implements OnInit {
     this.dialogOptionLabel() ? 'Elas somem do Asaas e deixam de ser cobráveis por lá.' : '',
   );
 
-  protected readonly dialogConfirmLabel = computed(() => {
-    switch (this.pendingAction()) {
-      case 'activate':
-        return 'Iniciar';
-      case 'cancel':
-        return 'Cancelar aluguel';
-      case 'delete':
-        return 'Excluir';
-      default:
-        return 'Confirmar';
-    }
-  });
+  protected readonly dialogConfirmLabel = computed(() => actionLabel(this.pendingAction()));
 
   private readonly list = new ListLoad({
     page: this.page,
     readFilters: () => this.readAddress(),
-    filters: () => ({
+    filters: () => this.addressFilters(),
+    loadTotals: () => this.loadTotals(),
+    request: (page) => {
+      const { status, emAtraso, vehicleId, driverId, from, to } = this.addressFilters();
+      if (this.due.tab()) return this.due.list({ vehicleId, driverId, from, to, page });
+      return this.rentalService.list({
+        status: status || undefined,
+        vehicleId: vehicleId || undefined,
+        driverId: driverId || undefined,
+        from: from || undefined,
+        to: to || undefined,
+        overdueCharges: emAtraso || undefined,
+        page,
+        size: this.pageSize(),
+      });
+    },
+  });
+
+  private addressFilters() {
+    return {
       status: this.statusFilter(),
       vehicleId: this.vehicleFilter(),
       driverId: this.driverFilter(),
       from: this.fromFilter(),
       to: this.toFilter(),
       emAtraso: this.overdueFilter(),
-    }),
-    loadTotals: () => this.loadTotals(),
-    request: (page) =>
-      this.rentalService.list({
-        status: this.statusFilter() || undefined,
-        vehicleId: this.vehicleFilter() || undefined,
-        driverId: this.driverFilter() || undefined,
-        from: this.fromFilter() || undefined,
-        to: this.toFilter() || undefined,
-        overdueCharges: this.overdueFilter() || undefined,
-        page,
-        size: this.pageSize(),
-      }),
-  });
+      vencem: this.due.address(),
+    };
+  }
 
   private readonly removalPage: RemovalPage = {
     done: () => {
@@ -359,6 +343,17 @@ export class RentalsList implements OnInit {
     });
     this.readAddress();
     this.list.start();
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.life))
+      .subscribe(() => this.followAddress());
+  }
+
+  /** O sino abre outra aba com a página já na tela: só o endereço muda. O que esta página grava já é igual. */
+  private followAddress(): void {
+    if (!this.ui.on()) return;
+    const before = JSON.stringify(this.addressFilters());
+    this.readAddress();
+    if (JSON.stringify(this.addressFilters()) !== before) this.list.start();
   }
 
   /** Hydrate filters from URL so shared links restore state. */
@@ -371,20 +366,24 @@ export class RentalsList implements OnInit {
     this.fromFilter.set(qp.get('from') ?? '');
     this.toFilter.set(qp.get('to') ?? '');
     this.overdueFilter.set(qp.get('emAtraso') === 'true');
-    // Nas abas o atraso e o status são uma escolha só.
-    if (this.ui.on() && this.overdueFilter()) this.statusFilter.set('');
+    this.due.readAddress(this.overdueFilter() ? null : qp.get('vencem'));
+    // Nas abas o atraso, o vencimento e o status são uma escolha só.
+    if (this.ui.on() && (this.overdueFilter() || this.due.tab())) this.statusFilter.set('');
     this.syncDraftFromActive();
   }
 
   /** Quem não alcança o resumo da empresa (403) fica sem cartões nem contagens. */
   private loadTotals(): void {
+    this.due.refresh();
     if (!this.ui.on() || !this.access.canSee('REPORTS')) return;
     this.totals.load(rentalTotalSources(this.injector.get(DashboardService)));
   }
 
   protected onTab(tab: RentalTab): void {
+    const due = isDueTab(tab) ? tab : null;
     this.overdueFilter.set(tab === 'OVERDUE');
-    this.setStatus(tab === 'OVERDUE' ? '' : tab);
+    this.due.tab.set(due);
+    this.setStatus(tab === 'OVERDUE' || due ? '' : (tab as RentalStatus | ''));
   }
 
   /** Devolve a opção que o campo deve mostrar: "Escolher datas" abre a folha e não muda nada. */
@@ -404,6 +403,7 @@ export class RentalsList implements OnInit {
     this.clearFilters();
     this.draftStatus.set('');
     this.overdueFilter.set(false);
+    this.due.tab.set(null);
     this.applyFilters();
   }
 

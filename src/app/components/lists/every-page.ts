@@ -8,7 +8,7 @@ export const EVERY_PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 
 /** The company on screen: pages of two companies are never one list. */
-const company = (): string | null =>
+export const companyOnScreen = (): string | null =>
   typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('selectedCompanyId');
 
 /**
@@ -20,20 +20,20 @@ export function everyPage<T>(
   ask: (page: number) => Observable<PagedResponse<T>>,
 ): Observable<PagedResponse<T>> {
   return defer(() => {
-    const asked = company();
+    const asked = companyOnScreen();
     return ask(0).pipe(
       expand((res, index) => {
         const next = index + 1;
         const more =
           (res.content ?? []).length > 0 &&
           next * (res.size || EVERY_PAGE_SIZE) < (res.total ?? 0);
-        return more && next < MAX_PAGES && company() === asked ? ask(next) : EMPTY;
+        return more && next < MAX_PAGES && companyOnScreen() === asked ? ask(next) : EMPTY;
       }),
       reduce<PagedResponse<T>, PagedResponse<T> | null>((all, res) => {
         const content = [...(all?.content ?? []), ...(res.content ?? [])];
         return { content, page: 0, size: content.length, total: res.total ?? content.length };
       }, null),
-      filter(() => company() === asked),
+      filter(() => companyOnScreen() === asked),
       map((all) => all as PagedResponse<T>),
     );
   });

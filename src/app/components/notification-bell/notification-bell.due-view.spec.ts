@@ -17,6 +17,9 @@ import { BellPanel } from './bell-panel';
 import { ROUTE_ACCESS } from '../../services/route-access';
 import { NotificationBellStore } from './notification-bell.store';
 import { openDueAlertsGuard } from './open-due-alerts.guard';
+import { ChargesDueService } from '../../services/charges-due.service';
+import { chargeDue, chargesDue, dueGroup } from '../../services/charges-due.testing';
+import { UiNext } from '../../services/ui-next.service';
 import { NotificationFeedService } from '../../services/notification-feed.service';
 import { AlertsService } from '../../services/alerts.service';
 import { AlertSettingsService } from '../../services/alert-settings.service';
@@ -156,6 +159,24 @@ describe('NotificationBell — "Ver vencimentos"', () => {
 
     expect(seeDue(host)).toBeNull();
     expect(host.textContent).not.toContain('Vencimentos');
+  });
+
+  it('o número do sino não muda com aluguel vencendo nem em atraso', async () => {
+    signInAs('OWNER');
+    const late = Array.from({ length: 30 }, (_, i) => chargeDue({ chargeId: `c${i}`, rentalId: `r${i}` }));
+    const read = vi.fn(() => of(chargesDue({ overdue: dueGroup(...late), dueToday: dueGroup(...late) })));
+    TestBed.overrideProvider(ChargesDueService, { useValue: { read } });
+    TestBed.overrideProvider(UiNext, { useValue: { on: signal(true) } });
+    const { fixture, host } = render();
+    const badge = () => host.querySelector('[data-bell-count]')!.textContent!.trim();
+    expect(badge()).toBe('2');
+    await openPanel(fixture);
+    seeDue(host)!.click();
+    await settle(fixture);
+    expect(read).toHaveBeenCalled();
+    expect(host.textContent).toContain('30 aluguéis');
+    expect(badge()).toBe('2');
+    expect(trigger(host).getAttribute('aria-label')).toBe('Notificações, 2 não lidas');
   });
 
   it('"Ver vencimentos" troca a lista pelo painel de vencimentos, e "Voltar" traz a lista', async () => {
