@@ -21,6 +21,7 @@ import { ChargesDueService } from '../../services/charges-due.service';
 import { chargeDue, chargesDue, dueGroup } from '../../services/charges-due.testing';
 import { UiNext } from '../../services/ui-next.service';
 import { NotificationFeedService } from '../../services/notification-feed.service';
+import { signInStaff } from '../../services/staff-access.testing';
 import { AlertsService } from '../../services/alerts.service';
 import { AlertSettingsService } from '../../services/alert-settings.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -177,6 +178,18 @@ describe('NotificationBell — "Ver vencimentos"', () => {
     expect(host.textContent).toContain('30 aluguéis');
     expect(badge()).toBe('2');
     expect(trigger(host).getAttribute('aria-label')).toBe('Notificações, 2 não lidas');
+  });
+
+  it.each([
+    ['cobranças e aluguéis', { CHARGES: 'VIEW', RENTALS: 'VIEW' }, true],
+    ['só veículos', { VEHICLES: 'VIEW' }, true],
+    ['só cobranças, sem abrir os aluguéis', { CHARGES: 'VIEW' }, false],
+    ['só aluguéis', { RENTALS: 'VIEW' }, false],
+  ])('equipe com %s: "Ver vencimentos" %j', async (_n, permissions, sees) => {
+    signInStaff(permissions);
+    const { fixture, host } = render();
+    await openPanel(fixture);
+    expect(seeDue(host) !== null).toBe(sees);
   });
 
   it('"Ver vencimentos" troca a lista pelo painel de vencimentos, e "Voltar" traz a lista', async () => {

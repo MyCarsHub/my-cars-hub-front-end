@@ -62,7 +62,7 @@
     <ng-template dataListCell="billing" let-row>
       @let r = asRental(row);
       <span class="block whitespace-nowrap">{{ billingFrequencyLabel(r.billingFrequency) }}</span>
-      @if (showsMoney()) {
+      @if (showsMoney() && r.status) {
         <span class="block mt-1 text-xs whitespace-nowrap text-fg-subtle">{{
           r.automaticCharge ? 'Asaas' : 'Por fora'
         }}</span>
@@ -71,9 +71,11 @@
 
     <ng-template dataListCell="status" let-row let-card="card">
       @let r = asRental(row);
-      <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{
-        statusInfo(r.status).label
-      }}</app-status-chip>
+      @if (r.status) {
+        <app-status-chip size="sm" [colorClass]="statusInfo(r.status).chip">{{
+          statusInfo(r.status).label
+        }}</app-status-chip>
+      }
       @if (!card && isAwaitingPayment(r)) {
         <span
           class="block mt-1 text-xs text-fg-subtle"
@@ -99,7 +101,7 @@
     }
   </app-data-list>
   @if (reminding(); as r) {
-    <app-whatsapp-charge-sheet [charge]="r.charge" [phone]="r.phone" [automatic]="r.automatic" (changed)="stale.emit()" (closed)="reminding.set(null)" />
+    <app-whatsapp-charge-sheet [charge]="r.charge" [phone]="r.phone" [automatic]="r.automatic" [others]="r.others" [until]="due()?.until() ?? null" (changed)="stale.emit()" (closed)="reminding.set(null)" />
   }
 } @else {
   <!-- Cards (mobile / tablet) -->

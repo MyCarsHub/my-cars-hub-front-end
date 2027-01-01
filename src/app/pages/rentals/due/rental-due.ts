@@ -20,7 +20,7 @@ import { ownedErrors } from '../../../services/http-errors.context';
 import { UiNext } from '../../../services/ui-next.service';
 import type { ChargeDue, ChargesDue, ChargesDueGroupKey } from '../../../types/charges-due.types';
 import type { PagedResponse } from '../../../types/paged.types';
-import type { RentalListItemDto, RentalResponseDto } from '../../../types/rental.types';
+import type { RentalListItemDto, RentalResponseDto, RentalStatus } from '../../../types/rental.types';
 import { dueNote, rentalsIn } from '../../../utils/charges-due';
 import { RentalService } from '../rental.service';
 
@@ -137,9 +137,13 @@ export class RentalDue {
     this.shown = tab;
     this.busy.set(true);
     this.failure.set(null);
-    return forkJoin([this.read(), this.active(filters)]).pipe(
-      switchMap(([due, { content }]) =>
-        this.rowsOf(tab ? due[TABS[tab].group].items : [], content ?? [], filters),
+    return forkJoin([this.read(), this.open('ACTIVE', filters), this.open('RESERVED', filters)]).pipe(
+      switchMap(([due, active, reserved]) =>
+        this.rowsOf(
+          tab ? due[TABS[tab].group].items : [],
+          [...(active.content ?? []), ...(reserved.content ?? [])],
+          filters,
+        ),
       ),
       map((rows) => {
         this.rows.set(rows);
@@ -163,11 +167,11 @@ export class RentalDue {
     return this.reading;
   }
 
-  private active({ vehicleId, driverId }: Omit<DueFilters, 'page'>) {
+  private open(status: RentalStatus, { vehicleId, driverId }: Omit<DueFilters, 'page'>) {
     return everyPage((page) =>
       this.rentals.list(
         {
-          status: 'ACTIVE',
+          status,
           vehicleId: vehicleId || undefined,
           driverId: driverId || undefined,
           page,
@@ -178,10 +182,13 @@ export class RentalDue {
     );
   }
 
-  /** One row per rental, in the order of the due dates. The few that are not active are read alone. */
+  /**
+   * One row per rental, in the order of the due dates. Only one that already ended is read alone, and
+   * if that fails its row says what the charge says.
+   */
   private rowsOf(
     charges: readonly ChargeDue[],
-    active: readonly RentalListItemDto[],
+    open: readonly RentalListItemDto[],
     { vehicleId, driverId, from, to }: Omit<DueFilters, 'page'>,
   ): Observable<readonly RentalListItemDto[]> {
     const first = new Map<string, ChargeDue>();
@@ -191,7 +198,7 @@ export class RentalDue {
       if (!first.has(charge.rentalId)) first.set(charge.rentalId, charge);
     }
     if (first.size === 0) return of([]);
-    const known = new Map(active.map((rental) => [rental.id, rental]));
+    const known = new Map(open.map((rental) => [rental.id, rental]));
     return forkJoin(
       [...first.values()].map((charge) => {
         const rental = known.get(charge.rentalId);
@@ -199,11 +206,15 @@ export class RentalDue {
           ? of(rental)
           : this.rentals
               .getById(charge.rentalId, ownedErrors())
-              .pipe(map((read) => rowFrom(read, charge)));
+              .pipe(
+                map((read) => rowFrom(read, charge)),
+                catchError(() => of(rowOfCharge(charge))),
+              );
       }),
     ).pipe(
       map((rows) =>
-        rows.filter((r) => (!to || r.startDate <= to) && (!from || r.endDate >= from)),
+        // One without its dates stays: what is due is not hidden for what could not be read.
+        rows.filter((r) => !r.startDate || ((!to || r.startDate <= to) && (!from || r.endDate >= from))),
       ),
     );
   }
@@ -259,6 +270,16 @@ export class RentalDue {
     );
   }
 
+  /** What else is open in the same rental, late or up to the last of the next days. */
+  othersOf(charge: ChargeDue): readonly ChargeDue[] {
+    const { overdue, dueToday, upcoming } = this.byRental();
+    return [overdue, dueToday, upcoming]
+      .flatMap((group) => group.get(charge.rentalId) ?? [])
+      .filter((c) => c.status !== 'FAILED' && c.chargeId !== charge.chargeId);
+  }
+
+  readonly until = computed(() => this.due()?.upcomingUntil ?? null);
+
   private ofTab(rentalId: string): readonly ChargeDue[] {
     const tab = this.tab();
     return (tab && this.byRental()[TABS[tab].group].get(rentalId)) || [];
@@ -283,4 +304,23 @@ function rowFrom(rental: RentalResponseDto, charge: ChargeDue): RentalListItemDt
     vehicleModel: charge.vehicleModel,
     driverName: charge.driverName,
   };
+}
+
+/** The rental was not read: no dates, no situation and no caução, only what the charge knows. */
+function rowOfCharge(charge: ChargeDue): RentalListItemDto {
+  const known = {
+    id: charge.rentalId,
+    vehicleId: charge.vehicleId,
+    driverId: charge.driverId,
+    startDate: '',
+    endDate: '',
+    totalAmount: 0,
+    caucaoAmount: 0,
+    vehiclePlate: charge.vehiclePlate,
+    vehicleBrand: charge.vehicleBrand,
+    vehicleModel: charge.vehicleModel,
+    driverName: charge.driverName,
+  };
+  // `status` and `billingFrequency` are missing on purpose: the row of the list leaves their place empty.
+  return known as typeof known & RentalListItemDto;
 }

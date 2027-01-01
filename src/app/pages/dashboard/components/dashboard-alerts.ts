@@ -41,11 +41,13 @@ export class DashboardAlerts implements OnInit {
     private readonly access = inject(AccessService);
     private readonly charges = inject(ChargesDueService);
     private readonly life = inject(DestroyRef);
+    /** Money of the rentals, for whoever sees it: also the finance person of the team, who is no operator. */
+    protected readonly seesDue = computed(() => this.access.canSee('CHARGES', 'RENTALS'));
     /** How many rentals have something due today (FEAT-0935). No answer = no chip, and the row stays. */
     protected readonly dueToday = signal(0);
 
     ngOnInit(): void {
-        if (!this.next() || !this.isOperator() || !this.access.canSee('CHARGES')) return;
+        if (!this.next() || !this.seesDue()) return;
         this.charges.read('dueToday').pipe(takeUntilDestroyed(this.life)).subscribe({
             next: ({ dueToday }) => this.dueToday.set(rentalsIn(dueToday)),
             error: () => this.dueToday.set(0),
@@ -55,6 +57,7 @@ export class DashboardAlerts implements OnInit {
     protected readonly showAlerts = computed(() => {
       const a = this.summary()?.alerts;
       if (!a) return false;
+      if (this.seesDue() && (this.dueToday() > 0 || (a.overdueCharges?.count ?? 0) > 0)) return true;
       /**
        * FEAT-0146 — para quem não é operador, TODO chip desta faixa leva a uma
        * rota de `roleGuard`, então a faixa inteira sai. Deixá-la abrir
@@ -78,7 +81,6 @@ export class DashboardAlerts implements OnInit {
       if (!this.isOperator()) return false;
       return (
           this.invited() ||
-          this.dueToday() > 0 ||
           a.openFines.count > 0 ||
           a.openMaintenances.count > 0 ||
           a.expiringCnh30d.count > 0 ||

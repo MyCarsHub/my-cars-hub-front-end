@@ -353,7 +353,8 @@ export class RentalsList implements OnInit {
     if (!this.ui.on()) return;
     const before = JSON.stringify(this.addressFilters());
     this.readAddress();
-    if (JSON.stringify(this.addressFilters()) !== before) this.list.start();
+    const moved = JSON.stringify(this.addressFilters()) !== before || this.list.pageMoved();
+    if (moved) this.list.start();
   }
 
   /** Hydrate filters from URL so shared links restore state. */

@@ -1,4 +1,4 @@
-import type { ChargeDue, ChargesDueGroup } from '../types/charges-due.types';
+import type { ChargeDue, ChargesDue, ChargesDueGroup } from '../types/charges-due.types';
 
 /** The words and the counts of the charges by due date, the same in the bell, the list and the panel. */
 
@@ -29,15 +29,33 @@ export function rentalsIn(group: ChargesDueGroup): number {
   return whole(group) ? new Set(group.items.map((c) => c.rentalId)).size : group.count;
 }
 
+/**
+ * Who is really late. The server also puts in `overdue` what was not generated and is not due yet:
+ * those leave the count and the amount, and are counted apart (the same rule of the morning e-mail).
+ */
+export function lateOnly(due: ChargesDue): {
+  readonly group: ChargesDueGroup;
+  readonly notGenerated: number;
+} {
+  const { count, amountCents, items } = due.overdue;
+  const early = items.filter((c) => c.status === 'FAILED' && !!c.dueDate && c.dueDate >= due.today);
+  return {
+    notGenerated: early.length,
+    group: {
+      count: count - early.length,
+      amountCents: amountCents - early.reduce((sum, c) => sum + c.owedCents, 0),
+      items: items.filter((c) => !early.includes(c)),
+    },
+  };
+}
+
 /** "3 aluguéis", "Nenhum aluguel", "2 aluguéis, 1 cobrança não foi gerada". */
-export function dueCountText(group: ChargesDueGroup): string {
+export function dueCountText(group: ChargesDueGroup, notGenerated = 0): string {
   const n = rentalsIn(group);
-  if (n === 0) return 'Nenhum aluguel';
-  if (!whole(group)) return `${n} cobranças`;
-  const rentals = n === 1 ? '1 aluguel' : `${n} aluguéis`;
-  const failed = group.items.filter((c) => c.status === 'FAILED').length;
-  if (failed === 0) return rentals;
-  return failed === 1
-    ? `${rentals}, 1 cobrança não foi gerada`
-    : `${rentals}, ${failed} cobranças não foram geradas`;
+  const [one, many] = whole(group) ? ['aluguel', 'aluguéis'] : ['cobrança', 'cobranças'];
+  const apart =
+    notGenerated === 1 ? '1 cobrança não foi gerada' : `${notGenerated} cobranças não foram geradas`;
+  if (n === 0) return notGenerated > 0 ? apart : 'Nenhum aluguel';
+  const some = `${n} ${n === 1 ? one : many}`;
+  return notGenerated > 0 ? `${some}, ${apart}` : some;
 }

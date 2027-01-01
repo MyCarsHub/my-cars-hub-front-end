@@ -1,8 +1,12 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -18,10 +22,11 @@ import { Button } from '../../../components/core/button/button';
 import { Icon } from '../../../components/core/icon/icon';
 import { SheetAmount } from '../../../components/core/sheet-amount/sheet-amount';
 import { FieldControl, FormField } from '../../../components/form-field/form-field';
+import { formatBrl } from '../../../pipes/brl.pipe';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { SessionService } from '../../../services/session.service';
 import type { ChargeDue } from '../../../types/charges-due.types';
-import type { RentalChargeDto } from '../../../types/rental.types';
+import type { ChargeStatus, RentalChargeDto } from '../../../types/rental.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
 import { formatPhoneDisplay, nationalPhone } from '../../../utils/phone-mask';
@@ -30,6 +35,8 @@ import { chargeMessage, dueLine, paidLine, whatsAppLink } from './whatsapp-charg
 
 /** `closed`: canceled, in an agreement, written off. `unknown`: the check did not answer. */
 type Check = 'checking' | 'open' | 'paid' | 'closed' | 'unknown';
+
+const isOpen = (status: ChargeStatus): boolean => status === 'PENDING' || status === 'PAST_DUE';
 
 /** About what one line of the field holds on a phone. */
 const LINE = 42;
@@ -60,6 +67,9 @@ export const CHECK_IS_OLD_MS = 2 * 60_000;
         <div>
           <app-sheet-amount [cents]="due().owedCents" />
           <p class="mt-1 text-base text-fg-muted tabular-nums">{{ dueText() }}</p>
+          @if (othersText(); as more) {
+            <p class="mt-1 text-sm text-pretty text-fg-muted tabular-nums" data-other-charges>{{ more }}</p>
+          }
         </div>
 
         @switch (check()) {
@@ -110,17 +120,24 @@ export const CHECK_IS_OLD_MS = 2 * 60_000;
       </div>
 
       <div sheetFooter class="flex items-center justify-between gap-2 pt-2">
-        @if (settled()) {
-          <button type="button" appButton="neutral" class="grow" (click)="leave()">Fechar</button>
-        } @else {
-          @if (check() === 'unknown') {
-            <button type="button" appButton="neutral" (click)="readAgain()">Conferir de novo</button>
-          } @else {
-            <button type="button" appButton="neutral" (click)="leave()">Cancelar</button>
-          }
+        <!-- One button in every state, and the first focus: in the field a phone would raise the
+             keyboard over the message, and what the check says never takes the focus away. -->
+        <button
+          #first
+          type="button"
+          appButton="neutral"
+          data-autofocus
+          [class.grow]="settled()"
+          (click)="onFirst()"
+        >
+          {{ firstLabel() }}
+        </button>
+        @if (!settled()) {
           <a
             appButton
             class="grow"
+            role="link"
+            tabindex="0"
             target="_blank"
             rel="noopener"
             [attr.href]="check() === 'checking' ? null : link()"
@@ -137,6 +154,9 @@ export class WhatsappChargeSheet implements OnInit {
   readonly charge = input.required<ChargeDue>();
   /** Of the driver's own record, never of the list of charges. */
   readonly phone = input.required<string>();
+  /** What else is open in the same rental, as the list knows it, and the last day it looks at. */
+  readonly others = input<readonly ChargeDue[]>([]);
+  readonly until = input<string | null>(null);
   /** The rental charges through the payment company; `false` = "por fora". */
   readonly automatic = input(false);
 
@@ -147,23 +167,37 @@ export class WhatsappChargeSheet implements OnInit {
   private readonly rentals = inject(RentalService);
   private readonly company = inject(SessionService).getItem('selectedCompanyName')?.trim() || null;
   private readonly sheet = viewChild.required(BottomSheet);
+  private readonly first = viewChild.required<string, ElementRef<HTMLElement>>('first', {
+    read: ElementRef,
+  });
+  private readonly doc = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly today = todayInBusinessTz();
 
   protected readonly check = signal<Check>('checking');
   private readonly read = signal<RentalChargeDto | null>(null);
+  /** Every charge of the rental, from the last check that answered. */
+  private readonly all = signal<readonly RentalChargeDto[] | null>(null);
   /** What the person wrote; `null` = the ready text, which follows the check. */
   private readonly edited = signal<string | null>(null);
   private reading: Subscription | null = null;
   private checkedAt = 0;
 
   protected readonly settled = computed(() => this.check() === 'paid' || this.check() === 'closed');
-  /** The line of the list with what the check brought: the link of now and a discount given since. */
+  protected readonly firstLabel = computed(() => {
+    if (this.settled()) return 'Fechar';
+    return this.check() === 'unknown' ? 'Conferir de novo' : 'Cancelar';
+  });
+  /** The line of the list with what the check brought: the link and the day of now, a discount since. */
   protected readonly due = computed<ChargeDue>(() => {
     const charge = this.charge();
     const now = this.read();
-    if (!now || this.check() === 'paid') return charge;
+    if (!now) return charge;
+    const dueDate = now.dueDate ?? charge.dueDate;
+    if (this.check() === 'paid') return { ...charge, dueDate };
     return {
       ...charge,
+      dueDate,
       checkoutUrl: now.checkoutUrl,
       owedCents: Math.min(charge.owedCents, now.amount),
     };
@@ -174,8 +208,30 @@ export class WhatsappChargeSheet implements OnInit {
       .join(', '),
   );
   protected readonly dueText = computed(() =>
-    dueLine(this.charge().dueDate, this.today, this.settled()),
+    dueLine(this.due().dueDate, this.today, this.settled()),
   );
+  private readonly othersCents = computed<readonly number[]>(() => {
+    const listed = new Map(this.others().map((c) => [c.chargeId, c.owedCents]));
+    const now = this.all();
+    if (!now) return [...listed.values()];
+    const until = this.until();
+    return now
+      .filter(
+        ({ id, status, dueDate }) =>
+          id !== this.charge().chargeId &&
+          isOpen(status) &&
+          (listed.has(id) || (!!until && !!dueDate && dueDate <= until)),
+      )
+      .map(({ id, amount }) => Math.min(listed.get(id) ?? amount, amount));
+  });
+  /** The message is about one charge; the sheet does not hide that there are more. */
+  protected readonly othersText = computed(() => {
+    const cents = this.othersCents();
+    if (cents.length === 0) return null;
+    const many = cents.length === 1 ? '1 cobrança' : `${cents.length} cobranças`;
+    const sum = formatBrl(cents.reduce((all, one) => all + one, 0));
+    return `Há mais ${many} deste aluguel em aberto, ${sum}.`;
+  });
   protected readonly openText = computed(() => {
     if (this.due().checkoutUrl) return 'Conferimos agora: ainda sem pagamento.';
     return this.automatic()
@@ -228,13 +284,27 @@ export class WhatsappChargeSheet implements OnInit {
     }
     const now = charges.find(({ id }) => id === this.charge().chargeId) ?? null;
     this.read.set(now);
+    this.all.set(charges);
     this.checkedAt = Date.now();
-    if (now?.status === 'PENDING' || now?.status === 'PAST_DUE') {
+    if (now && isOpen(now.status)) {
       this.check.set('open');
       return;
     }
     this.check.set(now?.status === 'PAID' ? 'paid' : 'closed');
     this.changed.emit();
+    afterNextRender(() => this.keepFocus(), { injector: this.injector });
+  }
+
+  /** The message and the link left with the focus: it goes to the button that stays. */
+  private keepFocus(): void {
+    const active = this.doc.activeElement;
+    if (active && active !== this.doc.body && active.isConnected) return;
+    this.first().nativeElement.focus({ preventScroll: true });
+  }
+
+  protected onFirst(): void {
+    if (this.check() === 'unknown') this.readAgain();
+    else this.leave();
   }
 
   protected onText(event: Event): void {

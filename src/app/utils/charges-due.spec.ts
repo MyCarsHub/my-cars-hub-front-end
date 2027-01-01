@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { chargeDue, chargesDue, dueGroup } from '../services/charges-due.testing';
-import { daysUntil, dueCountText, dueNote, rentalsIn } from './charges-due';
+import { daysUntil, dueCountText, dueNote, lateOnly, rentalsIn } from './charges-due';
 
 const TODAY = '2026-12-31';
 
@@ -44,13 +44,20 @@ describe('charges due: the words and the counts', () => {
     );
   });
 
-  it('says how many of them were not generated', () => {
-    const failed = (chargeId: string) => chargeDue({ chargeId, rentalId: chargeId, status: 'FAILED' });
-    expect(dueCountText(dueGroup(chargeDue(), failed('a')))).toBe(
-      '2 aluguéis, 1 cobrança não foi gerada',
+  it('what was not generated is counted apart only until its day', () => {
+    const failed = (chargeId: string, dueDate: string | null) =>
+      chargeDue({ chargeId, rentalId: chargeId, status: 'FAILED', dueDate });
+    const overdue = dueGroup(
+      chargeDue(),
+      failed('a', '2027-01-02'),
+      failed('b', '2026-12-30'),
+      failed('c', null),
     );
-    expect(dueCountText(dueGroup(failed('a'), failed('b')))).toBe(
-      '2 aluguéis, 2 cobranças não foram geradas',
-    );
+    const late = lateOnly(chargesDue({ overdue }));
+    expect(late.notGenerated).toBe(1);
+    expect(late.group.count).toBe(3);
+    expect(late.group.amountCents).toBe(3 * 65000);
+    expect(dueCountText(late.group, late.notGenerated)).toBe('3 aluguéis, 1 cobrança não foi gerada');
+    expect(dueCountText(dueGroup(), 2)).toBe('2 cobranças não foram geradas');
   });
 });

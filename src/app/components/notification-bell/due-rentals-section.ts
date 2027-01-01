@@ -12,7 +12,7 @@ import { type Params, RouterLink } from '@angular/router';
 import { BrlPipe } from '../../pipes/brl.pipe';
 import { ChargesDueService } from '../../services/charges-due.service';
 import type { ChargesDue, ChargesDueGroupKey } from '../../types/charges-due.types';
-import { dueCountText } from '../../utils/charges-due';
+import { dueCountText, lateOnly } from '../../utils/charges-due';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { Icon } from '../core/icon/icon';
 import { NotificationBellStore } from './notification-bell.store';
@@ -35,14 +35,14 @@ const LINES: readonly { key: ChargesDueGroupKey; label: string; query: Params }[
   imports: [AlertBanner, BrlPipe, Icon, RouterLink],
   template: `
     <section aria-labelledby="due-rentals-title" [attr.aria-busy]="due() === null && !failed()">
-      <h3 id="due-rentals-title" class="px-4 pb-1 pt-3 text-lg font-bold text-fg">Aluguel</h3>
+      <h3 #title id="due-rentals-title" tabindex="-1" class="px-4 pb-1 pt-3 text-lg font-bold text-fg focus:outline-none">Aluguel</h3>
       @if (failed()) {
         <div class="flex flex-col gap-2 px-4 pt-3" data-due-rentals-error>
           <app-alert-banner variant="error" message="Não foi possível carregar os aluguéis." />
           <button
             type="button"
             class="flex min-h-11 items-center justify-center self-start rounded-xl bg-primary-500 px-4 text-base font-semibold text-white transition-transform hover:bg-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transition-none"
-            (click)="load()"
+            (click)="title.focus(); load()"
           >
             Tentar de novo
           </button>
@@ -96,13 +96,12 @@ export class DueRentalsSection {
   protected readonly lines = computed(() => {
     const due = this.due();
     if (!due || LINES.every(({ key }) => due[key].count === 0)) return [];
-    return LINES.map(({ key, label, query }) => ({
-      key,
-      label,
-      query,
-      count: dueCountText(due[key]),
-      cents: due[key].amountCents,
-    }));
+    const late = lateOnly(due);
+    return LINES.map(({ key, label, query }) => {
+      const group = key === 'overdue' ? late.group : due[key];
+      const count = dueCountText(group, key === 'overdue' ? late.notGenerated : 0);
+      return { key, label, query, count, cents: group.amountCents };
+    });
   });
 
   constructor() {

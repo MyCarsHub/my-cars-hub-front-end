@@ -92,6 +92,9 @@ export class DueAlertsPanel implements OnInit, OnDestroy {
     () => this.next() && this.access.canSee('CHARGES', 'RENTALS'),
   );
 
+  /** The documents are of the cars: without them only Aluguel is left, and nothing of them is asked. */
+  protected readonly seesDocuments = this.access.canSee('VEHICLES');
+
   protected readonly typeChips = TYPE_CHIPS;
 
   protected readonly loading = this.alertsService.loading;
@@ -209,6 +212,7 @@ export class DueAlertsPanel implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    if (!this.seesDocuments) return;
     this.reload();
     this.alertSettings.load().subscribe({
       next: (settings) => this.withinDays.set(Math.max(...settings.windows, 1)),

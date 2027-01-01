@@ -4,8 +4,11 @@
 -->
 @if (seesRentals()) {
   <app-due-rentals-section />
-  <h3 class="px-4 pb-1 pt-3 text-lg font-bold text-fg" data-due-documents>Documentos</h3>
+  @if (seesDocuments) {
+    <h3 class="px-4 pb-1 pt-3 text-lg font-bold text-fg" data-due-documents>Documentos</h3>
+  }
 }
+@if (seesDocuments) {
 <div class="flex flex-col gap-3 px-4 pb-1 pt-2">
   @if (windowChips().length > 0) {
     <div class="flex flex-col gap-2" data-due-windows>
@@ -171,3 +174,4 @@
     }
   }
 </div>
+}

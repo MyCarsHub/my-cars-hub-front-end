@@ -115,6 +115,110 @@ describe('WhatsappChargeSheet: the payment is checked before WhatsApp opens', ()
     expect(field()!.value.replace(/\u00a0/g, ' ')).toContain('R$ 600,00');
   });
 
+  it('the day that the check brought is the one said, above and in the message', () => {
+    show();
+    answerWith(charge({ dueDate: '2026-12-29', status: 'PAST_DUE' }));
+    expect(text()).toContain('Venceu em 29/12, há 2 dias');
+    expect(text()).not.toContain('Vence hoje');
+    expect(field()!.value).toContain('venceu em 29/12 e ainda aparece em aberto');
+  });
+
+  describe('the other open charges of the rental', () => {
+    const second = chargeDue({ chargeId: 'c2', owedCents: 65000 });
+    const third = chargeDue({ chargeId: 'c3', owedCents: 65000, dueDate: '2026-12-24' });
+    const line = () => el().querySelector('[data-other-charges]')?.textContent?.replace(/\u00a0/g, ' ').trim();
+    const withOthers = (...others: ChargeDue[]) => {
+      show();
+      fixture.componentRef.setInput('others', others);
+      fixture.componentRef.setInput('until', '2027-01-07');
+      fixture.detectChanges();
+    };
+
+    it('are said from the start, and the message keeps to one', () => {
+      withOthers(second, third);
+      expect(line()).toBe('Há mais 2 cobranças deste aluguel em aberto, R$ 1.300,00.');
+      expect(field()!.value.replace(/\u00a0/g, ' ')).toContain('O valor é R$ 650,00.');
+    });
+
+    it('follow the check: one paid leaves, one that came enters, the far ones and the closed do not', () => {
+      withOthers(second, third);
+      answerWith(
+        charge(),
+        charge({ id: 'c2', status: 'PAID' }),
+        charge({ id: 'c3', dueDate: '2026-12-24', amount: 60000 }),
+        charge({ id: 'new', dueDate: '2027-01-05', amount: 10000 }),
+        charge({ id: 'far', dueDate: '2027-02-05' }),
+        charge({ id: 'failed', dueDate: '2026-12-20', status: 'FAILED' }),
+      );
+      expect(line()).toBe('Há mais 2 cobranças deste aluguel em aberto, R$ 700,00.');
+    });
+
+    it('one alone is singular; none is no line', () => {
+      withOthers(second);
+      expect(line()).toBe('Há mais 1 cobrança deste aluguel em aberto, R$ 650,00.');
+      answerWith(charge(), charge({ id: 'c2', status: 'PAID' }));
+      expect(line()).toBeUndefined();
+    });
+  });
+
+  it('paid while the person was in the message: the focus goes to Fechar, not to nowhere', async () => {
+    show();
+    document.body.append(el());
+    field()!.focus();
+    expect(document.activeElement).toBe(field());
+    answerWith(charge({ status: 'PAID', paidAt: '2026-12-31T08:40:00' }));
+    TestBed.tick();
+    expect(document.activeElement).toBe(button('Fechar'));
+    el().remove();
+  });
+
+  it('opens with the focus on Cancelar: in the field the phone would raise the keyboard over the message', () => {
+    fixture = TestBed.createComponent(WhatsappChargeSheet);
+    fixture.componentRef.setInput('charge', chargeDue());
+    fixture.componentRef.setInput('phone', '11900000000');
+    document.body.append(el());
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(document.activeElement).toBe(button('Cancelar'));
+    el().remove();
+  });
+
+  it('Conferir de novo keeps the focus through the new check, whatever it says', () => {
+    show();
+    document.body.append(el());
+    answer.error(new Error('500'));
+    fixture.detectChanges();
+    const again = button('Conferir de novo')!;
+    again.focus();
+    again.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(again);
+    answerWith(charge({ status: 'PAID' }));
+    TestBed.tick();
+    expect(document.activeElement).toBe(button('Fechar'));
+    el().remove();
+  });
+
+  it('the focus stays on the same button from Cancelar to Fechar, and on the X when it is there', () => {
+    show();
+    document.body.append(el());
+    const first = button('Cancelar')!;
+    first.focus();
+    answerWith(charge({ status: 'PAID' }));
+    TestBed.tick();
+    expect(document.activeElement).toBe(first);
+    expect(first.textContent!.trim()).toBe('Fechar');
+    el().remove();
+    show();
+    document.body.append(el());
+    const close = el().querySelector<HTMLElement>('[data-testid="bottom-sheet-close"]')!;
+    close.focus();
+    answerWith(charge({ status: 'PAID' }));
+    TestBed.tick();
+    expect(document.activeElement).toBe(close);
+    el().remove();
+  });
+
   it('paid meanwhile: no message and no WhatsApp, and the list is told to read again', () => {
     show();
     const changed = vi.fn();

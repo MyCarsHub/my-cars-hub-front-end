@@ -52,6 +52,22 @@ describe('DueRentalsSection: Aluguel in Vencimentos', () => {
     ].map((l) => l.map((t) => t.replace('R$ ', 'R$\u00a0'))));
   });
 
+  it('what was not generated and is not due yet is not late: out of the count and of the amount, by its name', () => {
+    const failed = (chargeId: string, dueDate: string) =>
+      chargeDue({ chargeId, rentalId: chargeId, status: 'FAILED', dueDate, owedCents: 50000 });
+    const late = chargeDue({ status: 'PAST_DUE', dueDate: '2026-12-28', owedCents: 70000 });
+    read.mockReturnValue(of(chargesDue({ overdue: dueGroup(late, failed('f1', '2027-01-02')) })));
+    expect(show().lines()[0].slice(1, 3)).toEqual(['1 aluguel, 1 cobrança não foi gerada', 'R$\u00a0700,00']);
+    // Past its day it is owed and late, generated or not.
+    read.mockReturnValue(of(chargesDue({ overdue: dueGroup(late, failed('f1', '2026-12-30')) })));
+    expect(show().lines()[0].slice(1, 3)).toEqual(['2 aluguéis', 'R$\u00a01.200,00']);
+    // Today is not late yet.
+    read.mockReturnValue(
+      of(chargesDue({ overdue: dueGroup(failed('f1', '2026-12-31'), failed('f2', '2027-01-02')) })),
+    );
+    expect(show().lines()[0].slice(1, 3)).toEqual(['2 cobranças não foram geradas', 'R$\u00a00,00']);
+  });
+
   it('a line closes the bell', () => {
     const store = TestBed.inject(NotificationBellStore);
     store.openOn('vencimentos');
@@ -86,8 +102,13 @@ describe('DueRentalsSection: Aluguel in Vencimentos', () => {
       'Não foi possível carregar os aluguéis.',
     );
     expect(lines()).toEqual([]);
+    document.body.append(el);
+    el.querySelector('button')!.focus();
     el.querySelector('button')!.click();
     fixture.detectChanges();
+    // The button left: the focus waits on the title of the part, inside the bell.
+    expect(document.activeElement).toBe(el.querySelector('h3'));
+    el.remove();
     expect(el.querySelector('[role=alert]')).toBeNull();
     expect(lines()).toHaveLength(3);
   });

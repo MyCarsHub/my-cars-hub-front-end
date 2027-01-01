@@ -201,6 +201,64 @@ describe('RentalsList: "Vencem hoje" and "Próximos 7 dias"', () => {
     expect(cards(el)[0]).toContain('Vence hoje, 2 cobranças');
   });
 
+  it('a reserved rental comes in the same read as the active ones, never one by one', async () => {
+    const reserved = rental('new', { status: 'RESERVED', driverName: 'nina costa' });
+    list.mockImplementation((f: { status?: string }, how?: { apart?: boolean }) => {
+      const rows = !how?.apart ? [] : f.status === 'RESERVED' ? [reserved] : ACTIVE;
+      return of({ content: rows, page: 0, size: 100, total: rows.length });
+    });
+    read.mockReturnValue(of(chargesDue({ dueToday: dueGroup(chargeDue({ rentalId: 'new' })) })));
+    const { el } = await open('/lista?vencem=hoje');
+    expect(getById).not.toHaveBeenCalled();
+    expect(cards(el)).toHaveLength(1);
+    expect(cards(el)[0]).toContain('Nina Costa');
+    expect(cards(el)[0]).toContain('Reservado');
+  });
+
+  it('an ended rental that could not be read shows what its charge says, and the others stay', async () => {
+    read.mockReturnValue(
+      of(
+        chargesDue({
+          dueToday: dueGroup(
+            chargeDue(),
+            chargeDue({ chargeId: 'c9', rentalId: 'old', vehiclePlate: 'RTS9Z99', driverName: 'otto lima' }),
+          ),
+        }),
+      ),
+    );
+    getById.mockReturnValue(throwError(() => new Error('500')));
+    const { el } = await open('/lista?vencem=hoje');
+    expect(el.querySelector('[data-error]')).toBeNull();
+    expect(cards(el)).toHaveLength(2);
+    expect(cards(el)[1]).toContain('RTS-9Z99');
+    expect(cards(el)[1]).toContain('Otto Lima');
+    expect(cards(el)[1]).toContain('R$ 650,00');
+    expect(el.textContent).not.toMatch(/undefined|NaN|Invalid/);
+  });
+
+  it('the bell sends to the tab already open, on its second page: back to the first', async () => {
+    const many = Array.from({ length: 23 }, (_, i) => rental(`m${i}`));
+    list.mockImplementation((_f: unknown, how?: { apart?: boolean }) =>
+      of({ content: how?.apart ? many : [], page: 0, size: 100, total: how?.apart ? 23 : 0 }),
+    );
+    read.mockReturnValue(
+      of(chargesDue({ dueToday: dueGroup(...many.map((r) => chargeDue({ chargeId: r.id, rentalId: r.id }))) })),
+    );
+    const page = await open('/lista?vencem=hoje&pagina=2');
+    expect(cards(page.el)).toHaveLength(3);
+    await page.harness.navigateByUrl('/lista?vencem=hoje');
+    await page.settle();
+    expect(cards(page.el)).toHaveLength(20);
+  });
+
+  it('the page that the person picks is read once', async () => {
+    const page = await open('/lista?vencem=hoje');
+    const before = read.mock.calls.length;
+    page.tab('Próximos 7 dias').click();
+    await page.settle();
+    expect(read.mock.calls.length).toBe(before + 1);
+  });
+
   it('a rental that already ended still shows what is due', async () => {
     read.mockReturnValue(of(chargesDue({ dueToday: dueGroup(chargeDue({ rentalId: 'old' })) })));
     getById.mockReturnValue(of({ ...rental('old', { status: 'COMPLETED' }), charges: [] }));
@@ -238,6 +296,44 @@ describe('RentalsList: "Vencem hoje" and "Próximos 7 dias"', () => {
       await page.settle();
       expect(sheet()!.textContent).toContain('Cobrar no WhatsApp');
       expect(sheet()!.textContent).toContain('Marina Duarte, (11) 90000-0000');
+    });
+
+    it('the row sums what is due today and the sheet says the rest of it', async () => {
+      read.mockReturnValue(
+        of(
+          chargesDue({
+            dueToday: dueGroup(chargeDue(), chargeDue({ chargeId: 'c2', kind: 'ADJUSTMENT', owedCents: 5000 })),
+          }),
+        ),
+      );
+      const page = await open('/lista?vencem=hoje');
+      expect(cards(page.el)[0]).toContain('R$ 700,00');
+      whatsApp(page, 0)!.click();
+      await page.settle();
+      expect(sheet()!.textContent!.replace(/\u00a0/g, ' ')).toContain(
+        'Há mais 1 cobrança deste aluguel em aberto, R$ 50,00.',
+      );
+    });
+
+    it('the same in the next days: two charges in the row, one charged and the other said', async () => {
+      read.mockReturnValue(
+        of(
+          chargesDue({
+            upcoming: dueGroup(
+              chargeDue({ dueDate: '2027-01-02' }),
+              chargeDue({ chargeId: 'c2', dueDate: '2027-01-06', owedCents: 60000 }),
+            ),
+          }),
+        ),
+      );
+      const page = await open('/lista?vencem=7dias');
+      expect(cards(page.el)[0]).toContain('R$ 1.250,00');
+      expect(cards(page.el)[0]).toContain('Vence em 2 dias, 2 cobranças');
+      whatsApp(page, 0)!.click();
+      await page.settle();
+      expect(sheet()!.textContent!.replace(/\u00a0/g, ' ')).toContain(
+        'Há mais 1 cobrança deste aluguel em aberto, R$ 600,00.',
+      );
     });
 
     it('with nothing due, or only what was not generated, opens the empty conversation', async () => {

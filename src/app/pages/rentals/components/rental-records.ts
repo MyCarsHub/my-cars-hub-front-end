@@ -139,11 +139,14 @@ export class RentalRecords {
     readonly charge: ChargeDue;
     readonly phone: string;
     readonly automatic: boolean;
+    readonly others: readonly ChargeDue[];
   } | null>(null);
 
   protected remind(rental: RentalListItemDto, phone: string): void {
     const charge = this.due()?.chargeOf(rental);
-    if (charge) this.reminding.set({ charge, phone, automatic: rental.automaticCharge === true });
+    if (!charge) return;
+    const others = this.due()?.othersOf(charge) ?? [];
+    this.reminding.set({ charge, phone, others, automatic: rental.automaticCharge === true });
   }
   private readonly allColumns: readonly DataListColumn<RentalListItemDto>[] = [
     { key: 'vehicle', header: 'Veículo', value: (r) => this.vehiclePlate(r), primary: true },
@@ -204,6 +207,7 @@ export class RentalRecords {
 
   /** "10/10 a 16/01, 98 dias". O ano só entra quando sem ele a data ficaria em dúvida. */
   protected periodText(r: RentalListItemDto): string {
+    if (!r.startDate) return '—';
     const days = this.daysBetween(r.startDate, r.endDate);
     const day = needsYear(r.startDate, r.endDate, days)
       ? (iso: string) => this.formatDate(iso)

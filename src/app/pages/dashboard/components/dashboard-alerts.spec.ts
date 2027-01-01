@@ -115,7 +115,7 @@ describe('DashboardAlerts: "vencem hoje"', () => {
 
   it('sits beside the overdue one and opens the list of today', () => {
     const all = chips();
-    expect(words(all)).toEqual(['2 cobranças vencidas', '2 vencem hoje', '1 manutenção aberta']);
+    expect(words(all)).toEqual(['2 cobranças vencidas', '2 aluguéis vencem hoje', '1 manutenção aberta']);
     const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     all[1].querySelector('button')!.click();
     expect(go).toHaveBeenCalledWith('/alugueis?vencem=hoje');
@@ -124,7 +124,7 @@ describe('DashboardAlerts: "vencem hoje"', () => {
 
   it('one is singular; none is no chip', () => {
     read.mockReturnValue(of(chargesDue({ dueToday: dueGroup(chargeDue()) })));
-    expect(words(chips())).toContain('1 vence hoje');
+    expect(words(chips())).toContain('1 aluguel vence hoje');
     TestBed.resetTestingModule();
     read.mockReturnValue(of(chargesDue()));
     expect(words(chips()).join()).not.toContain('hoje');
@@ -135,11 +135,24 @@ describe('DashboardAlerts: "vencem hoje"', () => {
     expect(words(chips())).toEqual(['2 cobranças vencidas', '1 manutenção aberta']);
   });
 
-  it('is not asked for who does not see charges, nor in the look of before', () => {
-    signInStaff(STAFF_SETS.Oficina);
-    chips(true, false);
+  it('the finance person of the team has it too, with the overdue one and nothing else', () => {
+    signInStaff(STAFF_SETS.Financeiro);
+    expect(words(chips(true, false))).toEqual(['2 cobranças vencidas', '2 aluguéis vencem hoje']);
+  });
+
+  it.each([
+    ['Oficina', STAFF_SETS.Oficina],
+    ['charges without the rentals it opens', { CHARGES: 'VIEW' }],
+  ])('%s: nothing asked and no chip, even where the operators have theirs', (_n, permissions) => {
+    signInStaff(permissions);
+    // `isOperator` on: only the permission holds it back.
+    expect(words(chips(true, true)).join()).not.toContain('hoje');
+    expect(read).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
-    signInOwner();
+    expect(chips(true, false)).toEqual([]);
+  });
+
+  it('is not asked in the look of before', () => {
     chips(false);
     expect(read).not.toHaveBeenCalled();
   });

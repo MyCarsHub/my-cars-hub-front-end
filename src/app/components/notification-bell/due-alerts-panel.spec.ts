@@ -63,7 +63,7 @@ describe('DueAlertsPanel (aba Vencimentos do sino)', () => {
       imports: [DueAlertsPanel],
       providers: [
         ...lookProviders(opts.newLook ?? false),
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AlertSettingsService, useValue: { settings, load: settingsLoad } },
@@ -76,7 +76,11 @@ describe('DueAlertsPanel (aba Vencimentos do sino)', () => {
     return { fixture, host: fixture.nativeElement as HTMLElement };
   }
 
-  beforeEach(() => TestBed.resetTestingModule());
+  beforeEach(() => {
+    signInOwner();
+    TestBed.resetTestingModule();
+  });
+  afterEach(() => sessionStorage.clear());
   afterEach(() => http.verify());
 
   it('lê /v1/alerts/documents, agrupa por urgência com contagem e mostra os detalhes do item', () => {
@@ -323,6 +327,17 @@ describe('DueAlertsPanel (aba Vencimentos do sino)', () => {
       fixture.detectChanges();
       expect(host.textContent).toContain('Não foi possível carregar os aluguéis.');
       expect(host.querySelectorAll('[data-due-item]')).toHaveLength(1);
+    });
+
+    it('charges but not vehicles: only Aluguel, and the documents are not asked', () => {
+      signInStaff({ CHARGES: 'VIEW', RENTALS: 'VIEW' });
+      const { host } = setup({ newLook: true });
+      expect(titles(host)).toEqual(['Aluguel']);
+      expect(host.querySelector('[data-due-loading]')).toBeNull();
+      expect(host.textContent).not.toContain('Tipo');
+      http.expectOne((r) => r.url === DUE);
+      http.expectNone((r) => r.url === URL);
+      expect(settingsLoad).not.toHaveBeenCalled();
     });
 
     it('who of the team does not see charges has the tab of before, and nothing is asked', () => {
