@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompanyEngagement } from '../../../types/admin-segments.types';
 import {
   activityLine,
@@ -41,6 +41,10 @@ function engagement(over: Partial<CompanyEngagement> = {}): CompanyEngagement {
 }
 
 describe('segment-copy', () => {
+  // The clock is pinned: the words depend on today, and a fixed date must not break when time passes.
+  beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   it('segmento vira chip: cor só no chip, neutro para o que não pede ação', () => {
     expect(segmentChip('PAYING_COOLING')).toEqual({ label: 'Pagante esfriando', tone: 'red' });
     expect(segmentChip('TRIAL_STALLED')).toEqual({ label: 'Teste parado', tone: 'amber' });

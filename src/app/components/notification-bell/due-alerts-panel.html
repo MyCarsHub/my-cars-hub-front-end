@@ -2,6 +2,13 @@
   Aba Vencimentos do sino (canvas "Menu novo", prancha 3). Separação só por espaço, sem
   linhas; prazo como texto no fundo tingido da severidade, sem bolinha.
 -->
+@if (seesRentals()) {
+  <app-due-rentals-section />
+  @if (seesDocuments) {
+    <h3 class="px-4 pb-1 pt-3 text-lg font-bold text-fg" data-due-documents>Documentos</h3>
+  }
+}
+@if (seesDocuments) {
 <div class="flex flex-col gap-3 px-4 pb-1 pt-2">
   @if (windowChips().length > 0) {
     <div class="flex flex-col gap-2" data-due-windows>
@@ -167,3 +174,4 @@
     }
   }
 </div>
+}

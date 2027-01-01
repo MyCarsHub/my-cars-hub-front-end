@@ -15,6 +15,10 @@ describe('AcquisitionSourceService', () => {
   const DAY = 24 * 60 * 60 * 1000;
   const T0 = new Date('2026-11-22T12:00:00Z');
 
+  // The clock is pinned: the words depend on today, and a fixed date must not break when time passes.
+  beforeEach(() => vi.useFakeTimers({ now: T0, toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   function visit(path: string, referrer = ''): void {
     window.history.replaceState(null, '', path);
     Object.defineProperty(document, 'referrer', { value: referrer, configurable: true });

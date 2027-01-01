@@ -23,7 +23,7 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 /** Noon sharp is the hour nobody informed: a settlement registered by date only. */
-const isDateOnlyPayment = (iso: string): boolean => /T12:00(:00(\.0+)?)?$/.test(iso);
+export const isDateOnlyPayment = (iso: string): boolean => /T12:00(:00(\.0+)?)?$/.test(iso);
 
 /**
  * N8 — "Pago em": a baixa por data (manual, recebida por fora e o dia do pagamento do Asaas) é

@@ -11,9 +11,11 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AlertBanner } from '../alert-banner/alert-banner';
 import { FilterChipGroup, FilterChipOption } from '../filter-chip-group/filter-chip-group';
+import { AccessService } from '../../services/access.service';
 import { AlertsService } from '../../services/alerts.service';
 import { AlertSettingsService } from '../../services/alert-settings.service';
 import { ApiErrorService } from '../../services/api-error.service';
+import { UiNext } from '../../services/ui-next.service';
 import {
   AlertWindow,
   DOCUMENT_ALERTS_PAGE_SIZE,
@@ -22,6 +24,7 @@ import {
   NotificationType,
 } from '../../types/notification-feed.types';
 import { alertWindowLabel, formatAlertWindows, sortWindowsAsc } from '../../utils/alert-windows';
+import { DueRentalsSection } from './due-rentals-section';
 import { NotificationBellStore } from './notification-bell.store';
 
 /** Chip de filtro por tipo de documento. `'ALL'` é o chip "Todos". */
@@ -72,7 +75,7 @@ export interface DueAlertGroup {
 @Component({
   selector: 'app-due-alerts-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AlertBanner, FilterChipGroup],
+  imports: [RouterLink, AlertBanner, DueRentalsSection, FilterChipGroup],
   templateUrl: './due-alerts-panel.html',
 })
 export class DueAlertsPanel implements OnInit, OnDestroy {
@@ -81,6 +84,16 @@ export class DueAlertsPanel implements OnInit, OnDestroy {
   private readonly apiErrors = inject(ApiErrorService);
 
   private readonly bell = inject(NotificationBellStore);
+
+  /** Aluguel, above the documents (FEAT-0935): only for who sees charges and opens the rentals. */
+  private readonly access = inject(AccessService);
+  private readonly next = inject(UiNext).on;
+  protected readonly seesRentals = computed(
+    () => this.next() && this.access.canSee('CHARGES', 'RENTALS'),
+  );
+
+  /** The documents are of the cars: without them only Aluguel is left, and nothing of them is asked. */
+  protected readonly seesDocuments = this.access.canSee('VEHICLES');
 
   protected readonly typeChips = TYPE_CHIPS;
 
@@ -199,6 +212,7 @@ export class DueAlertsPanel implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    if (!this.seesDocuments) return;
     this.reload();
     this.alertSettings.load().subscribe({
       next: (settings) => this.withinDays.set(Math.max(...settings.windows, 1)),

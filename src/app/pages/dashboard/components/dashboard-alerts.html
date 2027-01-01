@@ -41,7 +41,7 @@
                     <app-alert-chip data-lookup-chip label="Busca de multas desligada" (chipClick)="onAlertClick('/multas?buscar=ligar')" />
                 }
             </ng-template>
-            @if (isOperator() && s.alerts.overdueCharges; as overdue) {
+            @if ((isOperator() || seesDue()) && s.alerts.overdueCharges; as overdue) {
                 @if (overdue.count > 0) {
                     <app-alert-chip
                         data-overdue-charges-alert
@@ -51,6 +51,15 @@
                         (chipClick)="onAlertClick('/alugueis?emAtraso=true')"
                     />
                 }
+            }
+            @if (dueToday() > 0) {
+                <app-alert-chip
+                    data-due-today-alert
+                    variant="warning"
+                    label="aluguéis vencem hoje" one="aluguel vence hoje"
+                    [count]="dueToday()"
+                    (chipClick)="onAlertClick('/alugueis?vencem=hoje')"
+                />
             }
             @if (isOperator() && s.alerts.failedCharges?.count; as failedCount) {
                 <!-- V118 — irmão do atraso: cobranças que não ficaram prontas no Asaas. -->
