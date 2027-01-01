@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubMedia } from '../../../../components/core/bottom-sheet/sheet.testing';
+import { provideUiNextOn } from '../../../../services/ui-next.testing';
 import { SellVehicleDialog, SellVehicleFormValue } from './sell-vehicle-dialog';
 
 /**
@@ -54,7 +56,9 @@ describe('SellVehicleDialog', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideNoopAnimations()] });
+    // Computador: a data é digitada. No celular o mesmo campo abre o calendário na folha.
+    stubMedia('reduce', '64rem');
+    TestBed.configureTestingModule({ providers: [provideUiNextOn(), provideNoopAnimations()] });
 
     fixture = TestBed.createComponent(SellVehicleDialog);
     fixture.componentRef.setInput('open', true);
@@ -69,6 +73,8 @@ describe('SellVehicleDialog', () => {
     });
     fixture.detectChanges();
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   // ------------------------------------------------- conversão para centavos
 

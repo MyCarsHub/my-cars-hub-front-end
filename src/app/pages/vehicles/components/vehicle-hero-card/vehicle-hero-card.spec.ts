@@ -118,10 +118,7 @@ class Host {
   added = 0;
 }
 
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleHeroCard ($look)', ({ on }) => {
+describe('VehicleHeroCard', () => {
   let uploadDocument: ReturnType<typeof vi.fn>;
   let compress: ReturnType<typeof vi.fn>;
   let listDocuments: ReturnType<typeof vi.fn>;
@@ -134,7 +131,7 @@ describe.each([
     deleteDocument = vi.fn(() => of(void 0));
     TestBed.configureTestingModule({
       providers: [
-        ...(on ? [provideUiNextOn()] : []),
+        provideUiNextOn(),
         provideRouter([]),
         { provide: VehiclesService, useValue: { uploadDocument, listDocuments, deleteDocument } },
         { provide: ImageCompressionService, useValue: { compress } },
@@ -158,23 +155,11 @@ describe.each([
     };
   }
 
-  it('o cartão tem o h1 com o ano, a placa e o status, e "Vendido" só no vendido', () => {
-    const { fixture, root } = render();
-    if (on) {
-      // Visual novo: o nome, a placa e o status são do cabeçalho da página, uma vez só.
-      expect(root.querySelector('h1')).toBeNull();
-      expect(root.querySelector('app-plate-chip')).toBeNull();
-      expect(root.querySelector('[data-vehicle-status]')).toBeNull();
-      return;
-    }
-    expect(plain(root.querySelector('h1')?.textContent)).toBe('Fiat Argo 2024');
-    expect(root.textContent).toContain('Prata · 2023/2024');
-    expect(plain(root.querySelector('app-plate-chip')?.textContent)).toBe('RTA-4B21');
-    expect(plain(root.querySelector('[data-vehicle-status]')?.textContent)).toBe('Disponível');
-    expect(root.textContent).not.toContain('Vendido');
-    fixture.componentInstance.sold.set(true);
-    fixture.detectChanges();
-    expect(root.textContent).toContain('Vendido');
+  it('o nome, a placa e o status são do cabeçalho da página, uma vez só: o cartão não os repete', () => {
+    const { root } = render();
+    expect(root.querySelector('h1')).toBeNull();
+    expect(root.textContent).not.toContain('RTA-4B21');
+    expect(root.querySelector('[data-vehicle-status]')).toBeNull();
   });
 
   it('com foto: mostra a foto, sem marcação de upload', () => {

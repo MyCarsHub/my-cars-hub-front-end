@@ -52,26 +52,12 @@
     }
   </div>
 
-  @if (step() === 'generate' && next()) {
+  @if (step() === 'generate') {
     <div sheetFooter class="grid grid-cols-[auto_1fr] gap-2 pt-2">
       <button type="button" appButton="neutral" (click)="backToPick()" [disabled]="saving()" data-testid="sheet-back">
         Trocar veículo
       </button>
       <button type="submit" appButton form="ipva-fleet-form" [disabled]="saving()" data-testid="sheet-submit">
-        {{ saving() ? 'Salvando…' : 'Gerar parcelas' }}
-      </button>
-    </div>
-  } @else if (step() === 'generate') {
-    <div sheetFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-      <button type="button" (click)="backToPick()" [disabled]="saving()" data-testid="sheet-back"
-              class="press w-full sm:w-auto px-5 py-2.5 rounded-xl text-base font-semibold text-fg-soft
-                     hover:bg-surface-sunken min-h-[48px] disabled:opacity-60">
-        Trocar veículo
-      </button>
-      <button type="submit" form="ipva-fleet-form" data-testid="sheet-submit" [disabled]="saving()"
-              class="press w-full sm:w-auto px-6 py-2.5 rounded-xl text-white text-base font-semibold
-                     bg-primary-500 hover:bg-primary-700 shadow-sm min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2">
         {{ saving() ? 'Salvando…' : 'Gerar parcelas' }}
       </button>
     </div>

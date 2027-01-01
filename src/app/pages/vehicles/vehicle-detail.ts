@@ -40,7 +40,6 @@ import { isNoAccess } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
-import { UiNext } from '../../services/ui-next.service';
 import { Vehicle, VehiclePhotoSource } from '../../types/vehicle.types';
 import { GerenciaSummary } from '../../types/gerencia-summary.types';
 import { VehiclePendencia } from '../../types/vehicle-pendencia.types';
@@ -58,7 +57,6 @@ import { VehicleLabelPipe } from '../../pipes/vehicle-label.pipe';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
 import { OnboardingNextStep } from '../../components/onboarding-path/onboarding-next-step';
 
-import { VehicleTitle } from './components/vehicle-title/vehicle-title';
 import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehicle-detail-skeleton';
 
 @Component({
@@ -78,7 +76,6 @@ import { VehicleDetailSkeleton } from './components/vehicle-detail-skeleton/vehi
     StatusChip,
     VehicleActionsMenu,
     VehicleHeroCard,
-    VehicleTitle,
     VehicleDetailSkeleton,
     VehicleMainActionBar,
     VehicleAttention,
@@ -100,7 +97,6 @@ export class VehicleDetail implements OnInit {
   private readonly apiErrors = inject(ApiErrorService);
   private readonly access = inject(AccessService);
   protected readonly sells = computed(() => this.access.meets(ACTION_ACCESS.vehicleSell));
-  protected readonly next = inject(UiNext).on;
 
   protected readonly transitioning = signal(false);
 
@@ -110,7 +106,7 @@ export class VehicleDetail implements OnInit {
   /** O aluguel de agora e o cartão pintado que sai dele. */
   protected readonly rental = new VehicleCurrentRental(this.visit, this.vehicle);
   protected readonly loading = signal(false);
-  /** O carro não existe (404): banner com a volta para a lista (e, hoje, "Tentar novamente"). */
+  /** O carro não existe (404): banner com a volta para a lista. */
   protected readonly error = signal<string | null>(null);
   /** O carro existe, mas a leitura falhou: nunca diz "não encontrado". */
   protected readonly loadFailed = signal<string | null>(null);
@@ -131,14 +127,10 @@ export class VehicleDetail implements OnInit {
   protected readonly pendenciasError = signal<string | null>(null);
   protected readonly pendenciasDenied = signal(false);
 
-  /**
-   * Hoje, com o carro aberto, o `h1` mora no herói (VdCel) e o cabeçalho só fala enquanto carrega
-   * ou falha. No visual novo o nome do carro é o título da página em qualquer largura.
-   */
+  /** O nome do carro é o título da página em qualquer largura. */
   protected readonly pageTitle = computed(() => {
     const v = this.vehicle();
-    if (!v) return 'Veículo';
-    return this.next() ? formatVehicleLabel(v.brand, v.model) : '';
+    return v ? formatVehicleLabel(v.brand, v.model) : 'Veículo';
   });
   /** "TST-0A10, 2023, branco": embaixo do título e no topo do menu de 3 pontos. */
   protected readonly vehicleLine = computed(() => {
@@ -207,7 +199,7 @@ export class VehicleDetail implements OnInit {
   protected readonly sellEntityLabel = computed(() => {
     const v = this.vehicle();
     if (!v) return '';
-    return `${this.formatPlate(v.plate)}${this.next() ? ', ' : ' · '}${v.brand} ${v.model}`;
+    return `${this.formatPlate(v.plate)}, ${v.brand} ${v.model}`;
   });
 
   /** Carro vendido pode seguir alugado: sem leitura, o bloco da venda diz que não leu. */

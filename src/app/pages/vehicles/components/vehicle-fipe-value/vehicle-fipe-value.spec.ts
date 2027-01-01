@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import type { RefreshFipeRequest, VehicleFipe } from '../../../../types/vehicle.types';
-import { renderNext } from '../../../../services/ui-next.testing';
+import { provideUiNextOn, renderNext } from '../../../../services/ui-next.testing';
 import { VehicleFipeValue } from './vehicle-fipe-value';
 
 describe('VehicleFipeValue (FEAT-0697)', () => {
@@ -21,7 +21,7 @@ describe('VehicleFipeValue (FEAT-0697)', () => {
     const refreshFipe = opts.refresh ?? vi.fn();
     await TestBed.configureTestingModule({
       imports: [VehicleFipeValue],
-      providers: [ApiErrorService, { provide: VehiclesService, useValue: { refreshFipe } }],
+      providers: [provideUiNextOn(), ApiErrorService, { provide: VehiclesService, useValue: { refreshFipe } }],
     }).compileComponents();
     const fixture = TestBed.createComponent(VehicleFipeValue);
     fixture.componentRef.setInput('vehicleId', 'veh-9');
@@ -39,7 +39,7 @@ describe('VehicleFipeValue (FEAT-0697)', () => {
   it('never consulted and no catalogue choice: says so and keeps the action disabled with the reason', async () => {
     const { el, button } = await render({});
     expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe(
-      'Ainda não consultado.',
+      'FIPE ainda não consultada',
     );
     expect(button()?.disabled).toBe(true);
     expect(el.querySelector('[data-fipe-hint]')?.textContent).toContain('marca, modelo e ano');
@@ -69,8 +69,8 @@ describe('VehicleFipeValue (FEAT-0697)', () => {
     expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe(
       'A tabela FIPE não tem este veículo.',
     );
-    expect(el.querySelector('[data-fipe-meta]')?.textContent?.trim()).toBe(
-      'consultado em 01/12/2026',
+    expect(el.querySelector('[data-fipe-checked]')?.textContent?.trim()).toBe(
+      'Consultado em 01/12/2026',
     );
   });
 
@@ -105,11 +105,11 @@ describe('VehicleFipeValue (FEAT-0697)', () => {
     };
     const { button, el } = await render({ fipe, readOnly: true });
     expect(button()).toBeNull();
-    expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('R$\u00a01,00');
+    expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('FIPE, R$\u00a01,00');
   });
 });
 
-describe('VehicleFipeValue no visual novo', () => {
+describe('VehicleFipeValue, a linha da consulta', () => {
   const fipe = {
     code: '001',
     price: 100,

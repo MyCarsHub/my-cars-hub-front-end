@@ -26,10 +26,7 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
  */
 everyTestAsOwner();
 
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleDetail — foto do veículo ($look)', ({ on }) => {
+describe('VehicleDetail — foto do veículo', () => {
   const VEHICLE_ID = 'veh-1';
 
   const vehicle = {
@@ -83,7 +80,8 @@ describe.each([
   async function setup(): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [...(on ? [provideUiNextOn()] : []), 
+      providers: [
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.

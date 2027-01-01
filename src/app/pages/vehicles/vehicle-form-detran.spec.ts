@@ -19,7 +19,7 @@ import { OWNED_HTTP_ERRORS } from '../../services/http-errors.context';
 import { EMPTY_COMPANY_CONTACT, CompanyContactSnapshot } from '../../types/company-contact.types';
 import type { CreateVehicleRequest, UpdateVehicleRequest } from '../../types/vehicle.types';
 import { ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
@@ -93,7 +93,7 @@ function storedVehicle(overrides: Record<string, unknown> = {}): Record<string, 
   };
 }
 
-describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
+describe('VehicleForm — Detran passo 1', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<VehicleForm>>;
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
@@ -121,7 +121,7 @@ describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -222,7 +222,7 @@ describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
 
     it('RENAVAM traz a dica da busca de multas, no cadastro e na edição (FEAT-0625)', async () => {
       await setup({});
-      const renavamHint = next ? 'Usado para buscar multas.' : 'Necessário para buscar multas sozinho.';
+      const renavamHint = 'Usado para buscar multas.';
       const hint = el('#veiculo-renavam-hint');
       expect(hint?.textContent?.trim()).toBe(renavamHint);
       expect(el('#veiculo-renavam')?.getAttribute('aria-describedby')).toContain('veiculo-renavam-hint');
@@ -285,22 +285,12 @@ describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
       expect(fixture.nativeElement.textContent).toContain('Usa o CPF da Locadora Exemplo');
     });
 
-    it.runIf(next)('selecionado tem borda verde, sem laranja e sem fundo tingido', async () => {
+    it('selecionado tem borda verde, sem laranja e sem fundo tingido', async () => {
       await setup({});
       const card = (option: string) => el(`[data-testid="document-owner-${option}"]`)!.parentElement!;
       expect(card('COMPANY').className).toContain('next:border-emerald-700');
       expect(card('COMPANY').className).not.toMatch(/primary|\bbg-/);
       expect(card('THIRD_PARTY').className).toContain('next:border-edge-field');
-    });
-
-    it.runIf(!next)('selecionado tem só borda e anel laranja, sem fundo tingido (canvas)', async () => {
-      await setup({});
-      const selected = el('[data-owner-option="COMPANY"]')!;
-      const other = el('[data-owner-option="THIRD_PARTY"]')!;
-      expect(selected.className).toContain('border-primary-500');
-      expect(selected.className).toContain('ring-primary-500');
-      expect(selected.className).not.toMatch(/\bbg-primary-/);
-      expect(other.className).toContain('border-edge-field');
     });
 
     it('"Da minha empresa" vem marcado, diz o documento usado, e o proprietário fica fechado', async () => {
@@ -328,7 +318,7 @@ describe.each(LOOKS)('VehicleForm — Detran passo 1 ($look)', ({ next }) => {
     it('"De outra pessoa": escolhe o proprietário e o POST leva o id, nunca um documento solto', async () => {
       await setup({});
       pickThirdParty();
-      expect(ownerSelect(fixture).labels()).toContain(`Antônio Ribeiro${next ? ' ' : ' · '}CPF ***.***.**X-56`);
+      expect(ownerSelect(fixture).labels()).toContain('Antônio Ribeiro CPF ***.***.**X-56');
       pickOwner('own-2');
 
       fillRequired();

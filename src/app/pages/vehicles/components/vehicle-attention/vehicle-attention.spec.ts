@@ -41,14 +41,9 @@ class Host {
   retries = 0;
 }
 
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleAttention ($look)', ({ on }) => {
+describe('VehicleAttention', () => {
   beforeEach(() =>
-    TestBed.configureTestingModule({
-      providers: [...(on ? [provideUiNextOn()] : []), provideRouter([])],
-    }),
+    TestBed.configureTestingModule({ providers: [provideUiNextOn(), provideRouter([])] }),
   );
 
   function render(init: (h: Host) => void = () => undefined) {
@@ -60,20 +55,19 @@ describe.each([
     return { fixture, root, rows, all: () => root.querySelector('[data-attention-all]') };
   }
 
-  it('no máximo 3 linhas; "Ver tudo" conta todas e leva à sub-página Pendências', () => {
+  it('no máximo 3 linhas; "Ver todas" conta todas e leva à sub-página Pendências', () => {
     const { rows, all } = render((h) =>
       h.items.set(['a', 'b', 'c', 'd', 'e'].map((id) => pendencia(id))),
     );
     expect(rows()).toHaveLength(3);
-    expect(all()?.textContent?.trim()).toBe(on ? 'Ver todas (5)' : 'Ver tudo · 5');
+    expect(all()?.textContent?.trim()).toBe('Ver todas (5)');
     expect(all()?.getAttribute('href')).toBe('/veiculos/veh-1/pendencias');
   });
 
-  it('com 3 ou menos: hoje sem "Ver tudo"; no visual novo "Ver todas", sem a conta', () => {
+  it('com 3 ou menos: "Ver todas", sem a conta', () => {
     const { rows, all } = render((h) => h.items.set(['a', 'b', 'c'].map((id) => pendencia(id))));
     expect(rows()).toHaveLength(3);
-    if (on) expect(all()?.textContent?.trim()).toBe('Ver todas');
-    else expect(all()).toBeNull();
+    expect(all()?.textContent?.trim()).toBe('Ver todas');
   });
 
   it('linha curta: nome, chip e valor, e leva a onde se resolve', () => {
@@ -85,16 +79,15 @@ describe.each([
     expect(row.getAttribute('href')).toBe('/multas/t-a');
   });
 
-  if (on)
-    it('o valor nunca encosta na etiqueta: sem espaço para os dois, ele desce, à direita', () => {
-      const { rows } = render((h) => h.items.set([pendencia('a')]));
-      const value = rows()[0].querySelector('.v')!;
-      for (const c of ['flex-wrap', 'gap-x-2'])
-        expect(value.parentElement!.classList, c).toContain(c);
-      expect(value.classList).toContain('ml-auto');
-      // A coluna do texto não fica menor que a etiqueta, que não quebra.
-      expect(value.parentElement!.querySelector('.t')!.classList).toContain('min-w-min!');
-    });
+  it('o valor nunca encosta na etiqueta: sem espaço para os dois, ele desce, à direita', () => {
+    const { rows } = render((h) => h.items.set([pendencia('a')]));
+    const value = rows()[0].querySelector('.v')!;
+    for (const c of ['flex-wrap', 'gap-x-2'])
+      expect(value.parentElement!.classList, c).toContain(c);
+    expect(value.classList).toContain('ml-auto');
+    // A coluna do texto não fica menor que a etiqueta, que não quebra.
+    expect(value.parentElement!.querySelector('.t')!.classList).toContain('min-w-min!');
+  });
 
   it('sem valor, mostra a data; vencer depois (LATER) e sem data não pedem atenção', () => {
     const { rows } = render((h) =>

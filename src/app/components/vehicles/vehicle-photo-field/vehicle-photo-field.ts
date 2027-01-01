@@ -21,7 +21,6 @@ import {
   formatDocumentSize,
 } from '../../documents/document-file-rules';
 import { ImageCompressionService } from '../../../services/image-compression.service';
-import { UiNext } from '../../../services/ui-next.service';
 import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicle-photo';
 
 /**
@@ -39,9 +38,6 @@ import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicl
  * em memória — não dependem do arquivo original continuar acessível no celular
  * até o toque em Salvar. Enquanto comprime, `preparingChange` avisa o formulário
  * para segurar o Salvar: sem isso a foto sairia depois do veículo já enviado.
- *
- * A miniatura é QUADRADA e tem o tamanho da miniatura da lista de veículos
- * (104px; 148px em container largo) — o dono vê aqui o recorte que vai ver lá.
  */
 @Component({
   selector: 'app-vehicle-photo-field',
@@ -53,13 +49,12 @@ import { checkVehiclePhotoSize, vehiclePhotoFormatError } from './prepare-vehicl
 export class VehiclePhotoField {
   private readonly compression = inject(ImageCompressionService);
   private readonly preview = inject(DocumentPreviewService);
-  protected readonly next = inject(UiNext).on;
 
   /** Arquivo escolhido agora e ainda não enviado (cadastro, ou troca na edição). */
   readonly file = input<File | null>(null);
   /** URL assinada da foto JÁ gravada (edição). Ignorada enquanto há `file`. */
   readonly currentUrl = input<string | null>(null);
-  /** Há foto gravada, mesmo que a URL não tenha vindo (então a miniatura é o placeholder). */
+  /** Há foto gravada, mesmo que a URL não tenha vindo. */
   readonly hasCurrent = input(false);
   readonly disabled = input(false);
 
@@ -73,7 +68,6 @@ export class VehiclePhotoField {
   protected readonly accept = PHOTO_ACCEPT;
   protected readonly maxLabel = MAX_PHOTO_LABEL;
   protected readonly rejection = signal<string | null>(null);
-  protected readonly brokenImage = signal(false);
   protected readonly preparing = signal(false);
   /** Trava os gestos: trocar ou remover no meio da compressão disputaria com o resultado. */
   protected readonly locked = computed(() => this.disabled() || this.preparing());
@@ -88,7 +82,7 @@ export class VehiclePhotoField {
 
   protected readonly hasPhoto = computed(() => this.file() !== null || this.hasCurrent());
 
-  /** Visual novo, a linha sob o nome: "JPG, 2,1 MB". */
+  /** A linha sob o nome: "JPG, 2,1 MB". */
   protected readonly tileNote = computed(() => {
     if (this.preparing()) return 'Preparando a foto…';
     const file = this.file();
@@ -107,7 +101,6 @@ export class VehiclePhotoField {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect((onCleanup) => {
       const file = this.file();
-      this.brokenImage.set(false);
       if (!file || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
         this.objectUrl.set(null);
         return;

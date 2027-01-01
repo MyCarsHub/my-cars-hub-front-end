@@ -10,7 +10,7 @@ import { InsurancesService } from '../../services/insurances.service';
 import { NotificationService } from '../../services/notification.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
@@ -20,7 +20,7 @@ everyTestAsOwner();
  * o carro já foi escolhido. O bloco chega aberto; carro vendido não abre nada, e a decisão só é
  * tomada depois que o GET do veículo diz se ele foi vendido.
  */
-describe.each(LOOKS)('VehicleForm — ?abrir= abre o bloco escolhido na lista da frota ($look)', ({ next }) => {
+describe('VehicleForm — ?abrir= abre o bloco escolhido na lista da frota', () => {
   const VEHICLE_ID = 'veh-1';
 
   interface OpenApi {
@@ -56,7 +56,7 @@ describe.each(LOOKS)('VehicleForm — ?abrir= abre o bloco escolhido na lista da
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {

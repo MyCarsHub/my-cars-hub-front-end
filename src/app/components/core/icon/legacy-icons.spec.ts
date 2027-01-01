@@ -68,7 +68,9 @@ describe('the six older icon components', () => {
     expect(host.querySelector('app-icon')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it.each(CASES)('$title keeps the line drawing in today’s look', ({ component, input }) => {
+  // The vehicle icon is only seen inside the shell and lost its line drawing (FEAT-0938).
+  const withToday = CASES.filter((c) => c.component !== VehicleIcon);
+  it.each(withToday)('$title keeps the line drawing in today’s look', ({ component, input }) => {
     const fixture = TestBed.createComponent(component);
     fixture.componentRef.setInput('name', input);
     fixture.detectChanges();

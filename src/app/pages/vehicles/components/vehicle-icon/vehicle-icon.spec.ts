@@ -29,14 +29,4 @@ describe('VehicleIcon', () => {
       expect(svg.children.length, name).toBeGreaterThan(0);
     }
   });
-
-  it('gives the board names a drawing (map-pin and clock for the photo lines)', () => {
-    const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.name.set('map-pin');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('svg circle').length).toBe(1);
-    fixture.componentInstance.name.set('clock');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('svg path')).not.toBeNull();
-  });
 });

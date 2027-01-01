@@ -7,17 +7,14 @@ import {
   input,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { formatBrl } from '../../../../pipes/brl.pipe';
 import { AccessService } from '../../../../services/access.service';
 import { ACTION_ACCESS } from '../../../../services/action-access';
 import { FineLookupService } from '../../../../services/fine-lookup.service';
-import { UiNext } from '../../../../services/ui-next.service';
 import type { IconName } from '../../../../components/core/icon/icon-set';
 import { ActionsMenu } from '../../../../components/core/actions-menu/actions-menu';
 import { VehicleStatus } from '../../../../types/vehicle.types';
@@ -31,7 +28,7 @@ export const RENTED_LOCK_REASON = 'Encerre o aluguel para alterar';
 /** Excluir travado pelo aluguel: a mesma frase do `app-detail-actions` de antes. */
 export const RENTED_DELETE_REASON = 'Veículo está alugado. Finalize o aluguel para excluir.';
 
-/** Visual novo: a mesma regra, na frase curta que cabe embaixo do nome. */
+/** A mesma regra, na frase curta que cabe embaixo do nome. */
 export const RENTED_DELETE_HINT = 'Finalize o aluguel para excluir';
 
 /** No vendido a frase longa fica no `title`; aqui ela se repetiria em cada item. */
@@ -50,7 +47,7 @@ interface StatusItem {
 const ITEM =
   'flex min-h-11 w-full flex-col justify-center gap-0.5 px-3 py-2 text-left text-sm no-underline ' +
   'hover:bg-surface-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent ' +
-  // Visual novo: ícone na frente; travado, apagam o ícone e o nome, e o motivo continua legível.
+  // Ícone na frente; travado, apagam o ícone e o nome, e o motivo continua legível.
   'next:flex-row next:items-center next:justify-start next:gap-4 next:disabled:opacity-100 ' +
   'next:disabled:[&_app-icon]:opacity-50 next:disabled:[&_[data-label]]:opacity-50';
 
@@ -65,7 +62,7 @@ const ITEM =
 @Component({
   selector: 'app-vehicle-actions-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsMenu, BottomSheet, NgTemplateOutlet, RouterLink, VehicleActionBody],
+  imports: [ActionsMenu, NgTemplateOutlet, RouterLink, VehicleActionBody],
   host: {
     class: 'inline-flex',
     '(pointerdown)': 'loadPrice()',
@@ -74,40 +71,10 @@ const ITEM =
   template: `
     @if (!hasActions()) {
       <!-- Sem nenhuma ação para esta pessoa, sem botão. -->
-    } @else if (variant() === 'sheet' && !next()) {
-      <!-- Celular (VdCel): o menu abre como folha de baixo. No visual novo, o próprio
-           app-actions-menu faz isso. -->
-      <button
-        type="button"
-        aria-label="Ações do veículo"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="sheetOpen()"
-        class="press grid h-11 w-11 place-items-center rounded-full bg-surface text-fg
-               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
-        (click)="sheetOpen.set(true)"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="12" cy="19" r="1.8" />
-        </svg>
-      </button>
-      @if (sheetOpen()) {
-        <app-bottom-sheet title="Ações do veículo" (closed)="sheetOpen.set(false)">
-          <div
-            role="menu"
-            aria-label="Ações do veículo"
-            class="-mx-2 flex flex-col"
-            (click)="onSheetClick($event)"
-          >
-            <ng-container [ngTemplateOutlet]="items" />
-          </div>
-        </app-bottom-sheet>
-      }
     } @else {
       <app-actions-menu
         label="Ações do veículo"
-        [page]="variant() === 'sheet'"
+        [page]="true"
         [heading]="heading()"
         [subtitle]="subtitle()"
         [photo]="photo()"
@@ -261,12 +228,10 @@ export class VehicleActionsMenu {
   private readonly fineLookup = inject(FineLookupService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** `sheet`: folha de baixo (celular, VdCel); `menu`: menu suspenso (computador, VdDesk). */
-  readonly variant = input<'menu' | 'sheet'>('menu');
   readonly vehicleId = input.required<string>();
   readonly status = input.required<VehicleStatus>();
   readonly sold = input(false);
-  /** O carro, no topo da folha do visual novo. */
+  /** O carro, no topo da folha. */
   readonly heading = input<string | null>(null);
   readonly subtitle = input<string | null>(null);
   readonly photo = input<string | null>(null);
@@ -287,7 +252,6 @@ export class VehicleActionsMenu {
   readonly checkInventory = output<void>();
   readonly delete = output<void>();
 
-  protected readonly next = inject(UiNext).on;
   protected readonly access = inject(AccessService);
   protected readonly canChange = computed(() => this.access.canChange('VEHICLES'));
   protected readonly sells = computed(() => this.access.meets(ACTION_ACCESS.vehicleSell));
@@ -303,19 +267,9 @@ export class VehicleActionsMenu {
       this.access.canChange('NOTES'),
   );
   protected readonly item = ITEM;
-  protected readonly sheetOpen = signal(false);
-
-  private readonly sheet = viewChild(BottomSheet);
-
-  /** Na folha, escolher um item fecha a folha, com a saída animada (o item já fez a ação dele). */
-  protected onSheetClick(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    const chosen = target?.closest<HTMLElement>('[role="menuitem"]');
-    if (chosen && !chosen.hasAttribute('disabled')) this.sheet()?.requestClose();
-  }
 
   /**
-   * "Buscar multas agora · R$ 5,36" (VdCel): o preço por consulta que o servidor cobra, o mesmo
+   * "Buscar multas, R$ 5,36": o preço por consulta que o servidor cobra, o mesmo
    * da página de Multas, só formatado. Lido uma vez, quando o menu é tocado; sem ele, só o nome.
    */
   private readonly lookupPrice = signal<number | null>(null);
@@ -323,9 +277,7 @@ export class VehicleActionsMenu {
   protected readonly finesLabel = computed(() => {
     const cents = this.lookupPrice();
     if (cents == null) return 'Buscar multas agora';
-    return this.next()
-      ? `Buscar multas, ${formatBrl(cents)}`
-      : `Buscar multas agora · ${formatBrl(cents)}`;
+    return `Buscar multas, ${formatBrl(cents)}`;
   });
 
   protected loadPrice(): void {
@@ -345,10 +297,9 @@ export class VehicleActionsMenu {
   protected readonly deleteReason = computed(
     () => this.lockReason() ?? (this.status() === 'RENTED' ? RENTED_DELETE_REASON : null),
   );
-  /** O que vai embaixo de Excluir: no visual novo, a frase curta (a inteira segue no `title`). */
+  /** O que vai embaixo de Excluir: a frase curta (a inteira segue no `title`). */
   protected readonly deleteHint = computed(() => {
-    const reason = this.deleteReason();
-    if (!reason || !this.next()) return reason;
+    if (!this.deleteReason()) return null;
     return this.sold() ? SOLD_LOCK_HINT : RENTED_DELETE_HINT;
   });
   protected readonly canChangePhoto = computed(

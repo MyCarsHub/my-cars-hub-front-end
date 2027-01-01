@@ -41,7 +41,7 @@ const NEW_CAR = { id: 'v9', plate: 'TST9W87', brand: 'Toyota', model: 'Yaris', y
 const listCalls = (spy: ReturnType<typeof vi.fn>) =>
   spy.mock.calls.map(([f]) => f as IpvaFleetFilters).filter((f) => f.size !== 1);
 
-async function open(url = '/lista', rows: IpvaFleetRow[] = ROWS, newLook = true, summary: object = SUMMARY) {
+async function open(url = '/lista', rows: IpvaFleetRow[] = ROWS, summary: object = SUMMARY) {
   const notify = { success: vi.fn(), error: vi.fn() };
   const fleet = {
     ipvaSummary: vi.fn((year: number, _c?: unknown): unknown => of({ ...summary, year })),
@@ -64,7 +64,6 @@ async function open(url = '/lista', rows: IpvaFleetRow[] = ROWS, newLook = true,
       { provide: VehiclesService, useValue: { list: () => of({ content: [], page: 0, size: 100, total: 0 }) } },
       { provide: NotificationService, useValue: notify },
     ],
-    newLook,
   );
   const step = (words: string) =>
     [...opened.el.querySelectorAll<HTMLButtonElement>('app-period-stepper button')].find((b) =>
@@ -97,7 +96,7 @@ describe('IPVA, new look', () => {
   });
 
   it('a first open day that is already late is never called the next one', async () => {
-    const { kpi } = await open('/lista', ROWS, true, { ...SUMMARY, nextDueDate: '2026-12-16' });
+    const { kpi } = await open('/lista', ROWS, { ...SUMMARY, nextDueDate: '2026-12-16' });
     expect(flat(kpi('open'))).toContain('Desde 16/12');
   });
 
@@ -126,8 +125,15 @@ describe('IPVA, new look', () => {
     expect(listCalls(fleet.ipvaList).at(-1)).toMatchObject({ year: 2024, status: 'OVERDUE', page: 0 });
     expect(fleet.ipvaSummary).toHaveBeenLastCalledWith(2024, expect.anything());
     expect(router.url).toContain('ano=2024');
-    // 2024 is the oldest year of today's page.
+    // 2024 is the oldest year offered.
     expect(step('ant').disabled).toBe(true);
+  });
+
+  it('a tab goes to the server as a filter of the same year', async () => {
+    const { fleet, tab, settle } = await open();
+    tab('Vencidas').click();
+    await settle();
+    expect(listCalls(fleet.ipvaList).at(-1)).toMatchObject({ year: 2026, status: 'OVERDUE', page: 0 });
   });
 
   it('a late answer of another year never writes over the one on screen', async () => {
@@ -153,6 +159,23 @@ describe('IPVA, new look', () => {
     expect(listCalls(fleet.ipvaList).at(-1)).toMatchObject({ q: 'hb20', page: 0 });
     expect(router.url).not.toContain('hb20');
     expect(tab('Pagas').textContent).not.toMatch(/\d/);
+  });
+
+  it('an invalid amount never reaches the server', async () => {
+    const { el, ipva, settle } = await open();
+    el.querySelector<HTMLElement>('app-list-create button')!.click();
+    await settle();
+    document.querySelector<HTMLElement>('[data-testid="picker-option"]')!.click();
+    await settle();
+    const day = document.querySelector<HTMLInputElement>('#ipva-fleet-first-due')!;
+    day.value = '2026-12-30';
+    day.dispatchEvent(new Event('input', { bubbles: true }));
+    document
+      .querySelector<HTMLFormElement>('#ipva-fleet-form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.body.textContent).toContain('Informe o valor.');
+    expect(ipva.generate).not.toHaveBeenCalled();
   });
 
   const generating = async () => {
@@ -200,13 +223,6 @@ describe('IPVA, new look', () => {
 
   it('an answer that comes after leaving is told with the plate, or does nothing', () =>
     expectAnswerAfterLeaving(generating, /^IPVA de TST-9W87: .*podem ter sido geradas/));
-
-  it("today's look asks for nothing of the new one", async () => {
-    const { el, fleet } = await open('/lista', ROWS, false);
-    expect(el.querySelector('app-fleet-ipva')).toBeNull();
-    expect(fleet.ipvaList).toHaveBeenCalledTimes(1);
-    expect(fleet.ipvaSummary).toHaveBeenCalledTimes(1);
-  });
 
   it('empty, no match and error are three different things', async () => {
     const { el, tab, settle, fleet } = await open('/lista', []);

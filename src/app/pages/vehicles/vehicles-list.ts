@@ -9,12 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { AccessService } from '../../services/access.service';
@@ -22,7 +18,6 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { NotificationService } from '../../services/notification.service';
-import { UiNext } from '../../services/ui-next.service';
 import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
@@ -62,11 +57,7 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
   selector: 'app-vehicles-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
-    NgTemplateOutlet,
-    RouterLink,
     DefaultPageLayout,
-    PageCard,
     ConfirmDialog,
     VehicleRecords,
     VehiclesPending,
@@ -82,7 +73,6 @@ const TYPE_OPTIONS: Array<{ value: VehicleType | ''; label: string }> = [
 })
 export class VehiclesList implements OnInit {
   private readonly vehiclesService = inject(VehiclesService);
-  protected readonly ui = inject(UiNext);
   protected readonly access = inject(AccessService);
   private readonly life = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -130,9 +120,9 @@ export class VehiclesList implements OnInit {
     return !this.soldFilter() && count !== null && count > 0;
   });
 
-  /** Visual novo: os números da frota (cartões e abas). Só carrega com a chave ligada. */
+  /** Os números da frota (cartões e abas). */
   protected readonly totals = new ListTotals<FleetFigure>();
-  /** Visual novo: com quem está cada carro. */
+  /** Com quem está cada carro. */
   protected readonly holders = new OpenRentals();
   protected readonly kpis = computed(() => fleetKpis((key) => this.totals.of(key)));
   protected readonly noun = ['veículo', 'veículos'] as const;
@@ -149,58 +139,13 @@ export class VehiclesList implements OnInit {
   protected readonly onlySold = computed(
     () => this.soldFilter() && !this.search().trim() && !this.typeFilter(),
   );
-  /** Vendido não tem status operacional: as abas saem, como hoje o select fica desativado. */
+  /** Vendido não tem status operacional: as abas saem. */
   protected readonly tabs = computed(() =>
     this.soldFilter()
       ? null
       : tabsWithCounts(FLEET_TABS, (key) => this.totals.of(key), !this.otherFilters()),
   );
   protected readonly pageSize = signal(20);
-
-  /**
-   * FIX-0284 — painel de filtros recolhido por padrão NO MOBILE.
-   *
-   * Medido em produção (375x658): os cinco controles + "Limpar filtros"
-   * empurravam o primeiro card para y=583 de 658px úteis, ou seja, quem abre a
-   * lista no celular vê filtros e nenhum veículo. Recolhido, ficam visíveis só
-   * a busca e o botão "Filtros" — o resto entra atrás deste toggle.
-   *
-   * O toggle é `sm:hidden` e os controles voltam com `sm:block`/`sm:flex`, então
-   * em >= 640px NADA muda: o grid continua inteiro na tela.
-   */
-  protected readonly filtersOpen = signal(false);
-
-  /**
-   * Contador exibido no botão ("Filtros · 2").
-   *
-   * Conta SÓ o que encurta a lista e está escondido no painel: tipo, status e
-   * frota (vendidos). Ordenação fica de fora de propósito — ela REORDENA, nunca
-   * remove linha nenhuma; contar `sort` faria "Filtros · 1" significar "nada está
-   * filtrando", que é exatamente o ruído que este contador existe para eliminar.
-   * A busca também não entra: continua visível na tela, somar um filtro que o
-   * usuário está lendo inflaria o número. Sem esse contador o painel recolhido
-   * esconderia o motivo de a lista estar curta, que é o defeito de percepção que
-   * originou o FIX.
-   */
-  protected readonly activeFiltersCount = computed(() => {
-    let count = 0;
-    if (this.typeFilter()) count++;
-    if (this.statusFilter()) count++;
-    if (this.soldFilter()) count++;
-    return count;
-  });
-
-  /**
-   * Nome acessível do toggle: o ponto médio do rótulo visual é lido como silêncio
-   * pelo leitor de tela e o número ficaria sem unidade ("Filtros dois").
-   */
-  protected readonly filtersButtonLabel = computed(() => {
-    const n = this.activeFiltersCount();
-    return n > 0 ? `Filtros, ${n} ativo${n > 1 ? 's' : ''}` : 'Filtros';
-  });
-
-  /** Quantos cards o skeleton desenha enquanto a primeira página não chega. */
-  protected readonly skeletonSlots = [0, 1, 2, 3];
 
   protected readonly deletingVehicle = signal<VehicleListItem | null>(null);
   protected readonly deleting = signal(false);
@@ -219,8 +164,6 @@ export class VehiclesList implements OnInit {
     return t === 0 ? 1 : Math.ceil(t / s);
   });
 
-  protected readonly pageNumber = computed(() => this.page() + 1);
-
   /** Texto do diálogo destrutivo: identifica o veículo e avisa que é irreversível. */
   protected readonly deleteMessage = computed(() => {
     const vehicle = this.deletingVehicle();
@@ -231,7 +174,6 @@ export class VehiclesList implements OnInit {
     );
   });
 
-  protected readonly loads = signal(0);
   private readonly list = new ListLoad({
     page: this.page,
     // Voltar do detalhe encontra os mesmos filtros e a mesma página.
@@ -276,7 +218,6 @@ export class VehiclesList implements OnInit {
         includePhoto: true,
       });
     },
-    answered: () => this.loads.update((n) => n + 1),
     // `VehiclesService` já expõe a mensagem em `error()` (banner inline);
     // aqui só reivindicamos o erro pra o safety net do interceptor não toastar.
     failed: (err) => this.apiErrors.claim(err as HttpErrorResponse),
@@ -289,7 +230,6 @@ export class VehiclesList implements OnInit {
 
   /** O painel e os aluguéis só para quem os vê: o servidor nega, e a página não precisa deles. */
   private loadTotals(): void {
-    if (!this.ui.on()) return;
     const dashboard = this.access.canSee('REPORTS') ? this.injector.get(DashboardService) : null;
     this.totals.load(fleetTotalSources(this.vehiclesService, dashboard));
     if (this.access.canSee('RENTALS')) this.holders.load(this.injector.get(RentalService));
@@ -318,25 +258,15 @@ export class VehiclesList implements OnInit {
     });
   }
 
-  protected onSearchSubmit(): void {
-    this.reload(0);
-  }
-
   protected onFilterChange(): void {
     this.reload(0);
-  }
-
-  /** FIX-0284 — abre/fecha o painel de filtros no mobile. */
-  protected toggleFilters(): void {
-    this.filtersOpen.update((open) => !open);
   }
 
   /**
    * Troca de modo Frota atual ↔ Vendidos (FIX-0264). Os filtros compõem por
    * AND e um vendido guarda o último status operacional — entrar no modo
    * Vendidos com um status ativo devolveria lista vazia sem explicação. Por
-   * isso o status volta a "todos" aqui e o select fica desabilitado no
-   * template enquanto o modo Vendidos estiver ativo.
+   * isso o status volta a "todos" aqui e as abas saem enquanto o modo estiver ativo.
    */
   protected onSoldFilterChange(sold: boolean): void {
     this.soldFilter.set(sold);
@@ -355,14 +285,6 @@ export class VehiclesList implements OnInit {
     this.onlyMissingDetran.set(false);
     this.sort.set('plate_asc');
     this.reload(0);
-  }
-
-  protected prev(): void {
-    if (this.page() > 0) this.reload(this.page() - 1);
-  }
-
-  protected next(): void {
-    if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
   /** «Tentar novamente» do erro de carga: a MESMA página, com os MESMOS filtros. */

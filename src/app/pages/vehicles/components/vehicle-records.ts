@@ -4,12 +4,10 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { Button } from '../../../components/core/button/button';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import {
@@ -28,13 +26,7 @@ import { VehicleThumb } from '../../../components/vehicles/vehicle-thumb/vehicle
 import { VehicleLabelPipe } from '../../../pipes/vehicle-label.pipe';
 import { AccessService } from '../../../services/access.service';
 import { ACTION_ACCESS } from '../../../services/action-access';
-import { UiNext } from '../../../services/ui-next.service';
-import {
-  VEHICLE_TYPE_OPTIONS,
-  type VehicleListItem,
-  type VehicleStatus,
-  type VehicleType,
-} from '../../../types/vehicle.types';
+import type { VehicleListItem, VehicleStatus } from '../../../types/vehicle.types';
 import type { RentalListItemDto } from '../../../types/rental.types';
 import { formatPersonName, formatPlate, formatVehicleLabel } from '../../../utils/display-format';
 import { licensingBadge, vehicleStatusMeta } from '../../../utils/status-maps';
@@ -58,19 +50,14 @@ interface VehicleNote {
   readonly urgent: boolean;
 }
 
-const typeLabel = (type: VehicleType): string =>
-  VEHICLE_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
-
 /**
- * Os registros da lista de Veículos, nos dois visuais: hoje, os cards; no visual novo, a
- * `app-data-list` (que também traz carregando, vazio, sem resultado, erro e a paginação; no visual
- * de hoje esses estados são da página). Não decide nada: diz o que foi pedido e a página faz.
+ * Os registros da lista de Veículos: a `app-data-list`, que também traz carregando, vazio, sem
+ * resultado, erro e a paginação. Não decide nada: diz o que foi pedido e a página faz.
  */
 @Component({
   selector: 'app-vehicle-records',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ActionsMenu,
     Button,
     DataList,
     DataListActions,
@@ -92,9 +79,6 @@ export class VehicleRecords {
   /** O carro com uma troca de status a caminho. */
   readonly busyId = input<string | null>(null);
 
-  /** Quantas vezes a lista chegou: cada carga dá nova chance às fotos que falharam. */
-  readonly loads = input(0);
-
   readonly loading = input(false);
   readonly error = input<string | null>(null);
   readonly filtered = input(false);
@@ -110,7 +94,6 @@ export class VehicleRecords {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
 
-  protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
   private readonly access = inject(AccessService);
   /** Tudo no menu muda o carro (excluir também pede a área): quem só vê fica sem ele. */
@@ -154,28 +137,8 @@ export class VehicleRecords {
   protected readonly menuHeader = (v: VehicleListItem): DataListMenuHeader => ({
     heading: formatPlate(v.plate),
     subtitle: formatVehicleLabel(v.brand, v.model) || null,
-    photo: this.photoFor(v),
+    photo: v.photoUrl || null,
   });
-
-  /**
-   * URLs de miniatura que falharam ao carregar (assinatura vencida, objeto sumido): o card cai no
-   * placeholder em vez de um quadro quebrado. A chave é a URL, NUNCA o veículo: a falha é da
-   * assinatura, e a lista retida no serviço pinta URLs vencidas enquanto a recarga não responde.
-   * Zera quando a lista chega, não antes, para as vencidas não voltarem por um instante.
-   */
-  private readonly brokenPhotos = linkedSignal<number, ReadonlySet<string>>({
-    source: this.loads,
-    computation: () => new Set<string>(),
-  });
-
-  protected photoFor(vehicle: VehicleListItem): string | null {
-    const url = vehicle.photoUrl ?? null;
-    return url && !this.brokenPhotos().has(url) ? url : null;
-  }
-
-  protected onPhotoError(url: string): void {
-    this.brokenPhotos.update((current) => new Set(current).add(url));
-  }
 
   /** O contexto do `ng-template` não carrega o tipo da linha. */
   protected asVehicle(row: unknown): VehicleListItem {
@@ -200,30 +163,12 @@ export class VehicleRecords {
     return moves;
   }
 
-  protected moveFromCard(
-    vehicle: VehicleListItem,
-    target: VehicleStatusTarget,
-    event: Event,
-  ): void {
-    event.stopPropagation();
-    this.statusChange.emit({ vehicle, target });
-  }
-
-  protected removeFromCard(vehicle: VehicleListItem, event: Event): void {
-    event.stopPropagation();
-    this.removed.emit(vehicle);
-  }
-
   protected statusLabel(status: VehicleStatus): string {
     return vehicleStatusMeta(status).label;
   }
 
   protected statusChip(status: VehicleStatus): string {
     return vehicleStatusMeta(status).chip;
-  }
-
-  protected typeLabel(type: VehicleType): string {
-    return typeLabel(type);
   }
 
   protected formatPlate(plate: string): string {
@@ -236,7 +181,7 @@ export class VehicleRecords {
   }
 
   /**
-   * Chip "Falta dado para consultar". Vendido nunca acende: o back já devolve `false`
+   * "Dados pendentes". Vendido nunca acende: o back já devolve `false`
    * (rodada 2 do back) e a guarda aqui mantém isso na janela de deploy.
    */
   protected showDetranChip(v: VehicleListItem): boolean {
@@ -255,7 +200,7 @@ export class VehicleRecords {
     return badge.label === 'Vencido' || badge.label.startsWith('Vence em') ? badge : null;
   }
 
-  /** Visual novo: com quem o carro está, ou para quando está reservado. */
+  /** Com quem o carro está, ou para quando está reservado. */
   private standing(v: VehicleListItem): { text: string; person: boolean } | null {
     const rental = v.sold ? undefined : this.holders().get(v.id);
     if (rental?.status === 'RESERVED') {

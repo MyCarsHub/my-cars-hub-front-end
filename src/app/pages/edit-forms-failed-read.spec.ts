@@ -6,6 +6,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideUiNextOn } from '../services/ui-next.testing';
 import { DriverForm } from './drivers/driver-form';
 import { ExpenseForm } from './expenses/expense-form';
 import { FineForm } from './fines/fine-form';
@@ -77,6 +78,7 @@ describe.each(FORMS)('Editar $name quando a leitura falha', ({ component, url, b
   function open() {
     TestBed.configureTestingModule({
       providers: [
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         provideHttpClient(),
@@ -110,12 +112,15 @@ describe.each(FORMS)('Editar $name quando a leitura falha', ({ component, url, b
 
   it('enquanto lê, na primeira vez e no "Tentar de novo", não há formulário para salvar', () => {
     const { el, fail, click } = open();
+    const reading = () =>
+      el.querySelector('[aria-busy="true"]') !== null || /Carregando/.test(el.textContent ?? '');
     expect(el.querySelector('form')).toBeNull();
-    expect(el.textContent).toContain('Carregando');
+    expect(reading()).toBe(true);
     fail();
+    expect(reading()).toBe(false);
     click('[data-load-retry]');
     expect(el.querySelector('form')).toBeNull();
-    expect(el.textContent).toContain('Carregando');
+    expect(reading()).toBe(true);
   });
 
   it('mostra o motivo e as saídas, nunca o formulário', () => {

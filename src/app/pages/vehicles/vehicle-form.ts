@@ -39,7 +39,6 @@ import {
 import { soldLockReason } from './vehicle-sale-copy';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
 import { Button } from '../../components/core/button/button';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { PrimaryInput } from '../../components/primary-input/primary-input';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
@@ -67,7 +66,6 @@ import { FipeOption, FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
 import { LoggerService } from '../../services/logger.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
-import { OnboardingPathBar } from '../../components/onboarding-path/onboarding-path-bar';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { createProgress } from '../../components/core/step-progress/progress';
 import { StepProgress } from '../../components/core/step-progress/step-progress';
@@ -76,8 +74,6 @@ import { VehicleSoldNotice } from './components/vehicle-sold-notice/vehicle-sold
 import {
   ONBOARDING_STEPS,
   onboardingNextState,
-  onboardingStepLabel,
-  onboardingStepText,
 } from '../../components/onboarding-path/onboarding-path';
 import {
   CreateInsuranceRequest,
@@ -126,7 +122,6 @@ import { BackLink } from '../../components/core/back-link/back-link';
 import { FieldBox } from '../../components/form-field/field-box';
 import { FormDate } from '../../components/form-field/form-date';
 import { PlatePipe } from '../../pipes/plate.pipe';
-import { UiNext } from '../../services/ui-next.service';
 import { injectSameSession, injectStillHere } from '../../services/still-here';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { extraNotices, savedAway, vehicleSaved } from './vehicle-moment';
@@ -214,7 +209,6 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     VehicleBrandPipe,
     ReactiveFormsModule,
     DefaultPageLayout,
-    PageCard,
     PrimaryInput,
     NgTemplateOutlet,
     BackLink,
@@ -231,7 +225,6 @@ function yearRangeValidator(group: AbstractControl): ValidationErrors | null {
     FieldControl,
     PendingDocumentsBlock,
     VehiclePhotoField,
-    OnboardingPathBar,
     StatusChip,
     StepProgress, VehicleFormLoading, VehicleSoldNotice, LockedFields,
     VehicleDriveFields,
@@ -326,11 +319,8 @@ export class VehicleForm implements OnInit {
   protected readonly compact = computed(
     () => this.fromActivation() && !this.isEdit() && !this.moreDetails(),
   );
-  /** A barra "Passo 2 de 4" / "Cadastrar o 1º carro" do topo do 1º carro. */
-  protected readonly pathStep = 2;
-  protected readonly pathLeading = onboardingStepLabel(2);
+  /** A barra "Cadastrar o 1º carro" do topo do 1º carro. */
   protected readonly pathTrailing = ONBOARDING_STEPS[1];
-  protected readonly pathText = onboardingStepText(2);
   protected readonly pathProgress = createProgress([true, false]);
   /** O POST deste formulário passou: o detalhe abre com o cartão de próximo passo. */
   private createdHere = false;
@@ -369,8 +359,7 @@ export class VehicleForm implements OnInit {
       { injector: this.injector },
     );
   }
-  /** Visual novo: o que o painel mostra e o formulário não guarda em controle. */
-  protected readonly next = inject(UiNext).on;
+  /** O que o painel mostra e o formulário não guarda em controle. */
   protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly savedLine = signal('');
   protected readonly ownerName = signal('');
@@ -1407,10 +1396,9 @@ export class VehicleForm implements OnInit {
     // Vale tanto na criação quanto na edição: se o usuário abriu o bloco, ele é validado. A ordem é a
     // da tela, para o aviso e o foco falarem do mesmo bloco.
     const optional: [sent: boolean, group: FormGroup, name: string][] = [
-      [this.willSubmitFinancing(), this.financingForm, 'financiamento'],
       [this.willSubmitInsurance(), this.insuranceForm, 'seguro'],
+      [this.willSubmitFinancing(), this.financingForm, 'financiamento'],
     ];
-    if (this.next()) optional.reverse();
     // Fila pendente de um envio que falhou: o grupo do IPVA já foi consumido, não revalida.
     optional.unshift([this.ipvaSeriesRequired(), this.ipvaSeries, 'IPVA']);
     const wrong = optional.find(([sent, group]) => sent && group.invalid);
@@ -1589,8 +1577,8 @@ export class VehicleForm implements OnInit {
             documents: this.documentsEnabled() ? this.pendingDocuments().length : 0,
             photo: this.photoSaved,
           };
-          // Visual novo: quem já saiu da tela não é puxado de volta, mas fica sabendo.
-          if (this.next() && !here()) return same() ? this.notifications.success(savedAway(v, this.createdHere)) : undefined;
+          // Quem já saiu da tela não é puxado de volta, mas fica sabendo.
+          if (!here()) return same() ? this.notifications.success(savedAway(v, this.createdHere)) : undefined;
           // Cadastro (inclusive o retry): o detalhe abre com o cartão "Próximo passo".
           const page = ['/veiculos', v.id];
           const state = { state: onboardingNextState() };

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   PaintedAction,
@@ -6,7 +6,6 @@ import {
   PaintedRing,
   PaintedStats,
 } from '../../../../components/core/painted-card/painted-card';
-import { UiNext } from '../../../../services/ui-next.service';
 import { VehicleHero } from '../../vehicle-page.model';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
 import { allowedMainAction } from '../vehicle-main-action/vehicle-main-action';
@@ -71,7 +70,7 @@ import { withCommas } from '../vehicle-sections/vehicle-sections-next';
             <b class="text-base font-semibold tabular-nums">{{ a.value }}</b>
           </span>
           <a appPaintedAction [tone]="tone()" [routerLink]="a.link" [queryParams]="a.query">
-            <app-vehicle-icon [name]="a.icon" [strokeWidth]="2.2" />
+            <app-vehicle-icon [name]="a.icon" />
             {{ a.label }}
           </a>
         </div>
@@ -80,22 +79,18 @@ import { withCommas } from '../vehicle-sections/vehicle-sections-next';
   `,
 })
 export class VehicleRentalHero {
-  private readonly next = inject(UiNext).on;
   readonly hero = input.required<VehicleHero>();
   /** Vendido não tem ação principal (VdEstados). */
   readonly sold = input(false);
 
   protected readonly action = allowedMainAction(this.hero, this.sold);
 
-  protected readonly line = computed(() =>
-    this.next() ? withCommas(this.hero().line) : this.hero().line,
-  );
+  protected readonly line = computed(() => withCommas(this.hero().line));
 
-  /** No visual novo o nome do dado começa com maiúscula: "Início", "Por semana". */
+  /** O nome do dado começa com maiúscula: "Início", "Por semana". */
   protected readonly stats = computed(() => {
     const h = this.hero();
     if (h.kind !== 'rented') return [];
-    if (!this.next()) return h.stats;
     return h.stats.map((s) => ({ ...s, label: s.label.charAt(0).toUpperCase() + s.label.slice(1) }));
   });
 

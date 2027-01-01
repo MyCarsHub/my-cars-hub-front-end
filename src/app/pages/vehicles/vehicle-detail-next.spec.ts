@@ -12,7 +12,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { staffNoAccess } from '../../services/api-error.testing';
 import { NotesService } from '../../services/notes.service';
 import { NotificationService } from '../../services/notification.service';
-import { UiNext } from '../../services/ui-next.service';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { VehicleIncidentsService } from '../../services/vehicle-incidents.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import type { GerenciaSummary } from '../../types/gerencia-summary.types';
@@ -99,10 +99,7 @@ const ACTIVE = {
 
 everyTestAsOwner();
 
-describe.each([
-  ['visual de hoje', false],
-  ['visual novo', true],
-])('VehicleDetail, a visita a um carro (%s)', (_name, on) => {
+describe('VehicleDetail, a visita a um carro', () => {
   let fixture: ComponentFixture<VehicleDetail>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
@@ -141,10 +138,7 @@ describe.each([
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
-        {
-          provide: UiNext,
-          useValue: { on: signal(on).asReadonly(), enterShell: () => () => undefined },
-        },
+        provideUiNextOn(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -325,7 +319,7 @@ describe.each([
       await setup({ summary: () => failure(403), pendenciasRead: () => failure(403) });
       expect(host().querySelector('[data-attention-denied]')).toBeNull();
       expect(text()).toContain('Tentar novamente');
-      expect(host().querySelector('[data-summary-failed]') !== null).toBe(on);
+      expect(host().querySelector('[data-summary-failed]')).not.toBeNull();
     });
 
     it('IPVA e próxima manutenção dizem o que há na linha, nunca que falta ou que não há', async () => {
@@ -358,8 +352,7 @@ describe.each([
       expect(tone()).toBe('orange');
     });
 
-    // No visual de hoje fica como está: sem a quebra, o valor do IPVA cobriria a etiqueta em 1024.
-    it('só no visual novo o "R$" não se separa do número quando a frase quebra', async () => {
+    it('o "R$" não se separa do número quando a frase quebra', async () => {
       const charge = { id: 'c', kind: 'RENT', status: 'PAST_DUE', dueDate: '2026-12-06' };
       const charges = [{ ...charge, amount: 62_000 }];
       await setup({
@@ -367,9 +360,9 @@ describe.each([
         rental: { id: 'r-1', periodRate: 62_000, charges },
       });
       const line = host().querySelector('[data-hero-line]')!.textContent;
-      expect(line).toContain(on ? 'R$\u00a0620,00' : 'R$ 620,00');
+      expect(line).toContain('R$\u00a0620,00');
       const ipva = host().querySelector('[data-row="ipva"]')!.textContent;
-      expect(ipva).toContain(on ? 'R$\u00a02.100,00' : 'R$ 2.100,00');
+      expect(ipva).toContain('R$\u00a02.100,00');
     });
 
     it('com o acesso, o valor e as cobranças continuam lá', async () => {
@@ -380,9 +373,7 @@ describe.each([
     });
   });
 
-  if (!on) return;
-
-  describe('o que só o visual novo tem', () => {
+  describe('o desenho da página', () => {
     it('sem acesso ao resumo, as linhas dele dizem o que são, sem número nem falha', async () => {
       await setup({ summary: staffNoAccess });
       const row = (key: string) => text(host().querySelector(`[data-row="${key}"]`));
@@ -413,7 +404,6 @@ describe.each([
       expect(text(host().querySelector('h1'))).toBe('Chevrolet Onix 1.0 LT');
       expect(host().querySelectorAll('h1')).toHaveLength(1);
       expect(text(host().querySelector('header'))).toContain('TST-0A10, 2023, branco');
-      expect(host().querySelector('app-plate-chip')).toBeNull();
       expect(host().querySelectorAll('app-vehicle-actions-menu')).toHaveLength(1);
     });
 

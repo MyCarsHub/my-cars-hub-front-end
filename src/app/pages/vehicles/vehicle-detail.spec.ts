@@ -33,10 +33,7 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
  */
 everyTestAsOwner();
 
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleDetail — venda (FEAT-0072) ($look)', ({ on }) => {
+describe('VehicleDetail — venda (FEAT-0072)', () => {
   const VEHICLE_ID = 'veh-1';
 
   const baseVehicle: Vehicle = {
@@ -84,7 +81,7 @@ describe.each([
   let successToast: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<VehicleDetail>;
 
-  // Computador: a data da venda é digitada (no celular, no visual novo, ela abre o calendário).
+  // Computador: a data da venda é digitada (no celular ela abre o calendário).
   beforeEach(() => stubMedia('64rem'));
   afterEach(() => vi.unstubAllGlobals());
 
@@ -99,7 +96,7 @@ describe.each([
   /** As ações moram no menu de 3 pontos (19/12): abre o do cabeçalho antes de procurar. */
   function openMenu(): void {
     const trigger = host().querySelector<HTMLButtonElement>(
-      '[data-page-actions="desktop"] button[aria-haspopup="menu"], [data-page-actions="page"] button[aria-haspopup="menu"]',
+      '[data-page-actions="page"] button[aria-haspopup="menu"]',
     );
     if (trigger && trigger.getAttribute('aria-expanded') !== 'true') {
       trigger.click();
@@ -160,7 +157,8 @@ describe.each([
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [...(on ? [provideUiNextOn()] : []), 
+      providers: [
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.
