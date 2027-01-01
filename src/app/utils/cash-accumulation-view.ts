@@ -45,7 +45,7 @@ export interface CashAccumulationView {
    * Rotulo da curva de REFERENCIA no grafico e na tabela.
    *
    * Diz "ate aqui" de proposito: o grafico desenha o mes anterior apenas ate o
-   * dia de hoje, porque o eixo X sai da serie principal (`line-chart.ts:362`).
+   * dia de hoje, porque o eixo X sai da serie principal.
    * Rotular so "agosto" prometeria o mes inteiro e entregaria meio mes — e a
    * tela nao pode prometer mais do que o desenho mostra.
    */

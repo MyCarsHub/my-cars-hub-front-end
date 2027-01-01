@@ -55,7 +55,6 @@ describe.each(LOOKS)('DriverDashboard — «Aluguel da semana», $look', ({ next
     };
     const host = mount();
     expect(host.querySelector(`app-driver-next-charge${next ? '' : '[data-cover]'}`)).not.toBeNull();
-    expect(host.querySelector('app-driver-rent-cover-card')).toBeNull();
     expect(charges.list).toHaveBeenCalledWith('rental-1');
   });
 

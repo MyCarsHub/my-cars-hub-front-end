@@ -15,7 +15,7 @@ import { ContractTemplateService } from '../company-settings/contract-template/c
 
 /**
  * O portão em `/alugueis/novo`: sem a chave, o formulário de hoje; com `CHARGES_FLEX`, o Novo
- * aluguel em uma página (no lugar do passo a passo, que fica no código até a liberação).
+ * aluguel em uma página.
  */
 function providers(): unknown[] {
   return [
@@ -68,11 +68,10 @@ describe('RentalNew — portão CHARGES_FLEX', () => {
     return f.nativeElement as HTMLElement;
   }
 
-  it('sem a chave: o formulário de hoje, e nem a página nova nem o passo a passo', async () => {
+  it('sem a chave: o formulário de hoje, e não a página nova', async () => {
     const el = await mountGate(null);
     expect(el.querySelector('app-rental-form')).not.toBeNull();
     expect(el.querySelector('app-rental-create')).toBeNull();
-    expect(el.querySelector('app-rental-wizard')).toBeNull();
   });
 
   it('com outra chave qualquer: continua o formulário de hoje', async () => {
@@ -81,10 +80,9 @@ describe('RentalNew — portão CHARGES_FLEX', () => {
     expect(el.querySelector('app-rental-create')).toBeNull();
   });
 
-  it('com CHARGES_FLEX: a página nova no lugar do passo a passo, e não o formulário de hoje', async () => {
+  it('com CHARGES_FLEX: a página nova, e não o formulário de hoje', async () => {
     const el = await mountGate(['CHARGES_FLEX']);
     expect(el.querySelector('app-rental-create')).not.toBeNull();
-    expect(el.querySelector('app-rental-wizard')).toBeNull();
     expect(el.querySelector('app-rental-form')).toBeNull();
   });
 });

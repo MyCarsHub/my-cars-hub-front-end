@@ -17,8 +17,7 @@ import { addDaysIso } from '../charges-flex/charges-flex';
 import { PartialPeriod, partialBetween, partialCents, periodsLabel, periodsVerb } from '../last-period';
 
 /**
- * Regras dos cards 1 e 2 do Novo aluguel, as mesmas do passo a passo (`rental-wizard.ts`,
- * passos "Motorista e carro" e "Quando"), em funções puras: a página, a barra de etapas e os
+ * Regras dos cards 1 e 2 do Novo aluguel, em funções puras: a página, a barra de etapas e os
  * specs leem a mesma resposta.
  */
 

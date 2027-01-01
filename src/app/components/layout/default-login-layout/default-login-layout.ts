@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
+// Used only by the e-mail login and signup pages, unrouted on purpose until FIX-0286 (e-mail sign-in): not dead code.
 @Component({
   selector: 'app-default-login-layout',
   imports: [],
