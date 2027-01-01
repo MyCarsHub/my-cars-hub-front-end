@@ -29,10 +29,7 @@ import { provideUiNextOn } from '../../services/ui-next.testing';
 /** A página única do carro: segmentos, os dois vazios, pendências e o que cada falha deixa em pé. */
 everyTestAsOwner();
 
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleDetail, página única ($look)', ({ on }) => {
+describe('VehicleDetail, página única', () => {
   const VEHICLE_ID = 'veh-1';
 
   const baseVehicle: Vehicle = {
@@ -162,10 +159,9 @@ describe.each([
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (el: Element | null = host()): string =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  /** Abre o menu de 3 pontos (do computador, ou do celular) e devolve os itens. */
-  const menuItems = (where: 'desktop' | 'mobile' = 'desktop'): HTMLButtonElement[] => {
-    const root = host().querySelector<HTMLElement>(`[data-page-actions="${on ? 'page' : where}"]`)!;
-    // Computador: menu suspenso; celular: folha de baixo (VdCel).
+  /** Abre o menu de 3 pontos e devolve os itens. */
+  const menuItems = (): HTMLButtonElement[] => {
+    const root = host().querySelector<HTMLElement>('[data-page-actions="page"]')!;
     const trigger = root.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
     if (trigger.getAttribute('aria-expanded') !== 'true') {
       trigger.click();
@@ -173,8 +169,8 @@ describe.each([
     }
     return Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
   };
-  const menuItem = (label: string, where: 'desktop' | 'mobile' = 'desktop') =>
-    menuItems(where).find((x) => text(x.querySelector('[data-label]')) === label);
+  const menuItem = (label: string) =>
+    menuItems().find((x) => text(x.querySelector('[data-label]')) === label);
   /** A página única (sem abas desde o FEAT-0701). */
   const page = () => host().querySelector<HTMLElement>('[data-vehicle-page]')!;
   /** As linhas de "Precisa de atenção": o número de pendências mora nelas agora. */
@@ -223,7 +219,8 @@ describe.each([
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [...(on ? [provideUiNextOn()] : []), 
+      providers: [
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         // A seção de IPVA nunca vai à rede neste spec.
@@ -321,7 +318,7 @@ describe.each([
       'para a devolução',
     );
     expect(text(hero)).toContain('Semanal');
-    expect(text(hero)).toContain(on ? 'Por semana' : 'por semana');
+    expect(text(hero)).toContain('Por semana');
     expect(hero?.querySelector('a')?.getAttribute('href')).toBe('/alugueis/r-1');
     expect(text(hero?.querySelector('a') ?? null)).toBe('Ver aluguel');
   });
@@ -706,7 +703,7 @@ describe.each([
       });
       const chip = host().querySelector('[data-row="licensing"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
-      expect(chip?.className).toContain(on ? 'bg-rose-100' : 'bg-primary-50');
+      expect(chip?.className).toContain('bg-rose-100');
     });
 
     it('IPVA vencido guardado como PENDING não lê "Pendente"', async () => {
@@ -716,7 +713,7 @@ describe.each([
       });
       const chip = host().querySelector('[data-row="ipva"] app-status-chip');
       expect(text(chip)).toContain('Vencido');
-      expect(chip?.className).toContain(on ? 'bg-rose-100' : 'bg-primary-50');
+      expect(chip?.className).toContain('bg-rose-100');
     });
 
     it('licenciamento futuro segue sem chip', async () => {
@@ -749,33 +746,15 @@ describe.each([
     expect(text(host().querySelector('[data-row="ipva"] app-status-chip'))).toBe('Pago');
   });
 
-  it('título, placa e status: no herói e no cabeçalho hoje; só no cabeçalho no visual novo', async () => {
+  it('título, placa e status: uma vez só, no cabeçalho', async () => {
     await setup();
-    if (on) {
-      const title = host().querySelector('h1')!;
-      expect(text(title)).toBe('Fiat Argo');
-      expect(host().querySelectorAll('h1')).toHaveLength(1);
-      expect(title.closest('[data-vehicle-page]')).toBeNull();
-      expect(text(host())).toContain('RTA-4B21, 2024, prata');
-      expect(text(host().querySelector('[data-vehicle-status]'))).toBe('Alugado');
-      expect(host().querySelector('app-plate-chip')).toBeNull();
-      return;
-    }
-    const card = host().querySelector<HTMLElement>('[data-vehicle-hero-card]')!;
-    expect(text(card.querySelector('h1'))).toBe('Fiat Argo 2024');
-    expect(text(card)).toContain('Prata · 2023/2024');
-    expect(text(card.querySelector('app-plate-chip'))).toBe('RTA-4B21');
-    expect(card.querySelector('[data-vehicle-status]')).not.toBeNull();
-    // Celular: o h1 do herói; computador: o do cabeçalho. Cada um some no outro tamanho.
-    expect(card.querySelector('app-vehicle-title')?.className).toContain('lg:hidden');
-    const desktop = host().querySelector<HTMLElement>('header [data-desktop-title]')!;
-    expect(desktop.className).toContain('hidden lg:flex');
-    expect(desktop.querySelector('h1')?.className).toContain('text-3xl');
-    expect(text(desktop.querySelector('h1'))).toBe('Fiat Argo 2024');
-    expect(text(desktop.querySelector('app-plate-chip'))).toBe('RTA-4B21');
-    expect(host().querySelectorAll('h1')).toHaveLength(2);
+    const title = host().querySelector('h1')!;
+    expect(text(title)).toBe('Fiat Argo');
+    expect(host().querySelectorAll('h1')).toHaveLength(1);
+    expect(title.closest('[data-vehicle-page]')).toBeNull();
+    expect(text(host())).toContain('RTA-4B21, 2024, prata');
     expect(text()).not.toContain('Gerência do veículo');
-    expect(host().querySelector('[data-vehicle-status]')?.textContent).toContain('Alugado');
+    expect(text(host().querySelector('[data-vehicle-status]'))).toBe('Alugado');
   });
 
   // ------------------------------------------------------------------- ações
@@ -802,36 +781,21 @@ describe.each([
       'Excluir',
     ];
 
-    it('o mesmo menu no cabeçalho do computador e na linha da volta no celular', async () => {
+    // Um menu só; no celular a barra de baixo é quem o abre.
+    it('um menu só, no cabeçalho, com todas as ações', async () => {
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      if (on) {
-        // Visual novo: um menu só, no cabeçalho; no celular a barra de baixo é quem o abre.
-        expect(host().querySelectorAll('app-vehicle-actions-menu')).toHaveLength(1);
-        expect(host().querySelector('app-back-link[data-back] a')?.getAttribute('href')).toBe(
-          '/veiculos',
-        );
-        expect(menuItems().map((b) => text(b.querySelector('[data-label]')))).toEqual(expected);
-        return;
-      }
-      const desktop = host().querySelector<HTMLElement>('[data-page-actions="desktop"]')!;
-      const mobile = host().querySelector<HTMLElement>('[data-page-actions="mobile"]')!;
-      expect(desktop.closest('header')).not.toBeNull();
-      expect(desktop.className).toContain('hidden lg:flex');
-      expect(mobile.className).toContain('lg:hidden');
-      // A volta é o app-back-link compartilhado, não um link feito à mão.
-      const back = mobile.parentElement?.querySelector('app-back-link[data-back] a');
-      expect(back?.getAttribute('href')).toBe('/veiculos');
-      const labels = (where: 'desktop' | 'mobile') =>
-        menuItems(where).map((b) => text(b.querySelector('[data-label]')));
-      expect(labels('desktop')).toEqual(expected);
-      expect(labels('mobile')).toEqual(expected);
+      expect(host().querySelectorAll('app-vehicle-actions-menu')).toHaveLength(1);
+      expect(host().querySelector('app-back-link[data-back] a')?.getAttribute('href')).toBe(
+        '/veiculos',
+      );
+      expect(menuItems().map((b) => text(b.querySelector('[data-label]')))).toEqual(expected);
       expect(host().querySelector('app-detail-actions')).toBeNull();
-      expect(host().querySelector('app-vehicle-actions-group')).toBeNull();
     });
 
     it('fica no cabeçalho, fora do corpo da página', async () => {
       await setup();
-      const actions = host().querySelector(`[data-page-actions="${on ? 'page' : 'desktop'}"]`)!;
+      const actions = host().querySelector('[data-page-actions="page"]')!;
+      expect(actions.closest('header')).not.toBeNull();
       expect(actions.closest('[data-vehicle-page]')).toBeNull();
       expect(menuItem('Editar')).toBeDefined();
     });
@@ -884,7 +848,7 @@ describe.each([
       const manutencao = menuItem('Marcar em manutenção')!;
       expect(manutencao.disabled).toBe(false);
       expect(text(manutencao)).not.toContain('Encerre');
-      menuItem('Excluir', 'mobile')!.click();
+      menuItem('Excluir')!.click();
       fixture.detectChanges();
       expect(text()).toContain('Tem certeza que deseja excluir');
     });
@@ -908,40 +872,29 @@ describe.each([
       expect(skeleton.getAttribute('role')).toBe('status');
       expect(skeleton.getAttribute('aria-label')).toBe('Carregando o veículo');
       expect(text()).not.toContain('Carregando…');
-      const bones = on
-        ? [skeleton]
-        : Array.from(skeleton.querySelectorAll<HTMLElement>('.animate-pulse'));
       expect(skeleton.querySelectorAll('.bg-placeholder-fill').length).toBeGreaterThan(5);
-      expect(bones.every((b) => b.className.includes('motion-reduce:animate-none'))).toBe(true);
+      expect(skeleton.className).toContain('motion-reduce:animate-none');
       expect(skeleton.querySelector('.border')).toBeNull();
     });
 
-    it('falha ao abrir: "Tentar novamente" relê o veículo e a página abre', async () => {
+    it('falha ao abrir: "Tentar de novo" relê o veículo e a página abre', async () => {
       let calls = 0;
       await setup({
         load: () =>
           ++calls === 1 ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(baseVehicle),
       });
       const retryButton = host().querySelector<HTMLButtonElement>('[data-load-retry]')!;
-      expect(text(retryButton)).toBe(on ? 'Tentar de novo' : 'Tentar novamente');
+      expect(text(retryButton)).toBe('Tentar de novo');
       retryButton.click();
       fixture.detectChanges();
       expect(calls).toBe(2);
       expect(host().querySelector('[data-vehicle-hero-card]')).not.toBeNull();
     });
 
-    it('computador: a coluna do carro tem 380px e fica presa ao rolar', async () => {
+    it('com largura, carro e aluguel ficam lado a lado, e as seções em duas colunas embaixo', async () => {
       await setup();
-      if (on) {
-        // Visual novo: carro e aluguel lado a lado, e as seções em duas colunas embaixo.
-        const pair = host().querySelector('app-vehicle-hero-card')!.parentElement!;
-        expect(pair.className).toContain('@xl:grid-cols-2');
-        expect(host().querySelector('[data-hero-column]')).toBeNull();
-        return;
-      }
-      const column = host().querySelector<HTMLElement>('[data-hero-column]')!;
-      expect(column.className).toContain('lg:sticky');
-      expect(column.parentElement?.className).toContain('lg:grid-cols-[380px_minmax(0,1fr)]');
+      const pair = host().querySelector('app-vehicle-hero-card')!.parentElement!;
+      expect(pair.className).toContain('@xl:grid-cols-2');
     });
 
     it('o esqueleto do aluguel também para com movimento reduzido', async () => {
@@ -1009,7 +962,7 @@ describe.each([
     it('celular: escolher um item e sair da página no meio da saída da folha não dá NG0953', async () => {
       const logged = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
       await setup({ vehicle: { ...baseVehicle, status: 'AVAILABLE' } });
-      menuItem('Excluir', 'mobile')!.click();
+      menuItem('Excluir')!.click();
       fixture.detectChanges();
       fixture.destroy();
       await new Promise((resolve) => setTimeout(resolve, 260));

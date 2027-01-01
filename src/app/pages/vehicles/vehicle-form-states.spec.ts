@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DockStore } from '../../components/core/dock/dock.store';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { VehicleForm } from './vehicle-form';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
@@ -31,10 +31,10 @@ interface Blocks {
 let fixture: ComponentFixture<VehicleForm>;
 afterEach(() => fixture.nativeElement.remove());
 
-function open(next: boolean, id: string | null, query: Record<string, string> = {}) {
+function open(id: string | null, query: Record<string, string> = {}) {
   TestBed.configureTestingModule({
     providers: [
-      ...lookProviders(next),
+      provideUiNextOn(),
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -75,20 +75,20 @@ function open(next: boolean, id: string | null, query: Record<string, string> = 
   };
 }
 
-describe.each(LOOKS)('VehicleForm: aviso e foco no mesmo problema ($look)', ({ next }) => {
+describe('VehicleForm: aviso e foco no mesmo problema', () => {
   it('seguro e financiamento incompletos: fala do primeiro da tela e o foco vai para ele', () => {
-    const form = open(next, 'v1');
+    const form = open('v1');
     form.answer();
     form.blocks.toggleInsurance();
     form.blocks.toggleFinancing();
     form.refresh();
     form.save();
-    expect(form.banner()).toContain(next ? 'campos do seguro' : 'campos do financiamento');
-    expect(form.focused()).toBe(next ? 'APP-INSURANCE-FORM-FIELDS' : 'APP-FINANCING-FORM-FIELDS');
+    expect(form.banner()).toContain('campos do seguro');
+    expect(form.focused()).toBe('APP-INSURANCE-FORM-FIELDS');
   });
 
   it('com o IPVA incompleto também, o primeiro é ele', () => {
-    const form = open(next, 'v1');
+    const form = open('v1');
     form.answer();
     form.blocks.toggleIpva();
     form.blocks.toggleFinancing();
@@ -99,9 +99,9 @@ describe.each(LOOKS)('VehicleForm: aviso e foco no mesmo problema ($look)', ({ n
   });
 });
 
-describe('VehicleForm no visual novo', () => {
+describe('VehicleForm: estados da página', () => {
   it('1º carro: sem voltar no topo nem na barra, só o "Pular por enquanto"', () => {
-    const { el } = open(true, null, { ativacao: '1' });
+    const { el } = open(null, { ativacao: '1' });
     expect(el.querySelector('app-back-link')).toBeNull();
     expect(TestBed.inject(DockStore).back()).toBeNull();
     expect(TestBed.inject(DockStore).footerBack()).toBe(true);
@@ -110,7 +110,7 @@ describe('VehicleForm no visual novo', () => {
   });
 
   it('1º carro: a barra de etapas é a do app, em verde, com o passo pelo nome', () => {
-    const bar = open(true, null, { ativacao: '1' }).el.querySelector('app-step-progress')!;
+    const bar = open(null, { ativacao: '1' }).el.querySelector('app-step-progress')!;
     expect(bar.textContent).toContain('Passo 2 de 2: Cadastrar o 1º carro');
     expect(bar.textContent).toContain('50% concluído');
     expect(bar.classList.contains('rc-evo--list')).toBe(false);
@@ -118,7 +118,7 @@ describe('VehicleForm no visual novo', () => {
   });
 
   it('enquanto o carro não chega: o esqueleto dos cartões, anunciado e sem "Carregando"', () => {
-    const form = open(true, 'v1');
+    const form = open('v1');
     const loading = form.el.querySelector('app-vehicle-form-loading')!;
     expect(loading.getAttribute('aria-busy')).toBe('true');
     expect(loading.querySelectorAll('.animate-pulse').length).toBeGreaterThan(4);
@@ -128,7 +128,7 @@ describe('VehicleForm no visual novo', () => {
   });
 
   it('vendido: aviso pintado, campos e foto apagados e sem ação na foto', () => {
-    const form = open(true, 'v1');
+    const form = open('v1');
     form.answer({ sale: { id: 's1', buyerName: 'Maria', saleDate: '2026-08-20' } });
     const notice = form.el.querySelector('app-alert-banner[data-sold-notice]')!;
     expect(notice.textContent).toContain('Veículo vendido em 20/08/2026');
@@ -144,7 +144,7 @@ describe('VehicleForm no visual novo', () => {
   it('vendido com tudo preenchido: o Resumo não diz que pode alugar', () => {
     const complete = { renavam: '00000000000', chassis: '9BWTESTE000000000', plateUf: 'SP' };
     const pending = (sale?: object) => {
-      const form = open(true, 'v1');
+      const form = open('v1');
       form.answer({ ...complete, sale });
       return form.el.querySelector('[data-summary-pending]')!.textContent!;
     };
@@ -157,7 +157,7 @@ describe('VehicleForm no visual novo', () => {
   });
 
   it('seguro e financiamento abertos: as colunas seguem o cartão, não a janela', () => {
-    const form = open(true, 'v1');
+    const form = open('v1');
     form.answer();
     form.blocks.toggleInsurance();
     form.blocks.toggleFinancing();
@@ -170,23 +170,19 @@ describe('VehicleForm no visual novo', () => {
   });
 
   it('um fundo só: Marca e Modelo seguem o que o formulário define', () => {
-    const el = open(true, null).el;
+    const el = open(null).el;
     const board = el.querySelector('app-vehicle-form-board')!;
     expect(board.className).toContain('[--field-fill:var(--color-surface-muted)]');
     expect(board.querySelector('app-primary-input input')!.className).toContain('--field-fill');
   });
 
   it('fora do 1º carro o voltar continua', () => {
-    expect(open(true, null).el.querySelector('app-back-link')).not.toBeNull();
+    expect(open(null).el.querySelector('app-back-link')).not.toBeNull();
   });
-});
 
-describe.each(LOOKS)('VehicleForm: dono do documento na grade ($look)', ({ next }) => {
-  it('ocupa a linha inteira da grade em que está, qualquer que seja a largura dela', () => {
-    const form = open(next, 'v1');
+  it('o dono do documento ocupa a linha inteira da grade, qualquer que seja a largura dela', () => {
+    const form = open('v1');
     form.answer();
-    const classes = form.el.querySelector('[data-document-owner]')!.classList;
-    expect(classes.contains('col-span-full')).toBe(next);
-    expect(classes.contains('md:col-span-2')).toBe(!next);
+    expect(form.el.querySelector('[data-document-owner]')!.classList).toContain('col-span-full');
   });
 });

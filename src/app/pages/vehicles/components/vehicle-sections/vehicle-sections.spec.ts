@@ -13,10 +13,7 @@ import { everyTestAsOwner } from '../../../../services/staff-access.testing';
 everyTestAsOwner();
 
 /** "Comece por aqui" só pede o CRLV quando a lista de anexos diz que ele falta. */
-describe.each([
-  { look: 'visual de hoje', on: false },
-  { look: 'visual novo', on: true },
-])('VehicleSections: o CRLV do carro novo ($look)', ({ on }) => {
+describe('VehicleSections: o CRLV do carro novo', () => {
   const vehicle = {
     id: 'veh-1',
     plate: 'RTA4B21',
@@ -42,7 +39,7 @@ describe.each([
     TestBed.configureTestingModule({
       imports: [VehicleSections],
       providers: [
-        ...(on ? [provideUiNextOn()] : []),
+        provideUiNextOn(),
         provideRouter([]),
         { provide: VehiclesService, useValue: { listDocuments } },
         { provide: ApiErrorService, useValue: { claim: vi.fn() } },

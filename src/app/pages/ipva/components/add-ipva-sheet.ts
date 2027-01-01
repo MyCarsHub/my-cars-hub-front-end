@@ -20,7 +20,6 @@ import { ApiErrorService } from '../../../services/api-error.service';
 import { ownedErrors } from '../../../services/http-errors.context';
 import { NotificationService } from '../../../services/notification.service';
 import { RecordWrites, type WriteWords, isAnswerLost } from '../../../services/record-write';
-import { UiNext } from '../../../services/ui-next.service';
 import { VehicleIpvaService } from '../../../services/vehicle-ipva.service';
 import type { VehiclePickerFilter } from '../../../types/fleet-finance.types';
 import type { VehicleListItem } from '../../../types/vehicle.types';
@@ -46,7 +45,7 @@ const GENERATE: WriteWords = {
   refused: 'Não foi possível gerar as parcelas.',
 };
 
-/** "Adicionar IPVA": escolhe um carro sem IPVA no ano e gera as parcelas dele. Nos dois visuais. */
+/** "Adicionar IPVA": escolhe um carro sem IPVA no ano e gera as parcelas dele. */
 @Component({
   selector: 'app-add-ipva-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,7 +72,6 @@ export class AddIpvaSheet {
   private readonly fb = inject(FormBuilder);
   private readonly writes = new RecordWrites();
   private readonly sheet = viewChild(BottomSheet);
-  protected readonly next = inject(UiNext).on;
 
   protected readonly maxInstallments = MAX_IPVA_INSTALLMENTS;
   protected readonly moneyMessages = MONEY_MESSAGES;
@@ -115,7 +113,7 @@ export class AddIpvaSheet {
   protected readonly sheetSubtitle = computed(() => {
     const v = this.chosen();
     if (this.step() === 'generate' && v)
-      return `${plateLabel(v.plate)}${this.next() ? ', ' : ' · '}${formatVehicleLabel(v.brand, v.model)}`;
+      return `${plateLabel(v.plate)}, ${formatVehicleLabel(v.brand, v.model)}`;
     return 'Escolha um veículo que ainda não tem IPVA neste ano.';
   });
 

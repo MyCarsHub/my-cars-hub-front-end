@@ -92,7 +92,7 @@ import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
         @if (emptyTarget(); as target) {
           <a appPaintedAction [tone]="h.tone" [routerLink]="target" data-money-empty-action>
             @if (empty.target === 'edit') {
-              <app-vehicle-icon name="plus" [strokeWidth]="2.2" />
+              <app-vehicle-icon name="plus" />
             }
             {{ empty.action }}
           </a>

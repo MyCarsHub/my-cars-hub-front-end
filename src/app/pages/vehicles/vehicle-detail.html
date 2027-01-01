@@ -1,21 +1,7 @@
-<!-- Hoje, com o carro aberto, o título sai do layout: no celular ele mora no herói (VdCel), no
-     computador no cabeçalho, ao lado do menu (VdDesk). No visual novo ele é o título da página. -->
-<app-default-page-layout [title]="pageTitle()" [description]="next() ? vehicleLine() : ''">
-  @if (next()) {
-    <app-back-link pageBack placement="none" class="next:lg:mb-4" data-back [link]="list.link" label="Veículos" />
-  } @else {
-    <div pageBack class="flex items-center justify-between gap-3">
-      <app-back-link placement="none" data-back [link]="list.link" label="Veículos" />
-      <!-- Celular (VdCel): o menu de 3 pontos divide a linha com a volta. -->
-      @if (vehicle()) {
-        <div class="flex lg:hidden" data-page-actions="mobile">
-          <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
-        </div>
-      }
-    </div>
-  }
+<app-default-page-layout [title]="pageTitle()" [description]="vehicleLine()">
+  <app-back-link pageBack placement="none" class="next:lg:mb-4" data-back [link]="list.link" label="Veículos" />
 
-  @if (next() && status(); as s) {
+  @if (status(); as s) {
     <span pageBadge class="flex flex-wrap items-center gap-2">
       @if (sold()) {
         <app-status-chip size="sm" colorClass="bg-neutral-800 dark:bg-neutral-700 text-white">Vendido</app-status-chip>
@@ -25,47 +11,22 @@
     </span>
   }
 
-  @if (!next() && vehicle(); as v) {
-    <app-vehicle-title
-      pageSubtitle
-      place="header"
-      class="hidden lg:flex flex-wrap items-center gap-x-3.5 gap-y-2"
-      data-desktop-title
-      [vehicle]="v"
-      [sold]="sold()"
-    />
-  }
-
-  @if (next()) {
-    <!-- Um menu só: no celular quem o abre são os 3 pontos da barra de baixo, e a caixa vazia sai da
-         coluna para não somar um respiro antes da foto. No computador ele fica na linha do título. -->
-    <div pageActions data-page-actions="page" class="flex flex-none items-center gap-2 max-md:absolute lg:mb-8">
-      @if (vehicle()) {
-        <ng-container [ngTemplateOutlet]="actionsMenu" [ngTemplateOutletContext]="{ $implicit: 'sheet' }" />
-      }
-    </div>
-  } @else {
-    <div pageActions data-page-actions="desktop" class="hidden lg:flex shrink-0 items-center gap-3">
-      @if (vehicle()) {
-        <ng-container [ngTemplateOutlet]="actionsMenu" />
-      }
-    </div>
-  }
+  <!-- Um menu só: no celular quem o abre são os 3 pontos da barra de baixo, e a caixa vazia sai da
+       coluna para não somar um respiro antes da foto. No computador ele fica na linha do título. -->
+  <div pageActions data-page-actions="page" class="flex flex-none items-center gap-2 max-md:absolute lg:mb-8">
+    @if (vehicle()) {
+      <ng-container [ngTemplateOutlet]="actionsMenu" />
+    }
+  </div>
 
   @if (loading()) {
     <app-vehicle-detail-skeleton />
-  } @else if (next() && loadFailed(); as why) {
+  } @else if (loadFailed(); as why) {
     <app-load-failed [message]="why" (retry)="retry('vehicle')" (back)="list.go()" />
-  } @else if (error() ?? loadFailed(); as loadError) {
-    <!-- Falha de CARREGAMENTO: o veículo não abriu, então oferece tentar de novo e a saída. -->
+  } @else if (error(); as loadError) {
+    <!-- O carro não existe: sobra a saída. -->
     <app-alert-banner variant="error">
       {{ loadError }}
-      @if (!next()) {
-        <button type="button" data-load-retry (click)="retry('vehicle')"
-          class="ml-2 min-h-11 cursor-pointer font-semibold underline text-rose-800 dark:text-rose-200">
-          Tentar novamente
-        </button>
-      }
       <a routerLink="/veiculos"
         class="ml-2 underline font-medium text-rose-800 dark:text-rose-200 rounded
                focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">
@@ -89,89 +50,49 @@
       [savedVehicleId]="v.id"
     />
 
-    @if (next()) {
-      <!-- Desenho "Veículo, detalhe": o carro e o aluguel lado a lado, e as seções em duas colunas. A
-           largura que decide é a da página, não a da tela: com o menu aberto sobra menos. -->
-      <div data-vehicle-page class="@container flex flex-col gap-stack">
-        <div class="grid grid-cols-1 gap-stack @xl:grid-cols-2">
-          <ng-container [ngTemplateOutlet]="carCard" [ngTemplateOutletContext]="{ $implicit: v }" />
-          <div class="flex min-w-0 flex-col gap-stack">
-            <ng-container [ngTemplateOutlet]="now" />
-          </div>
-        </div>
-        @if (summaryRead() === 'failed') {
-          <app-alert-banner variant="error" data-summary-failed>
-            Não foi possível ler os números deste carro.
-            <button type="button" data-summary-retry (click)="retry('summary')"
-              class="ml-2 min-h-11 cursor-pointer font-semibold underline">
-              Tentar novamente
-            </button>
-          </app-alert-banner>
-        }
-        <!-- Abaixo de lg o título do grupo já traz o próprio respiro em cima. -->
-        <app-vehicle-sections
-          class="max-lg:-mt-stack"
-          [vehicle]="v"
-          [summary]="summary()"
-          [summaryRead]="summaryRead()"
-          [rentalRead]="rental.state()"
-          [pendencias]="pendencias()"
-          [hero]="rental.loading() ? null : rental.hero()"
-          [sold]="sold()"
-        >
-          <app-vehicle-attention
-            sectionsLead
-            data-section="Precisa de atenção"
-            [vehicleId]="v.id"
-            [vehicle]="v"
-            [items]="pendencias()"
-            [loaded]="pendenciasLoaded()"
-            [error]="pendenciasError() !== null"
-            [denied]="pendenciasDenied()"
-            (retry)="retry('pendencias')"
-          />
-          <app-notes-panel grouped linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
-        </app-vehicle-sections>
-      </div>
-    } @else {
-    <!-- Uma página só (VdCel/VdDesk): sem abas; o que era Gerência mora nas seções. -->
-    <div data-vehicle-page>
-      <!-- VdDesk: coluna do carro de 380px, presa ao rolar; à direita, atenção e o resto. -->
-      <div class="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-6 items-start">
-        <div class="mb-4 lg:mb-1.5 flex flex-col gap-3 min-w-0 lg:sticky lg:top-6" data-hero-column>
-          <ng-container [ngTemplateOutlet]="carCard" [ngTemplateOutletContext]="{ $implicit: v }" />
+    <!-- Desenho "Veículo, detalhe": o carro e o aluguel lado a lado, e as seções em duas colunas. A
+         largura que decide é a da página, não a da tela: com o menu aberto sobra menos. -->
+    <div data-vehicle-page class="@container flex flex-col gap-stack">
+      <div class="grid grid-cols-1 gap-stack @xl:grid-cols-2">
+        <ng-container [ngTemplateOutlet]="carCard" [ngTemplateOutletContext]="{ $implicit: v }" />
+        <div class="flex min-w-0 flex-col gap-stack">
           <ng-container [ngTemplateOutlet]="now" />
         </div>
-
-        <div class="min-w-0">
-          <div class="mb-4 lg:mb-1.5 min-w-0 enter-up" style="--stagger-i: 1">
-            <app-vehicle-attention
-              [vehicleId]="v.id"
-              [items]="pendencias()"
-              [loaded]="pendenciasLoaded()"
-              [error]="pendenciasError() !== null"
-              [denied]="pendenciasDenied()"
-              (retry)="retry('pendencias')"
-            />
-          </div>
-          <!-- Seções (VdCel/VdDesk, 19/12): cada linha leva a onde a coisa se resolve. Documentos,
-               inventário, IPVA, retorno e pendências moram em sub-páginas. -->
-          <div class="min-w-0 enter-up" style="--stagger-i: 1">
-            <app-vehicle-sections
-              [vehicle]="v"
-              [summary]="summary()"
-              [summaryRead]="summaryRead()"
-              [pendencias]="pendencias()"
-              [hero]="rental.loading() ? null : rental.hero()"
-              [sold]="sold()"
-            >
-              <app-notes-panel linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
-            </app-vehicle-sections>
-          </div>
-        </div>
       </div>
+      @if (summaryRead() === 'failed') {
+        <app-alert-banner variant="error" data-summary-failed>
+          Não foi possível ler os números deste carro.
+          <button type="button" data-summary-retry (click)="retry('summary')"
+            class="ml-2 min-h-11 cursor-pointer font-semibold underline">
+            Tentar novamente
+          </button>
+        </app-alert-banner>
+      }
+      <!-- Abaixo de lg o título do grupo já traz o próprio respiro em cima. -->
+      <app-vehicle-sections
+        class="max-lg:-mt-stack"
+        [vehicle]="v"
+        [summary]="summary()"
+        [summaryRead]="summaryRead()"
+        [rentalRead]="rental.state()"
+        [pendencias]="pendencias()"
+        [hero]="rental.loading() ? null : rental.hero()"
+        [sold]="sold()"
+      >
+        <app-vehicle-attention
+          sectionsLead
+          data-section="Precisa de atenção"
+          [vehicleId]="v.id"
+          [vehicle]="v"
+          [items]="pendencias()"
+          [loaded]="pendenciasLoaded()"
+          [error]="pendenciasError() !== null"
+          [denied]="pendenciasDenied()"
+          (retry)="retry('pendencias')"
+        />
+        <app-notes-panel grouped linkType="VEHICLE" [linkId]="v.id" [linkLabel]="v.plate" />
+      </app-vehicle-sections>
     </div>
-    }
 
     <app-vehicle-main-action-bar [hero]="rental.loading() ? null : rental.hero()" [sold]="sold()" />
   }
@@ -235,10 +156,9 @@
 </ng-template>
 
 <!-- Todas as ações do carro, iguais no celular e no computador (pedido do dono, 19/12). -->
-<ng-template #actionsMenu let-variant>
+<ng-template #actionsMenu>
   @if (vehicle(); as v) {
     <app-vehicle-actions-menu
-      [variant]="variant ?? 'menu'"
       [vehicleId]="v.id"
       [heading]="v.brand | vehicleLabel: v.model"
       [subtitle]="vehicleLine()"

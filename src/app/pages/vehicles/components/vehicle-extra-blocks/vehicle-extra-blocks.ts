@@ -1,14 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { FormGroup } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { PageCard } from '../../../../components/core/page-card/page-card';
 import { FinancingFormFields } from '../../../../components/vehicles/financing-form-fields/financing-form-fields';
@@ -19,7 +11,6 @@ import type {
   IpvaSeriesGroup,
 } from '../../../../components/vehicles/ipva-installments-fields/ipva-series';
 import { BrlPipe, formatBrl } from '../../../../pipes/brl.pipe';
-import { UiNext } from '../../../../services/ui-next.service';
 import type { Financing } from '../../../../types/vehicle.types';
 import { fullDate } from '../../../../utils/fine-display';
 import { ExtraRow } from './extra-row';
@@ -29,7 +20,7 @@ import { ExtraRow } from './extra-row';
  * e o que se pode acrescentar. Saiu de `vehicle-form.html`; os grupos, a validação e o envio
  * continuam no formulário, aqui só há a tela e o gesto de abrir ou desistir.
  *
- * Hoje são três cartões; no visual novo, um cartão com uma linha para cada um.
+ * Um cartão com uma linha para cada um.
  */
 @Component({
   selector: 'app-vehicle-extra-blocks',
@@ -42,7 +33,6 @@ import { ExtraRow } from './extra-row';
     IpvaInstallmentsFields,
     NgTemplateOutlet,
     PageCard,
-    RouterLink,
   ],
   host: { class: 'block space-y-4 sm:space-y-6' },
   templateUrl: './vehicle-extra-blocks.html',
@@ -67,10 +57,7 @@ export class VehicleExtraBlocks {
   readonly financingToggled = output<void>();
   readonly insuranceToggled = output<void>();
 
-  protected readonly next = inject(UiNext).on;
-  protected readonly dateLabel = fullDate;
-
-  /** "48 parcelas de R$ 1.500,00. Contrato de 10/03/2026": o que o cartão de hoje mostra. */
+  /** "48 parcelas de R$ 1.500,00. Contrato de 10/03/2026". */
   protected readonly financingLine = computed(() => {
     const fin = this.existingFinancing();
     if (!fin) return '';

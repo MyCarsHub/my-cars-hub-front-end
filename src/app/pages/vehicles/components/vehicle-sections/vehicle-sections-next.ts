@@ -22,7 +22,6 @@ export interface NextSection {
 
 /**
  * O desenho separa os dados com vírgula, nunca com ponto no meio, e o "R$" não se separa do número.
- * Só no visual novo: no de hoje a linha estreita conta com essa quebra para não cobrir a etiqueta.
  */
 export const withCommas = (text: string): string =>
   text.replaceAll(' · ', ', ').replaceAll('R$ ', 'R$\u00a0');

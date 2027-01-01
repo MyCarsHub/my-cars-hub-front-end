@@ -12,13 +12,13 @@ import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /**
  * FEAT-0697: câmbio no cadastro e na edição (FEAT-0695) e o valor FIPE SOMENTE LEITURA
  * (FEAT-0085) com "Atualizar FIPE" só na edição.
  */
-describe.each(LOOKS)('VehicleForm — câmbio e valor FIPE (FEAT-0697) ($look)', ({ next }) => {
+describe('VehicleForm — câmbio e valor FIPE (FEAT-0697)', () => {
   const FIPE = {
     code: '004001-0',
     price: 9876543,
@@ -69,7 +69,7 @@ describe.each(LOOKS)('VehicleForm — câmbio e valor FIPE (FEAT-0697) ($look)',
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([{ path: '**', children: [] }]),
         ApiErrorService,
         { provide: VEHICLE_LOOKUPS, useValue: { fipeCatalog, plateLookup: false } },
@@ -198,11 +198,9 @@ describe.each(LOOKS)('VehicleForm — câmbio e valor FIPE (FEAT-0697) ($look)',
   it('edit shows the stored FIPE read-only, formatted from cents, with no field to type it', async () => {
     const { el, cmp, update } = await setup('veh-1', vehicle({ fipe: FIPE }));
     const block = el.querySelector('[data-fipe-value]') as HTMLElement;
-    expect(block.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe(`${next ? 'FIPE, ' : ''}R$\u00a098.765,43`);
+    expect(block.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('FIPE, R$\u00a098.765,43');
     expect(block.querySelector('[data-fipe-meta]')?.textContent?.trim()).toBe(
-      next
-        ? 'Dezembro de 2026. Toque para atualizar'
-        : 'Referência dezembro de 2026 · consultado em 18/12/2026',
+      'Dezembro de 2026. Toque para atualizar',
     );
     expect(block.textContent).toMatch(/consultado em 18\/12\/2026/i);
     expect(block.querySelectorAll('input, select, textarea')).toHaveLength(0);
@@ -215,7 +213,7 @@ describe.each(LOOKS)('VehicleForm — câmbio e valor FIPE (FEAT-0697) ($look)',
     (el.querySelector('[data-fipe-refresh]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(refreshFipe).toHaveBeenCalledWith('veh-1', null);
-    expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe(`${next ? 'FIPE, ' : ''}R$\u00a0100.000,00`);
+    expect(el.querySelector('[data-fipe-price]')?.textContent?.trim()).toBe('FIPE, R$\u00a0100.000,00');
   });
 
   it('prod flag off (fipeCatalog=false) and no stored snapshot: no FIPE block, no dead action', async () => {

@@ -5,17 +5,14 @@ import {
   ElementRef,
   computed,
   effect,
-  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
 import { BottomSheet } from '../../../../components/core/bottom-sheet/bottom-sheet';
 import { Button } from '../../../../components/core/button/button';
 import { DateField } from '../../../../components/core/date-field/date-field';
-import { UiNext } from '../../../../services/ui-next.service';
 import { parsePtBrMoneyCents } from '../../../../utils/ptbr-number';
 import { applyPtBrMoneyMask } from '../../../../utils/ptbr-money-mask';
 import { CreateVehicleSaleRequest } from '../../../../types/vehicle.types';
@@ -49,33 +46,6 @@ export type SellVehicleFormValue = CreateVehicleSaleRequest;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BottomSheet, Button, DateField, NgTemplateOutlet],
   templateUrl: './sell-vehicle-dialog.html',
-  host: {
-    '(document:keydown.escape)': 'onEscape($event)',
-  },
-  animations: [
-    trigger('backdrop', [
-      transition(':enter', [
-        style({ opacity: 0 }),
-        animate('150ms ease-out', style({ opacity: 1 })),
-      ]),
-      transition(':leave', [animate('150ms ease-in', style({ opacity: 0 }))]),
-    ]),
-    trigger('dialog', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        animate(
-          '200ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 1, transform: 'scale(1) translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '150ms cubic-bezier(0.4, 0, 0.2, 1)',
-          style({ opacity: 0, transform: 'scale(0.95) translateY(-8px)' }),
-        ),
-      ]),
-    ]),
-  ],
 })
 export class SellVehicleDialog {
   readonly open = input.required<boolean>();
@@ -94,7 +64,6 @@ export class SellVehicleDialog {
   readonly confirmed = output<SellVehicleFormValue>();
   readonly cancelled = output<void>();
 
-  protected readonly next = inject(UiNext).on;
   private readonly buyerRef = viewChild<ElementRef<HTMLInputElement>>('buyerInput');
 
   /**
@@ -118,7 +87,7 @@ export class SellVehicleDialog {
     if (!this.submitted()) return false;
     const value = this.saleDate();
     // Vazio é inválido; futuro também (o backend recusa, e recusar aqui evita
-    // a viagem). O `input[type=date]` já limita pelo `max`, mas teclado e
+    // a viagem). O campo de data já limita pelo `max`, mas teclado e
     // colagem passam por cima dele.
     return value === '' || value > this.maxSaleDate();
   });
@@ -186,10 +155,6 @@ export class SellVehicleDialog {
     this.buyerName.set((event.target as HTMLInputElement).value);
   }
 
-  protected onDateInput(event: Event): void {
-    this.saleDate.set((event.target as HTMLInputElement).value);
-  }
-
   /**
    * Máscara de milhar DURANTE a digitação (FIX-0261): o helper reescreve o
    * campo já agrupado ("45000" → "45.000") e devolve o caret para onde o
@@ -238,13 +203,6 @@ export class SellVehicleDialog {
    */
   protected onDismiss(): void {
     if (this.busy() || this.dirty()) return;
-    this.cancelled.emit();
-  }
-
-  protected onEscape(event: Event): void {
-    // No visual novo quem ouve o Esc é a folha.
-    if (this.next() || !this.open() || this.busy() || this.dirty()) return;
-    event.preventDefault();
     this.cancelled.emit();
   }
 }

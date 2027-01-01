@@ -26,12 +26,10 @@ import {
 import { ApiErrorService } from '../../../../services/api-error.service';
 import { ImageCompressionService } from '../../../../services/image-compression.service';
 import { recordRights } from '../../../../services/record-rights';
-import { UiNext } from '../../../../services/ui-next.service';
 import { VehiclesService } from '../../../../services/vehicles.service';
 import { Vehicle, VehiclePhotoSource } from '../../../../types/vehicle.types';
 import { VehicleDetailPhoto } from '../vehicle-detail-photo/vehicle-detail-photo';
 import { VehicleIcon } from '../vehicle-icon/vehicle-icon';
-import { VehicleTitle } from '../vehicle-title/vehicle-title';
 import { heroSpecs } from './vehicle-hero.model';
 
 /** A troca gravou a nova, mas a antiga não saiu. */
@@ -41,8 +39,7 @@ const CAMERA =
   'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0';
 
 /**
- * O herói do detalhe (pranchas VdCel e VdDesk, 19/12): foto, o carro com o ano (o `h1` da
- * página), a placa, o status e a faixa de dados, num cartão só.
+ * O herói do detalhe: a foto e a faixa de dados, num cartão só.
  *
  * Sem foto nenhuma (nem anexo nem vistoria), a área vira a marcação de upload "Adicionar foto"
  * e envia o anexo PHOTO aqui mesmo; o carro vendido é só consulta e não ganha a marcação.
@@ -51,7 +48,7 @@ const CAMERA =
 @Component({
   selector: 'app-vehicle-hero-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, SpecStrip, VehicleDetailPhoto, VehicleIcon, VehicleTitle],
+  imports: [AlertBanner, SpecStrip, VehicleDetailPhoto, VehicleIcon],
   host: { class: 'block min-w-0' },
   template: `
     <section
@@ -118,17 +115,6 @@ const CAMERA =
         [accept]="accept"
         (change)="onPicked($event)"
       />
-      @if (!next()) {
-        <div class="flex flex-col gap-2.5 px-1">
-          <!-- Celular (VdCel): título, placa e status no cartão; no computador, no cabeçalho. -->
-          <app-vehicle-title
-            class="flex flex-col gap-2.5 lg:hidden"
-            [vehicle]="vehicle()"
-            [sold]="sold()"
-          />
-          <p class="m-0 text-sm text-fg-muted">{{ subtitle() }}</p>
-        </div>
-      }
       @if (uploading() && !canUpload()) {
         <p
           class="m-0 px-1 next:px-card next:pt-4 text-sm text-fg-muted"
@@ -168,7 +154,6 @@ export class VehicleHeroCard {
   /** O anexo PHOTO foi gravado: a página relê os anexos e a foto. */
   readonly photoAdded = output<void>();
 
-  protected readonly next = inject(UiNext).on;
   protected readonly camera = CAMERA;
   protected readonly accept = PHOTO_ACCEPT;
   protected readonly maxLabel = MAX_PHOTO_LABEL;
@@ -176,10 +161,6 @@ export class VehicleHeroCard {
   protected readonly uploadError = signal<string | null>(null);
 
   protected readonly specs = computed(() => heroSpecs(this.vehicle()));
-  protected readonly subtitle = computed(() => {
-    const v = this.vehicle();
-    return [v.color, `${v.yearManufacture}/${v.yearModel}`].filter(Boolean).join(' · ');
-  });
   private readonly can = recordRights('VEHICLES');
   protected readonly canUpload = computed(
     () => !this.sold() && this.photo() === null && this.can.change(),

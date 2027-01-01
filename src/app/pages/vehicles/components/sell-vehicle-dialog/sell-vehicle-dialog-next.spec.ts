@@ -5,7 +5,7 @@ import { stubMedia } from '../../../../components/core/bottom-sheet/sheet.testin
 import { renderNext } from '../../../../services/ui-next.testing';
 import { SellVehicleDialog } from './sell-vehicle-dialog';
 
-describe('SellVehicleDialog no visual novo', () => {
+describe('SellVehicleDialog, a folha', () => {
   let fixture: ComponentFixture<SellVehicleDialog>;
   const root = (): HTMLElement => fixture.nativeElement;
   const cancelled = vi.fn();

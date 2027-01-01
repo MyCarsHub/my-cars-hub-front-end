@@ -12,10 +12,7 @@ import { everyTestAsOwner } from '../../services/staff-access.testing';
 everyTestAsOwner();
 
 /** FIX-0983: proprietário digitado e não cadastrado trava o salvar do carro. */
-describe.each([
-  ['visual de hoje', false],
-  ['visual novo', true],
-])('VehicleForm: proprietário só digitado (%s)', (_name, next) => {
+describe('VehicleForm: proprietário só digitado', () => {
   let host: HTMLElement | null = null;
 
   beforeEach(() => TestBed.resetTestingModule());
@@ -24,7 +21,7 @@ describe.each([
   function open() {
     TestBed.configureTestingModule({
       providers: [
-        ...(next ? [provideUiNextOn()] : []),
+        provideUiNextOn(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

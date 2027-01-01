@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import { VEHICLE_STATUS_META } from '../../../utils/status-maps';
 import { componentCss } from '../component-css.testing';
-import { PlateChip } from '../plate-chip/plate-chip';
 import { StatusChip, StatusChipTone } from './status-chip';
 
 function chip(inputs: Record<string, unknown>): HTMLElement {
@@ -66,17 +65,5 @@ describe('StatusChip no visual novo', () => {
 
   it('o neutro tem fundo próprio nos dois temas', () => {
     expect(chip({ tone: 'neutral' }).classList).toContain('next:bg-chip-neutral');
-  });
-});
-
-describe('PlateChip no visual novo', () => {
-  it('a placa é texto: sem fundo, sem recuo, com o mesmo nome acessível', () => {
-    const fixture = TestBed.createComponent(PlateChip);
-    fixture.componentRef.setInput('plate', 'TST1B11');
-    fixture.detectChanges();
-    const el = (fixture.nativeElement as HTMLElement).querySelector('app-status-chip')!;
-    expect(el.classList).toContain('next:bg-transparent');
-    expect(el.classList).toContain('next:px-0');
-    expect(el.getAttribute('aria-label')).toContain('Placa TST');
   });
 });

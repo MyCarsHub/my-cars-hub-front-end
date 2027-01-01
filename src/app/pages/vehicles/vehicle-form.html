@@ -1,17 +1,13 @@
 <app-default-page-layout
   [title]="isEdit() ? 'Editar veículo' : 'Novo veículo'"
-  [description]="next() ? savedLine() : 'Preencha as informações do veículo.'"
+  [description]="savedLine()"
 >
-  @if (next() && (!fromActivation() || isEdit())) {
+  @if (!fromActivation() || isEdit()) {
     <app-back-link pageBack placement="top" [link]="isEdit() ? ['/veiculos', editingId()] : '/veiculos'"
       [label]="isEdit() ? (plateDisplay() ? (plateDisplay() | plate) : 'Veículo') : 'Veículos'" />
   }
   @if (loading()) {
-    @if (next()) {
-      <app-vehicle-form-loading />
-    } @else {
-      <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">Carregando…</div>
-    }
+    <app-vehicle-form-loading />
   } @else if (loadError(); as reason) {
     <app-load-failed [message]="reason" (retry)="loadVehicle()" (back)="cancel()" />
   } @else {
@@ -19,17 +15,8 @@
 
       <!-- Onboarding v2 (prancha OnbUnCarro, 07/12): o 1º carro mostra em que passo do caminho a
            pessoa está, no lugar da antiga faixa azul. O "Pular por enquanto" foi para os botões. -->
-      @if (fromActivation() && next()) {
+      @if (fromActivation()) {
         <app-step-progress data-activation-notice label="Primeiros passos" [progress]="pathProgress" [step]="pathTrailing" />
-      } @else if (fromActivation()) {
-        <app-onboarding-path-bar
-          data-activation-notice
-          [step]="pathStep"
-          [leading]="pathLeading"
-          [trailing]="pathTrailing"
-          label="Primeiros passos"
-          [valueText]="pathText"
-        />
       }
 
       @if (error(); as formError) {
@@ -47,13 +34,13 @@
         <app-vehicle-sold-notice [reason]="lockReason" />
       }
 
-      <!-- Cada campo é escrito UMA vez; os dois visuais só mudam o lugar dele. -->
+      <!-- Cada campo é escrito aqui; o lugar dele quem decide é o app-vehicle-form-board. -->
       <ng-template #plate>
         <div>
           <app-form-field
             label="Placa"
             controlId="veiculo-plate"
-            [hint]="next() ? 'Formato ABC1234 ou ABC1D23.' : 'Formato: ABC1234 ou ABC1D23 (Mercosul).'"
+            hint="Formato ABC1234 ou ABC1D23."
             [required]="true"
             [control]="form.controls.plate"
             [messages]="plateMessages"
@@ -330,7 +317,7 @@
       <ng-template #years>
         <div class="grid grid-cols-2 gap-3 next:contents">
           <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-manufacture">{{ next() ? 'Ano de fabricação' : 'Ano fabricação' }} <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-manufacture">Ano de fabricação <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
             <input
               id="veiculo-year-manufacture"
               type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
@@ -345,7 +332,7 @@
             }
           </div>
           <div>
-            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">{{ next() ? 'Ano do modelo' : 'Ano modelo' }} <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
+            <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-year-model">Ano do modelo <span class="text-primary-700 dark:text-primary-400" aria-hidden="true">*</span></label>
             <input
               id="veiculo-year-model"
               type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex: 2020"
@@ -390,41 +377,14 @@
         @if (photoFailure(); as failure) {
           <div class="px-4 pb-4 sm:px-6 sm:pb-6 space-y-2" data-photo-failure>
             <app-alert-banner variant="warning" [message]="failure" />
-            @if (next()) {
-              <div class="flex flex-col gap-2 sm:flex-row">
-                <button type="button" appButton data-photo-retry [disabled]="saving() || photoPreparing()" (click)="retryPhoto()">
-                  {{ photoRetryLabel() }}
-                </button>
-                <button type="button" appButton="neutral" data-photo-skip [disabled]="saving()" (click)="continueWithoutPhoto()">
-                  Continuar sem a foto
-                </button>
-              </div>
-            } @else {
-            <div class="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                data-photo-retry
-                (click)="retryPhoto()"
-                [disabled]="saving() || photoPreparing()"
-                class="inline-flex items-center justify-center min-h-11 px-4 rounded-button text-base
-                       font-semibold bg-primary-500 text-white hover:bg-primary-600
-                       disabled:opacity-60 disabled:cursor-not-allowed"
-              >
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <button type="button" appButton data-photo-retry [disabled]="saving() || photoPreparing()" (click)="retryPhoto()">
                 {{ photoRetryLabel() }}
               </button>
-              <button
-                type="button"
-                data-photo-skip
-                (click)="continueWithoutPhoto()"
-                [disabled]="saving()"
-                class="inline-flex items-center justify-center min-h-11 px-4 rounded-button text-base
-                       font-medium text-fg-soft bg-surface border border-edge hover:bg-surface-muted
-                       disabled:opacity-60 disabled:cursor-not-allowed"
-              >
+              <button type="button" appButton="neutral" data-photo-skip [disabled]="saving()" (click)="continueWithoutPhoto()">
                 Continuar sem a foto
               </button>
             </div>
-            }
           </div>
         }
       </ng-template>
@@ -440,7 +400,7 @@
             type="text"
             maxlength="17"
             autocapitalize="characters"
-            [placeholder]="next() ? '17 letras e números' : '17 caracteres alfanuméricos'"
+            placeholder="17 letras e números"
             [value]="form.controls.chassis.value"
             (input)="onChassisInput($event)"
             [disabled]="sold()"
@@ -453,7 +413,7 @@
           label="RENAVAM"
           controlId="veiculo-renavam"
           [control]="form.controls.renavam"
-          [messages]="renavamMessages" [hint]="next() ? 'Usado para buscar multas.' : 'Necessário para buscar multas sozinho.'"
+          [messages]="renavamMessages" hint="Usado para buscar multas."
         >
           <input
             appFieldControl
@@ -501,8 +461,8 @@
       </ng-template>
       <ng-template #hodometer>
         <div>
-          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-hodometer">{{ next() ? 'Hodômetro' : 'Hodômetro (km)' }}</label>
-          <app-field-box [suffix]="next() ? 'km' : ''">
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-hodometer">Hodômetro</label>
+          <app-field-box suffix="km">
           <input
             id="veiculo-hodometer"
             type="text"
@@ -519,7 +479,7 @@
           @if (fieldInvalid(['hodometer'])) {
             <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1" id="veiculo-hodometer-error" role="alert">Use só números, como 45.000.</p>
           } @else {
-            <p class="text-xs next:text-sm text-fg-faint next:text-fg-subtle mt-1" id="veiculo-hodometer-hint">{{ next() ? 'Já preenche o km da retirada no aluguel.' : 'Opcional. Com ele, o km da retirada do aluguel já vem preenchido.' }}</p>
+            <p class="text-xs next:text-sm text-fg-faint next:text-fg-subtle mt-1" id="veiculo-hodometer-hint">Já preenche o km da retirada no aluguel.</p>
           }
         </div>
       </ng-template>
@@ -531,7 +491,7 @@
       </ng-template>
       <ng-template #price>
         @if (locks.price(); as held) { <app-locked-fields data-testid="price-locked" [rows]="held.rows" [why]="held.why" /> } @else { <div>
-          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-price">{{ next() ? 'Valor pago' : 'Valor total (R$)' }}</label>
+          <label class="block text-sm font-medium text-fg-soft mb-1.5" for="veiculo-purchase-price">Valor pago</label>
           <app-field-box prefix="R$">
             <!-- type="text" + inputmode: `type="number"` recusa a vírgula do
                  teclado pt-BR, reinterpreta "45.000" como 45 e não deixa a
@@ -551,7 +511,7 @@
             <p class="text-xs next:text-sm text-rose-600 dark:text-rose-300 mt-1">Informe um valor válido (ex.: 45.000,00).</p>
           }
           <p class="text-xs next:text-sm text-fg-subtle mt-1">
-            {{ next() ? 'Entra no resultado do carro.' : 'Valor pago pelo veículo. Entra no resultado da Gerência como custo de aquisição.' }}
+            Entra no resultado do carro.
           </p>
         </div> }
       </ng-template>
@@ -572,7 +532,7 @@
       </ng-template>
       <ng-template #documents>
         <app-pending-documents-block class="next:[&>div]:pt-0"
-          [description]="next() ? 'Documentos em PDF, JPG ou PNG, até ' + maxLabel + ' cada.' : 'Toque em um tipo para anexar os documentos do veículo. São aceitos PDF, JPG ou PNG até ' + maxLabel + ' cada.'"
+          [description]="'Documentos em PDF, JPG ou PNG, até ' + maxLabel + ' cada.'"
           [slots]="documentSlots()"
           [disabled]="saving()"
           sentNote="Gerencie pelo detalhe do veículo."
@@ -580,7 +540,7 @@
           (fileRejected)="onDocRejected($event)"
           (fileRemoved)="removePendingDocument($event)"
         >
-          @if (next() && canManagePhoto) {
+          @if (canManagePhoto) {
             <li><ng-container [ngTemplateOutlet]="photo" /></li>
           }
         </app-pending-documents-block>
@@ -612,27 +572,9 @@
               Cor, combustível, foto, documentação, licenciamento, compra, IPVA, financiamento,
               seguro e documentos.
             </p>
-            @if (next()) {
-              <button type="button" appButton="neutral" full aria-expanded="false" (click)="showMoreDetails()">
-                Preencher agora
-              </button>
-            } @else {
-            <button
-              type="button"
-              aria-expanded="false"
-              (click)="showMoreDetails()"
-              class="flex w-full min-h-12 items-center justify-center gap-2 rounded-xl bg-canvas px-5 py-3
-                     text-base font-semibold text-fg hover:bg-surface-muted transition-colors
-                     focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            >
+            <button type="button" appButton="neutral" full aria-expanded="false" (click)="showMoreDetails()">
               Preencher agora
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
             </button>
-            }
           </div>
         </section>
       </ng-template>
@@ -642,112 +584,13 @@
         }
       </ng-template>
 
-      @if (next()) {
-        <app-vehicle-form-board
-          [parts]="{ plate, type, catalog, years, color, hodometer, drive, owner, renavam, chassis, uf, licensing, purchaseDate, price, fipe, extras, more, returnDocs, files: canManagePhoto || documentsEnabled() ? files : null }"
-          [form]="form" [editing]="isEdit()" [compact]="compact()" [activation]="fromActivation()"
-          [photoUrl]="photoPreview()" [companyName]="companyName()" [ownerName]="ownerName()" [files]="fileCount()"
-          [saving]="saving()" [disabled]="sold() || photoPreparing()" [lockReason]="soldLockReason()"
-          (save)="submit()" (cancelled)="cancel()" (skipped)="skipActivation()"
-        />
-      } @else {
-        <app-page-card title="Identificação">
-          <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <ng-container [ngTemplateOutlet]="plate" />
-            <ng-container [ngTemplateOutlet]="type" />
-            <!-- 1º carro: cor e combustível ficam em "Mais detalhes depois". -->
-            @if (!compact()) {
-              <ng-container [ngTemplateOutlet]="color" />
-              <ng-container [ngTemplateOutlet]="drive" />
-            }
-            <ng-container [ngTemplateOutlet]="catalog" />
-            <ng-container [ngTemplateOutlet]="years" />
-          </div>
-        </app-page-card>
-
-        <!-- Foto: só dono/gerente. Sobe DEPOIS de o veículo existir (anexo PHOTO). -->
-        @if (canManagePhoto && !compact()) {
-          <app-page-card title="Foto do veículo (opcional)">
-            <ng-container [ngTemplateOutlet]="photo" />
-            <ng-container [ngTemplateOutlet]="photoNotes" />
-          </app-page-card>
-        }
-
-        @if (!compact()) {
-          <ng-container [ngTemplateOutlet]="returnDocs" />
-          <app-page-card title="Documentação">
-            <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <ng-container [ngTemplateOutlet]="chassis" />
-              <ng-container [ngTemplateOutlet]="renavam" />
-              <ng-container [ngTemplateOutlet]="uf" />
-              <ng-container [ngTemplateOutlet]="owner" />
-            </div>
-          </app-page-card>
-        }
-
-        <app-page-card title="Operacional">
-          <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <ng-container [ngTemplateOutlet]="hodometer" />
-            @if (!compact()) {
-              <ng-container [ngTemplateOutlet]="licensing" />
-              <ng-container [ngTemplateOutlet]="purchaseDate" />
-              <ng-container [ngTemplateOutlet]="price" />
-              <ng-container [ngTemplateOutlet]="fipe" />
-            }
-          </div>
-        </app-page-card>
-
-        @if (!compact()) {
-          <ng-container [ngTemplateOutlet]="extras" />
-        }
-
-        <!-- Documentos: só no CADASTRO; na edição quem cuida é o card do detalhe. O portão é
-             `documentsEnabled()` e não `isEdit()`: depois de uma falha parcial o form vira edição com o
-             bloco ainda visível, para o retry subir só o que faltou. -->
-        @if (documentsEnabled() && !compact()) {
-          <app-page-card title="Documentos (opcional)">
-            <ng-container [ngTemplateOutlet]="documents" />
-          </app-page-card>
-        }
-
-        @if (compact()) {
-          <ng-container [ngTemplateOutlet]="more" />
-        }
-
-        <!-- ====== Ações ====== -->
-        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
-          <!-- 1º carro: "Pular por enquanto" no lugar do "Cancelar" — vai ao painel e não volta
-               ao formulário (o Cancelar levava a /veiculos, e o gate devolvia para cá). -->
-          @if (fromActivation() && !isEdit()) {
-            <button
-              type="button"
-              (click)="skipActivation()"
-              data-activation-skip
-              class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                     bg-surface border border-edge hover:bg-surface-muted">
-              Pular por enquanto
-            </button>
-          } @else {
-            <button
-              type="button"
-              (click)="cancel()"
-              class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-medium text-fg-soft
-                     bg-surface border border-edge hover:bg-surface-muted">
-              Cancelar
-            </button>
-          }
-          <!-- Desabilitado, NÃO escondido: o motivo viaja no `title` e no aviso
-               acima, para o operador entender a regra em vez de procurar um bug. -->
-          <button
-            type="submit"
-            [disabled]="saving() || sold() || photoPreparing()"
-            [attr.title]="soldLockReason()"
-            class="w-full sm:w-auto px-5 py-3 rounded-xl text-sm font-semibold bg-primary-500 text-white
-                   hover:bg-primary-600 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
-            {{ saving() ? 'Salvando…' : (isEdit() ? 'Salvar alterações' : 'Cadastrar veículo') }}
-          </button>
-        </div>
-      }
+      <app-vehicle-form-board
+        [parts]="{ plate, type, catalog, years, color, hodometer, drive, owner, renavam, chassis, uf, licensing, purchaseDate, price, fipe, extras, more, returnDocs, files: canManagePhoto || documentsEnabled() ? files : null }"
+        [form]="form" [editing]="isEdit()" [compact]="compact()" [activation]="fromActivation()"
+        [photoUrl]="photoPreview()" [companyName]="companyName()" [ownerName]="ownerName()" [files]="fileCount()"
+        [saving]="saving()" [disabled]="sold() || photoPreparing()" [lockReason]="soldLockReason()"
+        (save)="submit()" (cancelled)="cancel()" (skipped)="skipActivation()"
+      />
     </form>
   }
 </app-default-page-layout>

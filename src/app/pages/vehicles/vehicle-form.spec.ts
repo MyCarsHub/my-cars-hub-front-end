@@ -13,7 +13,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { FleetActivationService } from '../../services/fleet-activation.service';
 import { FipeService } from '../../services/fipe.service';
 import { VEHICLE_LOOKUPS } from './vehicle-lookups.flags';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
@@ -25,7 +25,7 @@ everyTestAsOwner();
  * - the same message is NOT repeated in the form banner;
  * - no toast fires — the screen claimed the error, so the interceptor safety net stays quiet.
  */
-describe.each(LOOKS)('VehicleForm — server field errors ($look)', ({ next }) => {
+describe('VehicleForm — server field errors', () => {
   let create: ReturnType<typeof vi.fn>;
   let notifyError: ReturnType<typeof vi.fn>;
   let fixture: ReturnType<typeof TestBed.createComponent<VehicleForm>>;
@@ -65,7 +65,7 @@ describe.each(LOOKS)('VehicleForm — server field errors ($look)', ({ next }) =
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: VehiclesService, useValue: { listDocuments: () => of([]), create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
@@ -214,7 +214,7 @@ describe.each(LOOKS)('VehicleForm — server field errors ($look)', ({ next }) =
  * Logo: a edição ADICIONA quando não há nenhum ativo, e apenas EXIBE (somente
  * leitura, com link) quando já há.
  */
-describe.each(LOOKS)('VehicleForm — financiamento na edição ($look)', ({ next }) => {
+describe('VehicleForm — financiamento na edição', () => {
   const VEHICLE_ID = 'veh-1';
 
   let getOne: ReturnType<typeof vi.fn>;
@@ -269,7 +269,7 @@ describe.each(LOOKS)('VehicleForm — financiamento na edição ($look)', ({ nex
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -493,7 +493,7 @@ describe.each(LOOKS)('VehicleForm — financiamento na edição ($look)', ({ nex
  * O banner também precisa dizer que o veículo foi salvo — era justamente a
  * ausência dessa frase que levava o usuário a reenviar.
  */
-describe.each(LOOKS)('VehicleForm — criação com falha no bloco filho ($look)', ({ next }) => {
+describe('VehicleForm — criação com falha no bloco filho', () => {
   const NEW_ID = 'veh-novo';
 
   let create: ReturnType<typeof vi.fn>;
@@ -557,7 +557,7 @@ describe.each(LOOKS)('VehicleForm — criação com falha no bloco filho ($look)
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -656,7 +656,7 @@ describe.each(LOOKS)('VehicleForm — criação com falha no bloco filho ($look)
  * criado (id promovido, banner "foi salvo") e o reenvio sobe SÓ o que faltou —
  * reenviar um `uploaded` duplicaria o documento, porque o backend acrescenta.
  */
-describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }) => {
+describe('VehicleForm — documentos no cadastro', () => {
   const NEW_ID = 'veh-novo';
 
   let create: ReturnType<typeof vi.fn>;
@@ -709,9 +709,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
   }
 
   function pendingRows(): NodeListOf<HTMLElement> {
-    return fixture.nativeElement.querySelectorAll(
-      next ? 'li[data-doc-slot][data-filled="true"]' : '[data-doc-slot] ul > li',
-    );
+    return fixture.nativeElement.querySelectorAll('li[data-doc-slot][data-filled="true"]');
   }
 
   function bannerText(): string {
@@ -731,7 +729,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -769,9 +767,8 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     expect(uploadDocument).toHaveBeenCalledTimes(2);
     expect(uploadDocument.mock.calls[0]).toEqual([NEW_ID, 'CRLV', crlvFile]);
     expect(uploadDocument.mock.calls[1]).toEqual([NEW_ID, 'OTHER', fotoFile]);
-    if (next) expect(savedMoment()!.textContent).toContain('2 documentos');
-    else expect(notifySuccess).toHaveBeenCalledWith('2 documentos anexados ao veículo.');
-    openSaved(next);
+    expect(savedMoment()!.textContent).toContain('2 documentos');
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
@@ -815,7 +812,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     expect(update.mock.calls[0][0]).toBe(NEW_ID);
     expect(uploadDocument).toHaveBeenCalledTimes(3);
     expect(uploadDocument.mock.calls[2]).toEqual([NEW_ID, 'OTHER', fotoFile]);
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
   });
 
@@ -830,9 +827,9 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
     pick('CRLV', crlvNovo);
 
     expect(pendingRows().length).toBe(1);
-    if (next) pendingRows()[0].querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.click();
+    pendingRows()[0].querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.click();
     fixture.detectChanges();
-    expect(next ? document.body.textContent : pendingRows()[0].textContent).toContain('crlv-2026.pdf');
+    expect(document.body.textContent).toContain('crlv-2026.pdf');
 
     api().submit();
     fixture.detectChanges();
@@ -855,7 +852,7 @@ describe.each(LOOKS)('VehicleForm — documentos no cadastro ($look)', ({ next }
  * a ser válido (antes ficava preso até o próximo submit) e o foco deve ir para
  * o primeiro campo inválido (antes ficava no botão de submit).
  */
-describe.each(LOOKS)('VehicleForm — banner de validação e foco no submit inválido ($look)', ({ next }) => {
+describe('VehicleForm — banner de validação e foco no submit inválido', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<VehicleForm>>;
 
   interface FormApi {
@@ -891,7 +888,7 @@ describe.each(LOOKS)('VehicleForm — banner de validação e foco no submit inv
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -996,7 +993,7 @@ describe.each(LOOKS)('VehicleForm — banner de validação e foco no submit inv
  * precisa carregar E reenviar o valor — sem isso, salvar uma edição qualquer
  * apagaria em silêncio um valor já gravado pela API.
  */
-describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look)', ({ next }) => {
+describe('VehicleForm — valor total do veículo (FEAT-0059)', () => {
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
   let getOne: ReturnType<typeof vi.fn>;
@@ -1035,7 +1032,7 @@ describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -1093,7 +1090,7 @@ describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0]).toMatchObject({ purchasePrice: 4_500_050 });
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', 'veh-novo'], { state: { onboardingNextStep: true } });
   });
 
@@ -1136,7 +1133,7 @@ describe.each(LOOKS)('VehicleForm — valor total do veículo (FEAT-0059) ($look
  * preencher a tela inteira para levar erro no "Salvar" é trabalho jogado fora:
  * a regra passa a aparecer ANTES, com a MESMA frase do detalhe.
  */
-describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0250) ($look)', ({ next }) => {
+describe('VehicleForm — veículo vendido é somente-leitura (FIX-0250)', () => {
   const VEHICLE_ID = 'veh-1';
 
   const SALE = {
@@ -1216,7 +1213,7 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -1314,11 +1311,9 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
   it('os botões de adicionar financiamento e seguro ficam desabilitados, com motivo', async () => {
     await setup(SALE);
 
-    const botoes = next
-      ? Array.from(host().querySelectorAll<HTMLButtonElement>('[data-extra="insurance"] button, [data-extra="financing"] button'))
-      : Array.from(host().querySelectorAll('button')).filter((b) =>
-          /Adicionar (financiamento|seguro)/.test(b.textContent ?? ''),
-        );
+    const botoes = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('[data-extra="insurance"] button, [data-extra="financing"] button'),
+    );
     expect(botoes).toHaveLength(2);
     for (const botao of botoes) {
       expect(botao.disabled).toBe(true);
@@ -1376,7 +1371,7 @@ describe.each(LOOKS)('VehicleForm — veículo vendido é somente-leitura (FIX-0
  * - o POST de criação avisa o cache (`markHasVehicles`) — quebrado, o gate
  *   devolveria o usuário ao cadastro DEPOIS de cadastrar.
  */
-describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', ({ next }) => {
+describe('VehicleForm — gate de ativação (FEAT-0080)', () => {
   let create: ReturnType<typeof vi.fn>;
   let markHasVehicles: ReturnType<typeof vi.fn>;
   let skip: ReturnType<typeof vi.fn>;
@@ -1392,7 +1387,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: VehiclesService, useValue: { listDocuments: () => of([]), create, getOne: vi.fn(), update: vi.fn(), plateLookupUnavailable: signal(false) } },
@@ -1440,8 +1435,8 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     const withBar = render(true);
     const bar = withBar.fixture.nativeElement.querySelector('[data-activation-notice]') as HTMLElement;
     expect(bar).not.toBeNull();
-    // Visual novo: o caminho tem 2 passos (conta e 1º carro).
-    const step = next ? 'Passo 2 de 2' : 'Passo 2 de 4';
+    // O caminho tem 2 passos (conta e 1º carro).
+    const step = 'Passo 2 de 2';
     expect(bar.textContent).toContain(step);
     expect(bar.textContent).toContain('Cadastrar o 1º carro');
     expect(bar.getAttribute('role')).toBe('progressbar');
@@ -1526,7 +1521,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     expect(el.querySelector('#veiculo-color')).not.toBeNull();
     expect(el.querySelector('#veiculo-purchase-price')).not.toBeNull();
     expect(el.querySelector('#veiculo-renavam')).not.toBeNull();
-    expect(el.textContent).toContain(next ? 'Seguradora, apólice e vigência' : 'Seguro (opcional)');
+    expect(el.textContent).toContain('Seguradora, apólice e vigência');
   });
 
   it('fora do 1º carro o formulário vem inteiro, sem "Mais detalhes depois"', () => {
@@ -1535,7 +1530,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     expect(el.querySelector('[data-more-details]')).toBeNull();
     expect(el.querySelector('#veiculo-color')).not.toBeNull();
     expect(el.querySelector('#veiculo-renavam')).not.toBeNull();
-    expect(el.textContent).toContain(next ? 'Documento' : 'Documentação');
+    expect(el.textContent).toContain('Documento');
   });
 
   it('o POST de criação chama markHasVehicles() — o gate para de interceptar na hora', () => {
@@ -1548,7 +1543,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
     expect(create).toHaveBeenCalledTimes(1);
     expect(markHasVehicles).toHaveBeenCalledTimes(1);
     // O detalhe abre com o cartão "Próximo passo" (onboarding v2).
-    openSaved(next);
+    openSaved(true);
     expect(navigate).toHaveBeenCalledWith(['/veiculos', 'v-9'], {
       state: { onboardingNextStep: true },
     });
@@ -1573,7 +1568,7 @@ describe.each(LOOKS)('VehicleForm — gate de ativação (FEAT-0080) ($look)', (
  * tem tradução própria e NENHUM deles bloqueia o cadastro manual: a resposta
  * vira nota discreta, nunca banner de erro nem toast.
  */
-describe.each(LOOKS)('VehicleForm — busca pela placa (FEAT-0082) ($look)', ({ next }) => {
+describe('VehicleForm — busca pela placa (FEAT-0082)', () => {
   let plateLookup: ReturnType<typeof vi.fn>;
   let plateLookupUnavailable: ReturnType<typeof signal<boolean>>;
   let notifyError: ReturnType<typeof vi.fn>;
@@ -1589,7 +1584,7 @@ describe.each(LOOKS)('VehicleForm — busca pela placa (FEAT-0082) ($look)', ({ 
     TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -1842,7 +1837,7 @@ describe.each(LOOKS)('VehicleForm — busca pela placa (FEAT-0082) ($look)', ({ 
  * apenas PREENCHEM os controls existentes; o submit não muda e a FIPE nunca
  * bloqueia o cadastro (falha → modo manual em silêncio).
  */
-describe.each(LOOKS)('VehicleForm — catálogo FIPE (FEAT-0084) ($look)', ({ next }) => {
+describe('VehicleForm — catálogo FIPE (FEAT-0084)', () => {
   const BRANDS = [{ code: '21', name: 'Fiat' }];
   const MODELS = [{ code: '473', name: 'Argo Drive 1.0' }];
   const YEARS = [
@@ -1869,7 +1864,7 @@ describe.each(LOOKS)('VehicleForm — catálogo FIPE (FEAT-0084) ($look)', ({ ne
     TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -2058,7 +2053,7 @@ describe.each(LOOKS)('VehicleForm — catálogo FIPE (FEAT-0084) ($look)', ({ ne
  * mão, NENHUM vestígio de FIPE ou busca por placa na tela e NENHUMA
  * requisição disparada. Não é controle desabilitado: é ausência.
  */
-describe.each(LOOKS)('VehicleForm — chaves de lookup desligadas (padrão) ($look)', ({ next }) => {
+describe('VehicleForm — chaves de lookup desligadas (padrão)', () => {
   let create: ReturnType<typeof vi.fn>;
   let plateLookup: ReturnType<typeof vi.fn>;
   let brands: ReturnType<typeof vi.fn>;
@@ -2074,7 +2069,7 @@ describe.each(LOOKS)('VehicleForm — chaves de lookup desligadas (padrão) ($lo
     TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -2176,7 +2171,7 @@ describe.each(LOOKS)('VehicleForm — chaves de lookup desligadas (padrão) ($lo
  * `type="text"` quebra silenciosamente qualquer parse feito com `Number()`
  * (`Number('45.000,00')` é `NaN`), e é exatamente esse número que a API recebe.
  */
-describe.each(LOOKS)('VehicleForm — máscara de milhar nos campos de dinheiro (FIX-0261) ($look)', ({ next }) => {
+describe('VehicleForm — máscara de milhar nos campos de dinheiro (FIX-0261)', () => {
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
   let createFinancing: ReturnType<typeof vi.fn>;
@@ -2263,7 +2258,7 @@ describe.each(LOOKS)('VehicleForm — máscara de milhar nos campos de dinheiro 
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {
@@ -2440,7 +2435,7 @@ describe.each(LOOKS)('VehicleForm — máscara de milhar nos campos de dinheiro 
  * `""` = apaga, ausente = mantém (um valor antigo fora do padrão não trava nada). O 409 de
  * duplicado cai inline no próprio campo, igual ao cadastro.
  */
-describe.each(LOOKS)('VehicleForm — chassi e RENAVAM editáveis depois do cadastro ($look)', ({ next }) => {
+describe('VehicleForm — chassi e RENAVAM editáveis depois do cadastro', () => {
   const CHASSIS = '9BWZZZ377VT004251';
   const RENAVAM = '12345678901';
 
@@ -2505,7 +2500,7 @@ describe.each(LOOKS)('VehicleForm — chassi e RENAVAM editáveis depois do cada
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {

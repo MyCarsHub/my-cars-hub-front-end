@@ -16,7 +16,7 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
@@ -26,7 +26,7 @@ everyTestAsOwner();
  * próprio validador (rejeita o valor vazio), nunca de uma lista escrita à mão — um validador novo
  * sem a marca, ou uma marca sem validador, quebra aqui.
  */
-describe.each(LOOKS)('VehicleForm — o * acompanha o que trava o salvar ($look)', ({ next }) => {
+describe('VehicleForm — o * acompanha o que trava o salvar', () => {
   const VEHICLE_ID = 'veh-1';
   const HINT = 'Opcional agora. Se começar, preencha os campos marcados.';
 
@@ -105,7 +105,7 @@ describe.each(LOOKS)('VehicleForm — o * acompanha o que trava o salvar ($look)
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         {

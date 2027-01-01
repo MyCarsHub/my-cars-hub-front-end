@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { VehicleForm } from './vehicle-form';
 import { ownerRadio, ownerSelect } from '../../components/vehicle-owner-picker/owner-picker.testing';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
@@ -16,13 +16,13 @@ const OTHER = { ...BOTH, id: 'other', fullName: 'Pedro Exemplo' };
 const SINGLE = { ...BOTH, id: 'single', fullName: 'Rita Exemplo', cnpjMasked: null };
 
 /** FIX-0984: proprietário com CPF e CNPJ, o carro diz qual dos dois usa. */
-describe.each(LOOKS)('VehicleForm: documento deste carro ($look)', ({ next }) => {
+describe('VehicleForm: documento deste carro', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   function open(stored: Record<string, unknown> = {}) {
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -140,7 +140,7 @@ describe.each(LOOKS)('VehicleForm: documento deste carro ($look)', ({ next }) =>
     expect(form.block()?.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it.runIf(next)('o Resumo diz o nome de quem foi escolhido', () => {
+  it('o Resumo diz o nome de quem foi escolhido', () => {
     const form = open({ ownerDocumentType: 'CPF' });
     form.refresh();
     expect(form.summary()).toContain('Olívia Exemplo');

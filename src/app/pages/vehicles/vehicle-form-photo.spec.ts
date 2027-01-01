@@ -15,7 +15,7 @@ import { FipeService } from '../../services/fipe.service';
 import { SessionService } from '../../services/session.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
 import { VehiclePhotoField } from '../../components/vehicles/vehicle-photo-field/vehicle-photo-field';
-import { LOOKS, lookProviders, renderNext } from '../../services/ui-next.testing';
+import { provideUiNextOn, renderNext } from '../../services/ui-next.testing';
 import { openSaved, savedMoment } from '../../components/core/result-sheet/saved-moment.testing';
 
 /**
@@ -23,7 +23,7 @@ import { openSaved, savedMoment } from '../../components/core/result-sheet/saved
  * gerente, enviado DEPOIS de o veículo existir pelo mesmo anexo PHOTO do card
  * de documentos. A falha da foto nunca perde o veículo.
  */
-describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
+describe('VehicleForm — foto do veículo', () => {
   const NEW_ID = 'veh-novo';
   const EDIT_ID = 'veh-1';
 
@@ -73,19 +73,17 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
     fixture.detectChanges();
   }
 
-  /** O que abre o seletor: o botão "Escolher foto" hoje, a própria folha no visual novo. */
-  const picker = () =>
-    next ? q<HTMLButtonElement>('[data-photo-tile] > button') : q<HTMLButtonElement>('[data-photo-pick]');
+  /** O que abre o seletor: a própria folha. */
+  const picker = () => q<HTMLButtonElement>('[data-photo-tile] > button');
 
-  /** No visual novo, "Trocar" e "Remover" moram nos 3 pontos da folha. */
+  /** "Trocar" e "Remover" moram nos 3 pontos da folha. */
   function openMenu(): void {
-    if (!next) return;
     q<HTMLButtonElement>('[data-photo-tile] [aria-haspopup="menu"]')?.click();
     fixture.detectChanges();
   }
 
   /** A imagem em si, onde quer que ela apareça. */
-  const preview = () => q<HTMLImageElement>(next ? '[data-photo-tile] [data-tile-image]' : '[data-photo-preview]');
+  const preview = () => q<HTMLImageElement>('[data-photo-tile] [data-tile-image]');
 
   function click(sel: string): void {
     openMenu();
@@ -123,7 +121,7 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         ApiErrorService,
         { provide: ImageCompressionService, useValue: { compress } },
@@ -173,29 +171,27 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       await setup({ role: 'OWNER' });
     });
 
-    if (next) {
-      it('saiu antes da resposta: o aviso diz que o carro foi cadastrado, e ninguém é puxado', () => {
-        const reply = new Subject<unknown>();
-        create.mockReturnValue(reply);
-        fillValidVehicle();
-        api().submit();
-        fixture.destroy();
-        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
-        expect(notifySuccess.mock.calls).toEqual([['Veículo ABC-1D23 cadastrado.']]);
-        expect(navigate).not.toHaveBeenCalled();
-      });
+    it('saiu antes da resposta: o aviso diz que o carro foi cadastrado, e ninguém é puxado', () => {
+      const reply = new Subject<unknown>();
+      create.mockReturnValue(reply);
+      fillValidVehicle();
+      api().submit();
+      fixture.destroy();
+      reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+      expect(notifySuccess.mock.calls).toEqual([['Veículo ABC-1D23 cadastrado.']]);
+      expect(navigate).not.toHaveBeenCalled();
+    });
 
-      it('saiu da conta antes da resposta: nada aparece', () => {
-        const reply = new Subject<unknown>();
-        create.mockReturnValue(reply);
-        fillValidVehicle();
-        api().submit();
-        fixture.destroy();
-        TestBed.inject(SessionService).clear();
-        reply.next({ id: NEW_ID, plate: 'ABC1D23' });
-        expect(notifySuccess).not.toHaveBeenCalled();
-      });
-    }
+    it('saiu da conta antes da resposta: nada aparece', () => {
+      const reply = new Subject<unknown>();
+      create.mockReturnValue(reply);
+      fillValidVehicle();
+      api().submit();
+      fixture.destroy();
+      TestBed.inject(SessionService).clear();
+      reply.next({ id: NEW_ID, plate: 'ABC1D23' });
+      expect(notifySuccess).not.toHaveBeenCalled();
+    });
 
     it('cria COM foto: o veículo é criado primeiro e a foto sobe como PHOTO, depois navega', async () => {
       fillValidVehicle();
@@ -213,9 +209,8 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create.mock.invocationCallOrder[0]).toBeLessThan(
         uploadDocument.mock.invocationCallOrder[0],
       );
-      if (next) expect(savedMoment()!.textContent).toMatch(/Salvo junto\s*Foto/i);
-      else expect(notifySuccess).toHaveBeenCalledWith('Foto do veículo salva.');
-      openSaved(next);
+      expect(savedMoment()!.textContent).toMatch(/Salvo junto\s*Foto/i);
+      openSaved(true);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
@@ -227,7 +222,7 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       expect(create).toHaveBeenCalledTimes(1);
       expect(uploadDocument).not.toHaveBeenCalled();
       expect(deleteDocument).not.toHaveBeenCalled();
-      openSaved(next);
+      openSaved(true);
       expect(navigate).toHaveBeenCalledWith(['/veiculos', NEW_ID], { state: { onboardingNextStep: true } });
     });
 
@@ -308,16 +303,6 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
       fillValidVehicle();
       api().submit();
       expect(uploadDocument).not.toHaveBeenCalled();
-    });
-
-    it.runIf(!next)('botões a partir de 44px (min-h-11) e texto de 16px (text-base)', async () => {
-      await choose(photo);
-      for (const sel of ['[data-photo-pick]', '[data-photo-remove]']) {
-        const cls = q(sel)?.className ?? '';
-        expect(cls).toContain('min-h-11');
-        expect(cls).toContain('text-base');
-      }
-      expect(q('[data-photo-thumb]')?.className).toContain('aspect-square');
     });
 
     it('não envia a foto enquanto o veículo ainda está sendo criado (a foto vem DEPOIS)', async () => {
@@ -584,11 +569,11 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
     it('dono vê o campo no cadastro', async () => {
       await setup({ role: 'OWNER' });
       expect(q('app-vehicle-photo-field')).not.toBeNull();
-      expect(host().textContent).toContain(next ? 'Foto do carro' : 'Foto do veículo (opcional)');
+      expect(host().textContent).toContain('Foto do carro');
     });
   });
 
-  it.runIf(next)('a foto escolhida aparece no Resumo, e some dele ao remover', async () => {
+  it('a foto escolhida aparece no Resumo, e some dele ao remover', async () => {
     await setup({ role: 'OWNER' });
     const inSummary = () => q<HTMLImageElement>('[data-form-summary] app-vehicle-thumb img')?.src;
     const before = inSummary();
@@ -604,14 +589,14 @@ describe.each(LOOKS)('VehicleForm — foto do veículo ($look)', ({ next }) => {
     expect(inSummary()).toBe(before);
   });
 
-  it.runIf(next)('as fotos seguem a largura do cartão, não a da janela', async () => {
+  it('as fotos seguem a largura do cartão, não a da janela', async () => {
     await setup({ role: 'OWNER' });
     const tiles = q('[data-photo-tile]')!.closest('ul')!;
     expect(tiles.className).toContain('next:@max-lg:grid-cols-2');
     expect(tiles.closest('[class*="@container"]')).not.toBeNull();
   });
 
-  it.runIf(next)('travada, a foto fica apagada e sem os 3 pontos', async () => {
+  it('travada, a foto fica apagada e sem os 3 pontos', async () => {
     const field = renderNextPhoto({ disabled: true, hasCurrent: true });
     expect(field.querySelector('app-attachment-tile')!.classList.contains('opacity-60')).toBe(true);
     expect(field.querySelector('[aria-haspopup="menu"]')).toBeNull();

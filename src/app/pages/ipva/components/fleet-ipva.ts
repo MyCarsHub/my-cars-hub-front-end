@@ -48,8 +48,8 @@ import { IpvaRecords } from './ipva-records';
 const PAGE_SIZE = 20;
 
 /**
- * The IPVA of the fleet, one year at a time, in the new look, on the recipe of the lists. The
- * server brings what is late first and what is paid last. Today's look stays in `ipva-fleet.html`.
+ * The IPVA of the fleet, one year at a time, on the recipe of the lists. The server brings what is
+ * late first and what is paid last.
  */
 @Component({
   selector: 'app-fleet-ipva',
@@ -75,7 +75,7 @@ export class FleetIpva implements OnInit {
   protected readonly dock = inject(DockStore);
   private readonly today = todayInBusinessTz();
   private readonly currentYear = Number(this.today.slice(0, 4));
-  /** The years of today's page, from the newest to the oldest. */
+  /** From the newest to the oldest. */
   private readonly years = ipvaYearOptions(this.currentYear);
 
   protected readonly can = recordRights('EXPENSES');

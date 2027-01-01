@@ -11,14 +11,14 @@ import { NotificationService } from '../../services/notification.service';
 import { VehicleIpvaService } from '../../services/vehicle-ipva.service';
 import { VehiclesService } from '../../services/vehicles.service';
 import { VehicleForm } from './vehicle-form';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 /**
  * Trava no aluguel (08/12): the rental's "Completar" opens Editar veículo with `?abrir=renavam`
  * and `?voltar=/alugueis/novo`. The form shows "Voltar para o aluguel depois de salvar" and goes
  * back after saving — only to `/alugueis/novo…`, never to an outside or crafted URL.
  */
-describe.each(LOOKS)('VehicleForm — voltar ao aluguel depois de salvar ($look)', ({ next }) => {
+describe('VehicleForm — voltar ao aluguel depois de salvar', () => {
   const VEHICLE = {
     id: 'veh-1',
     plate: 'RDC4A21',
@@ -48,7 +48,7 @@ describe.each(LOOKS)('VehicleForm — voltar ao aluguel depois de salvar ($look)
     await TestBed.configureTestingModule({
       imports: [VehicleForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([{ path: '**', children: [] }]),
         ApiErrorService,
         {
@@ -96,7 +96,7 @@ describe.each(LOOKS)('VehicleForm — voltar ao aluguel depois de salvar ($look)
     expect(returnLine(el)).toHaveLength(1);
     const line = returnLine(el)[0];
     expect(line.textContent?.trim()).toBe('Voltar para o aluguel depois de salvar');
-    expect(line.nextElementSibling?.textContent).toContain(next ? 'Documento' : 'Documentação');
+    expect(line.nextElementSibling?.textContent).toContain('Documento');
     submit();
     expect(update).toHaveBeenCalledTimes(1);
     expect(navigateByUrl).toHaveBeenCalledWith('/alugueis/novo');
