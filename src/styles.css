@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* O Tailwind lê os specs também: as classes de prova deste iriam para a folha de todo mundo. */
 @source not "./app/ui-next-css.spec.ts";
+/* Os exemplos das guardas do CI também não são classes do app. */
+@source not "../scripts";
 
 /* ==========================================================
    MODO ESCURO — a variante e a escolha manual.
