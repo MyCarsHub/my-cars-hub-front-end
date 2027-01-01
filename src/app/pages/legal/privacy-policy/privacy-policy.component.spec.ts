@@ -327,7 +327,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
   }
 
   it('PT: data da revisão', async () => {
-    expect(await visit('pt')).toContain('Última atualização: 2026-12-26');
+    expect(await visit('pt')).toContain('Última atualização: 2027-01-01');
   });
 
   it('PT: roteiro de fotos real (carro 18, moto 12 + 2 opcionais)', async () => {
@@ -412,7 +412,7 @@ describe('PrivacyPolicyComponent — revisão de 2026-12-12', () => {
 
   it('EN: the same facts', async () => {
     const text = await visit('en');
-    expect(text).toContain('Last updated: 2026-12-26');
+    expect(text).toContain('Last updated: 2027-01-01');
     expect(text).not.toContain('14 standardized angles');
     expect(text).toContain('18 required photos for cars');
     expect(text).toContain('12 required and 2 optional for motorcycles');
@@ -601,17 +601,17 @@ describe('PrivacyPolicyComponent — frases conferidas com o código', () => {
     pt: ['Tabela FIPE (Parallelum)', 'Só marca, modelo e ano, sem placa nem pessoa', 'Mostrar o valor de referência do veículo', 'Brasil'],
     en: ['FIPE table (Parallelum)', 'Only make, model and year, with no plate or person', "Showing the vehicle's reference value", 'Brazil'],
   };
-  /** O botão do detalhe do motorista (`driver-hero.ts`) e o envio do convite (`invite-share.service.ts`). */
+  /** O botão do detalhe do motorista (`driver-hero.ts`), a mensagem de cobrança (`whatsapp-charge.ts`) e o envio do convite (`invite-share.service.ts`). */
   const WHATSAPP_ROW = {
     pt: [
       'WhatsApp (Meta)',
-      'O telefone do motorista, só quando alguém da locadora toca no botão de WhatsApp. O link do convite e o nome da empresa, quando alguém envia o convite por lá.',
+      'O telefone do motorista, só quando alguém da locadora toca no botão de WhatsApp. Quando a pessoa abre a conversa com a mensagem de cobrança pronta, vão também o primeiro nome do motorista, o que está sendo cobrado, o modelo e a placa do carro, o vencimento, o valor, o link de pagamento, se houver, e o nome da empresa. O link do convite e o nome da empresa, quando alguém envia o convite por lá.',
       'Abrir a conversa',
       'EUA',
     ],
     en: [
       'WhatsApp (Meta)',
-      "The driver's phone, only when someone from the rental company taps the WhatsApp button. The invite link and the company name, when someone sends the invite through WhatsApp.",
+      "The driver's phone, only when someone from the rental company taps the WhatsApp button. When that person opens the conversation with the ready payment message, it also carries the driver's first name, what is being charged, the car's model and plate, the due date, the amount, the payment link, if there is one, and the company name. The invite link and the company name, when someone sends the invite through WhatsApp.",
       'Opening the conversation',
       'USA',
     ],

@@ -25,6 +25,43 @@ const HALF_NAMES: ReadonlySet<string> = new Set(['grand', 'new', 'novo', 'nova',
 
 const dayMonth = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
+/** What the message states and the check may change, as it is written there. */
+export interface MessageFacts {
+  readonly valor: string;
+  readonly vencimento: string | null;
+  readonly link: string | null;
+}
+
+export const messageFacts = (charge: ChargeDue): MessageFacts => ({
+  valor: formatBrl(charge.owedCents).replace(/^R\$\s/, ''),
+  vencimento: charge.dueDate && dayMonth(charge.dueDate),
+  link: charge.checkoutUrl,
+});
+
+/** `fact` on its own in the text: "600,00" is not in "1.600,00". */
+function states(text: string, fact: string): boolean {
+  const at = text.indexOf(fact);
+  if (at < 0) return false;
+  return !/[\d.]/.test(text.charAt(at - 1)) || states(text.slice(at + 1), fact);
+}
+
+/**
+ * What the text of the person still says the old way: "o valor e o link"; `null` = nothing. `before`:
+ * the facts when the person started to write.
+ */
+export function oldFacts(text: string, before: MessageFacts, now: MessageFacts): string | null {
+  const old = (['valor', 'vencimento', 'link'] as const).filter((key) => {
+    const was = before[key];
+    const is = now[key];
+    if (was === is) return false;
+    return is === null ? was !== null && text.includes(was) : !states(text, is);
+  });
+  if (old.length === 0) return null;
+  const words = old.map((key) => `o ${key}`);
+  const last = words.pop()!;
+  return words.length > 0 ? `${words.join(', ')} e ${last}` : last;
+}
+
 /** "Onix 1.0 Turbo" is "Onix": how people call the car. */
 export function carName(model: string | null | undefined): string {
   const words = formatModel(model).split(' ').filter(Boolean);

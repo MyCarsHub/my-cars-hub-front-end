@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SessionResetRegistry } from '../../services/session-reset.registry';
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 
 /**
  * O que o painel do sino mostra: a lista de eventos ou, pelo link "Ver vencimentos", o painel
@@ -29,6 +30,8 @@ export class NotificationBellStore {
 
   constructor() {
     inject(SessionResetRegistry).register(() => this.reset());
+    // Troca de empresa pelo teclado: não há toque fora, e o painel ficaria com os números da anterior.
+    inject(TenantResetRegistry).register(() => this.reset());
   }
 
   /** Abre o painel já na vista pedida. */
@@ -56,7 +59,7 @@ export class NotificationBellStore {
     if (returnFocus) this._focusRequests.update((n) => n + 1);
   }
 
-  /** Fim de sessão: a próxima pessoa não herda um painel aberto nem a vista (review L4). */
+  /** Fim de sessão ou troca de empresa: a próxima pessoa não herda um painel aberto nem a vista (review L4). */
   reset(): void {
     this._open.set(false);
     this._view.set('notificacoes');

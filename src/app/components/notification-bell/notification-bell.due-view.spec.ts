@@ -24,6 +24,7 @@ import { NotificationFeedService } from '../../services/notification-feed.servic
 import { signInStaff } from '../../services/staff-access.testing';
 import { AlertsService } from '../../services/alerts.service';
 import { AlertSettingsService } from '../../services/alert-settings.service';
+import { TenantResetRegistry } from '../../services/tenant-reset.registry';
 import { ApiErrorService } from '../../services/api-error.service';
 import { routes } from '../../app.routes';
 import { isRoleGuard } from '../../services/role.guard';
@@ -160,6 +161,20 @@ describe('NotificationBell — "Ver vencimentos"', () => {
 
     expect(seeDue(host)).toBeNull();
     expect(host.textContent).not.toContain('Vencimentos');
+  });
+
+  it('troca de empresa com o sino aberto (pelo teclado): fecha, sem os números da empresa anterior', async () => {
+    signInAs('OWNER');
+    const { fixture, host } = render();
+    await openPanel(fixture);
+    seeDue(host)!.click();
+    await settle(fixture);
+    TestBed.inject(TenantResetRegistry).run();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    const store = TestBed.inject(NotificationBellStore);
+    expect(store.open()).toBe(false);
+    expect(store.view()).toBe('notificacoes');
   });
 
   it('o número do sino não muda com aluguel vencendo nem em atraso', async () => {

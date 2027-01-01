@@ -31,7 +31,8 @@ export function rentalsIn(group: ChargesDueGroup): number {
 
 /**
  * Who is really late. The server also puts in `overdue` what was not generated and is not due yet:
- * those leave the count and the amount, and are counted apart (the same rule of the morning e-mail).
+ * those leave the COUNT and are named apart. The AMOUNT keeps them, and so closes with the panel,
+ * the tab Com atraso and the morning e-mail.
  */
 export function lateOnly(due: ChargesDue): {
   readonly group: ChargesDueGroup;
@@ -43,7 +44,7 @@ export function lateOnly(due: ChargesDue): {
     notGenerated: early.length,
     group: {
       count: count - early.length,
-      amountCents: amountCents - early.reduce((sum, c) => sum + c.owedCents, 0),
+      amountCents,
       items: items.filter((c) => !early.includes(c)),
     },
   };

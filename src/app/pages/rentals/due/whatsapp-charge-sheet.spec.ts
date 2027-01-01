@@ -199,6 +199,81 @@ describe('WhatsappChargeSheet: the payment is checked before WhatsApp opens', ()
     el().remove();
   });
 
+  it('a double tap on Conferir de novo neither closes the sheet nor loses what was written', () => {
+    show();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    answer.error(new Error('500'));
+    fixture.detectChanges();
+    field()!.value = 'Oi, do meu jeito. R$ 650,00, 31/12, https://exemplo.com.br/pagar/2A10';
+    field()!.dispatchEvent(new Event('input'));
+    const again = button('Conferir de novo')!;
+    again.click();
+    fixture.detectChanges();
+    again.click(); // While it checks.
+    expect(getById).toHaveBeenCalledTimes(2);
+    answerWith(charge());
+    expect(again.textContent!.trim()).toBe('Cancelar');
+    again.click(); // The answer came between the two taps.
+    vi.advanceTimersByTime(600);
+    expect(closed).not.toHaveBeenCalled();
+    expect(field()!.value).toContain('do meu jeito');
+    vi.advanceTimersByTime(1000);
+    again.click();
+    vi.advanceTimersByTime(1000);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the person already changed the text, and the check brings something else', () => {
+    const warning = () => el().querySelector('[data-old-message]');
+    const write = (words: string) => {
+      field()!.value = words;
+      field()!.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const mine = (old: string) => `${old}\n\nAbraço, Ana`;
+
+    it.each([
+      ['o valor', { amount: 60000 }],
+      ['o vencimento', { dueDate: '2026-12-29' }],
+      ['o link', { checkoutUrl: 'https://exemplo.com.br/pagar/novo' }],
+      ['o valor e o link', { amount: 60000, checkoutUrl: null }],
+      ['o valor, o vencimento e o link', { amount: 1, dueDate: '2026-12-29', checkoutUrl: 'https://x.test/1' }],
+    ])('%s changed: says which, keeps the text, and puts the new message back on a tap', (what, now) => {
+      show();
+      write(mine(field()!.value));
+      expect(warning()).toBeNull();
+      answerWith(charge(now));
+      expect(warning()!.textContent).toContain(`Mudou ${what} desde que você escreveu.`);
+      expect(field()!.value).toContain('Abraço, Ana');
+      warning()!.querySelector('button')!.click();
+      fixture.detectChanges();
+      expect(warning()).toBeNull();
+      expect(field()!.value).not.toContain('Abraço, Ana');
+      if ('amount' in now && now.amount === 60000) expect(field()!.value).toContain('600,00');
+    });
+
+    it('nothing changed, or the text was not touched: no warning', () => {
+      show();
+      write(mine(field()!.value));
+      answerWith(charge());
+      expect(warning()).toBeNull();
+      show();
+      answerWith(charge({ amount: 60000 }));
+      expect(warning()).toBeNull();
+    });
+
+    it('goes away when the person writes the new value', () => {
+      show();
+      write(mine(field()!.value));
+      answerWith(charge({ amount: 60000 }));
+      write('Oi, são R$ 600,00. Abraço, Ana');
+      expect(warning()).toBeNull();
+      write('Oi, são R$ 650,00. Abraço, Ana');
+      expect(warning()).not.toBeNull();
+    });
+  });
+
   it('the focus stays on the same button from Cancelar to Fechar, and on the X when it is there', () => {
     show();
     document.body.append(el());

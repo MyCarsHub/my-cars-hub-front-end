@@ -31,7 +31,15 @@ import { todayInBusinessTz } from '../../../utils/business-clock';
 import { formatPersonName } from '../../../utils/display-format';
 import { formatPhoneDisplay, nationalPhone } from '../../../utils/phone-mask';
 import { RentalService } from '../rental.service';
-import { chargeMessage, dueLine, paidLine, whatsAppLink } from './whatsapp-charge';
+import {
+  type MessageFacts,
+  chargeMessage,
+  dueLine,
+  messageFacts,
+  oldFacts,
+  paidLine,
+  whatsAppLink,
+} from './whatsapp-charge';
 
 /** `closed`: canceled, in an agreement, written off. `unknown`: the check did not answer. */
 type Check = 'checking' | 'open' | 'paid' | 'closed' | 'unknown';
@@ -47,6 +55,8 @@ const rowsOf = (text: string): number =>
   );
 
 const ANSWER_LIMIT_MS = 15_000;
+/** After "Conferir de novo" the same button becomes the way out: a second tap of the same gesture waits. */
+const SECOND_TAP_MS = 700;
 /** Past this the person may have been writing for a while: the payment is checked again. */
 export const CHECK_IS_OLD_MS = 2 * 60_000;
 
@@ -104,6 +114,18 @@ export const CHECK_IS_OLD_MS = 2 * 60_000;
         }
 
         @if (!settled()) {
+          @if (outdated(); as what) {
+            <app-alert-banner variant="warning" data-old-message>
+              Mudou {{ what }} desde que você escreveu.
+              <button
+                type="button"
+                class="flex min-h-11 items-center font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+                (click)="useReady()"
+              >
+                Usar a mensagem atualizada
+              </button>
+            </app-alert-banner>
+          }
           <app-form-field
             label="Mensagem"
             hint="Mude o que quiser. Nada é enviado daqui: você envia no WhatsApp."
@@ -127,6 +149,7 @@ export const CHECK_IS_OLD_MS = 2 * 60_000;
           type="button"
           appButton="neutral"
           data-autofocus
+          [phase]="retrying() ? 'busy' : 'idle'"
           [class.grow]="settled()"
           (click)="onFirst()"
         >
@@ -180,13 +203,18 @@ export class WhatsappChargeSheet implements OnInit {
   private readonly all = signal<readonly RentalChargeDto[] | null>(null);
   /** What the person wrote; `null` = the ready text, which follows the check. */
   private readonly edited = signal<string | null>(null);
+  /** What the ready text stated when the person started to write. */
+  private readonly writtenOn = signal<MessageFacts | null>(null);
+  /** The new check that the person asked for is on its way. */
+  protected readonly retrying = signal(false);
+  private quietUntil = 0;
   private reading: Subscription | null = null;
   private checkedAt = 0;
 
   protected readonly settled = computed(() => this.check() === 'paid' || this.check() === 'closed');
   protected readonly firstLabel = computed(() => {
     if (this.settled()) return 'Fechar';
-    return this.check() === 'unknown' ? 'Conferir de novo' : 'Cancelar';
+    return this.check() === 'unknown' || this.retrying() ? 'Conferir de novo' : 'Cancelar';
   });
   /** The line of the list with what the check brought: the link and the day of now, a discount since. */
   protected readonly due = computed<ChargeDue>(() => {
@@ -250,6 +278,12 @@ export class WhatsappChargeSheet implements OnInit {
     chargeMessage(this.due(), { company: this.company, today: this.today }),
   );
   protected readonly text = computed(() => this.edited() ?? this.ready());
+  /** The text of the person states something that changed since: said, and never sent without a word. */
+  protected readonly outdated = computed(() => {
+    const edited = this.edited();
+    const before = this.writtenOn();
+    return edited === null || !before ? null : oldFacts(edited, before, messageFacts(this.due()));
+  });
   protected readonly link = computed(() =>
     whatsAppLink(nationalPhone(this.phone()) ?? '', this.text()),
   );
@@ -271,9 +305,21 @@ export class WhatsappChargeSheet implements OnInit {
       .getById(this.charge().rentalId, ownedErrors())
       .pipe(timeout(ANSWER_LIMIT_MS))
       .subscribe({
-        next: ({ charges }) => this.onRead(charges),
-        error: () => this.check.set('unknown'),
+        next: ({ charges }) => {
+          this.endRetry();
+          this.onRead(charges);
+        },
+        error: () => {
+          this.endRetry();
+          this.check.set('unknown');
+        },
       });
+  }
+
+  private endRetry(): void {
+    if (!this.retrying()) return;
+    this.retrying.set(false);
+    this.quietUntil = Date.now() + SECOND_TAP_MS;
   }
 
   private onRead(charges: readonly RentalChargeDto[]): void {
@@ -303,11 +349,23 @@ export class WhatsappChargeSheet implements OnInit {
   }
 
   protected onFirst(): void {
-    if (this.check() === 'unknown') this.readAgain();
-    else this.leave();
+    if (this.retrying() || Date.now() < this.quietUntil) return;
+    if (this.check() !== 'unknown') {
+      this.leave();
+      return;
+    }
+    this.retrying.set(true);
+    this.readAgain();
+  }
+
+  protected useReady(): void {
+    this.edited.set(null);
+    this.writtenOn.set(null);
+    this.first().nativeElement.focus({ preventScroll: true });
   }
 
   protected onText(event: Event): void {
+    if (this.edited() === null) this.writtenOn.set(messageFacts(this.due()));
     this.edited.set((event.target as HTMLTextAreaElement).value);
   }
 

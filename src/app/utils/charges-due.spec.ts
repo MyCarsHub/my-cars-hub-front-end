@@ -56,7 +56,8 @@ describe('charges due: the words and the counts', () => {
     const late = lateOnly(chargesDue({ overdue }));
     expect(late.notGenerated).toBe(1);
     expect(late.group.count).toBe(3);
-    expect(late.group.amountCents).toBe(3 * 65000);
+    // The amount closes with the panel, the tab and the e-mail: nothing leaves it.
+    expect(late.group.amountCents).toBe(overdue.amountCents);
     expect(dueCountText(late.group, late.notGenerated)).toBe('3 aluguéis, 1 cobrança não foi gerada');
     expect(dueCountText(dueGroup(), 2)).toBe('2 cobranças não foram geradas');
   });

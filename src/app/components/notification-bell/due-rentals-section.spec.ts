@@ -52,12 +52,12 @@ describe('DueRentalsSection: Aluguel in Vencimentos', () => {
     ].map((l) => l.map((t) => t.replace('R$ ', 'R$\u00a0'))));
   });
 
-  it('what was not generated and is not due yet is not late: out of the count and of the amount, by its name', () => {
+  it('what was not generated and is not due yet is not late: named apart, and the amount stays the one of the panel', () => {
     const failed = (chargeId: string, dueDate: string) =>
       chargeDue({ chargeId, rentalId: chargeId, status: 'FAILED', dueDate, owedCents: 50000 });
     const late = chargeDue({ status: 'PAST_DUE', dueDate: '2026-12-28', owedCents: 70000 });
     read.mockReturnValue(of(chargesDue({ overdue: dueGroup(late, failed('f1', '2027-01-02')) })));
-    expect(show().lines()[0].slice(1, 3)).toEqual(['1 aluguel, 1 cobrança não foi gerada', 'R$\u00a0700,00']);
+    expect(show().lines()[0].slice(1, 3)).toEqual(['1 aluguel, 1 cobrança não foi gerada', 'R$\u00a01.200,00']);
     // Past its day it is owed and late, generated or not.
     read.mockReturnValue(of(chargesDue({ overdue: dueGroup(late, failed('f1', '2026-12-30')) })));
     expect(show().lines()[0].slice(1, 3)).toEqual(['2 aluguéis', 'R$\u00a01.200,00']);
@@ -65,7 +65,7 @@ describe('DueRentalsSection: Aluguel in Vencimentos', () => {
     read.mockReturnValue(
       of(chargesDue({ overdue: dueGroup(failed('f1', '2026-12-31'), failed('f2', '2027-01-02')) })),
     );
-    expect(show().lines()[0].slice(1, 3)).toEqual(['2 cobranças não foram geradas', 'R$\u00a00,00']);
+    expect(show().lines()[0].slice(1, 3)).toEqual(['2 cobranças não foram geradas', 'R$\u00a01.000,00']);
   });
 
   it('a line closes the bell', () => {

@@ -40,7 +40,7 @@ import { askedState } from '../open-asked';
     @if (access.canSee('CHARGES')) {
       <a menuRound="money" main [routerLink]="page" [state]="asked.charges">Cobranças</a>
     }
-    @if (reminds() && !asking() && digits()) {
+    @if (reminds() && !onlyLooking() && !asking() && digits()) {
       <!-- Há o que cobrar: a mensagem pronta, conferida antes (prancha ZapMenu). -->
       <button type="button" menuRound="whatsapp" (click)="remind.emit(digits()!)">WhatsApp</button>
     } @else if (asking() || whatsApp()) {
@@ -108,7 +108,10 @@ export class RentalRowActions {
    */
   readonly phone = input<string | null | undefined>();
   readonly opened = input(false);
-  /** O aluguel tem cobrança vencendo ou em atraso: o WhatsApp abre com a mensagem pronta. */
+  /**
+   * O aluguel tem cobrança vencendo ou em atraso: o WhatsApp abre com a mensagem pronta. Menos para o
+   * suporte que só olha: ela sai assinada pela locadora.
+   */
   readonly reminds = input(false);
   readonly act = output<'activate' | 'cancel' | 'delete'>();
   /** O telefone do cadastro do motorista, só os dígitos. */
