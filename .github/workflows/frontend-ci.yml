@@ -69,7 +69,7 @@ jobs:
       # red on purpose. The promotion develop -> main is left out: each line was read in the
       # PR that brought it. Needs no dependency, so it runs before they are installed.
       - name: Assert added lines (design rules)
-        if: github.event_name == 'pull_request' && github.head_ref != 'develop' && steps.same_tree.outputs.skip != 'true'
+        if: github.event_name == 'pull_request' && !(github.head_ref == 'develop' && github.base_ref == 'main') && steps.same_tree.outputs.skip != 'true'
         run: node --test scripts/assert-added-lines.test.mjs && node scripts/assert-added-lines.mjs --base HEAD^1
 
       - name: Install dependencies

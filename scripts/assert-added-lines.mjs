@@ -8,16 +8,18 @@
  *
  * Only commits are read, not the working tree. The rules are in `added-lines-rules.json`.
  *
- * NOT A NEW ONE: when the same change removes the same text from the same file, the line was
- * edited or moved inside the file and is left alone. A renamed file is followed.
+ * NOT A NEW ONE: a line edited in its file (the same text is removed from that file), or a line
+ * moved unchanged to another file (the whole line is removed there, by the same rule). Each
+ * removal pays for one addition, so a copy whose original stays is new: nothing paid for it.
  *
- * EXCEPTION: `gate-ok: <id> <reason>`, in a comment on the line, or on a line with nothing
- * but the comment right above it (or above its tag, where a comment does not fit inside).
+ * EXCEPTION: a comment `gate-ok: <id> <reason>`, on the line, or on a line with nothing but the
+ * comment right above it (or above its tag, where a comment does not fit inside). The reason
+ * has two words or more.
  *
- *   exit 0  no added line breaks a rule
+ *   exit 0  no added line breaks a rule, or the change leaves the files as they were
  *   exit 1  at least one does (prints file, line and the piece to use)
- *   exit 2  COULD NOT MEASURE - no merge base, no difference, or a diff this script did
- *           not read whole. Not a pass.
+ *   exit 2  COULD NOT MEASURE - no merge base, nothing committed since it, or a diff this
+ *           script did not read whole. Not a pass.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -74,27 +76,34 @@ export const parseDiff = (text) => {
   return files;
 };
 
-/** `+++ b/path`; git ends a path that has a space with a tab. */
+const ESCAPES = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };
+
+/** `+++ b/path`. Git ends a path that has a space with a tab, and quotes one that has a quote. */
 const pathOf = (line) => {
-  const path = line.slice(4).replace(/\t$/, '');
+  let path = line.slice(4).replace(/\t$/, '');
+  if (path.startsWith('"')) {
+    path = path
+      .slice(1, -1)
+      .replace(/\\([0-7]{3}|.)/g, (_, code) =>
+        code.length === 3 ? String.fromCharCode(parseInt(code, 8)) : (ESCAPES[code] ?? code),
+      );
+  }
   return path === '/dev/null' ? null : path.slice(2);
 };
 
+/**
+ * An opening tag, from its `<`. Outside the quotes it has names, bindings and blanks only, so a
+ * `<` of an expression or of a TypeScript type is not taken for one.
+ */
+const OPENING_TAG = /<[a-zA-Z][\w-]*(?=[\s/>])(?:[\w\s=[\]().@#*:/$!-]|"[^"]*"|'[^']*')*>/y;
+
 /** The opening tag around `at`: where it starts and its text, or null outside a tag. */
 const tagAround = (text, at) => {
-  for (let start = text.lastIndexOf('<', at); start >= 0; start = text.lastIndexOf('<', start - 1)) {
-    if (/^<[a-zA-Z]/.test(text.slice(start, start + 2))) {
-      let quote = '';
-      let end = start;
-      for (; end < text.length; end++) {
-        const char = text[end];
-        if (quote) quote = char === quote ? '' : quote;
-        else if (char === '"' || char === "'") quote = char;
-        else if (char === '>') break;
-      }
-      return end > at ? { start, text: text.slice(start, end) } : null;
-    }
-    if (start === 0) break;
+  for (let start = at; start >= 0; start--) {
+    if (text[start] !== '<') continue;
+    OPENING_TAG.lastIndex = start;
+    const tag = OPENING_TAG.exec(text)?.[0];
+    if (tag) return start + tag.length > at ? { start, text: tag } : null;
   }
   return null;
 };
@@ -109,16 +118,26 @@ const isHandmadeButton = (tag, at) => {
 };
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|<!--)/;
+const MARKER = /(\/\/|\/\*|<!--|^\s*\*)\s*gate-ok:\s*([a-z0-9-]+)\s+(.*)/;
+const odd = (text, char) => text.split(char).length % 2 === 0;
 
-const excused = (line, id) =>
-  [...(line ?? '').matchAll(/gate-ok:\s*([a-z0-9-]+)\s+(?!\*\/|-->)\S+/g)].some((m) => m[1] === id);
+/** True when the line has the comment that excuses `id`; the same words in a string do not count. */
+const excused = (line, id) => {
+  const marker = MARKER.exec(line);
+  if (!marker || marker[2] !== id) return false;
+  const before = line.slice(0, marker.index);
+  // Between quotes that are still open. In HTML the `"` may have been opened lines above.
+  if (odd(before, "'") || (marker[1] !== '<!--' && odd(before, '"'))) return false;
+  const reason = marker[3].replace(/(?:\*\/|-->).*$/, '');
+  return (reason.match(/\p{L}{2,}/gu) ?? []).length >= 2;
+};
 
 /** What one rule finds in the given lines (1-based numbers) of a file. */
 const findingsIn = (rule, text, numbers) => {
   const lines = text.split('\n');
   const starts = [0];
   for (const line of lines) starts.push(starts.at(-1) + line.length + 1);
-  const above = (index) => COMMENT_LINE.test(lines[index - 1] ?? '') && excused(lines[index - 1], rule.id);
+  const above = (index) => index > 0 && COMMENT_LINE.test(lines[index - 1]) && excused(lines[index - 1], rule.id);
 
   return numbers.flatMap((number) => {
     const index = number - 1;
@@ -134,44 +153,52 @@ const findingsIn = (rule, text, numbers) => {
   });
 };
 
+const appliesTo = (path) => (rule) => rule.paths.test(`/${path}`) && !rule.exclude.test(`/${path}`);
+
 /** Pure: the changed files and a way to read them in, what the change adds out. */
 export const check = (files, rules, readOld, readNew) => {
-  const violations = [];
   const exceptions = [];
+  let fresh = [];
   let inScope = 0;
   for (const file of files) {
-    if (!file.path || file.added.length === 0) continue;
-    const applied = rules.filter(
-      (rule) => rule.paths.test(`/${file.path}`) && !rule.exclude.test(`/${file.path}`),
-    );
+    const applied = file.path && file.added.length > 0 ? rules.filter(appliesTo(file.path)) : [];
     if (applied.length === 0) continue;
     inScope += file.added.length;
     const text = readNew(file.path);
-    let oldText;
     for (const rule of applied) {
-      const found = findingsIn(rule, text, file.added);
-      if (found.length === 0) continue;
-      const budget = [];
-      if (file.oldPath && file.removed.length > 0) {
-        oldText ??= readOld(file.oldPath);
-        budget.push(...findingsIn(rule, oldText, file.removed).map(({ match }) => match));
-      }
-      const seen = new Set();
-      for (const finding of found) {
-        const entry = { ...finding, rule, path: file.path };
-        if (finding.allowed) {
-          exceptions.push(entry);
-          continue;
-        }
-        const kept = budget.indexOf(finding.match);
-        if (kept >= 0) budget.splice(kept, 1);
-        else if (!seen.has(finding.number)) {
-          seen.add(finding.number);
-          violations.push(entry);
-        }
+      for (const finding of findingsIn(rule, text, file.added)) {
+        (finding.allowed ? exceptions : fresh).push({ ...finding, rule, file, path: file.path });
       }
     }
   }
+
+  // What the change takes away pays for what it adds: first the same line, in any file, then
+  // the same text in the same file. What pays once is spent.
+  let paid = [];
+  if (fresh.length > 0) {
+    for (const file of files) {
+      const applied = file.oldPath && file.removed.length > 0 ? rules.filter(appliesTo(file.oldPath)) : [];
+      if (applied.length === 0) continue;
+      const text = readOld(file.oldPath);
+      for (const rule of applied) {
+        for (const finding of findingsIn(rule, text, file.removed)) paid.push({ ...finding, rule, file });
+      }
+    }
+  }
+  const settle = (same) => {
+    fresh = fresh.filter((added) => {
+      const at = paid.findIndex((removed) => removed.rule === added.rule && same(removed, added));
+      if (at >= 0) paid = paid.toSpliced(at, 1);
+      return at < 0;
+    });
+  };
+  settle((removed, added) => removed.file === added.file && removed.line === added.line);
+  settle((removed, added) => removed.line === added.line);
+  settle((removed, added) => removed.file === added.file && removed.match === added.match);
+
+  const violations = fresh.filter(
+    (entry, i) => !fresh.slice(0, i).some((e) => e.rule === entry.rule && e.file === entry.file && e.number === entry.number),
+  );
   return { inScope, violations, exceptions };
 };
 
@@ -199,12 +226,19 @@ const git = (...args) =>
 
 const measure = (base, head) => {
   const mergeBase = git('merge-base', base, head).trim();
+  const [headCommit, headTree, baseTree] = git('rev-parse', head, `${head}^{tree}`, `${mergeBase}^{tree}`)
+    .trim()
+    .split('\n');
+  if (headCommit === mergeBase) throw new Error(`nothing committed in ${head} since ${base}`);
+  // A merge-back: commits that bring no change of content. Measured, and there is nothing.
+  if (headTree === baseTree) {
+    return { mergeBase, files: 0, total: 0, inScope: 0, violations: [], exceptions: [], same: true };
+  }
   // The counts come from the same call: git may count differently with lines of context.
   const output = git(
     ...['-c', 'core.quotePath=false', 'diff', '-U0', '--numstat', '--no-color', '-M', '--text'],
     ...['--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, head],
   );
-  if (!output) throw new Error(`no difference between ${mergeBase} and ${head}`);
   const patchAt = output.indexOf('\n\ndiff --git ');
   const counted = output.slice(0, patchAt).split('\n');
   const files = patchAt < 0 ? [] : parseDiff(output.slice(patchAt + 2));
@@ -244,8 +278,9 @@ const main = () => {
     return cannotMeasure(error.stderr?.trim() || error.message);
   }
 
-  const { mergeBase, files, total, inScope, violations, exceptions } = result;
+  const { mergeBase, files, total, inScope, violations, exceptions, same } = result;
   console.log(`\n  since        ${mergeBase}`);
+  if (same) console.log('  same files   the tree is equal to the base, nothing is added');
   console.log(`  added        ${total} lines in ${files} files, ${inScope} under the rules`);
   console.log(`  exceptions   ${exceptions.length}`);
   for (const { path, number, rule } of exceptions) console.log(`    ${path}:${number}  ${rule.id}`);

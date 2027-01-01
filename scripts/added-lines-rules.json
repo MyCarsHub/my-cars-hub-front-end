@@ -5,7 +5,7 @@
       "id": "fe-hex-color",
       "paths": "/src/app/.*\\.(html|ts|css)$",
       "exclude": "\\.spec\\.ts$|/utils/status-maps\\.ts$",
-      "pattern": "(\\[#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\]|:\\s*#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|['\"]#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['\"])",
+      "pattern": "(?:[(,:_\\[]\\s*|\\b(?:solid|dashed|dotted|double|inset)\\s+|\\d(?:px|rem|em|%|deg)?\\s+|['\"]|^\\s*(?=#\\w+\\s*[\\d,)]))#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\\w-])|\\b(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|placeholder)-\\[(?:rgb|hsl)a?\\(|(?:^|[\\s;{\"'`])(?:color|background(?:-color)?|border(?:-[a-z]+)*|fill|stroke|outline(?:-color)?)\\s*:\\s*[^;(]*\\b(?:rgb|hsl)a?\\(",
       "message": "Fixed hex colour. Use a semantic token from src/styles.css (canvas, surface*, edge*, fg*, primary-*)."
     },
     {
@@ -17,16 +17,16 @@
     },
     {
       "id": "fe-loose-font-size",
-      "paths": "/src/app/.*\\.(html|ts)$",
+      "paths": "/src/app/.*\\.(html|ts|css)$",
       "exclude": "\\.spec\\.ts$",
-      "pattern": "\\btext-\\[\\d+(?:\\.\\d+)?px\\]",
+      "pattern": "\\btext-\\[(?:length:)?\\d*\\.?\\d+(?:px|rem|em)\\]|(?<![\\w-])font-size\\s*:\\s*(?:\\d|10)(?:\\.\\d+)?px",
       "message": "Loose font size. Use the type scale classes; nothing under 11px, inputs at 16px."
     },
     {
       "id": "fe-handmade-overlay",
       "paths": "/src/app/pages/.*\\.(html|ts)$",
       "exclude": "\\.spec\\.ts$",
-      "pattern": "\\bfixed\\s+inset-0\\b",
+      "pattern": "\\bfixed\\b[^\"'`<>]*\\binset-0\\b|\\binset-0\\b[^\"'`<>]*\\bfixed\\b",
       "message": "Hand-made overlay. Use app-confirm-dialog, app-detail-dialog or app-bottom-sheet (src/app/components/core)."
     }
   ],
