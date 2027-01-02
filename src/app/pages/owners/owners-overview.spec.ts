@@ -101,7 +101,7 @@ const NOVEMBER = {
   totalCents: 410000, pixKeyMasked: null, paidOn: null,
 } as PeriodStatement;
 
-describe('OwnersOverview (Proprietários no visual novo)', () => {
+describe('OwnersOverview (Proprietários)', () => {
   let periods: Record<'due' | 'month' | 'summary' | 'statement' | 'periods' | 'mark' | 'uploadReceipt', ReturnType<typeof vi.fn>>;
 
   let toast: Record<'success' | 'error' | 'warning', ReturnType<typeof vi.fn>>;
@@ -200,6 +200,57 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
     expect(names()).toEqual(['Iara Exemplo']);
   });
 
+  it('a busca filtra pelo nome, e sem ninguém diz que foi o filtro', () => {
+    const { el, names } = setup({ busca: 'saulo' });
+    expect(names()).toEqual(['Saulo Exemplo']);
+    expect(el.querySelector('[data-owners-footer]')).toBeNull();
+    const none = setup({ busca: 'zzz' });
+    expect(none.names()).toEqual([]);
+    expect(none.text('[data-empty-text], [data-empty-title]')).toContain('com esses filtros');
+  });
+
+  it('ordem: quem já dá para marcar, quem falta repassar, e o resto', () => {
+    expect(setup().names()).toEqual(['Olívia Exemplo', 'Saulo Exemplo', 'Iara Exemplo']);
+  });
+
+  it('sem proprietários: diz o que aparece aqui e leva ao cadastro', () => {
+    const { el } = setup({}, OwnersList, () => of([]));
+    expect(el.textContent).toContain('Cadastre os donos dos carros que você administra.');
+    expect(el.querySelector('a[dataListEmptyAction], a[href="/proprietarios/novo"]')).not.toBeNull();
+  });
+
+  it('enquanto outro mês carrega, a lista espera: nem linhas velhas, nem "nenhum encontrado"', () => {
+    const { fixture, el, names } = setup({ status: 'PENDING' });
+    periods.month.mockReturnValue(NEVER);
+    (el.querySelector('[data-period-prev]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(periods.month).toHaveBeenLastCalledWith('2026-11');
+    expect(names()).toEqual([]);
+    expect(el.querySelector('app-data-list [data-loading]')).not.toBeNull();
+    expect(el.textContent).not.toContain('com esses filtros');
+  });
+
+  it('por semana e por quinzena as setas andam o período inteiro', () => {
+    for (const [ritmo, periodo, before] of [
+      ['WEEKLY', '2026-12-14', '2026-12-07'],
+      ['BIWEEKLY', '2026-12-14', '2026-11-30'],
+    ]) {
+      const { fixture, el } = setup({ ritmo, periodo });
+      periods.summary.mockClear();
+      (el.querySelector('[data-period-prev]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(periods.summary).toHaveBeenCalledWith(ritmo, before);
+    }
+  });
+
+  it('link antigo da aba Repasses: a página é esta, e o ?aba sai do endereço', () => {
+    const { navigate, names } = setup({ aba: 'repasses' });
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ aba: null }), replaceUrl: true,
+    }));
+    expect(names()).toHaveLength(3);
+  });
+
   it('por semana: só os semanais, o valor a repassar do back e o que veio de antes', () => {
     const { names, card, text } = setup({ ritmo: 'WEEKLY', periodo: '2026-12-14' });
     expect(periods.summary).toHaveBeenCalledWith('WEEKLY', '2026-12-14');
@@ -207,6 +258,36 @@ describe('OwnersOverview (Proprietários no visual novo)', () => {
     expect(names()).toEqual(['Saulo Exemplo']);
     expect(text('[data-card-end]', card('Saulo'))).toContain('600,00');
     expect(text('[data-owner-note]', card('Saulo'))).toContain('inclui R$ 100,00');
+  });
+
+  it.each([
+    ['valor a repassar zero: é mostrado, sem cair no total do período', { amountDueCents: 0 }, '0,00', true],
+    ['back sem o campo, em aberto: o total do período, sem dizer que inclui o de antes', { amountDueCents: undefined }, '500,00', false],
+    ['back sem o campo, já pago: o total gravado inclui o que veio de antes',
+      { amountDueCents: undefined, status: 'PAID' as const, paidOn: '2026-12-21' }, '500,00', true],
+  ])('por semana, %s', (_, extra, value, carried) => {
+    const { fixture, card, text } = setup({ ritmo: 'WEEKLY', periodo: '2026-12-14' });
+    const page = week('2026-12-14');
+    periods.summary.mockReturnValue(of({ ...page, owners: [{ ...page.owners[0], ...extra }] }));
+    (fixture.debugElement.children[0].componentInstance as unknown as { load(): void }).load();
+    fixture.detectChanges();
+    expect(text('[data-card-end]', card('Saulo'))).toMatch(new RegExp(`R\\$\\s${value}$`));
+    expect(text('[data-owner-note]', card('Saulo')).includes('inclui R$ 100,00')).toBe(carried);
+  });
+
+  it('por semana, datas escolhidas: dois repasses do mesmo proprietário são duas linhas, cada uma com o intervalo', () => {
+    const { fixture, el, names } = setup({ ritmo: 'WEEKLY', periodo: '2026-12-14' });
+    const page = week('2026-12-14');
+    const split = [['2026-12-14', '2026-12-16'], ['2026-12-17', '2026-12-20']].map(([start, end]) => ({
+      ...page.owners[0], period: { ...page.period, key: start, start, end },
+    }));
+    periods.summary.mockReturnValue(of({ ...page, owners: split }));
+    (fixture.debugElement.children[0].componentInstance as unknown as { load(): void }).load();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Saulo Exemplo', 'Saulo Exemplo']);
+    const notes = [...el.querySelectorAll('[data-card] [data-owner-note]')].map((n) => n.textContent);
+    expect(notes[0]).toContain('14/12 a 16/12');
+    expect(notes[1]).toContain('17/12 a 20/12');
   });
 
   it('o endereço antigo de Repasses cai aqui, com o ritmo e o período', () => {

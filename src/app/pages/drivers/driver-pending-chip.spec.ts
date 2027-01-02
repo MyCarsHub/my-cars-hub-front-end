@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DriverDetail } from './driver-detail';
 import { DriversList } from './drivers-list';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { environment } from '../../../environments/environment';
 
 const DRIVERS = `${environment.apiUrl}/drivers`;
@@ -20,6 +21,7 @@ describe('Cadastro pendente chip', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
+        provideUiNextOn(),
         provideRouter([
           { path: 'motoristas/:id', component: DriverDetail },
           { path: 'motoristas', component: DriversList },
@@ -37,8 +39,9 @@ describe('Cadastro pendente chip', () => {
   const dom = () => harness.fixture.nativeElement as HTMLElement;
   const chips = () => dom().querySelectorAll('[data-testid="registration-pending-chip"]');
 
+  /** Not `whenStable`: the detail also reads the history, which these tests leave unanswered. */
   async function settle(): Promise<void> {
-    await harness.fixture.whenStable();
+    await Promise.resolve();
     harness.detectChanges();
   }
 
@@ -99,7 +102,7 @@ describe('Cadastro pendente chip', () => {
     ...(registrationStatus ? { registrationStatus } : {}),
   });
 
-  it('the detail shows the chip and "aguardando" placeholders instead of crashing on a null address/CNH', async () => {
+  it('the detail shows the chip and says what is missing instead of crashing on a null address/CNH', async () => {
     await router.navigateByUrl('/motoristas/d1');
     harness.detectChanges();
     backend.match((r) => r.url === `${DRIVERS}/d1`).forEach((r) => r.flush(detail('PENDING_ONBOARDING')));

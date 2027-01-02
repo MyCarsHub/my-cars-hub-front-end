@@ -9,7 +9,7 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { SessionService } from '../../services/session.service';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { Owner, OwnerRequest } from '../../types/owner.types';
 import { OwnerForm } from './owner-form';
 import { PHONES, UNFIT_PHONES, acceptsPaste, typePhone } from '../../utils/phone-cases.testing';
@@ -23,7 +23,7 @@ const PIX_MASK = 'a***@exemplo.com';
 const SAVED_HINT = 'Preencha só para trocar.';
 
 /** Edição do proprietário: a leitura só traz máscaras, então vazio NUNCA pode apagar (FIX-0981). */
-describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($look)', ({ next }) => {
+describe('OwnerForm — edição não apaga o que está gravado', () => {
   function setup(over: Partial<Owner> = {}, read?: Observable<never>, id: string | null = 'o1') {
     TestBed.resetTestingModule();
     const update = vi.fn().mockReturnValue(of({ id: 'o1' }));
@@ -37,7 +37,7 @@ describe.each(LOOKS)('OwnerForm — edição não apaga o que está gravado ($lo
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,

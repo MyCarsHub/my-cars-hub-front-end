@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMedia } from '../../components/core/bottom-sheet/sheet.testing';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 import { NotificationService } from '../../services/notification.service';
 import { environment } from '../../../environments/environment';
@@ -24,17 +24,17 @@ const driverResponse = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
+describe('DriverForm - register and invite', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
   let router: Router;
 
   beforeEach(async () => {
     // No computador a data é digitada; no celular ela abre o calendário da folha.
-    if (next) stubMedia('64rem');
+    stubMedia('64rem');
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([
           { path: 'motoristas/novo', component: DriverForm },
           { path: 'motoristas/:id/editar', component: DriverForm },
@@ -112,18 +112,10 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
   }
 
   describe('form', () => {
-    it('explains the invite: info banner and the e-mail helper', () => {
-      if (next) {
-        // The banner became one line under each block it spoke about.
-        expect(text()).toContain('O convite para o aplicativo vai para este e-mail.');
-        expect(text()).toContain('O motorista também pode completar no primeiro acesso.');
-        expect(text()).toContain('A CNH só é pedida na hora de alugar.');
-        return;
-      }
-      expect(dom().querySelector('[data-testid="invite-info"]')?.textContent).toContain(
-        'O motorista receberá um convite por e-mail e pode completar o endereço no primeiro acesso. A CNH é necessária para alugar: preencha agora para criar o aluguel sem parar.',
-      );
-      expect(text()).toContain('O convite de acesso será enviado para este e-mail');
+    it('explains the invite: one line under each block and the e-mail helper', () => {
+      expect(text()).toContain('O convite para o aplicativo vai para este e-mail.');
+      expect(text()).toContain('O motorista também pode completar no primeiro acesso.');
+      expect(text()).toContain('A CNH só é pedida na hora de alugar.');
     });
 
     it('no longer offers the linked-user-id field', () => {
@@ -216,15 +208,12 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
     it('registering: no mark on an untouched block; the CNH says it is needed to rent', () => {
       expect(address().map(marked)).toEqual([false, false, false, false, false]);
       expect(license().map(marked)).toEqual([false, false, false]);
-      const copy = next
-        ? 'Opcional. O motorista também pode completar no primeiro acesso.'
-        : 'Opcional agora. Se começar, preencha os campos marcados.';
-      expect(dom().querySelector('[data-testid="address-optional-hint"]')?.textContent?.trim()).toBe(copy);
+      expect(dom().querySelector('[data-testid="address-optional-hint"]')?.textContent?.trim()).toBe(
+        'Opcional. O motorista também pode completar no primeiro acesso.',
+      );
       expect(dom().querySelector('[data-testid="cnh-optional-hint"]')).toBeNull();
       expect(dom().querySelector('[data-testid="cnh-required-hint"]')?.textContent?.trim()).toBe(
-        next
-          ? 'Pode cadastrar sem. A CNH só é pedida na hora de alugar.'
-          : 'Necessária para alugar: número, categoria e validade.',
+        'Pode cadastrar sem. A CNH só é pedida na hora de alugar.',
       );
     });
 
@@ -296,19 +285,13 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
     }
 
     async function openRecord(): Promise<void> {
-      openSaved(next);
+      openSaved(true);
       await settle();
     }
 
-    it('PENDING: success toast with the e-mail and goes to the driver', async () => {
+    it('PENDING: the saved scene says the e-mail and goes to the driver', async () => {
       await register({ status: 'PENDING', inviteId: 'inv-1', emailDelivery: 'QUEUED' });
-      if (next) expect(savedMoment()!.textContent).toMatch(/Convite enviado\s*joao@example\.com/);
-      else {
-        expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
-          'success',
-          'Motorista cadastrado. Convite enviado para joao@example.com.',
-        ]);
-      }
+      expect(savedMoment()!.textContent).toMatch(/Convite enviado\s*joao@example\.com/);
       await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });
@@ -321,10 +304,8 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
         await register({ status: 'PENDING', inviteId: 'inv-1', emailDelivery: 'QUEUED', acceptUrl: LINK });
 
         expect(router.url).toBe('/motoristas/novo');
-        // No visual novo o painel já diz isso: o aviso por cima repetia a frase.
-        expect(toasts().map((t) => t.message)).toEqual(
-          next ? [] : ['Motorista cadastrado. Convite enviado para joao@example.com.'],
-        );
+        // O painel já diz isso: o aviso por cima repetia a frase.
+        expect(toasts()).toEqual([]);
         const area = sentArea();
         expect(area?.textContent).toContain('Motorista cadastrado e convite enviado');
         expect(area?.textContent).toContain('Convite enviado para joao@example.com.');
@@ -340,8 +321,8 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
       it('the panel keeps the registration title and names the link once', async () => {
         await register({ status: 'PENDING', inviteId: 'inv-1', acceptUrl: LINK });
 
-        expect(dom().querySelector('h1')?.textContent?.trim()).toBe(next ? 'Novo motorista' : 'Editar motorista');
-        expect(sentArea()?.textContent?.match(/Link do convite/g)).toHaveLength(next ? 1 : 2);
+        expect(dom().querySelector('h1')?.textContent?.trim()).toBe('Novo motorista');
+        expect(sentArea()?.textContent?.match(/Link do convite/g)).toHaveLength(1);
         expect(labelled('Link do convite').value).toBe(LINK);
         expect(sentArea()?.querySelector('[role="status"]')?.textContent).toContain(
           'Motorista cadastrado e convite enviado',
@@ -370,13 +351,11 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
         ['absent (older backend)', { status: 'PENDING', inviteId: 'inv-1' }],
         ['null', { status: 'PENDING', inviteId: 'inv-1', acceptUrl: null }],
         ['blank', { status: 'PENDING', inviteId: 'inv-1', acceptUrl: '   ' }],
-      ])('PENDING with acceptUrl %s keeps today: toast and straight to the driver', async (_name, invite) => {
+      ])('PENDING with acceptUrl %s has no share panel: the saved scene and the driver', async (_name, invite) => {
         await register(invite);
 
         expect(sentArea()).toBeNull();
-        expect(toasts().map((t) => t.message)).toEqual(
-          next ? [] : ['Motorista cadastrado. Convite enviado para joao@example.com.'],
-        );
+        expect(toasts()).toEqual([]);
         await openRecord();
         expect(router.url).toBe('/motoristas/drv-1');
       });
@@ -395,7 +374,7 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
       expect(dom().querySelector('[role="alert"]')?.textContent).toContain(
         'Motorista cadastrado, mas o convite não foi enviado (já existe um convite pendente para este e-mail).',
       );
-      expect(dom().querySelector('h1')?.textContent?.trim()).toBe(next ? 'Novo motorista' : 'Editar motorista');
+      expect(dom().querySelector('h1')?.textContent?.trim()).toBe('Novo motorista');
       expect(dom().querySelector('[data-testid="invite-from-members"]')).not.toBeNull();
       expect(dom().querySelector('[data-testid="resend-invite"]')).toBeNull();
       expect(dom().querySelector('form')).toBeNull();
@@ -439,20 +418,14 @@ describe.each(LOOKS)('DriverForm - register and invite ($look)', ({ next }) => {
 
     it('NOT_SENT: neutral note, no warning', async () => {
       await register({ status: 'NOT_SENT', code: 'INVITE_ALREADY_MEMBER' });
-      if (next) expect(savedMoment()!.textContent).toContain('Nenhum convite foi enviado');
-      else {
-        expect(toasts().map((t) => [t.kind, t.message])).toContainEqual([
-          'info',
-          'Motorista cadastrado. Nenhum convite foi enviado: ele já tem acesso a esta empresa.',
-        ]);
-      }
+      expect(savedMoment()!.textContent).toContain('Nenhum convite foi enviado');
       await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });
 
-    it('a response without the invite part (older backend) keeps the plain toast', async () => {
+    it('a response without the invite part (older backend) opens the saved scene, with no toast', async () => {
       await register(undefined);
-      expect(toasts().map((t) => t.message)).toEqual(next ? [] : ['Motorista salvo.']);
+      expect(toasts()).toEqual([]);
       await openRecord();
       expect(router.url).toBe('/motoristas/drv-1');
     });

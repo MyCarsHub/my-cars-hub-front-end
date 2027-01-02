@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { ActionsMenu } from '../../../components/core/actions-menu/actions-menu';
 import { Button } from '../../../components/core/button/button';
 import { Initials } from '../../../components/core/initials/initials';
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
@@ -16,7 +15,6 @@ import {
 import { DataListMenuItem } from '../../../components/lists/data-list/data-list-menu-item';
 import { PersonNamePipe } from '../../../pipes/person-name.pipe';
 import { recordRights } from '../../../services/record-rights';
-import { UiNext } from '../../../services/ui-next.service';
 import type { DriverListItem, DriverStatus } from '../../../types/driver.types';
 import type { RentalListItemDto } from '../../../types/rental.types';
 import { todayInBusinessTz } from '../../../utils/business-clock';
@@ -37,15 +35,13 @@ function licenseText(driver: DriverListItem): string {
 }
 
 /**
- * Os registros da lista de Motoristas, nos dois visuais: hoje, cards no celular e tabela no
- * computador; no visual novo, a `app-data-list`, com os estados e a paginação. Não decide nada: diz
- * o que foi pedido e a página faz.
+ * Os registros da lista de Motoristas: a `app-data-list`, com os estados e a paginação. Não decide
+ * nada: diz o que foi pedido e a página faz.
  */
 @Component({
   selector: 'app-driver-records',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ActionsMenu,
     Button,
     DataList,
     DataListActions,
@@ -80,7 +76,6 @@ export class DriverRecords {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
 
-  protected readonly next = inject(UiNext).on;
   private readonly router = inject(Router);
   protected readonly can = recordRights('DRIVERS');
 
@@ -150,26 +145,12 @@ export class DriverRecords {
     void this.router.navigate(['/motoristas', driver.id]);
   }
 
-  protected toggleFromCard(driver: DriverListItem, event: Event): void {
-    event.stopPropagation();
-    this.statusToggled.emit(driver);
-  }
-
-  protected removeFromCard(driver: DriverListItem, event: Event): void {
-    event.stopPropagation();
-    this.removed.emit(driver);
-  }
-
   protected statusLabel(status: DriverStatus): string {
     return driverStatusMeta(status).label;
   }
 
   protected statusChip(status: DriverStatus): string {
     return driverStatusMeta(status).chip;
-  }
-
-  protected formatPhone(phone: string | null): string {
-    return formatPhone(phone);
   }
 
   protected formatDate(iso: string | null): string {

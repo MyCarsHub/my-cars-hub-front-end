@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -53,9 +52,6 @@ import { injectStillHere } from '../../services/still-here';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { driverSaved, driverWays } from './driver-form/driver-moment';
 import { driverInviteOutcome } from '../../services/driver-invite-outcome';
-import { UiNext } from '../../services/ui-next.service';
-import { CepService } from '../../services/cep.service';
-import { onCepAutofillInput } from '../../utils/cep-autofill';
 import { maskCep } from '../../utils/cep-mask';
 import {
   CreateDriverRequest,
@@ -72,14 +68,11 @@ import {
   ThirdPartyContact,
   UpdateDriverRequest,
 } from '../../types/driver.types';
-import { BR_UFS } from '../../utils/br-ufs';
 import { MAX_DOCUMENT_LABEL, formatDocumentSize } from '../../components/documents/document-file-rules';
 import { UploadHold } from '../../components/documents/upload-hold';
 import { PendingDocumentsBlock, PendingSlotView } from '../../components/documents/pending-documents-block';
-import { StepProgress } from '../../components/core/step-progress/step-progress';
-import { createProgress, progressDone } from '../../components/core/step-progress/progress';
 import { onboardingNextState } from '../../components/onboarding-path/onboarding-path';
-import { DriverFirstPath, DriverFormActions, DriverMoreData, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
+import { DriverFirstPath, DriverStatusCard, FIRST_DRIVER_PARAM } from './driver-first-mode';
 import { DriverDocumentsCard } from './driver-documents-card';
 import { applyMaskedPhoneInput, formatPhoneDisplay, phoneDigits } from '../../utils/phone-mask';
 import { contactGroup, formatPhone, onlyDigits, ThirdPartyContactGroup } from './driver-form/driver-contact-group';
@@ -97,16 +90,7 @@ import { todayInBusinessTz } from '../../utils/business-clock';
 /** `?abrir=` of the rental's "Completar": the block the form opens on (trava no aluguel, 08/12). */
 type DriverOpenBlock = 'cnh' | 'endereco';
 
-/**
- * Barra de etapas do cadastro: só os cards com campo obrigatório no cadastro, na ordem da tela
- * (Identidade, Contato, Status). CNH, Endereço, contatos de terceiros e anexos são opcionais no
- * cadastro e ficam de fora. O Status já abre preenchido: só conta quando os de cima estão prontos,
- * para a barra abrir em 0% (mesma regra dos cards opcionais do Novo aluguel).
- */
-const PROGRESS_PREFILLED: ReadonlySet<number> = new Set([2]);
-
 const CATEGORIES: LicenseCategory[] = ['A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
-const UFS = BR_UFS;
 
 /**
  * Complemento do banner quando o envio de um anexo falha sem mensagem do
@@ -147,19 +131,17 @@ interface PendingDriverFile {
   imports: [
     ReactiveFormsModule,
     DefaultPageLayout,
-    NgTemplateOutlet, AddressFields, BackLink, FormLoading, FieldBox, FormDate,
+    AddressFields, BackLink, FormLoading, FieldBox, FormDate,
     PrimaryInput, AlertBanner, LoadFailed,
     FormField, FieldControl,
     DriverContactsFields, DriverDocumentsCard, DriverFormBoard, DriverInvitePanels,
     PendingDocumentsBlock,
-    StepProgress, DriverFirstPath, DriverMoreData, DriverStatusCard, DriverFormActions,
+    DriverFirstPath, DriverStatusCard,
   ],
   templateUrl: './driver-form.html',
-  styleUrl: '../../components/core/create-card/create-card.css',
 })
 export class DriverForm implements OnInit {
   private readonly driverService = inject(DriverService);
-  private readonly cepService = inject(CepService);
   private readonly invites = inject(InvitesService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -171,10 +153,8 @@ export class DriverForm implements OnInit {
   private readonly celebrate = injectSavedMoment();
 
   protected readonly categories = CATEGORIES;
-  protected readonly ufs = UFS;
   protected readonly maritalStatuses = MARITAL_STATUS_OPTIONS;
 
-  protected readonly next = inject(UiNext).on;
   protected readonly maxLabel = MAX_DOCUMENT_LABEL;
   protected readonly onlyDigits = onlyDigits;
   /** O motorista como o servidor o devolveu, na edição. */
@@ -187,7 +167,6 @@ export class DriverForm implements OnInit {
   protected readonly error = signal<string | null>(null);
   /** A leitura do registro falhou: o formulário não aparece (FIX-0983). */
   protected readonly loadError = signal<string | null>(null);
-  protected readonly cepLoading = signal(false);
 
   /**
    * O bloco de anexos existe só no fluxo de CADASTRO, mas a decisão vem da
@@ -265,8 +244,8 @@ export class DriverForm implements OnInit {
   // Máscaras visuais — o form control guarda só dígitos (telefone) / alfanumérico (CNH/doc).
   protected readonly phoneDisplay = signal('');
   protected readonly licenseDisplay = signal('');
-  protected readonly documentDisplay = signal('');
-  /** Visual novo: a máscara do tipo. Com CPF, o que passa de um CPF continua à vista (`maskDocument`). */
+  private readonly documentDisplay = signal('');
+  /** A máscara do tipo. Com CPF, o que passa de um CPF continua à vista (`maskDocument`). */
   private readonly documentMask = computed(() => (this.documentInputMode() === 'numeric' ? maskDocument : maskCnpj));
   protected readonly documentMasked = computed(() => {
     const value = this.documentDisplay();
@@ -310,27 +289,13 @@ export class DriverForm implements OnInit {
     thirdPartyContacts: this.fb.array<ThirdPartyContactGroup>([]),
   });
 
-  /** Muda a cada evento do form (valor, status): faz o `progress` reler a validade dos campos. */
+  /** Muda a cada evento do form (valor, status): faz quem depende dos campos reler o form. */
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
 
   /** CPF (o padrão) abre o teclado numérico; o CNPJ, que pode ter letras, o de texto. */
   protected readonly documentInputMode = computed(() => {
     this.formEvents();
     return this.form.controls.document.controls.type.value === 'CPF' ? 'numeric' : 'text';
-  });
-
-  /**
-   * "Etapa X de 3" do cadastro. Pronto = nenhum campo do card inválido; campo desabilitado
-   * (o CPF/CNPJ trancado depois do POST) não conta como pendente.
-   */
-  protected readonly progress = computed(() => {
-    this.formEvents();
-    const c = this.form.controls;
-    const identity = [c.name, c.document, c.rg, c.nationality, c.maritalStatus].every(
-      (ctrl) => !ctrl.invalid,
-    );
-    const ready = [identity, !c.contact.invalid, !c.status.invalid];
-    return createProgress(progressDone(ready, PROGRESS_PREFILLED));
   });
 
   /**
@@ -542,7 +507,7 @@ export class DriverForm implements OnInit {
   }
 
   protected onDocumentInput(event: Event): void {
-    if (this.next()) applyMaskedDocumentInput(event, null, this.documentMask());
+    applyMaskedDocumentInput(event, null, this.documentMask());
     const raw = normalizeDocument((event.target as HTMLInputElement).value);
     this.form.controls.document.controls.value.setValue(raw);
     this.form.controls.document.controls.value.markAsTouched();
@@ -552,7 +517,7 @@ export class DriverForm implements OnInit {
   protected loadDriver(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.driverService.getOne(id, this.next() ? ownedErrors() : undefined).subscribe({
+    this.driverService.getOne(id, ownedErrors()).subscribe({
       next: (driver) => {
         const licenseRaw = (driver.licenseNumber ?? '').toUpperCase().slice(0, 11);
         const reported = this.route.snapshot.queryParamMap?.get(OPEN_BLOCK_PARAM) === DOCUMENT_BLOCK;
@@ -574,7 +539,7 @@ export class DriverForm implements OnInit {
           contact: { email: driver.contact.email, phone: phoneDigits(driver.contact.phone) },
           // A PENDING_ONBOARDING driver has no address and no CNH yet (null from the API).
           address: {
-            cep: this.next() ? maskCep(driver.address?.cep) : (driver.address?.cep ?? ''),
+            cep: maskCep(driver.address?.cep),
             street: driver.address?.street ?? '',
             number: driver.address?.number ?? '',
             complement: driver.address?.complement ?? '',
@@ -619,11 +584,6 @@ export class DriverForm implements OnInit {
         this.loading.set(false);
       },
     });
-  }
-
-  /** CEP: máscara e, aos 8 dígitos, o endereço preenchido (mesmo handler da área do motorista). */
-  protected onCepInput(event: Event): void {
-    onCepAutofillInput(event, this.form.controls.address, this.cepService, this.cepLoading);
   }
 
   /**
@@ -840,7 +800,7 @@ export class DriverForm implements OnInit {
       return;
     }
     if (outcome.kind === 'sent') {
-      if (!link || !this.next()) this.notifications.success(outcome.message + docs);
+      if (!link) this.notifications.success(outcome.message + docs);
       if (link) {
         // Keep the link out of the field that outlives this call: only the panel holds it.
         this.savedInvite = { ...this.savedInvite, status: 'PENDING', acceptUrl: null };

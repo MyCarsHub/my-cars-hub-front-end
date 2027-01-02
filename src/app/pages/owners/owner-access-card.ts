@@ -21,14 +21,12 @@ import { Button } from '../../components/core/button/button';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { Icon } from '../../components/core/icon/icon';
 import { Initials } from '../../components/core/initials/initials';
-import { ListGroup, ListRow } from '../../components/core/list-group/list-group';
 import { PageCard } from '../../components/core/page-card/page-card';
 import { StatusChip } from '../../components/core/status-chip/status-chip';
 import { DataListMenuItem } from '../../components/lists/data-list/data-list-menu-item';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerAccessService } from '../../services/owner-access.service';
-import { UiNext } from '../../services/ui-next.service';
 import { OwnerAccessStatus } from '../../types/owner-access.types';
 import {
   MEMBERS_ROUTE,
@@ -55,14 +53,11 @@ import { fullDate } from '../../utils/owners-view';
     DataListMenuItem,
     Icon,
     Initials,
-    ListGroup,
-    ListRow,
     PageCard,
     RouterLink,
     StatusChip,
   ],
   template: `
-    @if (next()) {
       <app-page-card title="Acesso" data-owner-access>
         @if (status()) {
           <app-status-chip cardActions [tone]="chip().tone" size="sm" data-owner-access-state>{{ chip().label }}</app-status-chip>
@@ -108,50 +103,6 @@ import { fullDate } from '../../utils/owners-view';
           <ng-content />
         </div>
       </app-page-card>
-    } @else {
-    <app-list-group heading="Acesso do proprietário" data-owner-access>
-      @if (loading()) {
-        <div appListRow aria-busy="true">
-          <span class="t"><small>Carregando…</small></span>
-        </div>
-      } @else if (loadError()) {
-        <div appListRow>
-          <span class="t"><small role="alert">Não foi possível ver o acesso agora.</small></span>
-          <button type="button" (click)="load()" class="v add min-h-11 px-2">Tentar de novo</button>
-        </div>
-      } @else if (status(); as s) {
-        <div appListRow>
-          <span class="t">
-            <b>{{ headline() }}</b>
-            <small>{{ detail() }}</small>
-          </span>
-          <app-status-chip [tone]="chip().tone" size="sm" data-owner-access-state>{{ chip().label }}</app-status-chip>
-        </div>
-        @if (actionError(); as msg) {
-          <p role="alert" class="px-4 pb-1 text-sm text-rose-700 dark:text-rose-300">{{ msg }}</p>
-        }
-        @if (s.state === 'ACTIVE') {
-          <button type="button" appListRow danger (click)="confirming.set(true)" data-owner-access-revoke>
-            <span class="t"><b>Revogar acesso</b></span>
-          </button>
-        } @else {
-          <a
-            appListRow
-            [routerLink]="membersRoute"
-            [queryParams]="inviteQuery()"
-            class="press press-soft"
-            data-owner-access-invite
-          >
-            <span class="t">
-              <b class="text-primary-700! dark:text-primary-300!">Convidar em Membros</b>
-              <small>{{ inviteHint() }}</small>
-            </span>
-          </a>
-        }
-        <p class="px-4 pb-4 text-sm text-fg-subtle text-pretty" data-owner-access-scope>{{ scope() }}</p>
-      }
-    </app-list-group>
-    }
 
     <app-confirm-dialog
       [open]="confirming()"
@@ -166,7 +117,6 @@ import { fullDate } from '../../utils/owners-view';
   `,
 })
 export class OwnerAccessCard implements OnInit {
-  protected readonly next = inject(UiNext).on;
   private readonly access = inject(OwnerAccessService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
@@ -198,26 +148,18 @@ export class OwnerAccessCard implements OnInit {
 
   protected readonly inviteQuery = computed(() => ownerInviteQuery(this.ownerId()));
   protected readonly chip = computed(() => OWNER_ACCESS_CHIP[this.status()?.state ?? 'NONE']);
-  protected readonly headline = computed(() => {
-    const s = this.status();
-    if (s?.state === 'ACTIVE') return 'Ele já entra na área dele';
-    if (s?.state === 'INVITED') return 'Convite aguardando resposta';
-    return 'Ainda sem acesso';
-  });
+  /** Enquanto ele não tem acesso; com acesso, o cartão mostra a conta. */
+  protected readonly headline = computed(() =>
+    this.status()?.state === 'INVITED' ? 'Convite aguardando resposta' : 'Ainda sem acesso',
+  );
   protected readonly detail = computed(() => {
     const s = this.status();
-    if (s?.state === 'ACTIVE') return s.email ? `Conta: ${s.email}` : 'Conta ativa';
     if (s?.state === 'INVITED') {
       const until = s.inviteExpiresAt ? ` · vale até ${fullDate(s.inviteExpiresAt)}` : '';
       return `Enviado para ${s.email ?? 'o e-mail informado'}${until}`;
     }
     return 'Convide para ele acompanhar os carros sem precisar te perguntar.';
   });
-  protected readonly inviteHint = computed(() =>
-    this.status()?.state === 'INVITED'
-      ? 'Reenvie ou cancele lá, onde ficam todos os convites.'
-      : 'O e-mail e o envio ficam lá, com todos os convites.',
-  );
   protected readonly confirmMessage = computed(
     () =>
       `${this.ownerName() || 'O proprietário'} deixa de entrar na área do proprietário. ` +

@@ -1,8 +1,6 @@
 <app-default-page-layout [title]="title()" [description]="description()">
-  @if (next()) {
-    <app-back-link pageBack placement="top" [link]="list.link" label="Motoristas" />
-  }
-  @if (next() && driver()) {
+  <app-back-link pageBack placement="top" [link]="list.link" label="Motoristas" />
+  @if (driver()) {
     <span pageBadge class="flex flex-wrap items-center gap-2">
       <app-status-chip size="sm" [colorClass]="statusInfo().chip" data-driver-status>{{ statusInfo().label }}</app-status-chip>
       @if (registrationPending()) {
@@ -30,80 +28,11 @@
       }
     </app-detail-actions>
   }
-  @if (loading() && next()) {
+  @if (loading()) {
     <app-driver-detail-loading />
-  } @else if (loading()) {
-    <div class="rounded-2xl bg-surface border border-edge p-8 text-center text-fg-subtle text-sm">
-      Carregando…
-    </div>
   } @else if (error(); as loadError) {
-    @if (next()) {
-      <app-load-failed [message]="loadError" (retry)="open()" (back)="leave()" />
-    } @else {
-    <app-alert-banner variant="error" [message]="loadError" />
-    }
+    <app-load-failed [message]="loadError" (retry)="open()" (back)="leave()" />
   } @else if (driver(); as d) {
-    @if (!next()) {
-    <!-- Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4 sm:mb-6">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-12 h-12 rounded-full bg-primary-500 text-white flex items-center justify-center
-                    font-bold text-lg shadow-inner shrink-0">
-          {{ (d.name | personName).charAt(0).toUpperCase() }}
-        </div>
-        <div class="min-w-0">
-          <h2 class="text-xl sm:text-2xl font-bold text-fg break-words">{{ d.name | personName }}</h2>
-          <div class="flex items-center gap-2 mt-1">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide"
-              [class]="statusInfo().chip">
-              {{ statusInfo().label }}
-            </span>
-            @if (registrationPending()) {
-              <span
-                data-testid="registration-pending-chip"
-                class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200">
-                Cadastro pendente
-              </span>
-            }
-          </div>
-        </div>
-        <div class="ml-auto shrink-0 lg:hidden next:hidden">
-          <ng-container [ngTemplateOutlet]="kebab" [ngTemplateOutletContext]="{ $implicit: d.id }" />
-        </div>
-      </div>
-
-      <!-- Desktop actions (top-right) -->
-      <div class="hidden lg:flex next:hidden shrink-0 items-center gap-2">
-        @if (canInvite()) {
-          <button
-            type="button"
-            (click)="invite()"
-            [disabled]="inviting()"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium
-                   bg-surface border border-edge hover:bg-surface-muted transition-colors
-                   text-primary-700 dark:text-primary-400 disabled:opacity-60 disabled:cursor-wait
-                   focus:outline-none focus:ring-2 focus:ring-primary-400">
-            {{ inviting() ? 'Enviando convite…' : 'Convidar' }}
-          </button>
-        }
-        @if (canToggleStatus()) {
-          <button
-            type="button"
-            (click)="askToggleStatus()"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium
-                   bg-surface border border-edge hover:bg-surface-muted transition-colors
-                   focus:outline-none focus:ring-2 focus:ring-primary-400"
-            [class.text-amber-700]="d.status !== 'SUSPENDED'" [class.dark:text-amber-300]="d.status !== 'SUSPENDED'"
-            [class.text-emerald-700]="d.status === 'SUSPENDED'" [class.dark:text-emerald-300]="d.status === 'SUSPENDED'">
-            {{ toggleStatusLabel() }}
-          </button>
-        }
-        <app-detail-actions [editRouterLink]="editLink()" [deletable]="can.remove()" (delete)="askDelete()" />
-        <ng-container [ngTemplateOutlet]="kebab" [ngTemplateOutletContext]="{ $implicit: d.id }" />
-      </div>
-    </div>
-    }
-
     @if (actionError(); as actionMessage) {
       <app-alert-banner class="mb-4" variant="error" [message]="actionMessage" />
     }
@@ -137,143 +66,15 @@
       </app-page-card>
     }
 
-    <!--
-      Por que uma frase e não um botão escondido: um botão que some é
-      indistinguível de uma tela quebrada. Fica FORA dos blocos `lg:hidden` /
-      `hidden lg:flex` de propósito — dentro de um deles, a explicação existiria
-      só numa largura, e no celular (que é onde esta tela é usada) sumir sem
-      explicar é exatamente o defeito que se quer evitar.
-    -->
-    @if (inviteBlockedReason() && !(next() && d.userId) ? inviteBlockedReason() : null; as reason) {
+    <!-- Por que uma frase: o convite que some do menu sem explicação parece tela quebrada. -->
+    @if (inviteBlockedReason(); as reason) {
       <p class="mb-4 text-xs text-fg-subtle leading-relaxed">{{ reason }}</p>
     }
 
-    @if (next()) {
-      <app-driver-detail-board
-        [driver]="d" [rentals]="rentalsShown()" [rentalsTotal]="rentalsTotal()" [rental]="activeRental()"
-        [detail]="rentalDetail()" [today]="today()"
-        (retryRentals)="loadRentals(d.id)" (reactivate)="askToggleStatus()" (contactsChanged)="reload()" />
-    } @else {
-    @if (activeRental(); as rental) {
-      @if (activeRentalBanner(); as banner) {
-        <div class="rounded-xl border p-4 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-             [class]="banner.container">
-          <div class="min-w-0 flex items-center gap-3">
-            @if (banner.icon === 'clock') {
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true" [class]="banner.eyebrow + ' shrink-0'">
-                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
-              </svg>
-            }
-            <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase tracking-wider" [class]="banner.eyebrow">
-                {{ banner.label }}
-              </p>
-              <p class="text-sm font-medium tabular-nums" [class]="banner.body">
-                {{ formatDate(rental.startDate) }} → {{ formatDate(rental.endDate) }}
-                @if (rental.totalAmount != null) { · Total {{ formatMoney(rental.totalAmount) }} }
-              </p>
-            </div>
-          </div>
-          <a
-            [routerLink]="['/alugueis', rental.id]"
-            class="inline-flex items-center gap-1 text-sm font-semibold shrink-0"
-            [class]="banner.link">
-            Abrir aluguel
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
-            </svg>
-          </a>
-        </div>
-      }
-    }
-
-    <app-driver-cards-today [driver]="d" (contactsChanged)="reload()" />
-
-    <!-- Documentos — largura cheia, como o histórico: as linhas de arquivo têm
-         nome + dois botões e ficariam espremidas em meia coluna no desktop.
-         Fica ACIMA do histórico porque a lista de aluguéis cresce sem teto e
-         enterraria o card no mobile. -->
-    <div class="mt-4 sm:mt-6">
-      <app-driver-documents-card [driverId]="d.id" [isAppDriver]="d.isAppDriver" />
-    </div>
-
-    <!-- FEAT-0596: as multas ligadas a ele, com o aluguel de cada uma. -->
-    <app-linked-fines-card class="mt-4 sm:mt-6" [driverId]="d.id" />
-    <app-notes-panel class="mt-4 sm:mt-6" linkType="DRIVER" [linkId]="d.id" [linkLabel]="d.name" />
-
-    <!-- Rental history -->
-    <div class="mt-4 sm:mt-6">
-      <app-page-card title="Histórico de aluguéis">
-        <div class="p-3 sm:p-4">
-          @if (rentalsLoading()) {
-            <p class="text-sm text-fg-subtle">Carregando aluguéis…</p>
-          } @else if (recentRentals().length === 0) {
-            <p class="text-sm text-fg-subtle">Este motorista ainda não teve aluguéis.</p>
-          } @else {
-            <ul class="divide-y divide-edge-soft">
-              @for (rental of recentRentals(); track rental.id) {
-                <li>
-                  <a
-                    [routerLink]="['/alugueis', rental.id]"
-                    class="flex items-center justify-between gap-3 py-3 hover:bg-surface-muted -mx-2 px-2 rounded-lg">
-                    <div class="min-w-0 flex-1">
-                      <p class="text-sm font-medium text-fg tabular-nums">
-                        {{ formatDate(rental.startDate) }} → {{ formatDate(rental.endDate) }}
-                      </p>
-                      @if (rental.totalAmount != null) {
-                      <p class="text-xs text-fg-subtle tabular-nums">
-                        {{ formatMoney(rental.totalAmount) }}
-                      </p>
-                      }
-                    </div>
-                    <span
-                      class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide shrink-0"
-                      [class]="rentalStatusInfo(rental.status).chip">
-                      {{ rentalStatusInfo(rental.status).label }}
-                    </span>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      </app-page-card>
-    </div>
-
-    <!-- Mobile actions (bottom) -->
-    <div class="lg:hidden next:hidden mt-6 space-y-3">
-      <!-- Convidar nasce do cadastro (o aceite vincula por `contacts.email`; ver `driver-detail.ts`).
-           A razão de NÃO poder convidar é renderizada uma vez só, acima, para todas as larguras. -->
-      @if (canInvite()) {
-        <button
-          type="button"
-          (click)="invite()"
-          [disabled]="inviting()"
-          class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium
-                 bg-surface border border-edge hover:bg-surface-muted transition-colors
-                 text-primary-700 dark:text-primary-400 disabled:opacity-60 disabled:cursor-wait">
-          {{ inviting() ? 'Enviando convite…' : 'Convidar para o aplicativo' }}
-        </button>
-      }
-      @if (canToggleStatus()) {
-        <button
-          type="button"
-          (click)="askToggleStatus()"
-          class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium
-                 bg-surface border border-edge hover:bg-surface-muted transition-colors"
-          [class.text-amber-700]="d.status !== 'SUSPENDED'" [class.dark:text-amber-300]="d.status !== 'SUSPENDED'"
-          [class.text-emerald-700]="d.status === 'SUSPENDED'" [class.dark:text-emerald-300]="d.status === 'SUSPENDED'">
-          {{ toggleStatusLabel() }}
-        </button>
-      }
-      <app-detail-actions [editRouterLink]="editLink()" [deletable]="can.remove()" (delete)="askDelete()" />
-    </div>
-
-    <app-back-link [link]="list.link" label="Voltar para a lista" />
-    }
+    <app-driver-detail-board
+      [driver]="d" [rentals]="rentalsShown()" [rentalsTotal]="rentalsTotal()" [rental]="activeRental()"
+      [detail]="rentalDetail()" [today]="today()"
+      (retryRentals)="loadRentals(d.id)" (reactivate)="askToggleStatus()" (contactsChanged)="reload()" />
   }
 </app-default-page-layout>
 
@@ -296,13 +97,3 @@
   (confirmed)="confirmToggleStatus()"
   (cancelled)="cancelToggleStatus()"
 />
-
-<!-- O ⋮ de hoje, no celular ao lado do nome e no computador junto dos botões. -->
-<ng-template #kebab let-id>
-  @if (access.canChange('RENTALS')) {
-    <app-actions-menu label="Ações do motorista">
-      <a role="menuitem" routerLink="/alugueis/novo" [queryParams]="{ driverId: id }" data-testid="driver-create-rental"
-        class="flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px]">Criar aluguel</a>
-    </app-actions-menu>
-  }
-</ng-template>

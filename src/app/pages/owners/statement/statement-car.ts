@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { StatusChip } from '../../../components/core/status-chip/status-chip';
 import {
@@ -7,7 +7,6 @@ import {
 } from '../../../components/owner-payouts/reimbursement-list';
 import { VehicleThumb, type VehicleThumbSource } from '../../../components/vehicles/vehicle-thumb/vehicle-thumb';
 import { PlatePipe } from '../../../pipes/plate.pipe';
-import { UiNext } from '../../../services/ui-next.service';
 import { formatBRL } from '../../../types/dashboard.types';
 import { PayoutFine, PayoutLine } from '../../../types/owner.types';
 import { AdjustmentLine, ReimbursementLine, StatementCar, StatementRental } from '../../../types/owner-period.types';
@@ -84,7 +83,7 @@ function fineRow(f: PayoutFine): DeductionRow {
               </div>
               <div class="col-span-2 next:col-span-1 lg:col-span-1">
                 <dt class="text-fg-subtle next:text-sm">Aluguel</dt>
-                <dd class="mt-0.5 font-medium text-fg tabular-nums text-pretty" data-rental-terms>{{ next() && c.nextDueDate ? rate(r) : terms(r) }}</dd>
+                <dd class="mt-0.5 font-medium text-fg tabular-nums text-pretty" data-rental-terms>{{ !paper() && c.nextDueDate ? rate(r) : terms(r) }}</dd>
               </div>
               @if (c.nextDueDate && $first) {
                 <div class="hidden next:block" data-next-due>
@@ -166,14 +165,14 @@ function fineRow(f: PayoutFine): DeductionRow {
           }
         </div>
         @if (current().length > 0) {
-          <app-reimbursement-list [class]="next() ? '' : '-mx-3'" [paper]="paper()" [items]="current()" [locked]="locked()" (edit)="edit.emit($event)" (remove)="remove.emit($event)" />
+          <app-reimbursement-list [class]="paper() ? '-mx-3' : ''" [paper]="paper()" [items]="current()" [locked]="locked()" (edit)="edit.emit($event)" (remove)="remove.emit($event)" />
         } @else if (carried().length === 0) {
-          <p class="text-sm next:text-base text-fg-muted">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : next() ? 'Nenhum neste período.' : 'Nenhuma despesa reembolsada neste período.' }}</p>
+          <p class="text-sm next:text-base text-fg-muted">{{ settledLater() ? 'Itens incluídos em repasse posterior.' : paper() ? 'Nenhuma despesa reembolsada neste período.' : 'Nenhum neste período.' }}</p>
         }
         @if (carried().length > 0) {
           <p class="mt-2 text-xs next:hidden font-semibold uppercase tracking-[0.08em] text-fg-subtle">De períodos anteriores</p>
           <app-reimbursement-list
-            [class]="next() ? '' : '-mx-3'"
+            [class]="paper() ? '-mx-3' : ''"
             [paper]="paper()"
             note="período anterior"
             label="Reembolsos de períodos anteriores"
@@ -196,8 +195,8 @@ function fineRow(f: PayoutFine): DeductionRow {
           <h4 class="text-sm next:text-base font-semibold text-fg mb-1">Descontos</h4>
           @for (d of deductions(); track $index) {
             <div class="flex items-baseline justify-between gap-4 py-1">
-              <span class="min-w-0 text-sm next:text-base text-fg-soft">{{ d.title }}<span class="block text-xs next:text-sm text-fg-subtle">{{ next() ? commas(d.detail) : d.detail }}</span></span>
-              <span class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap" [class.next:text-fg-muted]="d.cents <= 0">{{ d.cents > 0 ? '− ' + money(d.cents) : next() ? 'Sem desconto' : 'sem desconto' }}</span>
+              <span class="min-w-0 text-sm next:text-base text-fg-soft">{{ d.title }}<span class="block text-xs next:text-sm text-fg-subtle">{{ paper() ? d.detail : commas(d.detail) }}</span></span>
+              <span class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap" [class.next:text-fg-muted]="d.cents <= 0">{{ d.cents > 0 ? '− ' + money(d.cents) : paper() ? 'sem desconto' : 'Sem desconto' }}</span>
             </div>
           }
         </div>
@@ -213,7 +212,7 @@ function fineRow(f: PayoutFine): DeductionRow {
           <h4 class="text-sm next:text-base font-semibold text-fg mb-1">Ajustes de itens já repassados</h4>
           @for (a of c.adjustments; track a.refId + a.day) {
             <div class="flex items-baseline justify-between gap-4 py-1" data-adjustment>
-              <span class="min-w-0 text-sm next:text-base text-fg-soft">{{ adjustmentTitle(a) }}<span class="block text-xs next:text-sm text-fg-subtle">{{ short(a.day) }}{{ next() ? ', ' : ' · ' }}item já repassado que mudou depois da marca</span></span>
+              <span class="min-w-0 text-sm next:text-base text-fg-soft">{{ adjustmentTitle(a) }}<span class="block text-xs next:text-sm text-fg-subtle">{{ short(a.day) }}{{ paper() ? ' · ' : ', ' }}item já repassado que mudou depois da marca</span></span>
               <span class="text-sm next:text-base font-medium text-fg tabular-nums whitespace-nowrap">{{ a.cents < 0 ? '−' : '+' }} {{ money(abs(a.cents)) }}</span>
             </div>
           }
@@ -236,10 +235,8 @@ function fineRow(f: PayoutFine): DeductionRow {
   `,
 })
 export class StatementCarSection {
-  private readonly uiNext = inject(UiNext).on;
-  /** Na folha impressa o desenho e as palavras são os de hoje. */
+  /** A folha impressa tem desenho e palavras próprios. */
   readonly paper = input(false);
-  protected readonly next = computed(() => this.uiNext() && !this.paper());
   readonly car = input.required<StatementCar>();
   /** O período do extrato: o corte do proprietário (`ownerSince`) só aparece se cair dentro dele. */
   readonly period = input<{ start: string; end: string } | null>(null);
@@ -249,7 +246,7 @@ export class StatementCarSection {
   readonly showTotal = input(false);
   /** Período passado, sem marca e vazio: os itens foram liquidados num repasse posterior. */
   readonly settledLater = input(false);
-  /** A foto do carro (visual novo). */
+  /** A foto do carro; a folha impressa não a mostra. */
   readonly picture = input<VehicleThumbSource | null>(null);
   readonly add = output<string>();
   readonly edit = output<ReimbursementItem>();

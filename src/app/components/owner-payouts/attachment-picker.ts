@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
-import { UiNext } from '../../services/ui-next.service';
 import { ATTACHMENT_ACCEPT, attachmentError } from '../../utils/reimbursements';
 import { Button } from '../core/button/button';
 import { Icon } from '../core/icon/icon';
@@ -31,7 +30,6 @@ let nextId = 0;
   imports: [Button, Icon, IconRow],
   host: { class: 'block' },
   template: `
-    @if (next()) {
       <span [id]="labelId" class="sr-only">{{ label() }}</span>
       <input
         #pick
@@ -69,86 +67,14 @@ let nextId = 0;
       <p [id]="hintId" [class]="error() ? 'mt-1.5 text-sm text-danger-note' : 'sr-only'" [attr.role]="error() ? 'alert' : null">
         {{ error() ?? hint() }}
       </p>
-    } @else {
-    <div class="flex flex-col gap-1.5">
-      <span [id]="labelId" class="text-sm font-medium text-fg-soft">{{ label() }}</span>
-      <input
-        #picker
-        type="file"
-        class="sr-only"
-        [id]="inputId"
-        [accept]="accept"
-        [attr.aria-labelledby]="labelId"
-        [attr.aria-describedby]="hintId"
-        (change)="onPick($event)"
-        data-attachment-input
-      />
-      @if (file(); as f) {
-        <div class="flex items-center gap-3 rounded-2xl bg-surface-sunken dark:bg-canvas p-2.5 pr-3 enter-up">
-          @if (preview(); as src) {
-            <img
-              [src]="src"
-              alt=""
-              class="size-14 shrink-0 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-fg/10"
-            />
-          } @else {
-            <span
-              aria-hidden="true"
-              class="size-14 shrink-0 rounded-xl bg-surface grid place-items-center text-xs font-bold tracking-wide text-fg-muted"
-            >PDF</span>
-          }
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-medium text-fg" data-attachment-name>{{ f.name }}</span>
-            <span class="block text-xs text-fg-subtle tabular-nums">{{ sizeLabel() }}</span>
-          </span>
-          <button
-            type="button"
-            (click)="picker.click()"
-            class="press min-h-11 px-3 rounded-xl text-sm font-semibold text-fg-soft hover:bg-surface
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-          >Trocar</button>
-          <button
-            type="button"
-            (click)="clear(picker)"
-            [attr.aria-label]="'Remover ' + f.name"
-            class="press size-11 grid place-items-center rounded-full text-fg-subtle hover:bg-surface hover:text-fg
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-          >
-            <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
-      } @else {
-        <button
-          type="button"
-          (click)="picker.click()"
-          data-attachment-pick
-          class="press w-full min-h-14 rounded-2xl border border-dashed border-edge-strong px-4
-                 inline-flex items-center justify-center gap-2 text-sm font-semibold text-fg-soft
-                 hover:bg-surface-muted transition-colors duration-150
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        >
-          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-          </svg>
-          {{ current() ? 'Trocar o anexo' : 'Anexar foto ou PDF' }}
-        </button>
-      }
-      <p [id]="hintId" class="text-xs" [class]="error() ? 'text-red-700 dark:text-red-300' : 'text-fg-subtle'" [attr.role]="error() ? 'alert' : null">
-        {{ error() ?? hint() }}
-      </p>
-    </div>
-    }
   `,
 })
 export class AttachmentPicker {
-  protected readonly next = inject(UiNext).on;
   readonly label = input('Anexo (opcional)');
   readonly hint = input(`PDF, JPG, PNG, WebP ou HEIC, até ${MAX_DOCUMENT_LABEL}.`);
-  /** Já existe um anexo gravado: o botão vira "Trocar o anexo". */
+  /** Já existe um anexo gravado: o botão vira "Trocar". */
   readonly current = input(false);
-  /** O nome do anexo gravado, no lugar do rótulo (visual novo). */
+  /** O nome do anexo gravado, no lugar do rótulo. */
   readonly currentName = input<string | null>(null);
   readonly picked = output<File | null>();
 

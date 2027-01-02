@@ -7,13 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { OwnerForm } from './owner-form';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
 
-describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
+describe('OwnerForm', () => {
   let create: ReturnType<typeof vi.fn>;
 
   function setup() {
@@ -22,7 +22,7 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
@@ -98,7 +98,7 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
   it('valor fixo quinzenal envia FIXED_PER_CAR_PER_PERIOD, BIWEEKLY', () => {
     const { fixture, el } = setup();
     fill(el);
-    (el.querySelector(next ? '[data-testid=fee-FIXED] input' : '[data-fee-fixed]') as HTMLElement).click();
+    (el.querySelector('[data-testid=fee-FIXED] input') as HTMLElement).click();
     fixture.detectChanges();
     const radios = Array.from(el.querySelectorAll('[data-owner-frequency] button'));
     (radios[1] as HTMLButtonElement).click();
@@ -142,7 +142,7 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,
@@ -156,11 +156,7 @@ describe.each(LOOKS)('OwnerForm ($look)', ({ next }) => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect((el.querySelector('[data-owner-fee]') as HTMLInputElement).value).toBe('350,00');
-    if (next) {
-      expect(el.querySelector<HTMLInputElement>('[data-testid=fee-FIXED] input')?.checked).toBe(true);
-    } else {
-      expect(el.querySelector('[data-fee-fixed]')?.getAttribute('aria-checked')).toBe('true');
-    }
+    expect(el.querySelector<HTMLInputElement>('[data-testid=fee-FIXED] input')?.checked).toBe(true);
     (el.querySelector('[data-owner-save], [data-form-save]') as HTMLButtonElement).click();
     expect(update).toHaveBeenCalledWith(
       'o1',

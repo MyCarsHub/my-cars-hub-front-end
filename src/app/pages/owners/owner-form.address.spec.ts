@@ -8,14 +8,14 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnersService } from '../../services/owners.service';
 import { OwnerAddress, OwnerRequest } from '../../types/owner.types';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { OwnerForm } from './owner-form';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
 
 /** O cadastro não pede endereço nem administradora; o que já está gravado sobrevive à edição. */
-describe.each(LOOKS)('OwnerForm — sem endereço nem administradora ($look)', ({ next }) => {
+describe('OwnerForm — sem endereço nem administradora', () => {
   const STORED: OwnerAddress = {
     cep: '01310-100', street: 'Avenida Paulista', number: '1000', complement: null,
     district: 'Bela Vista', city: 'São Paulo', uf: 'SP',
@@ -33,7 +33,7 @@ describe.each(LOOKS)('OwnerForm — sem endereço nem administradora ($look)', (
     TestBed.configureTestingModule({
       imports: [OwnerForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         provideNoopAnimations(),
         ApiErrorService,

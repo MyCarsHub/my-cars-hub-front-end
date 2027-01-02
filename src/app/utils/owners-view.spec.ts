@@ -5,12 +5,10 @@ import {
   carCountLabel,
   documentLabel,
   feeLabel,
-  feeKpi,
   feeTypeForSave,
   payoutFrequencyLabel,
   filterOwners,
   openLine,
-  rentedNowLabel,
   fineLine,
   initials,
   mergeOwners,
@@ -80,7 +78,6 @@ describe('owners-view', () => {
     expect(feeLabel('FIXED_PER_CAR_PER_PERIOD', 5000, 'BIWEEKLY')).toBe('R$\u00a050,00 por carro, por quinzena');
     expect(feeLabel('FIXED_PER_CAR_PER_PERIOD', 5000, 'MONTHLY')).toBe('R$\u00a050,00 por carro, por mês');
     expect(feeLabel('FIXED_PER_CAR_PER_MONTH', 5000, 'WEEKLY')).toBe('R$\u00a050,00 por carro, por mês');
-    expect(feeKpi('FIXED_PER_CAR_PER_PERIOD', 5000, 'BIWEEKLY').detail).toBe('por carro, por quinzena');
     expect(feeTypeForSave(true)).toBe('FIXED_PER_CAR_PER_PERIOD');
     expect(feeTypeForSave(false)).toBe('PERCENT');
     expect(payoutFrequencyLabel('BIWEEKLY')).toBe('Quinzenal');
@@ -122,7 +119,7 @@ describe('owners-view', () => {
     expect(filterOwners(incomplete, '', 'INCOMPLETE').map((r) => r.owner.id)).toEqual(['m']);
   });
 
-  it('openLine mostra o openCents do back só no mês parcial; feeKpi e rentedNowLabel', () => {
+  it('openLine mostra o openCents do back só no mês parcial', () => {
     expect(openLine({ status: 'PARTIAL', openCents: 120000 })).toBe('falta R$\u00a01.200,00');
     expect(openLine({ status: 'PENDING', openCents: 120000 })).toBeNull();
     expect(openLine(null)).toBeNull();
@@ -131,11 +128,6 @@ describe('owners-view', () => {
     expect(openLine({ status: 'PARTIAL', openCents: 30000, toPayCents: 0 })).toBeNull();
     expect(openLine({ status: 'PARTIAL', openCents: -5000 })).toBeNull();
     expect(payoutChip('NOT_RECEIVED')).toEqual({ tone: 'neutral', label: 'Sem repasse' });
-    expect(feeKpi('PERCENT', 1500)).toEqual({ value: '15%', detail: 'do aluguel recebido' });
-    expect(feeKpi('FIXED_PER_CAR_PER_MONTH', 35000)).toEqual({ value: 'R$\u00a0350,00', detail: 'por carro, por mês' });
-    expect(feeKpi(null, null).value).toBe('—');
-    expect(rentedNowLabel(['RENTED', 'AVAILABLE', 'RENTED'])).toBe('2 alugados agora');
-    expect(rentedNowLabel([])).toBe('nenhum alugado agora');
   });
 
   it('fineLine escreve quem paga a multa', () => {

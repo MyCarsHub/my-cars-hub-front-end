@@ -5,18 +5,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CepService } from '../../services/cep.service';
 import { DriverService } from '../../services/driver.service';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 
 const CNPJ = '11222333000181';
 
 /** O número do documento nunca perde o que a pessoa digitou: o tipo decide a regra, não o corte. */
-describe.each(LOOKS)('DriverForm: número do documento ($look)', ({ next }) => {
+describe('DriverForm: número do documento', () => {
   function setup() {
     TestBed.configureTestingModule({
       imports: [DriverForm],
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -87,7 +87,7 @@ describe.each(LOOKS)('DriverForm: número do documento ($look)', ({ next }) => {
     expect(doc.valid).toBe(false);
   });
 
-  it.runIf(next)('apagar em cima do ponto apaga o número antes dele, na primeira vez', () => {
+  it('apagar em cima do ponto apaga o número antes dele, na primeira vez', () => {
     const { doc, field, type } = setup();
     type('529982');
     expect(field().value).toBe('529.982');
@@ -97,7 +97,7 @@ describe.each(LOOKS)('DriverForm: número do documento ($look)', ({ next }) => {
     expect(field().selectionStart).toBe(2);
   });
 
-  it.runIf(next)('corrigir no meio deixa o cursor onde estava', () => {
+  it('corrigir no meio deixa o cursor onde estava', () => {
     const { field, type } = setup();
     type('529982247');
     type('5239.982.247', 3);

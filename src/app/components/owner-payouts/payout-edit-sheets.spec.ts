@@ -45,7 +45,7 @@ const refusal = (status: number, message: string, field = 'start') =>
   new HttpErrorResponse({ status, error: { message, fieldErrors: { [field]: message } } });
 const refused = (status: number, message: string, field = 'start') => throwError(() => refusal(status, message, field));
 
-describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (next) => {
+describe('folhas do repasse editável', () => {
   let edit: Record<
     'days' | 'previewDates' | 'saveDates' | 'editPaid' | 'carsSince' | 'previewCarSince' | 'saveCarSince',
     ReturnType<typeof vi.fn>
@@ -75,7 +75,7 @@ describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (n
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
-        ...(next ? [provideUiNextOn()] : []),
+        provideUiNextOn(),
         { provide: OwnerPayoutEditService, useValue: edit },
         { provide: OwnerPayoutPeriodsService, useValue: { uploadReceipt, periods } },
         { provide: NotificationService, useValue: toast },
@@ -160,12 +160,11 @@ describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (n
       expect([stale.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
     });
 
-    it('total e "Antes": no rodapé fixo, junto do botão; no visual novo, no cartão branco', () => {
+    it('total e "Antes" no cartão branco', () => {
       const { f } = open();
       extend(f);
-      const place = next ? 'app-painted-card' : 'app-sheet-actions';
-      expect($(f, `${place} [data-preview-total]`)).not.toBeNull();
-      expect($(f, `${place} [data-preview-before]`)).not.toBeNull();
+      expect($(f, 'app-painted-card [data-preview-total]')).not.toBeNull();
+      expect($(f, 'app-painted-card [data-preview-before]')).not.toBeNull();
     });
 
     it('duas escolhas seguidas: a resposta da antiga não aparece nem trava o salvar', () => {
@@ -296,7 +295,7 @@ describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (n
         const week = { start: '2026-12-07', end: '2026-12-13', cents, inThisPayout };
         edit.previewCarSince.mockReturnValue(of({ ...SINCE_PREVIEW, period, weeks: [week] }));
         const { f } = open(true);
-        // No visual novo, quando tudo entra neste repasse, quem diz é o título da lista.
+        // Quando tudo entra neste repasse, quem diz é o título da lista.
         const heading = $(f, '[data-since-week]')!.closest('div')!.querySelector('h3')?.textContent;
         return text(f, '[data-since-week]')
           .replace(/ (?=Entra|Sai)/, '')
@@ -371,11 +370,11 @@ describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (n
       settle(f);
       return { f, done, closed };
     }
-    const day = (f: ComponentFixture<unknown>, value: string) => pickDay(next, value, () => settle(f));
+    const day = (f: ComponentFixture<unknown>, value: string) => pickDay(value, () => settle(f));
 
     it('manda só o que mudou e mostra de quanto para quanto', () => {
       const { f, done, closed } = open();
-      expect(amountField(next).value).toBe('585,00');
+      expect(amountField().value).toBe('585,00');
       expect(save(f).disabled).toBe(true);
       day(f, '2026-12-15');
       expect(text(f, '[data-edit-changes] dd')).toBe('de 14/12 para 15/12');
@@ -388,11 +387,10 @@ describe.each([false, true])('folhas do repasse editável (visual novo: %s)', (n
 
     it('recusado: fica aberta com o motivo; dia no futuro nem chega ao back', () => {
       const { f, closed } = open();
-      // O calendário do visual novo nem deixa escolher; o campo de hoje aceita e a folha recusa.
-      expect(day(f, '2026-12-23')).toBe(!next);
+      // O calendário nem deixa escolher.
+      expect(day(f, '2026-12-23')).toBe(false);
       click(f, '[data-sheet-save]');
       expect(edit.editPaid).not.toHaveBeenCalled();
-      if (!next) expect(text(f, '[data-mark-error="paidOn"]')).toContain('não pode ser no futuro');
       edit.editPaid.mockReturnValue(refused(404, 'Esse repasse não está marcado como feito.'));
       day(f, '2026-12-15');
       click(f, '[data-sheet-save]');

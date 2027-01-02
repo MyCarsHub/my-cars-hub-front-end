@@ -10,6 +10,7 @@ import { NotificationService } from '../../services/notification.service';
 import type { ThirdPartyContact } from '../../types/driver.types';
 import { PHONES, UNFIT_PHONES, acceptsPaste } from '../../utils/phone-cases.testing';
 import { everyTestAsOwner } from '../../services/staff-access.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 
 everyTestAsOwner();
 
@@ -106,6 +107,7 @@ describe('DriverContactsCard', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        provideUiNextOn(),
         provideNoopAnimations(),
         { provide: DriverService, useValue: { addContact, updateContact, deleteContact } },
         {
@@ -145,7 +147,7 @@ describe('DriverContactsCard', () => {
 
   it('acrescenta com parentesco obrigatório e avisa o detalhe', async () => {
     await setup([maria]);
-    byText(host(), 'Adicionar contato').click();
+    host().querySelector<HTMLButtonElement>('[data-contact-add]')!.click();
     fixture.detectChanges();
 
     type(input('driver-contact-name'), '  Ana Pereira ');

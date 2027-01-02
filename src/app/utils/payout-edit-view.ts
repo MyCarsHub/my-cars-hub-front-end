@@ -1,5 +1,5 @@
 import { formatBRL } from '../types/dashboard.types';
-import { LeftOutCar, PayoutChange, PayoutChangeFieldName } from '../types/owner-payout-edit.types';
+import { PayoutChange, PayoutChangeFieldName } from '../types/owner-payout-edit.types';
 import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../types/owner-period.types';
 import { PayoutFrequency } from '../types/owner.types';
 import { statementState } from './owner-payout-now';
@@ -59,14 +59,6 @@ export function firstName(name: string): string {
 
 export function sinceLabel(since: string | null): string {
   return since ? `Conta desde ${fullDate(since)}` : 'Conta desde o início';
-}
-
-export function paymentsLabel(n: number): string {
-  return n === 1 ? '1 pagamento' : `${n} pagamentos`;
-}
-
-export function leftOutReason(car: LeftOutCar, ownerName: string): string {
-  return `O ${car.plate} só conta para ${firstName(ownerName)} desde ${fullDate(car.since)}.`;
 }
 
 /** "hoje às 10h18", "21/12 às 09h05" ou "21/12/2025 às 09h05". `today` é o dia de São Paulo. */

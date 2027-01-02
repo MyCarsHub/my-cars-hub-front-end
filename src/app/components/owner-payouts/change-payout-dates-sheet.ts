@@ -18,7 +18,6 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
-import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { PayoutDatesPreview, PayoutDays } from '../../types/owner-payout-edit.types';
 import { PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
@@ -61,7 +60,6 @@ const PREVIEW_DELAY_MS = 250;
     SheetActions,
   ],
   template: `
-    @if (next()) {
     <app-bottom-sheet
       title="Mudar datas"
       [subtitle]="ownerName()"
@@ -153,96 +151,9 @@ const PREVIEW_DELAY_MS = 250;
         }
       </app-sheet-actions>
     </ng-template>
-    } @else {
-    <app-bottom-sheet title="Mudar datas" [subtitle]="ownerName()" [busy]="busy()" [quietScroll]="true" size="wide" (closed)="closed.emit()">
-      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-8">
-        @if (suggestion(); as s) {
-          <div class="flex items-center justify-between gap-3 min-h-12 lg:col-start-2">
-            <p class="min-w-0">
-              <span class="block text-base font-medium text-fg tabular-nums">{{ s.range }}</span>
-              <span class="block text-sm text-fg-subtle">{{ s.label }}</span>
-            </p>
-            @if (!s.active) {
-              <button
-                type="button"
-                data-dates-suggested
-                (click)="use(s.period)"
-                class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              >Usar</button>
-            }
-          </div>
-        }
-
-        <app-calendar-inline
-          class="lg:col-start-1 lg:row-start-1 lg:row-span-3"
-          ariaLabel="Datas do repasse"
-          [start]="start()"
-          [end]="end()"
-          (startChange)="pickStart($event)"
-          (endChange)="pickEnd($event)"
-          [max]="max()"
-          [blocked]="days()?.paid ?? []"
-          blockedLabel="Já repassado"
-          [marked]="rentDays()"
-          markedLabel="Dia em que entrou aluguel"
-        />
-        @if (daysError()) {
-          <p class="text-sm text-fg-muted lg:col-start-2" data-days-error>
-            Não deu para marcar no calendário os dias já repassados.
-            <button type="button" (click)="loadDays()" class="min-h-11 font-semibold underline">Tentar de novo</button>
-          </p>
-        }
-
-        @if (!previewError() && preview(); as p) {
-          <div class="flex flex-col gap-1 text-sm text-fg-muted text-pretty tabular-nums lg:col-start-2">
-            @for (line of previewLines(); track line) { <p data-preview-line>{{ line }}</p> }
-            <p data-dates-next>
-              O próximo começa em {{ short(p.nextStart) }}. Dá para marcar como repassado {{ p.markFrom > today ? 'a partir de ' + short(p.markFrom) : 'desde já' }}.
-            </p>
-          </div>
-        }
-      </div>
-
-      <app-sheet-actions
-        sheetFooter
-        [label]="saveLabel()"
-        [busy]="busy()"
-        [disabled]="outcome() !== 'stale' && (!changed() || refused())"
-        (cancelled)="sheet().requestClose()"
-        (confirmed)="outcome() === 'stale' ? refresh() : save()"
-      >
-        @if (!previewError() && outcome() !== 'stale') {
-          <app-payout-preview
-            [totalCents]="preview()?.totalCents ?? null"
-            [previousCents]="preview()?.previousTotalCents ?? null"
-            [loading]="previewing()"
-          />
-        }
-        @if (saveError(); as reason) {
-          <app-alert-banner variant="error" data-dates-error>
-            <b class="block font-semibold">As datas não foram salvas</b>
-            {{ reason }}
-            @if (outcome() !== 'stale') { Continua valendo {{ currentRange() }}. }
-          </app-alert-banner>
-        }
-        @if (previewError(); as reason) {
-          <app-alert-banner variant="warning" data-dates-refused>
-            {{ reason }}
-            @if (overlapFix(); as day) {
-              <button type="button" data-dates-fix (click)="startAt(day)" class="block min-h-11 font-semibold underline">
-                Usar {{ short(day) }}
-              </button>
-            }
-          </app-alert-banner>
-        }
-      </app-sheet-actions>
-    </app-bottom-sheet>
-    }
   `,
 })
 export class ChangePayoutDatesSheet implements OnInit {
-  protected readonly next = inject(UiNext).on;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutEditService);
   private readonly periods = inject(OwnerPayoutPeriodsService);

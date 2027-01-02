@@ -15,7 +15,6 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutEditService } from '../../services/owner-payout-edit.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
-import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { EditPayoutRequest } from '../../types/owner-payout-edit.types';
 import { PeriodStatement } from '../../types/owner-period.types';
@@ -31,7 +30,6 @@ import { PaintedCard } from '../core/painted-card/painted-card';
 import { DayChoice } from '../day-choice/day-choice';
 import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
-import { PayoutMarkFields } from './payout-mark-fields';
 import { SheetActions } from './sheet-actions';
 
 /**
@@ -49,11 +47,9 @@ import { SheetActions } from './sheet-actions';
     DayChoice,
     NgTemplateOutlet,
     PaintedCard,
-    PayoutMarkFields,
     SheetActions,
   ],
   template: `
-    @if (next()) {
     <app-bottom-sheet
       title="Editar repasse"
       [subtitle]="subtitle()"
@@ -131,62 +127,9 @@ import { SheetActions } from './sheet-actions';
         }
       </app-sheet-actions>
     </ng-template>
-    } @else {
-    <app-bottom-sheet title="Editar repasse" [subtitle]="subtitle()" [busy]="busy()" (closed)="onClosed()">
-      <form class="flex flex-col gap-5" novalidate (submit)="submit($event)">
-        <app-payout-mark-fields
-          [(amount)]="amount"
-          [(paidOn)]="paidOn"
-          [withAmount]="!negative()"
-          [min]="statement().period.start"
-          [max]="today"
-          [errors]="errors()"
-        />
-
-        <app-attachment-picker
-          label="Comprovante do Pix"
-          [hint]="receiptHint()"
-          [current]="statement().hasReceipt"
-          (picked)="file.set($event)"
-        />
-
-        @if (changes().length > 0) {
-          <div data-edit-changes>
-            <h3 class="text-sm font-medium text-fg-muted">O que muda</h3>
-            <dl class="mt-1 flex flex-col gap-1.5">
-              @for (c of changes(); track c.label) {
-                <div class="flex items-baseline justify-between gap-3 text-base">
-                  <dt class="text-fg-soft">{{ c.label }}</dt>
-                  <dd class="text-right text-fg tabular-nums">{{ c.from ? 'de ' + c.from + ' para ' + c.to : c.to }}</dd>
-                </div>
-              }
-            </dl>
-          </div>
-        }
-
-        <p class="text-sm text-fg-subtle text-pretty">
-          Fica registrado quem mudou. Para trocar as datas do período, use Desfazer repasse.
-        </p>
-      </form>
-
-      <app-sheet-actions
-        sheetFooter
-        [label]="saveLabel()"
-        [busy]="busy()"
-        [disabled]="changes().length === 0"
-        (cancelled)="sheet().requestClose()"
-        (confirmed)="save()"
-      >
-        @if (serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" data-edit-error />
-        }
-      </app-sheet-actions>
-    </app-bottom-sheet>
-    }
   `,
 })
 export class EditPayoutSheet implements OnInit {
-  protected readonly next = inject(UiNext).on;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutEditService);
   private readonly periods = inject(OwnerPayoutPeriodsService);
@@ -221,10 +164,6 @@ export class EditPayoutSheet implements OnInit {
     () => `${this.statement().ownerName}, ${periodRange(this.statement().period)}`,
   );
   protected readonly attachmentHint = ATTACHMENT_HINT;
-  protected readonly receiptHint = computed(() => {
-    const name = this.receiptName();
-    return name ? `Hoje: ${name}. ${ATTACHMENT_HINT}.` : `${ATTACHMENT_HINT}.`;
-  });
   protected readonly errors = computed(() => {
     const errors = markPayoutErrors(this.amount(), this.paidOn(), this.today, this.statement().period.start);
     if (this.negative()) delete errors.amount;

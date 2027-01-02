@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -13,7 +12,6 @@ import { FieldBox } from '../../components/form-field/field-box';
 import { OwnerFormBoard } from './owner-form/owner-form-board';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { LoadFailed } from '../../components/core/load-failed/load-failed';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { SegmentedToggle } from '../../components/segmented-toggle/segmented-toggle';
 import { injectSavedMoment } from '../../components/core/result-sheet/saved-moment';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
@@ -23,7 +21,6 @@ import { clearServerErrors } from '../../services/api-error';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { ownedErrors } from '../../services/http-errors.context';
-import { UiNext } from '../../services/ui-next.service';
 import { OwnersService } from '../../services/owners.service';
 import { injectStillHere } from '../../services/still-here';
 import { Owner, OwnerRequest, PayoutFrequency } from '../../types/owner.types';
@@ -63,7 +60,6 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
   imports: [
     ReactiveFormsModule,
     DefaultPageLayout,
-    PageCard,
     AlertBanner,
     LoadFailed,
     FormField,
@@ -75,7 +71,6 @@ const CNPJ_REMOVAL_TEXT = 'O CNPJ gravado será apagado quando você salvar.';
     FormLoading,
     OptionGroup,
     OwnerFormBoard,
-    NgTemplateOutlet,
   ],
   templateUrl: './owner-form.html',
 })
@@ -90,18 +85,15 @@ export class OwnerForm implements OnInit {
   private readonly stillHere = injectStillHere();
   private readonly celebrate = injectSavedMoment();
 
-  protected readonly next = inject(UiNext).on;
-
   private readonly dock = inject(DockStore);
   /** No celular, antes de a edição abrir, o título divide a linha com o voltar e a conta: o curto cabe. */
   protected readonly title = computed(() => {
     if (!this.isEdit()) return 'Novo proprietário';
     return this.dock.head() && !this.stored() ? 'Proprietário' : 'Editar proprietário';
   });
-  protected readonly description = computed(() => {
-    if (!this.next()) return 'Dono de um ou mais carros que você administra. O repasse do mês sai destes dados.';
-    return this.isEdit() ? (this.stored()?.fullName ?? '') : 'Dono de um ou mais carros que você administra.';
-  });
+  protected readonly description = computed(() =>
+    this.isEdit() ? (this.stored()?.fullName ?? '') : 'Dono de um ou mais carros que você administra.',
+  );
   protected readonly consentText = OWNER_CONSENT_TEXT;
   protected readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
   protected readonly isEdit = computed(() => this.editingId() !== null);
@@ -153,16 +145,11 @@ export class OwnerForm implements OnInit {
     activeBackground: 'var(--color-primary-500)',
   }));
   protected readonly isPercent = computed(() => this.feeKindValue() === 'PERCENT');
-  protected readonly fixedPeriodLabel = computed(() => `Por carro, ${periodWord(this.frequency())}`);
-
   protected readonly feeOptions = computed(() => [
     { value: 'PERCENT', label: 'Porcentagem', hint: 'Do aluguel recebido no mês' },
-    { value: 'FIXED', label: 'Valor fixo', hint: this.fixedPeriodLabel() },
+    { value: 'FIXED', label: 'Valor fixo', hint: `Por carro, ${periodWord(this.frequency())}` },
   ]);
-  protected readonly feeText = computed(() => {
-    if (this.next()) return this.isPercent() ? 'Porcentagem' : 'Valor por carro';
-    return this.isPercent() ? 'Porcentagem (%)' : 'Valor por carro (R$)';
-  });
+  protected readonly feeText = computed(() => (this.isPercent() ? 'Porcentagem' : 'Valor por carro'));
 
   protected readonly nameMessages = { required: 'Informe o nome completo ou a razão social.' };
   protected readonly cpfMessages = {
@@ -189,7 +176,7 @@ export class OwnerForm implements OnInit {
   protected load(id = this.editingId() ?? ''): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.ownersService.get(id, this.next() ? ownedErrors() : undefined).subscribe({
+    this.ownersService.get(id, ownedErrors()).subscribe({
       next: ({ owner }) => {
         this.stored.set(owner);
         this.form.patchValue({

@@ -15,12 +15,10 @@ import { Observable } from 'rxjs';
 import { Button } from '../../components/core/button/button';
 import { ListRow } from '../../components/core/list-group/list-group';
 import { recordRights } from '../../services/record-rights';
-import { UiNext } from '../../services/ui-next.service';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ActionsMenu } from '../../components/core/actions-menu/actions-menu';
 import { BottomSheet } from '../../components/core/bottom-sheet/bottom-sheet';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { FieldBox } from '../../components/form-field/field-box';
 import { FieldControl, FormField } from '../../components/form-field/form-field';
 import { PersonNamePipe } from '../../pipes/person-name.pipe';
@@ -58,14 +56,12 @@ import { formatPhone } from './driver-form/driver-contact-group';
     ActionsMenu,
     BottomSheet,
     ConfirmDialog,
-    PageCard,
     FieldBox,
     FormField,
     FieldControl,
     PersonNamePipe,
   ],
   template: `
-    @if (next()) {
       <section class="space-y-1" aria-labelledby="driver-contacts-title">
         <!-- Mais uma linha da lista do cartão, como no desenho; a linha inteira responde ao toque. -->
         @if (can.change() && contacts().length < maxContacts) {
@@ -97,58 +93,6 @@ import { formatPhone } from './driver-form/driver-contact-group';
           </ul>
         }
       </section>
-    } @else {
-    <app-page-card title="Contatos de terceiros">
-      <div class="p-4 sm:p-6 space-y-4">
-        @if (actionError(); as failure) {
-          <app-alert-banner variant="error" [message]="failure" />
-        }
-
-        @if (contacts().length === 0) {
-          <p class="text-sm text-fg-subtle">Nenhum contato de terceiro cadastrado.</p>
-        } @else {
-          <ul class="space-y-4" data-third-party-contacts>
-            @for (contact of contacts(); track contact.id ?? $index) {
-              <li class="flex items-start justify-between gap-3" [attr.data-contact-row]="$index">
-                <div class="min-w-0">
-                  <p class="text-xs font-semibold text-fg-faint uppercase tracking-wider">
-                    Contato {{ $index + 1 }}
-                  </p>
-                  <p class="text-fg font-medium break-words">{{ contact.fullName | personName }}</p>
-                  <p class="text-sm text-fg-muted">
-                    @if (relationshipLabel(contact); as kin) {
-                      <span data-contact-relationship>{{ kin }}</span> ·
-                    }
-                    <span class="tabular-nums">{{ formatPhone(contact.phone) }}</span>
-                  </p>
-                </div>
-                <ng-container [ngTemplateOutlet]="contactMenu" [ngTemplateOutletContext]="{ $implicit: contact, index: $index }" />
-              </li>
-            }
-          </ul>
-        }
-
-        @if (can.change() && contacts().length < maxContacts) {
-          <button
-            type="button"
-            data-contact-add
-            (click)="openAdd()"
-            class="press inline-flex min-h-[48px] items-center gap-2 rounded-xl px-2 text-base
-                   font-semibold text-primary-700 dark:text-primary-400 hover:bg-primary-50
-                   dark:hover:bg-primary-500/10 focus:outline-none focus-visible:ring-2
-                   focus-visible:ring-primary-400"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            Adicionar contato
-          </button>
-        }
-      </div>
-    </app-page-card>
-    }
 
     <ng-template #contactMenu let-contact let-index="index">
       @if (contact.id && can.change()) {
@@ -262,42 +206,11 @@ import { formatPhone } from './driver-form/driver-contact-group';
           </form>
         </div>
 
-        <div sheetFooter [class]="next() ? 'flex flex-wrap-reverse gap-2' : 'flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2'">
-          @if (next()) {
+        <div sheetFooter class="flex flex-wrap-reverse gap-2">
           <button type="button" appButton="neutral" class="min-w-fit grow basis-1/4" [disabled]="saving()" data-contact-cancel
             (click)="requestCloseSheet()">Cancelar</button>
           <button type="submit" appButton form="driver-contact-form" class="min-w-fit grow basis-2/5" data-contact-submit
             [phase]="saving() ? 'busy' : 'idle'">{{ kind === 'edit' ? 'Salvar' : 'Adicionar' }}</button>
-          } @else {
-          <button
-            type="button"
-            (click)="requestCloseSheet()"
-            [disabled]="saving()"
-            class="press w-full sm:w-auto px-5 py-2.5 rounded-xl text-base font-semibold text-fg-soft
-                   hover:bg-surface-sunken min-h-[48px] disabled:opacity-60"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form="driver-contact-form"
-            data-contact-submit
-            [disabled]="saving()"
-            class="press w-full sm:w-auto px-6 py-2.5 rounded-xl text-white text-base font-semibold
-                   bg-primary-500 hover:bg-primary-700 shadow-sm min-h-[48px]
-                   disabled:opacity-60 disabled:cursor-not-allowed
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600
-                   focus-visible:ring-offset-2"
-          >
-            @if (saving()) {
-              Salvando…
-            } @else if (kind === 'edit') {
-              Salvar
-            } @else {
-              Adicionar
-            }
-          </button>
-          }
         </div>
       </app-bottom-sheet>
     }
@@ -321,7 +234,6 @@ export class DriverContactsCard {
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
 
-  protected readonly next = inject(UiNext).on;
   protected readonly can = recordRights('DRIVERS');
 
   readonly driverId = input.required<string>();

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { DriverDetail } from './driver-detail';
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { AdjustmentsService } from '../../services/adjustments.service';
 import { InspectionsService } from '../../services/inspections.service';
 import { ApiErrorService } from '../../services/api-error.service';
@@ -20,7 +20,7 @@ import { everyTestAsOwner } from '../../services/staff-access.testing';
 
 everyTestAsOwner();
 
-/** O que o histórico do visual novo também lê. */
+/** O que o histórico também lê. */
 const historyProviders = [
   { provide: AdjustmentsService, useValue: { list: () => of({ page: { content: [], total: 0 } }) } },
   { provide: InspectionsService, useValue: { peek: () => of({ content: [], total: 0 }) } },
@@ -34,7 +34,7 @@ const historyProviders = [
  * consistente com os cards vizinhos quando vazia, e NÃO estoura se um backend
  * antigo omitir a chave (mesma postura fail-closed do `isAppDriver`).
  */
-describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)', ({ next }) => {
+describe('DriverDetail — contatos de terceiros (FEAT-0067)', () => {
   const DRIVER_ID = 'drv-1';
 
   const baseDriver: DriverResponse = {
@@ -80,7 +80,7 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         ...historyProviders,
         provideRouter([]),
         provideNoopAnimations(),
@@ -143,16 +143,14 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
     fixture.detectChanges();
 
     expect(finesQuery.mock.calls[0][0]).toEqual(expect.objectContaining({ driverId: DRIVER_ID }));
-    const place = next ? '[data-history="fines"]' : 'app-linked-fines-card';
-    expect(host().querySelector(place)?.textContent).toContain('Nenhuma multa ligada a este motorista.');
+    expect(host().querySelector('[data-history="fines"]')?.textContent).toContain('Nenhuma multa ligada a este motorista.');
   });
 
   it('mostra o empty-state quando o motorista não tem contatos', async () => {
     await setup(baseDriver);
 
     expect(contactRows()).toHaveLength(0);
-    if (next) expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
-    else expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
+    expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
   });
 
   /**
@@ -166,8 +164,7 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
     await setup(semChave as unknown as DriverResponse);
 
     expect(contactRows()).toHaveLength(0);
-    if (next) expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
-    else expect(host().textContent).toContain('Nenhum contato de terceiro cadastrado.');
+    expect(host().querySelector('button[data-contacts-row]')?.textContent).toContain('Adicionar');
     // A página continua de pé com os cards vizinhos.
     expect(host().textContent).toContain('João da Silva');
   });
@@ -192,7 +189,7 @@ describe.each(LOOKS)('DriverDetail — contatos de terceiros (FEAT-0067) ($look)
  *    foram medidas no backend e têm textos próprios; o 409 genérico de convites
  *    fala de outra coisa.
  */
-describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', ({ next }) => {
+describe('DriverDetail — convidar a partir do cadastro', () => {
   const DRIVER_ID = 'drv-1';
 
   const baseDriver: DriverResponse = {
@@ -232,9 +229,9 @@ describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', (
     );
   }
 
-  /** O botão "Convidar": solto no visual de hoje, dentro dos 3 pontos no novo. */
+  /** O botão "Convidar", dentro dos 3 pontos. */
   function invites(): HTMLButtonElement[] {
-    if (next && buttons('Convidar').length === 0) {
+    if (buttons('Convidar').length === 0) {
       host().querySelector<HTMLButtonElement>('button[aria-label="Ações do motorista"]')?.click();
       fixture.detectChanges();
     }
@@ -249,7 +246,7 @@ describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', (
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         ...historyProviders,
         provideRouter([]),
         provideNoopAnimations(),
@@ -293,10 +290,8 @@ describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', (
   it('a ação está alcançável no CELULAR e no desktop', async () => {
     await setup(baseDriver);
 
-    // O bloco mobile é `lg:hidden` e o desktop é `hidden lg:flex`: os dois
-    // existem no DOM, e é por isso que a contagem é 2.
-    // No visual novo os 3 pontos são um só, à vista em toda largura.
-    expect(invites().length).toBe(next ? 1 : 2);
+    // Os 3 pontos são um só, à vista em toda largura.
+    expect(invites()).toHaveLength(1);
   });
 
   it('"Criar aluguel" mora no ⋮ (celular e desktop) e abre o Novo aluguel com o motorista', async () => {
@@ -305,7 +300,7 @@ describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', (
     const triggers = Array.from(
       host().querySelectorAll('button[aria-label="Ações do motorista"]'),
     ) as HTMLButtonElement[];
-    expect(triggers.length).toBe(next ? 1 : 2);
+    expect(triggers).toHaveLength(1);
     // Não é um botão solto: só aparece com o menu aberto.
     expect(host().querySelector('[data-testid="driver-create-rental"]')).toBeNull();
 
@@ -380,7 +375,7 @@ describe.each(LOOKS)('DriverDetail — convidar a partir do cadastro ($look)', (
     await setup({ ...baseDriver, userId: 'usr-1' });
 
     expect(invites()).toHaveLength(0);
-    expect(host().textContent).toContain(next ? 'já usa o aplicativo' : 'já tem acesso');
+    expect(host().textContent).toContain('já usa o aplicativo');
   });
 
   it('o conflito mostra a mensagem do SERVIDOR, não uma inventada', async () => {

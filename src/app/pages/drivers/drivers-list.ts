@@ -1,23 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  Injector,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { DefaultPageLayout } from '../../components/layout/default-page-layout/default-page-layout';
-import { PageCard } from '../../components/core/page-card/page-card';
 import { ConfirmDialog } from '../../components/core/confirm-dialog/confirm-dialog';
 import { AlertBanner } from '../../components/alert-banner/alert-banner';
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { DriverService } from '../../services/driver.service';
 import { recordRights } from '../../services/record-rights';
-import { UiNext } from '../../services/ui-next.service';
 import { ListCreate } from '../../components/lists/list-create/list-create';
 import { ListKpiCards } from '../../components/lists/list-kpis/list-kpis';
 import { tabsWithCounts } from '../../components/lists/list-tabs';
@@ -45,10 +40,7 @@ import {
   DriverStatus,
   LicenseCategory,
 } from '../../types/driver.types';
-import { DRIVER_STATUS_FILTER_OPTIONS } from '../../utils/status-maps';
 import { formatPersonName } from '../../utils/display-format';
-
-const STATUS_OPTIONS = DRIVER_STATUS_FILTER_OPTIONS;
 
 const CATEGORY_OPTIONS: Array<{ value: LicenseCategory | ''; label: string }> = [
   { value: '', label: 'Todas' },
@@ -71,10 +63,7 @@ const SORT_OPTIONS = [
   selector: 'app-drivers-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
-    RouterLink,
     DefaultPageLayout,
-    PageCard,
     ConfirmDialog,
     DriverRecords,
     ListCreate,
@@ -91,11 +80,9 @@ export class DriversList implements OnInit {
   private readonly driverService = inject(DriverService);
   private readonly apiErrors = inject(ApiErrorService);
   private readonly notifications = inject(NotificationService);
-  protected readonly ui = inject(UiNext);
+  private readonly rentals = inject(RentalService);
   protected readonly can = recordRights('DRIVERS');
-  private readonly injector = inject(Injector);
 
-  protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly categoryOptions = CATEGORY_OPTIONS;
   protected readonly sortOptions = SORT_OPTIONS;
 
@@ -126,32 +113,28 @@ export class DriversList implements OnInit {
     return t === 0 ? 1 : Math.ceil(t / s);
   });
 
-  protected readonly pageNumber = computed(() => this.page() + 1);
-
-  /**
-   * Algum filtro aplicado? A lista vazia só fala em "filtros" quando há filtro (atrito 11 do
-   * mapa do onboarding, 07/12): a empresa sem motorista nenhum via "com esses filtros".
-   */
-  protected readonly hasFilters = computed(
-    () =>
-      this.search().trim() !== '' ||
-      this.statusFilter() !== '' ||
-      this.categoryFilter() !== '' ||
-      this.expiryBefore() !== '',
-  );
-
-  /** Visual novo: a aba "CNH vencendo". A data do filtro, escolhida à mão, desliga esta. */
+  /** A aba "CNH vencendo". A data do filtro, escolhida à mão, desliga esta. */
   private readonly expiring = signal(false);
   protected readonly tab = computed<DriverTab>(() =>
     this.expiring() ? 'EXPIRING' : this.statusFilter(),
   );
-  /** Visual novo: os números da empresa (cartões e abas). Só carrega com a chave ligada. */
+  /** Os números da empresa (cartões e abas). */
   protected readonly totals = new ListTotals<DriverTab>();
-  /** Visual novo: o carro de cada motorista. */
+  /** O carro de cada motorista. */
   protected readonly holders = new OpenRentals();
   protected readonly kpis = computed(() => driverKpis((key) => this.totals.of(key)));
   protected readonly noun = ['motorista', 'motoristas'] as const;
-  protected readonly filtered = computed(() => this.hasFilters() || this.expiring());
+  /**
+   * Algum filtro aplicado? A lista vazia só fala em "filtros" quando há filtro (atrito 11 do
+   * mapa do onboarding, 07/12): a empresa sem motorista nenhum via "com esses filtros".
+   */
+  protected readonly filtered = computed(
+    () =>
+      this.search().trim() !== '' ||
+      this.tab() !== '' ||
+      this.categoryFilter() !== '' ||
+      this.expiryBefore() !== '',
+  );
   protected readonly tabs = computed(() =>
     tabsWithCounts(
       DRIVER_TABS,
@@ -219,13 +202,8 @@ export class DriversList implements OnInit {
   }
 
   private loadTotals(): void {
-    if (!this.ui.on()) return;
     this.totals.load(driverTotalSources(this.driverService));
-    this.holders.load(this.injector.get(RentalService));
-  }
-
-  protected onSearchSubmit(): void {
-    this.reload(0);
+    this.holders.load(this.rentals);
   }
 
   protected onFilterChange(): void {
@@ -240,14 +218,6 @@ export class DriversList implements OnInit {
     this.expiring.set(false);
     this.sort.set('name_asc');
     this.reload(0);
-  }
-
-  protected prev(): void {
-    if (this.page() > 0) this.reload(this.page() - 1);
-  }
-
-  protected next(): void {
-    if (this.page() + 1 < this.totalPages()) this.reload(this.page() + 1);
   }
 
   protected retry(): void {

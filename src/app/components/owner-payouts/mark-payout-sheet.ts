@@ -17,7 +17,6 @@ import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerPayoutPeriodsService } from '../../services/owner-payout-periods.service';
 import { isAnswerLost } from '../../services/record-write';
-import { UiNext } from '../../services/ui-next.service';
 import { formatBRL } from '../../types/dashboard.types';
 import { MarkPeriodRequest, PayoutPeriodRef, PeriodStatement } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
@@ -35,7 +34,6 @@ import { IconRow } from '../core/icon-row/icon-row';
 import { DayChoice } from '../day-choice/day-choice';
 import { AmountBox } from './amount-box';
 import { AttachmentPicker } from './attachment-picker';
-import { PayoutMarkFields } from './payout-mark-fields';
 
 const MARK_LOST =
   'Não recebemos a confirmação. O repasse pode ter sido marcado. Tente de novo: ele não é marcado duas vezes.';
@@ -56,10 +54,8 @@ const MARK_LOST =
     DayChoice,
     IconRow,
     NgTemplateOutlet,
-    PayoutMarkFields,
   ],
   template: `
-    @if (next()) {
     <app-bottom-sheet
       title="Marcar como repassado"
       [subtitle]="ownerName()"
@@ -155,97 +151,9 @@ const MARK_LOST =
         >{{ confirmLabel() }}</button>
       </div>
     </ng-template>
-    } @else {
-    <app-bottom-sheet
-      title="Marcar como repassado"
-      [subtitle]="ownerName()"
-      [busy]="busy()"
-      [quietScroll]="true"
-      (closed)="onClosed()"
-    >
-      <form id="mark-payout-form" class="flex flex-col gap-5" novalidate (submit)="submit($event)">
-        <div class="rounded-2xl bg-emerald-700 text-white px-4 py-3.5 flex items-baseline justify-between gap-3">
-          <span class="text-sm text-white/85">{{ negative() ? 'Total do período' : 'Total a repassar' }}</span>
-          <span class="text-xl font-bold tabular-nums" data-mark-total>{{ total() }}</span>
-        </div>
-
-        @if (negative()) {
-          <p class="text-sm text-fg-soft text-pretty" data-mark-negative>
-            O total é negativo, então não há Pix ao proprietário. A marca registra o período com este total.
-          </p>
-        }
-
-        <app-payout-mark-fields
-          [amount]="amount()"
-          (amountChange)="onAmount($event)"
-          [(paidOn)]="paidOn"
-          [withAmount]="!negative()"
-          [amountHint]="amountHint()"
-          [min]="period().start"
-          [max]="today"
-          [errors]="shown()"
-        />
-
-        <div class="flex items-center justify-between gap-3 min-h-12">
-          <p class="min-w-0">
-            <span class="block text-base font-medium text-fg tabular-nums" data-mark-period>{{ title() }}</span>
-            <span class="block text-sm text-fg-subtle">Período do repasse</span>
-          </p>
-          @if (!marked()) {
-            <button
-              type="button"
-              data-mark-change-dates
-              aria-label="Mudar as datas do repasse"
-              [disabled]="busy() || reloading()"
-              (click)="toDates()"
-              class="press min-h-11 px-4 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas hover:text-fg
-                     disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-            >Mudar</button>
-          }
-        </div>
-
-        @if (runsUntil(); as day) { <p class="text-sm text-fg-muted text-pretty tabular-nums" data-mark-early>{{ day }}</p> }
-
-        <app-attachment-picker
-          label="Comprovante do Pix (opcional)"
-          [hint]="'Fica no extrato do proprietário. ' + attachmentHint + '.'"
-          (picked)="file.set($event)"
-        />
-
-        <p class="text-xs text-fg-subtle text-pretty">
-          Depois de marcado, {{ runsUntil() ? 'o que você repassou fica fechado.' : 'o período fica fechado: reembolsos dele não mudam mais.' }} Dá para editar ou desfazer nos 3 pontos do extrato.
-        </p>
-      </form>
-
-      <div sheetFooter class="flex flex-col gap-3 pt-3">
-        @if (serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" data-mark-server-error />
-        }
-        <div class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2 lg:gap-3">
-        <button
-          type="button"
-          (click)="sheet().requestClose()"
-          [disabled]="busy()"
-          class="press w-full lg:w-auto min-h-12 px-5 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas
-                 hover:text-fg disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        >Cancelar</button>
-        <button
-          type="submit"
-          form="mark-payout-form"
-          data-mark-confirm
-          [disabled]="busy() || reloading()"
-          class="press w-full lg:w-auto min-h-12 px-6 rounded-xl text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600
-                 shadow-sm disabled:opacity-60 transition-colors duration-150
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-        >{{ confirmLabel() }}</button>
-        </div>
-      </div>
-    </app-bottom-sheet>
-    }
   `,
 })
 export class MarkPayoutSheet {
-  protected readonly next = inject(UiNext).on;
   protected readonly attachmentHint = ATTACHMENT_HINT;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   private readonly service = inject(OwnerPayoutPeriodsService);

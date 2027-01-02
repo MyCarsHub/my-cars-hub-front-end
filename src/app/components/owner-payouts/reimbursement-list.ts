@@ -1,11 +1,10 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { NotificationService } from '../../services/notification.service';
 import { OwnerReimbursementsService } from '../../services/owner-reimbursements.service';
 import { recordRights } from '../../services/record-rights';
-import { UiNext } from '../../services/ui-next.service';
 import { ReimbursementKind } from '../../types/owner-period.types';
 import { formatBRL } from '../../types/dashboard.types';
 import { openSignedUrl } from '../../utils/open-signed-url';
@@ -41,7 +40,7 @@ export interface ReimbursementItem {
   imports: [ActionsMenu, Icon, NgTemplateOutlet],
   host: { class: 'block' },
   template: `
-    @if (next()) {
+    @if (!paper()) {
       <ul class="flex flex-col gap-1" [attr.aria-label]="label()">
         @for (r of items(); track r.id) {
           <li class="flex items-start gap-2 py-1 tabular-nums" data-rb-row>
@@ -103,15 +102,15 @@ export interface ReimbursementItem {
               <app-actions-menu [label]="'Ações do reembolso de ' + when(r.occurredAt)" [menuWidth]="200" [pop]="true">
                 @if (r.hasAttachment) {
                   <button type="button" role="menuitem" (click)="openAttachment(r)"
-                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="receipt" [size]="24" /> }Ver comprovante</button>
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (!paper()) { <app-icon name="receipt" [size]="24" /> }Ver comprovante</button>
                 }
                 @if (canChange(r)) {
                   <button type="button" role="menuitem" data-rb-edit (click)="edit.emit(r)"
-                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (next()) { <app-icon name="edit" [size]="24" /> }Editar</button>
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-fg-soft hover:bg-surface-muted min-h-[44px] text-left">@if (!paper()) { <app-icon name="edit" [size]="24" /> }Editar</button>
                 }
                 @if (canRemove(r)) {
                   <button type="button" role="menuitem" data-rb-delete (click)="remove.emit(r)"
-                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">@if (next()) { <app-icon name="trash" [size]="24" /> }Excluir</button>
+                    class="w-full flex items-center gap-2 px-3 py-3 text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 min-h-[44px] text-left">@if (!paper()) { <app-icon name="trash" [size]="24" /> }Excluir</button>
                 }
               </app-actions-menu>
             }
@@ -124,16 +123,13 @@ export class ReimbursementList {
   private readonly notifications = inject(NotificationService);
   private readonly view = inject(DOCUMENT).defaultView;
 
-  private readonly uiNext = inject(UiNext).on;
-  protected readonly next = computed(() => this.uiNext() && !this.paper());
-
   readonly items = input.required<readonly ReimbursementItem[]>();
   readonly label = input('Despesas reembolsadas');
   /** Período repassado: sem Editar nem Excluir. */
   readonly locked = input(false);
-  /** Na folha impressa o desenho é o de hoje. */
+  /** A folha impressa tem desenho próprio, em colunas. */
   readonly paper = input(false);
-  /** Dito no fim de cada linha: "período anterior" (visual novo). */
+  /** Dito no fim de cada linha: "período anterior". */
   readonly note = input<string | null>(null);
   readonly edit = output<ReimbursementItem>();
   readonly remove = output<ReimbursementItem>();

@@ -40,7 +40,7 @@ describe('OwnerAccessCard', () => {
   let http: HttpTestingController;
   const success = vi.fn();
 
-  function setup(state: Record<string, unknown>, auto = false, next = false) {
+  function setup(state: Record<string, unknown>, auto = false) {
     TestBed.resetTestingModule();
     success.mockReset();
     TestBed.configureTestingModule({
@@ -50,7 +50,7 @@ describe('OwnerAccessCard', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideNoopAnimations(),
-        ...(next ? [provideUiNextOn()] : []),
+        provideUiNextOn(),
         {
           provide: NotificationService,
           useValue: { success, error: vi.fn(), push: vi.fn(), notifications: () => [] },
@@ -79,6 +79,12 @@ describe('OwnerAccessCard', () => {
   }
 
   afterEach(() => http.verify());
+
+  /** "Revogar acesso" mora nos 3 pontos do cartão. */
+  function openMenu(click: (sel: string) => void) {
+    click('app-actions-menu button');
+    TestBed.tick();
+  }
 
   /** O link leva a Membros com Proprietário e ESTE proprietário já escolhidos. */
   function inviteLink(el: HTMLElement): HTMLAnchorElement | null {
@@ -115,7 +121,7 @@ describe('OwnerAccessCard', () => {
       'Convite enviado',
     );
     expect(el.textContent).toContain('Enviado para novo@exemplo.com · vale até 24/12/2026');
-    expect(inviteLink(el)?.textContent).toContain('Reenvie ou cancele lá');
+    expect(inviteLink(el)?.textContent).toContain('Convidar em Membros');
     expect(el.querySelector('[data-owner-access-revoke]')).toBeNull();
   });
 
@@ -125,6 +131,7 @@ describe('OwnerAccessCard', () => {
       email: 'antonio@exemplo.com',
     });
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
+    openMenu(click);
     click('[data-owner-access-revoke]');
     http.expectNone(URL);
     confirm();
@@ -136,6 +143,7 @@ describe('OwnerAccessCard', () => {
 
   it('falha ao revogar mantém o estado e mostra o erro', () => {
     const { fixture, el, click, confirm } = setup({ state: 'ACTIVE', email: 'a@x.com' });
+    openMenu(click);
     click('[data-owner-access-revoke]');
     confirm();
     http
@@ -167,20 +175,19 @@ describe('OwnerAccessCard', () => {
     });
   });
 
-  it('visual novo, ativo: selo no cartão e "Revogar acesso" nos 3 pontos, nunca solto', () => {
-    const { el, click } = setup({ state: 'ACTIVE', email: 'dono@exemplo.test' }, false, true);
+  it('ativo: selo no cartão e "Revogar acesso" nos 3 pontos, nunca solto', () => {
+    const { el, click } = setup({ state: 'ACTIVE', email: 'dono@exemplo.test' });
     expect(el.querySelector('[data-owner-access-state]')?.textContent?.trim()).toBe('Ativo');
     expect(el.textContent).toContain('dono@exemplo.test');
     expect(document.querySelector('[data-owner-access-revoke]')).toBeNull();
-    click('app-actions-menu button');
-    TestBed.tick();
+    openMenu(click);
     expect(document.querySelector('[data-owner-access-revoke]')?.textContent).toContain(
       'Revogar acesso',
     );
   });
 
-  it('visual novo, sem acesso: o convite continua a um toque, sem ser o laranja', () => {
-    const { el } = setup({ state: 'NONE' }, false, true);
+  it('sem acesso: o convite continua a um toque, sem ser o laranja', () => {
+    const { el } = setup({ state: 'NONE' });
     expect(inviteLink(el)?.getAttribute('href')).toBe(
       '/configuracoes/membros?convidar=proprietario&proprietario=o1',
     );

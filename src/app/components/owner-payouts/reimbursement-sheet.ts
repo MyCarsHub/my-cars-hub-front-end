@@ -14,10 +14,8 @@ import { Observable, of, switchMap, tap } from 'rxjs';
 
 import { ApiErrorService } from '../../services/api-error.service';
 import { OwnerReimbursementsService } from '../../services/owner-reimbursements.service';
-import { UiNext } from '../../services/ui-next.service';
 import { Reimbursement, ReimbursementKind } from '../../types/owner-period.types';
 import { todayInBusinessTz } from '../../utils/business-clock';
-import { applyPtBrMoneyMask } from '../../utils/ptbr-money-mask';
 import { mediaQuerySignal } from '../../utils/viewport';
 import {
   ATTACHMENT_HINT,
@@ -74,7 +72,6 @@ export interface ReimbursementVehicleOption {
     NgTemplateOutlet,
   ],
   template: `
-    @if (next()) {
     <app-bottom-sheet
       [title]="editing() ? 'Editar reembolso' : 'Novo reembolso'"
       subtitle="Soma ao repasse do proprietário, sem taxa."
@@ -205,189 +202,9 @@ export interface ReimbursementVehicleOption {
         </button>
       </div>
     </ng-template>
-    } @else {
-    <app-bottom-sheet
-      [title]="editing() ? 'Editar reembolso' : 'Novo reembolso'"
-      subtitle="Soma ao repasse do proprietário, sem taxa."
-      [busy]="busy()"
-      (closed)="closed.emit()"
-    >
-      <form id="reimbursement-form" class="flex flex-col gap-5" novalidate (submit)="save($event)">
-        @if (serverError(); as message) {
-          <app-alert-banner variant="error" [message]="message" />
-        }
-
-        @if (vehicles().length > 1 && !editing()) {
-          <div class="flex flex-col gap-1.5">
-            <label for="rb-vehicle" class="text-sm font-medium text-fg-soft">Carro</label>
-            <select
-              id="rb-vehicle"
-              data-rb-vehicle
-              [value]="draft().vehicleId"
-              (change)="onField('vehicleId', $event)"
-              [attr.aria-invalid]="!!shown().vehicleId"
-              class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            >
-              <option value="" disabled>Escolha o carro</option>
-              @for (v of vehicles(); track v.id) {
-                <option [value]="v.id" [selected]="v.id === draft().vehicleId">{{ v.label }}</option>
-              }
-            </select>
-            @if (shown().vehicleId; as e) { <p class="text-xs text-red-700 dark:text-red-300">{{ e }}</p> }
-          </div>
-        }
-
-        <fieldset class="flex flex-col gap-2">
-          <legend class="text-sm font-medium text-fg-soft mb-2">Tipo</legend>
-          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo">
-            @for (k of kinds; track k.value) {
-              <button
-                type="button"
-                role="radio"
-                [attr.aria-checked]="draft().kind === k.value"
-                [attr.data-rb-kind]="k.value"
-                (click)="pickKind(k.value)"
-                class="press min-h-11 px-4 rounded-full text-sm font-semibold transition-colors duration-150
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                [class]="draft().kind === k.value ? 'bg-fg text-surface' : 'bg-surface-sunken dark:bg-canvas text-fg-soft hover:text-fg'"
-              >{{ k.label }}</button>
-            }
-          </div>
-        </fieldset>
-
-        <div class="grid grid-cols-[1fr_7.5rem] gap-3">
-          <div class="flex flex-col gap-1.5 min-w-0">
-            <label for="rb-date" class="text-sm font-medium text-fg-soft">Data</label>
-            <input
-              id="rb-date"
-              type="date"
-              data-rb-date
-              [value]="draft().date"
-              [max]="today"
-              (input)="onField('date', $event)"
-              [attr.aria-invalid]="!!shown().date"
-              class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-            @if (shown().date; as e) { <p class="text-xs text-red-700 dark:text-red-300" data-rb-error="date">{{ e }}</p> }
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label for="rb-time" class="text-sm font-medium text-fg-soft">Hora</label>
-            <input
-              id="rb-time"
-              type="time"
-              data-rb-time
-              [value]="draft().time"
-              (input)="onField('time', $event)"
-              [attr.aria-invalid]="!!shown().time"
-              class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-            @if (shown().time; as e) { <p class="text-xs text-red-700 dark:text-red-300">{{ e }}</p> }
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="rb-amount" class="text-sm font-medium text-fg-soft">Valor</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-3 flex items-center text-base text-fg-subtle" aria-hidden="true">R$</span>
-            <input
-              id="rb-amount"
-              data-rb-amount
-              inputmode="decimal"
-              autocomplete="off"
-              placeholder="0,00"
-              [value]="draft().amount"
-              (input)="onAmount($event)"
-              [attr.aria-invalid]="!!shown().amount"
-              [attr.aria-describedby]="shown().amount ? 'rb-amount-error' : null"
-              class="w-full min-h-12 pl-10 pr-3 text-base tabular-nums border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-          </div>
-          @if (shown().amount; as e) {
-            <p id="rb-amount-error" class="text-xs text-red-700 dark:text-red-300" data-rb-error="amount">{{ e }}</p>
-          }
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="flex flex-col gap-1.5">
-            <label for="rb-plaza" class="text-sm font-medium text-fg-soft">{{ draft().kind === 'TOLL' ? 'Praça' : 'Local' }}</label>
-            <input
-              id="rb-plaza"
-              data-rb-plaza
-              autocomplete="off"
-              [attr.maxlength]="limits.plaza"
-              [value]="draft().plaza"
-              (input)="onField('plaza', $event)"
-              [placeholder]="draft().kind === 'TOLL' ? 'Ex.: Itapevi' : 'Opcional'"
-              class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label for="rb-provider" class="text-sm font-medium text-fg-soft">{{ draft().kind === 'TOLL' ? 'Concessionária' : 'Fornecedor' }}</label>
-            <input
-              id="rb-provider"
-              data-rb-provider
-              autocomplete="off"
-              [attr.maxlength]="limits.provider"
-              [value]="draft().provider"
-              (input)="onField('provider', $event)"
-              [placeholder]="draft().kind === 'TOLL' ? 'Ex.: CCR ViaOeste' : 'Opcional'"
-              class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
-            />
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="rb-description" class="text-sm font-medium text-fg-soft">Descrição <span class="font-normal text-fg-subtle">(opcional)</span></label>
-          <input
-            id="rb-description"
-            data-rb-description
-            autocomplete="off"
-            [attr.maxlength]="limits.description"
-            [value]="draft().description"
-            (input)="onField('description', $event)"
-            placeholder="Ex.: tag do carro, motorista Carlos"
-            class="w-full min-h-12 px-3 text-base border border-edge-field rounded-xl bg-surface text-fg
-                   focus:outline-none focus:ring-2 focus:ring-primary-400"
-          />
-        </div>
-
-        <app-attachment-picker
-          label="Comprovante (opcional)"
-          [current]="!!reimbursement()?.hasAttachment"
-          (picked)="file.set($event)"
-        />
-      </form>
-
-      <div sheetFooter class="flex flex-col-reverse lg:flex-row lg:justify-end gap-2 lg:gap-3">
-        <button
-          type="button"
-          (click)="sheet().requestClose()"
-          [disabled]="busy()"
-          class="press w-full lg:w-auto min-h-12 px-5 rounded-xl text-sm font-semibold text-fg-soft bg-surface-sunken dark:bg-canvas
-                 hover:text-fg disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-        >Cancelar</button>
-        <button
-          type="submit"
-          form="reimbursement-form"
-          data-rb-save
-          [disabled]="busy()"
-          class="press w-full lg:w-auto min-h-12 px-6 rounded-xl text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600
-                 shadow-sm disabled:opacity-60 transition-colors duration-150
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2"
-        >{{ busy() ? 'Salvando…' : editing() ? 'Salvar' : 'Adicionar reembolso' }}</button>
-      </div>
-    </app-bottom-sheet>
-    }
   `,
 })
 export class ReimbursementSheet implements OnInit {
-  protected readonly next = inject(UiNext).on;
   protected readonly wide = mediaQuerySignal('(min-width: 64rem)');
   protected readonly field =
     'w-full border bg-surface px-4 text-fg focus:outline-none focus:ring-2 focus:ring-primary-400';
@@ -447,11 +264,6 @@ export class ReimbursementSheet implements OnInit {
 
   protected pickKind(kind: ReimbursementKind): void {
     this.draft.update((d) => ({ ...d, kind }));
-  }
-
-  protected onAmount(event: Event): void {
-    const masked = applyPtBrMoneyMask(event, this.draft().amount);
-    this.set('amount', masked.value);
   }
 
   protected save(event: Event): void {

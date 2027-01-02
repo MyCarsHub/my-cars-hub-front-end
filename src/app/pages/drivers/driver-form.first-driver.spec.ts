@@ -6,20 +6,20 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LOOKS, lookProviders } from '../../services/ui-next.testing';
+import { provideUiNextOn } from '../../services/ui-next.testing';
 import { DriverForm } from './driver-form';
 
 @Component({ template: '' })
 class Blank {}
 
 /** Prancha OnbMotorista (15/12): o 1º motorista do caminho abre compacto, com "Passo 3 de 4". */
-describe.each(LOOKS)('DriverForm — 1º motorista (modo compacto) ($look)', ({ next }) => {
+describe('DriverForm — 1º motorista (modo compacto)', () => {
   let harness: RouterTestingHarness;
 
   async function open(url: string): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
-        ...lookProviders(next),
+        provideUiNextOn(),
         provideRouter([
           { path: 'motoristas/novo', component: DriverForm },
           { path: 'dashboard', component: Blank },
@@ -40,7 +40,7 @@ describe.each(LOOKS)('DriverForm — 1º motorista (modo compacto) ($look)', ({ 
 
   const dom = () => harness.fixture.nativeElement as HTMLElement;
   const q = (sel: string) => dom().querySelector(sel);
-  const skip = next ? '[data-form-skip]' : '[data-testid="driver-first-skip"]';
+  const skip = '[data-form-skip]';
 
   it('com ?ativacao=1: barra "Passo 3 de 4", só Identidade, Contato e CNH, e "Mais dados" fechado', async () => {
     await open('/motoristas/novo?ativacao=1');
