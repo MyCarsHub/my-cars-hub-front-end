@@ -282,10 +282,14 @@ export class OwnersOverview implements OnInit {
     }
     this.error.set(null);
     this.pages.unsubscribe();
-    this.pages = this.ask(period, rhythm, owners).subscribe({
-      next: (page) => this.page.set(page),
-      error: (err: unknown) => this.fail(err, 'Não foi possível carregar os repasses.'),
-    });
+    // As duas leituras juntas, nenhuma dentro da outra: a que termina não cancela a que falta.
+    this.pages = new Subscription();
+    this.pages.add(
+      this.ask(period, rhythm, owners).subscribe({
+        next: (page) => this.page.set(page),
+        error: (err: unknown) => this.fail(err, 'Não foi possível carregar os repasses.'),
+      }),
+    );
     if (!this.isCurrent()) return;
     this.pages.add(
       this.ask(shiftPeriod(period, -1), rhythm, owners).subscribe({
