@@ -178,6 +178,25 @@ describe('OwnersOverview (Proprietários)', () => {
     expect(text('[data-mark-total]')).toBe('R$ 4.100,00');
   });
 
+  it.each([
+    ['o mês de hoje', '2026-12', '2026-11'],
+    ['o mês anterior', '2026-11', '2026-12'],
+  ])('"Falta marcar" aparece mesmo quando %s responde primeiro', (_which, first, second) => {
+    const { fixture, text, card } = setup();
+    const page = fixture.debugElement.children[0].componentInstance as unknown as { load(): void };
+    const answers: Record<string, Subject<OwnerPayoutSummary>> = { [first]: new Subject(), [second]: new Subject() };
+    periods.month.mockImplementation((key: string) => answers[key]);
+    page.load();
+    for (const key of [first, second]) {
+      // Como o HTTP: responde e termina.
+      answers[key].next(month(key));
+      answers[key].complete();
+    }
+    fixture.detectChanges();
+    expect(text('[data-owner-ready]', card('Olívia'))).toBe('Falta marcar novembro, R$ 3.900,00');
+    expect(card('Olívia').querySelector('[data-owner-mark]')).not.toBeNull();
+  });
+
   it('período aberto não oferece marcar; a semana encerrada oferece', () => {
     const { card } = setup();
     expect(card('Iara').querySelector('[data-owner-mark]')).toBeNull();
